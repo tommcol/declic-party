@@ -121,3 +121,9 @@ Préparation et question affichée sont distinctes. « Sans réponse » s'affich
 - Les deux scénarios d'horloge et de décompte ont été simulés à partir des conditions actuelles. Les causes précises du cas observé sur le téléphone physique restent à confirmer.
 - Rechargement en question et révélation, fermeture du navigateur, Wi-Fi perdu, veille, rotation et reconnexion entre jeux restent à tester sur les navigateurs et appareils. Tests à faire avec des données isolées de NYE7FZWP.
 - Aucun changement applicatif ni mise à jour Batocera pour cette étape d'audit.
+
+### Mise en œuvre — horloge et affichage de la manche
+
+Les trois corrections ont été validées. Ce premier lot cale les écrans connectés sur un échantillon horodaté du serveur, corrige le passage du décompte aux réponses et redemande l'état à la reprise de visibilité ou du réseau. L'absence de réponse à une demande d'état déclenche une reconnexion. La régie différencie l'attente d'affichage des réponses reçues et le serveur n'accuse réception que pour une réponse effectivement enregistrée. Un test d'intégration vérifie l'horodatage, l'identité de la manche, son échéance et la confirmation d'affichage envoyée à la régie.
+
+Les commandes de relance, remplacement et annulation avant révélation restent à développer. Les essais navigateur et Batocera restent à faire.

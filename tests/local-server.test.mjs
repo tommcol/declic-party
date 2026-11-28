@@ -133,6 +133,15 @@ test('Le serveur Node synchronise une manche et reprend ses données et alarmes 
  assert.deepEqual(playing.randomTeams.map(group=>group.score),[0,0]);
  const assigned=await Promise.all(players.map(player=>phase(player,'playing')));
  assert.equal(new Set(assigned.map(state=>state.myRandomTeam)).size,2);
+ const beforeSync=Date.now();
+ players[0].send({type:'sync-state'});
+ const synced=await players[0].waitFor(m=>m.type==='state'&&m.serverTime>=beforeSync&&m.state.phase==='playing');
+ assert.equal(synced.state.startAt,playing.startAt);
+ assert.equal(synced.state.endAt,playing.endAt);
+ players[0].send({type:'question-displayed',questionId:question.id});
+ const display=await host.waitFor(m=>m.type==='question-display'&&m.questionId===question.id);
+ assert.equal(display.player,sessions[0].id);
+
  await sleep(Math.max(0,playing.startAt-Date.now())+40);
  players[0].send({type:'answer',questionId:question.id,answer:'Piano'});
  players[1].send({type:'answer',questionId:question.id,answer:'Guitare'});

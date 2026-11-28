@@ -408,7 +408,12 @@ export class PartyRoom extends DurableObject {
   }else if(!s.tyrolien&&a.role==='player'){
    state.history=state.history.map(round=>({...round,results:round.results.filter(result=>result.id===a.team)}));
   }
-  this.send(ws,{type:'state',state});
+  if(a.role==='host'){
+   const id=this.displayQuestionId(s);
+   state.displayedPlayers=id?[...new Set(this.ctx.getWebSockets().map(socket=>socket.deserializeAttachment())
+    .filter(identity=>identity?.role==='player'&&identity.displayedQuestion===id).map(identity=>identity.team))]:[];
+  }
+  this.send(ws,{type:'state',serverTime:Date.now(),state});
  }
  broadcast(s,respondingPlayer){
   clearTimeout(this.answerObserverTimer);
@@ -473,6 +478,10 @@ export class PartyRoom extends DurableObject {
   const ids=new Set(this.ctx.getWebSockets().map(socket=>socket.deserializeAttachment())
    .filter(identity=>identity?.role==='player').map(identity=>identity.team));
   return room.teams.filter(team=>ids.has(team.id)).map(({id,name})=>({id,name}));
+ }
+ displayQuestionId(room){
+  if(room.phase!=='playing')return null;
+  return room.settings?.bingo?'bingo-round-'+room.index:room.questions[room.index]?.id;
  }
  publishPresence(room){
   const connectedPlayers=this.rouletteParticipants(room).map(player=>player.id);
@@ -623,6 +632,16 @@ export class PartyRoom extends DurableObject {
     await this.startClassic(m,now);
     return;
    }
+   if(m.type==='sync-state'&&a.role!=='guest'){this.sendState(ws,s,a);return;}
+   if(m.type==='question-displayed'&&a.role==='player'){
+    if(!m.questionId||m.questionId!==this.displayQuestionId(s)||a.displayedQuestion===m.questionId)return;
+    a.displayedQuestion=m.questionId;
+    ws.serializeAttachment(a);
+    for(const socket of this.ctx.getWebSockets()){
+     if(socket.deserializeAttachment()?.role==='host')this.send(socket,{type:'question-display',questionId:m.questionId,player:a.team});
+    }
+    return;
+   }
    if(m.type==='show-preview'){
     if(a.role!=='host')throw Error('Action non autorisée');
     if(!['lobby','finished'].includes(s.phase))throw Error('Cette présentation est indisponible.');
@@ -719,7 +738,7 @@ export class PartyRoom extends DurableObject {
     return {room:s,changed:true};
    });
    s=result.room;
-   if(m.type==='answer')this.send(ws,{type:'received',accepted:!!s.answers[a.team]});
+   if(m.type==='answer')this.send(ws,{type:'received',accepted:result.changed&&!!s.answers[a.team]});
    if(!result.changed){
     if(m.type==='bingo-mark'||m.type==='ty-vote')this.sendState(ws,s,a);
     return;
