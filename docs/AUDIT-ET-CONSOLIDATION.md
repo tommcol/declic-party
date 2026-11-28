@@ -88,3 +88,36 @@ Le moteur partage le calcul entre les parcours téléphone et USB. Chaque nouvel
 Tests ajoutés pour le Tyrolien interrompu avec 87/0/0, l'hypothèse d'une équipe gagnante avec un coéquipier sans contribution, les ex æquo, les identifiants de partie et le Bingo arrêté sur une ligne validée. Le test de serveur local vérifie le résultat transmis à la régie, à la TV et au téléphone ainsi que l'archive après redémarrage. Le test sur l’installation Batocera et la validation définitive restent ouverts.
 
 Ce lot est intégré sur show-experience, où résident le classement normalisé et les archives de soirée. Les autres propositions de distinction restent à valider. Le retour à la version précédente peut être effectué en annulant le commit applicatif ou en redémarrant depuis sa révision parente, avec le même dossier de données.
+
+## Chantier 2 — Synchronisation et fiabilité
+
+Audit de show-experience à aac6193 et comparaison avec main à 1d88691. Développement en attente de validation.
+
+| Priorité | Constat et cause | Solution proposée | Périmètre | Statut |
+| --- | --- | --- | --- | --- |
+| Haute | Le moteur fixe startAt et endAt sur le serveur, mais chaque écran les compare à sa propre horloge. Avec trois secondes de retard du téléphone, une simulation de ces conditions reproduit le décalage et les trois secondes restantes d'une fenêtre de cinq secondes. | Caler les écrans sur l'heure du serveur avec mesure de l'aller-retour, actualisation au retour à l'écran et référence monotone côté navigateur. Le serveur garde la décision finale sur l'acceptation des réponses. | Régie, TV, téléphone. Horloge locale conservée en USB. | Proposé |
+| Haute | À la réception d'un état, le compteur de rendu est remis à null. Si le prochain rafraîchissement intervient après l'ouverture, la transition null vers zéro peut laisser le téléphone sur l'écran de décompte. Simulé en appliquant la condition actuelle. | Comparer la phase effectivement affichée avec la phase courante et rafraîchir sur franchissement de l'ouverture ou de la fermeture, même après une suspension. | Tous les écrans connectés | Proposé |
+| Haute | La régie connaît les connexions et certaines réponses, mais ne sait pas si un appareil a affiché la question. Après reconnexion, elle ne distingue pas un écran encore en attente d'un joueur prêt. | Accusé d'affichage par appareil et par tentative, état de présence indépendant et fenêtre serveur visible. Déclencher une alerte discrète si l'affichage n'est pas confirmé alors que le délai court. | Régie et téléphone | Proposé |
+| Haute | Pause/reprise et fin existent, mais passer un extrait n'est pas mutualisé. Une relance devrait invalider les soumissions de la tentative précédente. | Pause/reprise avec délai conservé. Relance et remplacement avant révélation avec une nouvelle tentative, effacement des réponses provisoires et aucun crédit. Annulation avant révélation explicitement tracée. Après révélation, conserver la manche et proposer la suivante. | Moteur commun, régie et Tyrolien | Proposé |
+| Haute | Le moteur ignore certaines répétitions et accepte les tentatives autorisées en texte, joker et progressif. L'accusé received peut annoncer accepted si une ancienne réponse du joueur existe. Certaines commandes d'animateur sont liées à la phase sans identité de tentative obligatoire. | Réponse serveur explicite avec le motif et identifiant de tentative pour les commandes sensibles, en gardant les nouveaux essais autorisés. | Régie et téléphone | Proposé |
+| Moyenne | La reprise restaure l'identité à partir du jeton et le dernier état serveur. La fermeture réseau déclenche une reconnexion différée. Le retour de veille ou la reprise d'un onglet avec connexion silencieusement interrompue restent à vérifier. | Redemander le dernier état après reprise de visibilité ou retour du réseau et calibrer à nouveau le temps. Respecter l'échéance réelle, restaurer la réponse déjà validée et conserver identité, avatar, équipe et score. | Téléphones et écran TV | Proposé |
+
+### Maquette de la console
+
+Pendant les réponses, distinguer deux colonnes dans la console existante.
+
+| Joueur | Connexion | État de la manche |
+| --- | --- | --- |
+| Camille | Connectée | Question affichée · réponses ouvertes |
+| Morgan | Connecté | Affichage en attente |
+| Alex | Déconnecté | A répondu avant la coupure |
+| Lou | Connectée | Éliminée · spectatrice |
+
+Préparation et question affichée sont distinctes. « Sans réponse » s'affiche après la clôture, et la connexion reste visible séparément. L'élimination est conservée comme statut de jeu, le rôle spectateur comme état d'affichage.
+
+### Vérifications et limites
+
+- Le test d'intégration Node du serveur local passe sur aac6193. Il couvre une manche partagée, le retour d'un écran TV, la reprise du joueur par jeton et les scores, équipes et archives après redémarrage.
+- Les deux scénarios d'horloge et de décompte ont été simulés à partir des conditions actuelles. Les causes précises du cas observé sur le téléphone physique restent à confirmer.
+- Rechargement en question et révélation, fermeture du navigateur, Wi-Fi perdu, veille, rotation et reconnexion entre jeux restent à tester sur les navigateurs et appareils. Tests à faire avec des données isolées de NYE7FZWP.
+- Aucun changement applicatif ni mise à jour Batocera pour cette étape d'audit.
