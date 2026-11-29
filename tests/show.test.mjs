@@ -55,3 +55,11 @@ test('Le graphique TV accepte uniquement quatre compteurs de réponses bornés',
  assert.equal(normalizeShowCue({...cue,distribution:[12,-2,3,1]}).distribution,undefined);
  assert.equal(normalizeShowCue({...cue,effect:'spotlight'}).distribution,undefined);
 });
+
+test('Blind test écrit : le deuxième élément décide de la rapidité de la réponse complète',()=>{
+ const result=(id,elapsed,completedElapsed)=>({id,name:id,result:{attempts:1,correct:true,parts:['title','artist'],elapsed,completedElapsed}});
+ const round={question:{target:'both'},results:[result('a',1000,5000),result('b',3000,3000),result('c',2000,3000)]};
+ const summary=showRoundSummary(round);
+ assert.deepEqual(summary.fastest.map(row=>row.id),['b','c']);
+ assert.equal(summary.median,3000);
+});

@@ -48,6 +48,7 @@ export function bingoGrandWinners(teams,milestones=[]){
  const best=Math.max(...contenders.map(team=>team.score));
  return contenders.filter(team=>team.score===best);
 }
+export const responseElapsed=result=>result.completedElapsed??result.elapsed;
 export function roundOutcome(question,result={}){
  const parts=result.parts||[];
  const required=question?.target==='both'?['title','artist']:null;
@@ -218,7 +219,7 @@ export function eveningDistinctions(games,ranking=[]){
      if(run.recovering)p.recovery=Math.max(p.recovery,run.streak);
      if(q?.title)p.titles.add(q.trackId||normalize(q.title+' '+(q.artist||'')));
      if(q?.genre)p.genres.add(q.genre);
-     if(Number.isFinite(result.elapsed))p.fastest=Math.min(p.fastest,result.elapsed);
+     if(Number.isFinite(responseElapsed(result)))p.fastest=Math.min(p.fastest,responseElapsed(result));
      if(Number.isFinite(result.remaining)&&result.remaining>=0)p.deadline=Math.min(p.deadline,result.remaining);
      if(good.length===1&&rows.length>=2)p.solo++;
     }else{run.streak=0;run.recovering=false;run.errors++;}
@@ -281,7 +282,8 @@ export function roundStatistics(history,teams,previous) {
   for(const {id,result} of round.results){
    const row=rows.get(id);
    if(!row)continue;
-   row.last=result.elapsed??null;
+   const elapsed=responseElapsed(result);
+   row.last=elapsed??null;
    row.played++;
    if(row.bonuses){
     row.bonuses.speed+=result.breakdown?.speed||0;
@@ -292,12 +294,12 @@ export function roundStatistics(history,teams,previous) {
    if(outcome==='complete'){
     row.correct++;
     row.bestStreak=Math.max(row.bestStreak,++row.streak);
-    if(Number.isFinite(result.elapsed)){
-     row.elapsed+=result.elapsed;
+    if(Number.isFinite(elapsed)){
+     row.elapsed+=elapsed;
      row.timed++;
-     row.best=Math.min(row.best??Infinity,result.elapsed);
-     fastest=Math.min(fastest,result.elapsed);
-     timed.push([row,result.elapsed]);
+     row.best=Math.min(row.best??Infinity,elapsed);
+     fastest=Math.min(fastest,elapsed);
+     timed.push([row,elapsed]);
     }
    }else{
     row.streak=0;

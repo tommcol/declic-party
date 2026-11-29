@@ -5,7 +5,7 @@ import {changeRoulette,rouletteView,rouletteAdvanceAt} from './roulette.js';
 import {tyrolienScreen,mountainPanel,mountainMoment} from './tyrolien-ui.js';
 import {openMusicLibrary} from './music-library.js';
 import {THEMES,CHALLENGES,musicQuestions,shuffle,SPECIAL_TRACKS,matchSpecialTrack,specialQuestions} from './catalog.js';
-import {randomUUID,createGame,applyAction,publicGame,DEMO,targets,gameSettings,isBuzzer,isProgressive,LISTEN_STEPS,audioRemaining,listeningLimit,roundOutcome,roundStatistics,bingoProgress,bingoGrandWinners,BINGO_CARD_SIZE,competitionRanking,eveningGameResult,eveningTotals,roundProgress,musicPerformance,eveningDistinctions,saveGameSnapshot} from './engine.js';
+import {randomUUID,createGame,applyAction,publicGame,DEMO,targets,gameSettings,isBuzzer,isProgressive,LISTEN_STEPS,audioRemaining,listeningLimit,roundOutcome,responseElapsed,roundStatistics,bingoProgress,bingoGrandWinners,BINGO_CARD_SIZE,competitionRanking,eveningGameResult,eveningTotals,roundProgress,musicPerformance,eveningDistinctions,saveGameSnapshot} from './engine.js';
 import qrcode from './qrcode.js';
 import {SoundDesk,storeBlob,getBlob} from './audio.js';
 import {normalizeShowCue,SHOW_EFFECTS} from './spectacle.js';
@@ -399,7 +399,7 @@ function roundRecap(){
  const names=rows=>rows.slice(0,3).map(row=>esc(row.name)).join(' · ')+
   (rows.length>3?' · + '+(rows.length-3):'');
  const distinction=(rows,label)=>rows.length
-  ? `<span><b>${label}</b> ${names(rows)} · ${seconds(rows[0].result.elapsed)}</span>` : '';
+  ? `<span><b>${label}</b> ${names(rows)} · ${seconds(responseElapsed(rows[0].result))}</span>` : '';
  return `<div class="round-recap show-recap"><p>${counts.join(' · ')}</p>
  ${role==='tv'&&game.timelineMode?'':`<div class="show-round-distinction">${distinction(summary.fastest,'L’Éclair')}${distinction(summary.slowest,'La dernière bonne réponse')}</div>`}
  ${role==='host'&&summary.median!==null?`<p>Temps médian des bonnes réponses · ${seconds(summary.median)}</p>`:''}
@@ -529,8 +529,23 @@ function blindReveal(q){
   const names=(round?.results||[]).filter(row=>row.result.parts?.includes(part));
   return names.length?`<small>${names.length} · ${names.slice(0,3).map(row=>esc(row.name)).join(', ')}${names.length>3?'…':''}</small>`:'';
  };
- return `<div class="blind-reveal"><div><span>Titre</span><h1>${esc(q.title||q.answer)}</h1>${found('title')}</div>
- <div><span>Artiste</span><strong>${esc(q.artist)}</strong>${found('artist')}</div></div>`;
+ return `<div class="blind-reveal"><div data-expected="${wanted.includes('title')}"><span>${wanted.includes('title')?'Titre attendu':'Titre'}</span><h1>${esc(q.title||q.answer)}</h1>${found('title')}</div>
+ <div data-expected="${wanted.includes('artist')}"><span>${wanted.includes('artist')?'Artiste attendu':'Artiste'}</span><strong>${esc(q.artist)}</strong>${found('artist')}</div></div>`;
+}
+function blindAnswerBreakdown(q){
+ const round=game.history?.at(-1);
+ if(!round?.results.length)return '';
+ if(isBuzzer(game)){
+  const participants=round.results.filter(({result})=>result.attempts>0);
+  const validated=participants.filter(({result})=>result.parts?.length).length;
+  const calls=participants.reduce((total,{result})=>total+result.attempts,0);
+  return `<p>${calls} prise(s) de main · ${validated} joueur(s) avec réponse validée · ${round.results.length-participants.length} sans prise de main</p>`;
+ }
+ if(game.input!=='qcm'||!q.options?.some(option=>round.results.some(row=>row.result.selectedChoice===option)))return '';
+ return `<ul class="blind-choice-breakdown">${q.options.map(option=>{
+  const count=round.results.filter(row=>row.result.selectedChoice===option).length;
+  return `<li data-correct="${option===q.answer}">${esc(option)} · ${count}</li>`;
+ }).join('')}</ul>`;
 }
 function blindStage(q,phase,total){
  const count=phase==='playing'&&Math.max(0,Math.ceil((game.startAt-roundNow())/1000));
@@ -539,10 +554,10 @@ function blindStage(q,phase,total){
  return `<div class="stage-content blind-stage">
  <span class="eyebrow">Le Grand Studio · ${blindModeLabel(game.mode,game.input)}</span>
  <p>Manche ${game.index+1} / ${total}</p>
- ${phase==='reveal'?blindReveal(q)+roundRecap()+showRoundAwards():`<h1>${count?`Départ dans ${count}`:esc(q.prompt)}</h1>
+ ${phase==='reveal'?blindReveal(q)+roundRecap()+blindAnswerBreakdown(q)+showRoundAwards():`<h1>${count?`Départ dans ${count}`:esc(q.prompt)}</h1>
  <div class="blind-record" aria-hidden="true"></div>
- ${holding?`<p class="buzz-banner">${avatarBadge(holding)} ${esc(holding.name)} a la main</p>`:!isBuzzer(game)?`<p>${answered} / ${game.teams.length} réponses</p>`:''}
- ${timerMarkup()}${listeningMarkup()}`}
+ <div class="blind-round-progress">${holding?`<p class="buzz-banner">${avatarBadge(holding)} ${esc(holding.name)} a la main</p>`:!isBuzzer(game)?`<p>${answered} / ${game.teams.length} réponses</p>`:''}
+ ${timerMarkup()}${listeningMarkup()}</div>`}
  </div>`;
 }
 function battleIsOriginal(q){
@@ -1056,7 +1071,7 @@ function deskBroadcastCards(){
   if(summary.mean!==null)cards.push(['timing',{title:'Temps des bonnes réponses',detail:`Moyenne ${seconds(summary.mean)} · Médiane ${seconds(summary.median)}`}]);
   cards.push(['round',{title:'Résultats de la manche',detail:`${summary.complete} bonnes sur ${results.results.length} en lice · ${Math.round(100*summary.complete/results.results.length)} %`,distribution:[summary.complete,summary.partial,summary.wrong,summary.absent]}]);
   if(summary.fastest.length){
-   cards.push(['fastest',{title:summary.fastest.length===1?'L’Éclair':'Les plus rapides',detail:`${summary.fastest.map(player=>player.name).join(' · ')} · ${seconds(summary.fastest[0].result.elapsed)}`}]);
+   cards.push(['fastest',{title:summary.fastest.length===1?'L’Éclair':'Les plus rapides',detail:`${summary.fastest.map(player=>player.name).join(' · ')} · ${seconds(responseElapsed(summary.fastest[0].result))}`}]);
   }
   const streak=sorted().find(player=>player.streak>=3);
   if(streak)cards.push(['streak',{title:'En Feu',detail:`${streak.name} · ${streak.streak} bonnes réponses de suite`}]);

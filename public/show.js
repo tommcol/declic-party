@@ -1,4 +1,4 @@
-import {roundOutcome} from './engine.js';
+import {roundOutcome,responseElapsed} from './engine.js';
 
 const gameScenes = {
   blind: 'studio',
@@ -53,10 +53,10 @@ export function showVenue(game, wheel, ceremony) {
 }
 
 function latestTimedResponses(answered){
-  const timed=answered.filter(({result})=>Number.isFinite(result.completedElapsed??result.elapsed));
+  const timed=answered.filter(({result})=>Number.isFinite(responseElapsed(result)));
   if(timed.length<2)return [];
-  const last=Math.max(...timed.map(({result})=>result.completedElapsed??result.elapsed));
-  return timed.filter(({result})=>(result.completedElapsed??result.elapsed)===last);
+  const last=Math.max(...timed.map(({result})=>responseElapsed(result)));
+  return timed.filter(({result})=>(responseElapsed(result))===last);
 }
 
 export function showRoundSummary(round) {
@@ -65,22 +65,22 @@ export function showRoundSummary(round) {
   const answered=results.filter(row=>outcome(row)!=='absent');
   const complete=answered.filter(row=>outcome(row)==='complete');
   const partial=answered.filter(row=>outcome(row)==='partial');
-  const timed = complete.filter(({result}) => Number.isFinite(result.elapsed))
-    .sort((left, right) => left.result.elapsed - right.result.elapsed);
+  const timed = complete.filter(({result}) => Number.isFinite(responseElapsed(result)))
+    .sort((left, right) => responseElapsed(left.result) - responseElapsed(right.result));
   const middle = timed.length / 2;
-  const median = timed.length ? (timed[Math.floor(middle)].result.elapsed +
-    timed[Math.ceil(middle) - 1].result.elapsed) / 2 : null;
-  const fastest = timed[0]?.result.elapsed;
-  const slowest = timed.at(-1)?.result.elapsed;
+  const median = timed.length ? (responseElapsed(timed[Math.floor(middle)].result) +
+    responseElapsed(timed[Math.ceil(middle) - 1].result)) / 2 : null;
+  const fastest = timed.length?responseElapsed(timed[0].result):null;
+  const slowest = timed.length?responseElapsed(timed.at(-1).result):null;
   return {
     complete: complete.length,
     partial: partial.length,
     wrong: answered.length - complete.length - partial.length,
     absent: results.length - answered.length,
     median,
-    mean:timed.length?timed.reduce((total,row)=>total+row.result.elapsed,0)/timed.length:null,
-    fastest: timed.filter(({result}) => result.elapsed === fastest),
-    slowest: slowest === fastest ? [] : timed.filter(({result}) => result.elapsed === slowest),
+    mean:timed.length?timed.reduce((total,row)=>total+responseElapsed(row.result),0)/timed.length:null,
+    fastest: timed.filter(({result}) => responseElapsed(result) === fastest),
+    slowest: slowest === fastest ? [] : timed.filter(({result}) => responseElapsed(result) === slowest),
     latestResponses: latestTimedResponses(answered)
   };
 }

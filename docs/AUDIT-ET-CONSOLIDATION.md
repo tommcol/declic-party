@@ -220,3 +220,9 @@ La sélection de show-experience à dfb87fe propose le Blind test, le Bingo, la 
 | Moyenne | La révélation montre titre et artiste et peut indiquer les joueurs qui les ont reconnus. Une question peut demander un élément unique. | Mettre en avant l’élément demandé, conserver les deux métadonnées à la révélation et accorder les suggestions micro aux bonnes réponses complètes ou partielles. | Proposé |
 
 Vérifications réalisées : 39 tests existants ciblés. Simulation indépendante jusqu’aux résultats pour QCM, écrit, buzzer téléphone et buzzer USB. Le passage de Titre + Artiste vers Titre en QCM est prévu par le parcours actuel. Une série avec égalités de temps, variantes de texte et comportement après synchronisation reste à rejouer après validation. Essais des extraits réels, des téléphones et de la TV sur Batocera à faire. Aucun code applicatif modifié pour cette étape.
+
+### Mise en œuvre — Blind test
+
+La rapidité affichée et la distinction L’Éclair utilisent l’instant où la réponse est complète lorsque le moteur l’a enregistré. Les scores et les bonus de rapidité gardent leur calcul actuel. Le Grand Studio regroupe le chronomètre et le nombre de réponses, met en évidence les éléments attendus de la révélation, puis montre la répartition par choix en QCM et un bilan des prises de main en buzzer. La synthèse écrit conserve la distinction entre réponses complètes, partielles, incorrectes et absentes.
+
+Le test de régression vérifie qu’un titre trouvé plus tôt ne devance pas une réponse complète donnée plus vite et que deux réponses complètes au même instant restent ex æquo. L’essai audiovisuel sur Batocera reste à effectuer.
