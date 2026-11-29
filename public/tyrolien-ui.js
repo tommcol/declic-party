@@ -80,6 +80,29 @@ export function mountainMoment(game) {
   return {kind:'result',label:'Résultats de la manche'};
 }
 
+export function mountainExplanation(game){
+  if(game.phase!=='reveal'||!game.mountain)return [];
+  const mountain=game.mountain;
+  const name=id=>mountain.teams.find(team=>team.id===id)?.name;
+  const moment=mountainMoment(game);
+  const actor=name(moment.actor);
+  const attacker=name(moment.attacker);
+  const beneficiary=name(mountain.beneficiary);
+  const notes=[];
+  if(moment.kind==='vote'&&beneficiary){
+    notes.push(`L’équipe « ${beneficiary} » a remporté quatre manches de suite. Elle vote pour choisir la cible de l’attaque.`);
+  }else if(moment.kind==='attack'||moment.kind==='fall'&&moment.attacker!=null){
+    if(actor&&attacker)notes.push(`L’attaque de « ${attacker} » fait monter « ${actor} » d’un palier.`);
+  }else if(actor&&(moment.kind==='climb'||moment.kind==='fall')){
+    notes.push(`L’équipe « ${actor} » monte d’un palier car elle termine seule dernière de la manche.`);
+  }else if(moment.kind==='result'&&mountain.results.length>=2&&mountain.loser==null){
+    notes.push('Égalité en dernière position : aucune équipe ne monte sur cette manche.');
+  }
+  if(moment.kind==='fall'&&actor)notes.push(`L’équipe « ${actor} » a dépassé le dernier palier et chute.`);
+  if(mountain.phase==='result'&&beneficiary)notes.push(`L’équipe « ${beneficiary} » remporte sa quatrième manche consécutive et débloque une attaque.`);
+  return notes;
+}
+
 export function mountainPanel(game, role, esc, animate) {
   const g=game.mountain;
   if(!g?.teams.length) return '';
@@ -121,6 +144,7 @@ export function mountainPanel(game, role, esc, animate) {
       ${tv&&['climb','attack','fall','podium'].includes(moment.kind)?'<i class="ty-summit-flare" aria-hidden="true"></i>':''}
      </div>`:''}
     ${message?`<p class="ty-live-message" data-moment="${moment.kind}" role="status">${message}</p>`:''}
+    ${host?mountainExplanation(game).map(note=>`<p class="ty-round-reason">${esc(note)}</p>`).join(''):''}
     ${clock?vote:''}
     ${host&&best&&game.phase==='reveal'?`<p class="ty-round-leader">Meilleure performance · <b>${best}</b></p>`:''}
     ${team?`<p class="ty-player-team" style="--team:${team.color}">${esc(team.icon)} ${teamName(team.id)} · ${position(team)}

@@ -2,7 +2,7 @@ import {returnToLobby} from './engine.js';
 import {normalizeLobbyPreview,playlistShowTheme,showRoundSummary,vinylVoteCounts,showScene,showVenue,stageReaction,updateLobbyArrivals,updateShow,reactAvatars} from './show.js';
 import {teamCards,teamGather,teamHost} from './team-ui.js';
 import {changeRoulette,rouletteView,rouletteAdvanceAt} from './roulette.js';
-import {tyrolienScreen,mountainPanel,mountainMoment} from './tyrolien-ui.js';
+import {tyrolienScreen,mountainPanel,mountainMoment,mountainExplanation} from './tyrolien-ui.js';
 import {openMusicLibrary} from './music-library.js';
 import {THEMES,CHALLENGES,musicQuestions,shuffle,SPECIAL_TRACKS,matchSpecialTrack,specialQuestions,screenTitle} from './catalog.js';
 import {randomUUID,createGame,applyAction,publicGame,DEMO,targets,gameSettings,isBuzzer,isProgressive,LISTEN_STEPS,audioRemaining,listeningLimit,roundOutcome,responseElapsed,roundStatistics,bingoProgress,bingoGrandWinners,BINGO_CARD_SIZE,competitionRanking,eveningGameResult,eveningTotals,roundProgress,musicPerformance,eveningDistinctions,saveGameSnapshot} from './engine.js';
@@ -943,17 +943,7 @@ function gameMicroCue(){
  const name=id=>game.teams.find(player=>player.id===id)?.name;
  const round=game.history?.at(-1);
  if(game.phase!=='reveal'||!round||round.question.id!==currentQ()?.id)return null;
- if(game.mountain){
-  const moment=mountainMoment(game);
-  const team=id=>game.mountain.teams.find(item=>item.id===id)?.name;
-  const actor=team(moment.actor),attacker=team(moment.attacker);
-  if(!actor)return null;
-  if(moment.kind==='vote')return `L’équipe « ${actor} » choisit qui va monter.`;
-  if(moment.kind==='climb')return `Un palier de plus pour « ${actor} » !`;
-  if(moment.kind==='attack'&&attacker)return `L’attaque de « ${attacker} » fait monter « ${actor} ».`;
-  if(moment.kind==='fall')return `Chute de l’équipe « ${actor} » !`;
-  return null;
- }
+ if(game.mountain)return mountainExplanation(game).join(' ')||null;
  if(game.settings?.bingo){
   const milestones=(round.bingoProgressions||[]).filter(row=>row.count>row.previous&&row.previous<3);
   if(!milestones.length)return null;

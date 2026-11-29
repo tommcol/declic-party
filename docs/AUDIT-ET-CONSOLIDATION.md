@@ -270,3 +270,11 @@ Le test de bout en bout couvre un joueur absent qui sort, deux derniers joueurs 
 Les règles existantes sont conservées. Sur téléphone, les points acquis et à risque sont visibles au-dessus des réponses. Lorsque le joueur peut sécuriser, le bouton est explicite et le transfert donne un retour chiffré. Le résultat d’un vote indique si l’absence d’élimination vient d’une égalité qui subsiste après départage ou d’un vote sans voix. L’identité des votants reste privée.
 
 Le test couvre sécurisation, mauvaise réponse, égalité, absence de vote, vote privé, joueur éliminé, transfert final et vainqueur. La relance de manche et les autres commandes d’incident reportées au chantier 2 restent hors de ce lot. L’essai visuel sur téléphone reste à faire.
+
+### Jeu 9 — Le Tyrolien
+
+La régie explique la montée lorsqu’une équipe termine seule dernière, l’absence de montée en cas d’égalité à la dernière place, et le déclenchement d’une attaque après quatre premières places consécutives. Lors d’une attaque, elle identifie l’équipe à l’origine du mouvement et sa cible. La chute au-delà du dernier palier est explicitée. « À dire au micro » réutilise la même explication. Le jeu collectif reste déterminé par le taux de bonnes réponses puis la vitesse moyenne à taux égal, tandis que les scores individuels suivent le moteur commun.
+
+Une bonne réponse des Rouges peut faire monter les Bleus si les Bleus terminent seuls derniers. Cela correspond aux règles en vigueur. L’explication et le décor alpin ont été vérifiés côté code. Les tests couvrent des équipes de tailles différentes, l’égalité, les séries, l’attaque automatique, le vote, la chute et la victoire finale. L’essai sur la TV de Batocera reste à faire.
+
+Les neuf lots de correction du chantier 5 sont publiables séparément. Le chantier 6 commence par le mode répétition et la préparation audio, puis les essais des parcours, de charge et de compatibilité.

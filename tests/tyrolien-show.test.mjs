@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {mountainMoment, mountainPanel} from '../public/tyrolien-ui.js';
+import {mountainMoment, mountainPanel, mountainExplanation} from '../public/tyrolien-ui.js';
 
 const team=(id,name,position,eliminated=false)=>({id,name,position,eliminated,color:'#ac8056',icon:'◆'});
 const teams=[team('a','A <Nord>',0),team('b','B',5),team('c','C',6)];
@@ -28,8 +28,19 @@ test('La régie et la TV reprennent les résultats publics sans changer les comm
   const desk=mountainPanel(base,'host',escape,true);
   assert.match(tv,/Un palier de plus/);
   assert.match(tv,/<meter min="0" max="100" value="100"/);
+  assert.match(desk,/seule dernière de la manche/);
+  assert.match(desk,/quatrième manche consécutive/);
   assert.match(desk,/Meilleure performance · <b>A &lt;Nord>/);
   const vote={...base,mountain:{...base.mountain,phase:'vote',team:'a'}};
   assert.match(mountainPanel(vote,'player',escape,false),/data-action="mountain-vote"/);
   assert.doesNotMatch(mountainPanel(vote,'tv',escape,false),/data-action="mountain-vote"/);
+});
+
+test('La régie explique séparément égalité, vote, attaque et chute',()=>{
+ const explain=patch=>mountainExplanation({...base,mountain:{...base.mountain,...patch}});
+ assert.match(explain({loser:null,beneficiary:null,results:[{},{}]})[0],/aucune équipe ne monte/);
+ assert.match(explain({phase:'vote'})[0],/quatre manches de suite/);
+ const fell=explain({phase:'attack',target:'c',teams:[...teams.slice(0,2),team('c','C',7,true)]});
+ assert.match(fell[0],/L’attaque de « A <Nord> »/);
+ assert.match(fell[1],/dépassé le dernier palier/);
 });
