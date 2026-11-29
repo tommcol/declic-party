@@ -52,6 +52,15 @@ export function showVenue(game, wheel, ceremony) {
   return sceneNames[showScene(game, wheel, ceremony)] || 'Le Tyrolien';
 }
 
+export function vinylVoteCounts(round){
+  const counts={A:0,B:0,C:0,D:0};
+  for(const {result} of round.results){
+    const choice=result.selectedCover;
+    if(Object.hasOwn(counts,choice))counts[choice]++;
+  }
+  return counts;
+}
+
 function latestTimedResponses(answered){
   const timed=answered.filter(({result})=>Number.isFinite(responseElapsed(result)));
   if(timed.length<2)return [];

@@ -1588,3 +1588,11 @@ button.vinyl-choice:focus-visible { outline: 3px solid #c9efb8; outline-offset: 
 .blind-choice-breakdown [data-correct="true"], .blind-reveal [data-expected="true"] > span { color: #ffe3aa; font-weight: 800; }
 
 .chronoscope-placement ul { display: flex; justify-content: center; flex-wrap: wrap; gap: .5em 1em; list-style: none; padding: 0; }
+
+.tv-shell .vinyl-stage[data-vinyl-phase="reveal"] .vinyl-grid {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  align-items: end;
+}
+.tv-shell .vinyl-stage[data-vinyl-phase="reveal"] .vinyl-choice.is-correct { grid-column: span 2; }
+.vinyl-votes { font-size: .85em; font-variant-numeric: tabular-nums; }
+.vinyl-phone .vinyl-grid { width: min(100%, 28rem); }

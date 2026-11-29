@@ -1,5 +1,5 @@
 import {returnToLobby} from './engine.js';
-import {normalizeLobbyPreview,playlistShowTheme,showRoundSummary,showScene,showVenue,stageReaction,updateLobbyArrivals,updateShow,reactAvatars} from './show.js';
+import {normalizeLobbyPreview,playlistShowTheme,showRoundSummary,vinylVoteCounts,showScene,showVenue,stageReaction,updateLobbyArrivals,updateShow,reactAvatars} from './show.js';
 import {teamCards,teamGather,teamHost} from './team-ui.js';
 import {changeRoulette,rouletteView,rouletteAdvanceAt} from './roulette.js';
 import {tyrolienScreen,mountainPanel,mountainMoment} from './tyrolien-ui.js';
@@ -585,25 +585,28 @@ function battlePhone(q){
  ${reveal?`<p>+${r.total||0} points</p>${scoreBreakdown(r)}`:''}
  </div></section>${jokerPanel()}${eveningRanking()}<details class="control"><summary>Classement</summary>${leaderboard()}</details></main>`;
 }
-function vinylGrid(q,phase,{selected,canAnswer=false,host=false}={}){
+function vinylGrid(q,phase,{selected,canAnswer=false,host=false,counts}={}){
+ const voting=phase==='reveal'&&counts;
  const visible=new Map((q.options||[]).map((letter,i)=>[letter,q.optionArtwork?.[i]]));
  return `<div class="vinyl-grid" aria-label="Pochettes A, B, C et D">${['A','B','C','D'].map(letter=>{
   const image=visible.get(letter);
   const correct=(phase==='reveal'||host)&&q.answer===letter;
   const chosen=selected===letter;
   const label=correct?(chosen?'Votre choix · Bonne réponse':'Bonne réponse'):chosen?'Votre choix':!image?'Retirée':'';
-  const content=`<span class="vinyl-sleeve">${image?`<img src="${esc(image)}" alt="Pochette ${letter}" draggable="false">`:''}</span><span class="vinyl-letter">${letter}</span>${label?`<small>${label}</small>`:''}`;
+  const content=`<span class="vinyl-sleeve">${image?`<img src="${esc(image)}" alt="Pochette ${letter}" draggable="false">`:''}</span><span class="vinyl-letter">${letter}</span>${voting?`<span class="vinyl-votes">${counts[letter]||0} choix</span>`:''}${label?`<small>${label}</small>`:''}`;
   const style=`vinyl-choice${correct?' is-correct':''}${chosen?' is-selected':''}`;
   return canAnswer&&image?`<button class="${style}" data-action="answer" data-value="${letter}" aria-label="Pochette ${letter}">${content}</button>`:`<div class="${style}">${content}</div>`;
  }).join('')}</div>`;
 }
 function vinylStage(q,phase,total){
  const reveal=phase==='reveal', count=phase==='playing'&&Math.max(0,Math.ceil((game.startAt-roundNow())/1000));
+ const round=game.history?.at(-1);
+ const counts=reveal&&round?.question.id===q.id?vinylVoteCounts(round):undefined;
  return `<span class="counter">${game.index+1} / ${total}</span><div class="stage-content vinyl-stage" data-vinyl-phase="${phase}">
  <span class="eyebrow">Vinyl Factory</span>
  <h1>${reveal?`${esc(q.answer)} · ${esc(q.title||q.answer)}`:count?`Départ dans ${count}`:esc(q.prompt)}</h1>
  ${reveal?`<p class="reveal-artist">${esc(q.artist||'')}</p>`:''}
- ${vinylGrid(q,phase)}
+ ${vinylGrid(q,phase,{counts})}
  ${reveal?roundRecap():phase==='playing'?`<p>${game.answered?.length??Object.keys(game.answers||{}).length} / ${game.teams.length} réponses</p>${timerMarkup()}`:''}
  </div>`;
 }

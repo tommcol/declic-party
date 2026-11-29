@@ -111,3 +111,16 @@ test('Ciné Palace : formats uniformes, œuvres distinctes et révélation autom
  assert.equal(publicGame(state).question.year,1998);
  assert.equal(state.nextAt,10200);
 });
+
+test('La bonne pochette ignore les différentes tailles d’une même image et les images manquantes',()=>{
+ const tracks=['one','two','three','three',null].map((hash,index)=>({
+  id:String(index),title:'Titre '+index,artist:'Artiste '+index,preview:'/preview/'+index,
+  artwork:hash&&`https://cdn.dzcdn.net/images/cover/${hash}/${index}x${index}-000000-80-0-0.jpg`
+ }));
+ const config={challenge:'coverChoice',count:4,difficulty:'balanced',mode:'phone',input:'qcm'};
+ assert.deepEqual(musicQuestions(tracks,config),[]);
+ tracks.push({...tracks[0],id:'four',title:'Dernier titre',artwork:'https://cdn.dzcdn.net/images/cover/four/240x240.jpg'});
+ const questions=musicQuestions(tracks,config);
+ assert.equal(questions.length,4);
+ assert.ok(questions.every(q=>new Set(q.optionArtwork.map(url=>url.split('/')[5])).size===4));
+});

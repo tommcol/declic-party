@@ -1,7 +1,7 @@
 import {normalizeShowCue} from '../public/spectacle.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {showRoundSummary,showScene,showVenue,stageReaction} from '../public/show.js';
+import {showRoundSummary,vinylVoteCounts,showScene,showVenue,stageReaction} from '../public/show.js';
 
 test('Grand Soir ouvre un décor par jeu et revient en salle aux entractes', () => {
   const expected={blind:'studio',progressive:'laboratory',bingo:'disco',timeline:'chronology',coversQuiz:'duel',
@@ -62,4 +62,13 @@ test('Blind test écrit : le deuxième élément décide de la rapidité de la r
  const summary=showRoundSummary(round);
  assert.deepEqual(summary.fastest.map(row=>row.id),['b','c']);
  assert.equal(summary.median,3000);
+});
+
+test('Vinyl Factory compte le dernier choix de chaque joueur sans compter les absents',()=>{
+ assert.deepEqual(vinylVoteCounts({results:[
+  {result:{selectedCover:'A',attempts:2}},
+  {result:{selectedCover:'C',attempts:1}},
+  {result:{selectedCover:'C',attempts:1}},
+  {result:{attempts:0}}
+ ]}),{A:1,B:0,C:2,D:0});
 });

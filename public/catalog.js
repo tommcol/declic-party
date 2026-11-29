@@ -109,6 +109,9 @@ export function specialQuestions(mode,entries,config){
  }
  return out.slice(0,config.count);
 }
+function vinylArtworkKey(url){
+ return url.match(/\/images\/cover\/([^/]+)\//i)?.[1]||url;
+}
 export function musicQuestions(tracks,config){
  let pool=tracks.filter(t=>t.id&&t.title&&t.artist&&t.preview&&(config.explicit!==false||!t.explicit));const seen=new Set();pool=pool.filter(t=>{const k=normalize(t.artist+cleanTitle(t.title));if(seen.has(k))return false;seen.add(k);return true;});
  if(config.difficulty==='easy')pool.sort((a,b)=>(b.rank||0)-(a.rank||0));else if(config.difficulty==='hard')pool.sort((a,b)=>(a.rank||0)-(b.rank||0));else pool=shuffle(pool);
@@ -123,15 +126,17 @@ export function musicQuestions(tracks,config){
  }
  if(config.challenge==='coverChoice'){
   pool=pool.filter(t=>t.artwork);
-  const covers=[...new Set(pool.map(t=>t.artwork))];
-  if(covers.length<4)return [];
+  const covers=new Set(pool.map(t=>vinylArtworkKey(t.artwork)));
+  if(covers.size<4)return [];
  }
  const count=Number(config.count)||10;const chosen=shuffle(pool.slice(0,config.difficulty==='balanced'?pool.length:Math.max(count,Math.ceil(pool.length/2)))).slice(0,count),out=[];
  for(const [index,t] of chosen.entries()){
   let target=config.challenge||'title';if(target==='mix'){const variants=['title','artist','cover'];if(config.mode==='usb'||config.input==='text')variants.push('both');target=variants[index%variants.length];}
   if(target==='both'&&config.mode==='phone'&&config.input==='qcm')target='title';
   if(target==='coverChoice'){
-   const distractors=shuffle([...new Set(pool.map(v=>v.artwork))].filter(url=>url!==t.artwork)).slice(0,3);
+   const images=new Map(pool.map(v=>[vinylArtworkKey(v.artwork),v.artwork]));
+   images.delete(vinylArtworkKey(t.artwork));
+   const distractors=shuffle([...images.values()]).slice(0,3);
    const optionArtwork=shuffle([t.artwork,...distractors]);
    const options=['A','B','C','D'];
    out.push({id:randomUUID(),trackId:t.id,genre:t.genre,year:t.year,universe:'music',kind:'audio',target,

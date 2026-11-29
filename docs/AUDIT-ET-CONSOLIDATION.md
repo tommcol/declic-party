@@ -252,3 +252,9 @@ Les tests ciblés couvrent les deux sens, une fausse correspondance d’interpr�
 Les suffixes techniques de type BO, OST et bande originale sont retirés avec la même règle pour l’œuvre attendue et les choix. Les variantes identiques après normalisation ne font plus de doublons et une question conserve le nombre de choix configuré. Ciné Palace montre l’œuvre, le morceau, l’interprète et l’année de l’enregistrement si elle est connue. En conduite automatique, la révélation du Ciné Palace dure au moins six secondes. Les choix de l’animateur en conduite manuelle restent disponibles.
 
 Le scénario de test couvre cinq propositions, deux variantes de la même œuvre, le masquage de l’année avant le verdict et le délai minimal. La cohérence de toutes les fausses pistes et des métadonnées d’œuvre, ainsi que l’essai avec de vrais extraits et une TV, restent à vérifier en situation.
+
+### Jeu 6 — La bonne pochette
+
+La sélection vérifie déjà l’audio et les pochettes avant le lancement. Les options A–D restent anonymes avant la révélation et les tests existants couvrent les jokers. La révélation TV agrandit maintenant la pochette gagnante et affiche le nombre de derniers choix par lettre. Les absents restent distincts. Une même image Deezer en deux tailles ne constitue plus deux propositions. La grille mobile conserve deux colonnes.
+
+Les tests ciblés couvrent les images absentes, deux tailles d’une même pochette et le comptage d’un seul vote par joueur. Les cas de visuels distincts mais similaires et la lisibilité réelle sur smartphone et TV Batocera restent à vérifier.
