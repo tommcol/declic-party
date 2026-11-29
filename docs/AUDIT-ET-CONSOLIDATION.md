@@ -206,3 +206,17 @@ La régie affiche le taux de réussite d’une manche sur le nombre de joueurs e
 Le graphique de manche sépare les réponses bonnes, partielles, incorrectes et absentes. Il est disponible après révélation. Les cartes statistiques passent par une prévisualisation avant diffusion manuelle. Le serveur valide les catégories et bornes du graphique et empêche sa diffusion pendant les réponses. La diffusion automatique et les commandes de spectacle restent disponibles.
 
 La suite locale couvre les ex æquo, les temps et les valeurs acceptées par le graphique. L’essai visuel TV et Batocera reste à faire. Les développements du chantier suivant commenceront par un audit jeu par jeu.
+
+## Chantier 5 — Audit des jeux
+
+La sélection de show-experience à dfb87fe propose le Blind test, le Bingo, la Frise, les Reprises, Cinéma musical, la Bonne pochette, le Dernier survivant, le Maillon faible et le Tyrolien. L’écoute progressive est une option du Blind test. Les jeux sont examinés et traités un par un.
+
+### Jeu 1 — Blind test du Grand Studio
+
+| Priorité | Constat et cause | Proposition | Statut |
+| --- | --- | --- | --- |
+| Haute | Pour Titre + Artiste en écrit, le moteur mémorise le premier élément reconnu et l’instant de la réponse complète. Les statistiques utilisent le premier. Simulation : Camille trouve le titre en 1 s et termine en 5 s. Morgan trouve les deux en 3 s. La TV, la régie et les statistiques désignent actuellement Camille comme la plus rapide. Les scores bruts sont égaux. | Calculer la rapidité d’une réponse complète avec son temps de complétion, sans modifier le bonus déjà calculé ni les scores. Utiliser le même temps pour le récapitulatif, les suggestions, les statistiques et les distinctions. En oral, mesurer la prise de main qui complète la réponse d’un même joueur. Préserver les archives existantes. | Proposé |
+| Moyenne | La TV montre le compteur de réponses et le temps dans deux éléments distincts. Le récapitulatif automatique affiche correctes, partielles, incorrectes et absences. Il est masqué en mode buzzer, où l’absence de buzz adverse n’est pas une absence de réponse écrite. | Regrouper chrono et progression visuellement. En QCM, afficher la répartition par choix après révélation ; en écrit, afficher les résultats par catégorie ; en oral, distinguer prises de main, réponses validées et joueurs sans prise de main. | Proposé |
+| Moyenne | La révélation montre titre et artiste et peut indiquer les joueurs qui les ont reconnus. Une question peut demander un élément unique. | Mettre en avant l’élément demandé, conserver les deux métadonnées à la révélation et accorder les suggestions micro aux bonnes réponses complètes ou partielles. | Proposé |
+
+Vérifications réalisées : 39 tests existants ciblés. Simulation indépendante jusqu’aux résultats pour QCM, écrit, buzzer téléphone et buzzer USB. Le passage de Titre + Artiste vers Titre en QCM est prévu par le parcours actuel. Une série avec égalités de temps, variantes de texte et comportement après synchronisation reste à rejouer après validation. Essais des extraits réels, des téléphones et de la TV sur Batocera à faire. Aucun code applicatif modifié pour cette étape.
