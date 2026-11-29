@@ -187,8 +187,10 @@ for(const timelineMode of ['collective','individual']){
   assert.deepEqual(publicGame(game,'a').me,{attempts:1});
   assert.deepEqual(game.timelinePlacements,{index:0,counts:{0:1,1:1}});
   assert.equal(publicGame(game,'a').timelinePlacements,undefined);
+  assert.equal(publicGame(game).collectivePlacements,undefined);
   act('reveal');
   assert.equal(game.phase,'reveal');
+  assert.deepEqual(publicGame(game).collectivePlacements,timelineMode==='collective'?{0:1,1:1}:undefined);
   assert.deepEqual(game.teams.map(team=>team.score),[1,1]);
   assert.equal(publicGame(game,'a').teams[0].score,undefined);
   assert.deepEqual(publicGame(game,'a').me,timelineMode==='collective'?{attempts:1,correct:true}:{attempts:1});

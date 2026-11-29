@@ -234,3 +234,9 @@ L’audit confirme que les trois paliers, le journal des tirages, la révélatio
 Le parcours explique les objectifs avant le lancement. En régie, les joueurs à une case sont regroupés par Bingo, Double Bingo et Triple Bingo, et la grille complète est affichée séparément. Le téléphone distingue les cases cochées, lignes et colonnes. Le classement de rapidité de la manche affiche les ex æquo.
 
 Le nouveau test joue les 16 tirages, contrôle les deux grilles complètes et les co-vainqueurs, et vérifie en parallèle l’arrêt au premier palier avec les mêmes points pour les deux joueurs à égalité. L’essai visuel sur les appareils de la soirée reste à faire.
+
+### Jeu 3 — Frise musicale
+
+Le Chronoscope affichait déjà la carte insérée avec animation et comptait les propositions par emplacement en régie. La TV présentait la frise chronologique mais n’exposait pas la répartition collective des emplacements. Elle indique maintenant les positions proposées, le choix arrivé en tête ou les ex æquo, et la position correcte selon les années voisines. En cas d’absence de vote, elle indique qu’aucun placement n’a été proposé. La frise continue d’insérer chaque chanson à sa place chronologique selon les règles existantes.
+
+Les tests parcourent les deux modes jusqu’au résultat final, dont des années égales, des absences de réponse et des placements simultanés. Ils vérifient que le détail des votes reste caché avant révélation et est partagé à la révélation en collectif. Le rendu en salle reste à vérifier.
