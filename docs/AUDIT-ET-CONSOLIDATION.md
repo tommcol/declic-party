@@ -278,3 +278,21 @@ La régie explique la montée lorsqu’une équipe termine seule dernière, l’
 Une bonne réponse des Rouges peut faire monter les Bleus si les Bleus terminent seuls derniers. Cela correspond aux règles en vigueur. L’explication et le décor alpin ont été vérifiés côté code. Les tests couvrent des équipes de tailles différentes, l’égalité, les séries, l’attaque automatique, le vote, la chute et la victoire finale. L’essai sur la TV de Batocera reste à faire.
 
 Les neuf lots de correction du chantier 5 sont publiables séparément. Le chantier 6 commence par le mode répétition et la préparation audio, puis les essais des parcours, de charge et de compatibilité.
+
+## Chantier 6 — Répétition et qualité
+
+Référence auditée : show-experience à f6ba14c, main à 1d88691. Le dépôt contient déjà un serveur Node paramétrable par port et répertoire de données, un test navigateur et un script de charge qui démarrent des serveurs isolés. Le script de charge couvre actuellement 4, 10, 30, 50, 100, 200 et 300 joueurs sur une question. Ces paliers et cette durée ne constituent pas la validation d’une soirée prolongée sur Batocera. Le prototype Grand Soir — Le Plateau Vivant sert de référence à la mise en scène.
+
+### Mode répétition proposé
+
+| À l’écran | Comportement |
+| --- | --- |
+| **Mode répétition** depuis l’accueil | Ouvre une session dédiée avec bandeau visible sur la régie et la TV, et une invitation de test distincte. |
+| **Choisir un jeu** | Réutilise la partie réelle, sa régie et son décor. Jeu par jeu, fournir un scénario adapté, particulièrement Bingo, Frise, éliminations, votes et Tyrolien. |
+| **Simuler la manche** | Proposer des joueurs fictifs et des situations choisies : juste, faux, sans réponse, égalité et podium. La route ordinaire de validation du moteur calcule les résultats. |
+| **Rejouer le scénario** | Repartir du début du scénario, à l’abri des écritures de la vraie soirée. La relance d’une manche réelle reste le sujet reporté du chantier 2. |
+| **Quitter la répétition** | Revenir à la soirée active. Les scores et archives de répétition restent hors des résultats réels. |
+
+Découpage proposé : valider d’abord l’isolation et un scénario complet de Blind test avec mini-podium. Étendre ensuite aux huit autres jeux, aux votes et roulettes, puis à l’audio réel et aux vérifications de charge. Prévoir un environnement de test avec un stockage et une origine navigateur distincts. Le port dédié constitue une option d’installation compatible avec le serveur Node existant.
+
+Vérification réalisée : deux serveurs Node temporaires avec le même identifiant d’animateur et des répertoires distincts ont produit des codes différents. Clôturer la répétition a laissé la soirée de référence intacte. Les soirées réelles et leurs archives n’ont pas servi au test. Organisation proposée en attente de validation. Aucun code applicatif modifié.
