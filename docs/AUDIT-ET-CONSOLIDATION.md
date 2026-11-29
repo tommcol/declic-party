@@ -144,3 +144,9 @@ Audit de main à 1d88691 et de show-experience à 22b9e35. Les commandes Relance
 Aperçu accueil : **Créer une nouvelle soirée** · **Réutiliser les réglages** · **Reprendre la soirée active**. Une confirmation annonce l’archivage de la soirée précédente lorsqu’elle est remplacée.
 
 Onze tests ciblés sur le cycle serveur et les roulettes passent, dont le remplacement après incident et la sélection catégorie puis playlist. Les essais du téléchargement réel et sur Batocera restent à faire. Aucun changement applicatif à cette étape.
+
+### Mise en œuvre — accueil et clôture
+
+Les trois actions d’accueil ont été validées et intégrées. Les deux chemins de création ouvrent le choix du jeu, avec une sélection vierge ou avec les derniers réglages et playlists mémorisés sur le navigateur de régie. La reprise rouvre la session active, y compris les résultats si la partie est terminée. La confirmation de clôture indique l’archivage et le retour à l’accueil.
+
+La suite locale et une simulation ciblée du parcours de création/réutilisation/clôture ont été exécutées. Le test dans un navigateur réel et le téléchargement de l’archive restent à vérifier. Les autres propositions du chantier 3 restent ouvertes.

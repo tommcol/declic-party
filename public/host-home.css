@@ -119,7 +119,7 @@
   background: currentColor;
 }
 .host-actions, .host-secondary { display: grid; gap: 12px; }
-.host-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.host-actions { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .host-secondary { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 12px; }
 .host-card {
   display: flex;

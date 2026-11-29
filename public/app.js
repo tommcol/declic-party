@@ -15,9 +15,8 @@ if(publicMonitor)document.documentElement.classList.add('public-monitor');
 const read=(k,f)=>{try{return JSON.parse(localStorage.getItem(k))??f;}catch{return f;}};
 const write=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
 const defaultTeams=()=>['Les Disco','Les Rockstars','Les Paillettes','Les Incollables'].map((name,index)=>({id:String(index),name,key:String(index+1)}));
-let config=read('declic.config',{universe:'music',mode:'phone',input:'qcm',effect:'normal',source:'demo',teams:defaultTeams()});
-config.musicGame??='blind';
-const gamePreferences=read('declic.gamePreferences',{});
+let config=read('declic.config',{universe:'music',musicGame:'blind',mode:'phone',input:'qcm',effect:'normal',source:'demo',teams:defaultTeams()});
+let gamePreferences=read('declic.gamePreferences',{});
 let advancedOpen=false;
 let invitationsOpen=false;
 let launchError='';
@@ -765,7 +764,7 @@ function nextGameActions(){
  <button class="btn ghost" data-action="new-game">Choisir le prochain jeu</button>
  ${game?.tyrolien?'':'<button class="btn ghost" data-action="replay-playlist">Rejouer avec une autre playlist</button>'}
  <button class="btn ghost" data-action="ceremony">Classement général · TV</button>
- <button class="btn ghost" data-action="end-evening">Terminer la soirée</button></div></section>`;
+ <button class="btn ghost" data-action="end-evening">Clôturer et archiver</button></div></section>`;
 }
 function hostRoundStatistics(){
  const stats=new Map(roundStatistics(game.history,game.teams,game.archivedStats).map(row=>[row.id,row]));
@@ -1634,31 +1633,58 @@ function clearEvening(){
  desk.stop();desk.id=null;audioReady=false;lastEvent=null;replyDraft={};
  channel.postMessage({type:'ended'});
 }
-function eveningConfirmation(end=false){
+function eveningConfirmation(end=false,reuse=false){
  const dialog=document.createElement('dialog');
  dialog.className='evening-dialog';
  dialog.setAttribute('aria-labelledby','evening-dialog-title');
  dialog.setAttribute('aria-describedby','evening-dialog-message');
- dialog.innerHTML=`<h2 id="evening-dialog-title">${end?'Terminer la soirée ?':'Créer une nouvelle soirée ?'}</h2>
-  <p id="evening-dialog-message">La soirée actuelle sera définitivement supprimée, ainsi que ses participants et ses scores.</p>
+ dialog.innerHTML=`<h2 id="evening-dialog-title">${end?'Clôturer et archiver la soirée ?':reuse?'Réutiliser les réglages ?':'Créer une nouvelle soirée ?'}</h2>
+  <p id="evening-dialog-message">${end?'Vous pourrez retrouver les résultats dans l’historique.':activeEvening?'La soirée active sera archivée. La nouvelle soirée recevra un nouveau code.':'La nouvelle soirée recevra son propre code.'}</p>
   <div class="evening-dialog-actions"><button type="button" data-action="cancel-evening" autofocus>Annuler</button>
-  <button type="button" data-action="${end?'confirm-end':'confirm-evening'}">${end?'Terminer la soirée':'Nouvelle soirée'}</button></div>`;
+  <button type="button" data-action="${end?'confirm-end':'confirm-evening'}" data-value="${reuse?'reuse':'new'}">${end?'Clôturer et archiver':reuse?'Réutiliser les réglages':'Créer la soirée'}</button></div>`;
  document.body.append(dialog);
  dialog.addEventListener('close',()=>dialog.remove(),{once:true});
  dialog.showModal();
 }
-async function changeEvening(end=false){
+function eveningSettingsSnapshot(){
+ const {teams,...settings}=config;
+ return structuredClone({settings,gamePreferences,playlists:selectedPlaylists});
+}
+function resetEveningSetup(reused){
+ setupStep='game';
+ advancedOpen=false;
+ invitationsOpen=false;
+ selectionPanel='';
+ appliedWheel=null;
+ playlistShortlist=null;
+ catalogMessage='';
+ config=reused?structuredClone(reused.settings):{
+  ...structuredClone(newDefaults),version:2,universe:'music',mode:'phone',input:'qcm',effect:'normal',source:'catalog'
+ };
+ config.teams=defaultTeams();
+ if(!reused)delete config.musicGame;
+ gamePreferences=structuredClone(reused?.gamePreferences||{});
+ selectedPlaylists=(reused?.playlists||[]).map(compatiblePlaylistId);
+ write('declic.gamePreferences',gamePreferences);
+ savePlaylistSelection();
+ saveConfig();
+}
+async function changeEvening(end=false,reuse=false){
  if(changingEvening||eveningStatus!=='ready')return;
  changingEvening=true;
  document.querySelector('.evening-dialog')?.close();
  render();
  const previous=activeEvening;
+ const savedSettings=previous&&config.musicGame?eveningSettingsSnapshot():
+  read('declic.lastEveningSettings',null);
  const expected=previous?.code||null;
  const id=randomUUID();
  try{
   const {active}=await eveningRequest(end?'DELETE':'POST',{expected,id});
   clearEvening();
-  config.teams=defaultTeams();saveConfig();
+  if(savedSettings)write('declic.lastEveningSettings',savedSettings);
+  if(active)resetEveningSetup(reuse?savedSettings:null);
+  else view='home';
   activeEvening=active;useEveningHistory();
   write('declic.hostSessionChanged',id);
   if(active)openHostRoom(active,[],'normal','setup');
@@ -1683,7 +1709,7 @@ async function resumeEvening(){
   }catch(error){toast(error.message);}
   return;
  }
- if(game&&room===activeEvening.code){view=game.phase==='finished'?'setup':game.tyrolien||game.questions.length?'studio':'setup';render();return;}
+ if(game&&room===activeEvening.code){view=game.tyrolien||game.questions.length?'studio':'setup';render();return;}
  const state=usbQueue.at(-1)?.state??activeEvening.usb?.state;
  if(state){openUSB(state);return;}
  const saved=read('declic.host',{});
@@ -2055,7 +2081,7 @@ function connect(){
      if(game.showPreview.game&&config.musicGame!==game.showPreview.game)selectGame(game.showPreview.game);
      setupStep=game.showPreview.stage==='cast'?'cast':game.showPreview.stage==='world'?'music':'game';
      view='setup';
-    }else if(game.phase==='finished')view='setup';
+    }else if(!game.tyrolien&&!game.questions.length)view='setup';
    }
    if(game.tyrolien){void receive();return;}
    game.teams=game.teams.map(({id,name,score,key,streak,eliminated,lives,bingo,avatar})=>
@@ -2255,15 +2281,16 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
  }
  if(act==='ceremony'){await desk.unlock();publishCeremony(!ceremony);return;}
  if(act==='sound'){desk.muted=!desk.muted;write('declic.muted',desk.muted);render();return;}
- if(act==='create-evening'){
+ if(act==='create-evening'||act==='reuse-evening'){
   if(changingEvening||eveningStatus!=='ready')return;
-  if(activeEvening||savedMusicGame('declic.localGame'))eveningConfirmation();
-  else await changeEvening();
+  const reuse=act==='reuse-evening';
+  if(activeEvening||savedMusicGame('declic.localGame'))eveningConfirmation(false,reuse);
+  else await changeEvening(false,reuse);
   return;
  }
  if(act==='end-evening'){eveningConfirmation(true);return;}
  if(act==='cancel-evening'){document.querySelector('.evening-dialog')?.close();return;}
- if(act==='confirm-evening'||act==='confirm-end'){await changeEvening(act==='confirm-end');return;}
+ if(act==='confirm-evening'||act==='confirm-end'){await changeEvening(act==='confirm-end',v==='reuse');return;}
  if(act==='retry-evening'){await loadEvening();return;}
  if(act==='resume-evening'){await resumeEvening();return;}
  if(act==='settings'){view='settings';render();return;}
@@ -2747,6 +2774,7 @@ function fixedGameMusic(id=config.musicGame){
  return ['timeline','coversQuiz','soundtrack'].includes(id);
 }
 function recordLaunch(){
+ write('declic.lastEveningSettings',eveningSettingsSnapshot());
  if(config.musicGame==='blind')blindPreparation=undefined;
  if(config.musicGame==='soundtrack')cinemaPreparation=undefined;
  if(config.musicGame==='coversQuiz')battlePreparation=undefined;
@@ -2961,7 +2989,7 @@ function homeCard(action,icon,label,detail='',{prominent=false,disabled=false}={
 function home(){
  const active=activeEvening||savedMusicGame('declic.localGame');
  const ready=eveningStatus==='ready'&&!changingEvening;
- const nextGame=activeEvening&&room===activeEvening.code&&game?.phase==='finished';
+ const canReuse=Boolean(activeEvening&&config.musicGame||read('declic.lastEveningSettings',null));
  const status=changingEvening?'updating':ready&&active?'active':eveningStatus;
  const statusText={
   updating:'Mise à jour de la soirée…',
@@ -2986,8 +3014,9 @@ function home(){
     <p>PC pour animer, TV pour regarder, téléphone pour jouer.</p>
    </section>
    <div class="host-actions">
-    ${homeCard('create-evening','plus','Créer une soirée',active&&ready?'Démarrer une nouvelle soirée':'Choisir le premier jeu',{prominent:true,disabled:!ready})}
-    ${homeCard(nextGame?'new-game':'resume-evening','play',nextGame?'Choisir le jeu suivant':'Reprendre une soirée',
+    ${homeCard('create-evening','plus','Créer une nouvelle soirée','Choisir le premier jeu',{prominent:true,disabled:!ready})}
+    ${homeCard('reuse-evening','history','Réutiliser les réglages','Nouveau code, mêmes réglages et playlists',{prominent:true,disabled:!ready||!canReuse})}
+    ${homeCard('resume-evening','play','Reprendre la soirée active',
       ready?(active?'Participants et scores conservés':'Aucune soirée à reprendre'):'En attente de vérification',
       {prominent:true,disabled:!ready||!active})}
    </div>
@@ -2999,7 +3028,7 @@ function home(){
   </main>
   <footer class="host-join">
    <span>Vous êtes participant ? <a class="host-link" href="/join">Rejoindre une soirée ${homeIcon('arrow')}</a></span>
-   ${ready&&activeEvening?'<button type="button" class="host-link host-end" data-action="end-evening">Terminer la soirée</button>':''}
+   ${ready&&activeEvening?'<button type="button" class="host-link host-end" data-action="end-evening">Clôturer et archiver</button>':''}
   </footer>
  </div>`;
 }
