@@ -390,3 +390,26 @@ La suite Node sous Linux x64 a passé ses 128 tests. La campagne de charge a ét
 À 300 joueurs, les quinze manches ont duré 108,7 secondes. Le p95 est passé de 6939,5 à 4843,2 ms, soit un recul de 30,2 %. Le délai maximum de confirmation est passé de 7000,9 à 4886,2 ms. Pic de mémoire du serveur et des clients simulés réunis : 615,1 Mio. La campagne ne signale ni erreur ni déconnexion imprévue. Les reconnexions provoquées ont conservé l’identité et l’échéance de la manche.
 
 Statut : première optimisation testée avec des clients simulés. Le coût de réécriture de l’historique à chaque réponse reste une piste pour la suite. La capacité sur Batocera et l’endurance en soirée réelle restent à valider.
+
+#### Stockage séparé des réponses en cours sur Node
+
+Pendant une manche, une réponse qui conserve l’historique écrit un état courant séparé dans la transaction SQLite. La confirmation suit le commit SQLite. Pour reprendre une soirée, le serveur réunit l’état courant et l’historique du dernier état complet, en vérifiant l’identité et la révision de la partie. Une écriture complète, notamment à la révélation, remplace les deux états. Les bases existantes sont lues directement.
+
+La suite existante a passé ses 128 tests. Le nouveau test de stockage a aussi réussi : transaction abandonnée, réponse confirmée retrouvée après réouverture de SQLite, historique conservé, puis sauvegarde complète et suppression du salon.
+
+| Joueurs | Manches | Confirmations | p95 lecture unique (ms) | p95 stockage séparé (ms) | Régie max. (ms) | TV max. (ms) |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 3 | 3 | 9 | 3,6 | 8 | 79,7 | 79,8 |
+| 10 | 3 | 30 | 5,7 | 7,5 | 78,5 | 78,6 |
+| 20 | 3 | 60 | 14,7 | 27,4 | 79,1 | 79,1 |
+| 30 | 3 | 90 | 23,9 | 32,8 | 78,6 | 78,9 |
+| 50 | 3 | 150 | 52,6 | 62,4 | 78,1 | 78,2 |
+| 100 | 3 | 300 | 204,2 | 220,7 | 224,7 | 225,2 |
+| 200 | 3 | 600 | 554 | 411,4 | 416,2 | 416,6 |
+| 300 | 15 | 4500 | 4843,2 | 2940,1 | 2995,1 | 2995,8 |
+
+À 300 joueurs, campagne de 96,1 secondes, maximum de confirmation 2989,2 ms, pic mémoire serveur et clients de 566,6 Mio. Aucune erreur ni déconnexion imprévue sur les huit paliers.
+
+Retour à la version précédente : effectuer le changement entre deux manches, après la révélation, ou au salon. Une ancienne version sait lire l’état complet mais ignore le nouvel état des réponses en cours.
+
+Statut : testé sur Linux sous Node.js 24 avec des clients simulés. La validation sur Batocera avec Node.js 22, les appareils réels et l’endurance en soirée restent ouvertes.

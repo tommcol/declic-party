@@ -758,7 +758,9 @@ export class PartyRoom extends DurableObject {
 
     if(s===previous)return {room:s,changed:false};
     if(s.teamPlan&&!['lobby','paused','finished'].includes(s.phase))s.teamPlan.gather=false;
-    await tx.put('room',s);
+    if(playerAnswer&&s.phase==='playing'&&s.history===previous.history&&tx.putRoomAnswer){
+     await tx.putRoomAnswer(s);
+    }else await tx.put('room',s);
     if(s.phase!==previous.phase||s.endAt!==previous.endAt||s.nextAt!==previous.nextAt)await this.schedule(s,tx);
     return {room:s,changed:true};
    });

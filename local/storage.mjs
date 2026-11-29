@@ -62,12 +62,29 @@ export function openStorage(directory, deliverAlarm) {
     },
     close(){db.close();},
     room(actor){
-      const get=key=>{
+      const liveKey='room-live-answer';
+      const load=key=>{
         const record=read.get(actor,key);
         return record?deserialize(record.value):undefined;
       };
-      const put=(key,value)=>write.run(actor,key,serialize(value));
-      const del=key=>remove.run(actor,key);
+      const get=(key,onCheckpoint)=>{
+        const checkpoint=load(key);
+        if(key!=='room'||!checkpoint)return checkpoint;
+        onCheckpoint?.(checkpoint);
+        const live=load(liveKey);
+        if(live&&live.gameId===checkpoint.gameId&&live.baseRevision===checkpoint.revision){
+          return {...live.room,history:checkpoint.history};
+        }
+        return checkpoint;
+      };
+      const put=(key,value)=>{
+        write.run(actor,key,serialize(value));
+        if(key==='room')remove.run(actor,liveKey);
+      };
+      const del=key=>{
+        remove.run(actor,key);
+        if(key==='room')remove.run(actor,liveKey);
+      };
       const updateAlarm=at=>at===null?deleteAlarm.run(actor):setAlarm.run(actor,at);
       return {
         get,put,delete:del,deleteAll:()=>clear.run(actor),
@@ -76,11 +93,22 @@ export function openStorage(directory, deliverAlarm) {
         async transaction(callback){
           // Stage the asynchronous callback, then commit its changes atomically.
           const changes=new Map();
-          let alarm;
+          let alarm,checkpoint;
           const result=await callback({
-            get:key=>changes.has(key)?(changes.get(key)?deserialize(changes.get(key)):undefined):get(key),
-            put:(key,value)=>changes.set(key,serialize(value)),
-            delete:key=>changes.set(key,null),
+            get:key=>changes.has(key)?(changes.get(key)?deserialize(changes.get(key)):undefined):get(key,value=>{checkpoint=value;}),
+            put:(key,value)=>{
+              changes.set(key,serialize(value));
+              if(key==='room')changes.set(liveKey,null);
+            },
+            putRoomAnswer(value){
+              // The checkpoint keeps the historical rounds until the next full write.
+              const {history,...room}=value;
+              changes.set(liveKey,serialize({gameId:checkpoint.gameId,baseRevision:checkpoint.revision,room}));
+            },
+            delete:key=>{
+              changes.set(key,null);
+              if(key==='room')changes.set(liveKey,null);
+            },
             setAlarm:at=>{alarm=at;},
             deleteAlarm:()=>{alarm=null;}
           });
