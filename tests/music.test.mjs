@@ -94,3 +94,20 @@ test('Reprises : deux sens, duos uniques, choix non ambigus et année révélée
   assert.equal(publicGame(state).question.year,1994);
  }
 });
+
+test('Ciné Palace : formats uniformes, œuvres distinctes et révélation automatique lisible',()=>{
+ const track={title:'Extrait (OST)',artist:'Interprète',year:1998,preview:'/preview/123'};
+ const entries=['Exemple (OST)','EXEMPLE — BO'].map(work=>({track,entry:[track.title,track.artist,work]}));
+ const [q,...rest]=specialQuestions('soundtrack',entries,{duration:20,count:5,soundtrackChoices:5});
+ assert.equal(rest.length,0);
+ assert.ok(q.options.includes(q.answer));
+ assert.equal(q.options.length,5);
+ assert.ok(q.options.every(option=>!/(OST|\bBO\b)/i.test(option)));
+ let state=createGame([q],[{id:'a',name:'Alpha'}],'phone','qcm',{autoNext:true,autoNextSeconds:3});
+ state=applyAction(state,{type:'play'},1000);
+ assert.equal(publicGame(state,'a').question.year,undefined);
+ state=applyAction(state,{type:'answer',team:'a',answer:q.answer},4100);
+ state=applyAction(state,{type:'reveal'},4200);
+ assert.equal(publicGame(state).question.year,1998);
+ assert.equal(state.nextAt,10200);
+});

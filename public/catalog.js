@@ -59,15 +59,22 @@ export function matchSpecialTrack(tracks,title,artist,alternateTitle,{exactArtis
  const artistKey=normalize(artist);
  return tracks.find(t=>t.preview&&titles.includes(normalize(cleanTitle(t.title)))&&(exactArtist?normalize(t.artist)===artistKey:normalize(t.artist).startsWith(artistKey)));
 }
+export function screenTitle(value){
+ return String(value??'').trim()
+  .replace(/\s*[([{]\s*(?:BO|B\.O\.|OST|bande originale|original soundtrack|générique)\s*[)\]}]\s*$/iu,'')
+  .replace(/(?:\s*[-–—:/]\s*|\s+)(?:BO|B\.O\.|OST|bande originale|original soundtrack)\s*$/iu,'')
+  .replace(/\s{2,}/g,' ').trim();
+}
 export function specialQuestions(mode,entries,config){
  const soundtrack=['soundtrack','tvThemes','allSoundtracks'].includes(mode);
  const sources=mode==='allSoundtracks'?[...SPECIAL_TRACKS.soundtrack,...SPECIAL_TRACKS.tvThemes]:SPECIAL_TRACKS[mode];
  const choiceIndex=mode==='coversQuiz'&&config.coversDirection==='original'?1:2;
  const values=[...new Set([...sources.map(entry=>entry[choiceIndex]),...entries.map(item=>item.entry[2])])];
+ const worksOptions=soundtrack?[...new Map(values.map(screenTitle).filter(Boolean).map(title=>[normalize(title),title])).values()]:[];
  const out=[],works=new Set(),duos=new Set();
  for(const {track,entry} of shuffle(entries)){
   if(soundtrack){
-   const work=normalize(entry[2]);
+   const work=normalize(screenTitle(entry[2]));
    if(!work||works.has(work))continue;
    works.add(work);
   }
@@ -86,18 +93,18 @@ export function specialQuestions(mode,entries,config){
    answer=options[anchors.filter(row=>row[2]<value).length];
    prompt='Où placer « '+title+' » sur la frise ?';
   }else{
-   answer=value;
+   answer=soundtrack?screenTitle(value):value;
    const choiceCount=soundtrack?Math.min(5,Math.max(2,Number(config.soundtrackChoices)||4)):4;
    const other=mode==='coversQuiz'?[...new Map(values.filter(value=>normalize(value)&&normalize(value)!==normalize(answer)&&
-    normalize(value)!==normalize(artist)).map(value=>[normalize(value),value])).values()]:values.filter(value=>value!==answer);
-   if(mode==='coversQuiz'&&other.length<choiceCount-1)continue;
+    normalize(value)!==normalize(artist)).map(value=>[normalize(value),value])).values()]:soundtrack?worksOptions.filter(value=>normalize(value)!==normalize(answer)):values.filter(value=>value!==answer);
+   if((soundtrack||mode==='coversQuiz')&&other.length<choiceCount-1)continue;
    options=shuffle([answer,...shuffle(other).slice(0,choiceCount-1)]);
    prompt=mode==='coversQuiz'?(config.coversDirection==='original'?'Qui a interprété la reprise ?':'Qui a interprété la version originale ?'):'À quel film, série, dessin animé ou émission appartient cette musique ?';
   }
   if(mode==='tvThemes')prompt='À quelle série, émission ou dessin animé appartient ce générique ?';
   out.push({id:randomUUID(),universe:soundtrack?'film':'music',kind:'audio',
-   target:soundtrack?'soundtrack':mode,prompt,answer,options,timeline,title,artist,year:mode==='timeline'?value:mode==='coversQuiz'&&Number.isInteger(track.year)&&track.year>=1900&&track.year<=2100?track.year:undefined,
-   explanation:mode==='timeline'?title+' — '+artist+' ('+value+').':title+' — '+artist+'.',
+   target:soundtrack?'soundtrack':mode,prompt,answer,options,timeline,title,artist,year:mode==='timeline'?value:(soundtrack||mode==='coversQuiz')&&Number.isInteger(track.year)&&track.year>=1900&&track.year<=2100?track.year:undefined,
+   explanation:mode==='timeline'?title+' — '+artist+' ('+value+').':(soundtrack?screenTitle(title):title)+' — '+artist+'.',
    trackId:track.id,genre:track.genre,audioUrl:track.preview,duration:config.duration,points:100,provider:'Deezer',link:track.link});
  }
  return out.slice(0,config.count);

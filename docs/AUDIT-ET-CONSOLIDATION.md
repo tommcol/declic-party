@@ -246,3 +246,9 @@ Les tests parcourent les deux modes jusqu’au résultat final, dont des années
 Battle Stage disposait déjà du choix de sens, de la vérification de l’extrait effectivement joué, du compteur de questions, du raccourci avec le stock vérifié et de la présentation côte à côte. La consolidation exige un interprète correspondant exactement à la référence normalisée, écarte les doublons et exclut des réponses l’interprète de la version que les joueurs viennent d’entendre. L’année de l’enregistrement diffusé est visible à la révélation lorsqu’elle est renseignée. L’autre année apparaît seulement si des données dédiées sont ajoutées à une future version du catalogue.
 
 Les tests ciblés couvrent les deux sens, une fausse correspondance d’interprète, les doublons, les quatre choix et la confidentialité de l’année avant révélation. L’audio des fournisseurs en soirée et les années manquantes du catalogue restent à vérifier sur de vrais extraits.
+
+### Jeu 5 — Cinéma musical
+
+Les suffixes techniques de type BO, OST et bande originale sont retirés avec la même règle pour l’œuvre attendue et les choix. Les variantes identiques après normalisation ne font plus de doublons et une question conserve le nombre de choix configuré. Ciné Palace montre l’œuvre, le morceau, l’interprète et l’année de l’enregistrement si elle est connue. En conduite automatique, la révélation du Ciné Palace dure au moins six secondes. Les choix de l’animateur en conduite manuelle restent disponibles.
+
+Le scénario de test couvre cinq propositions, deux variantes de la même œuvre, le masquage de l’année avant le verdict et le délai minimal. La cohérence de toutes les fausses pistes et des métadonnées d’œuvre, ainsi que l’essai avec de vrais extraits et une TV, restent à vérifier en situation.
