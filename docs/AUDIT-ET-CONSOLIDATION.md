@@ -127,3 +127,20 @@ Préparation et question affichée sont distinctes. « Sans réponse » s'affich
 Les trois corrections ont été validées. Ce premier lot cale les écrans connectés sur un échantillon horodaté du serveur, corrige le passage du décompte aux réponses et redemande l'état à la reprise de visibilité ou du réseau. L'absence de réponse à une demande d'état déclenche une reconnexion. La régie différencie l'attente d'affichage des réponses reçues et le serveur n'accuse réception que pour une réponse effectivement enregistrée. Un test d'intégration vérifie l'horodatage, l'identité de la manche, son échéance et la confirmation d'affichage envoyée à la régie.
 
 Les commandes de relance, remplacement et annulation avant révélation restent à développer. Les essais navigateur et Batocera restent à faire.
+
+## Chantier 3 — Cycle de soirée
+
+Audit de main à 1d88691 et de show-experience à 22b9e35. Les commandes Relancer, Remplacer l’extrait et Annuler du chantier 2 sont reportées à la demande de l’animateur.
+
+| Priorité | Constat | Proposition | Statut |
+| --- | --- | --- | --- |
+| Haute | La création ouvre un salon vide côté serveur, mais conserve l’étape de préparation, le jeu et les playlists du navigateur. | Créer une nouvelle soirée démarre au choix du jeu sans présélection. Réutiliser les réglages démarre à la même étape avec les paramètres et playlists précédents. Reprendre restaure la soirée active. | Proposé |
+| Haute | Le décor TV est annoncé après les règles. Une roulette de playlists a une étape catégorie, puis une étape playlist. | Afficher le décor TV dès le choix du jeu. Passer aux règles, playlists, participants puis lancement. Afficher la catégorie retenue comme étape intermédiaire et vérifier l’utilisation de la playlist finale. | Proposé |
+| Moyenne | Les commandes de fin sont réparties. Le bouton Classement général lance la cérémonie. | Regrouper Revenir au salon, Choisir le jeu suivant, Podium du jeu, Classement général TV, Podium général et Clôturer. Garder roulette, vote, surprise et autre playlist. | Proposé |
+| Haute | Une manche révélée est historisée, mais un lancement suivi d’un abandon peut manquer d’un état distinct. | Distinguer manches lancées, validées, interrompues et annulées lorsqu’elles existent, puis fin normale et interruption. Appliquer le barème du chantier 1 aux résultats validés. | Proposé |
+| Haute | Le dialogue annonce la suppression définitive, alors que le serveur écrit une archive avant de fermer le salon. | Nommer l’action Clôturer et archiver. Donner une confirmation dédiée à la suppression définitive d’une archive. | Proposé |
+| Moyenne | L’archive contient des résultats, jeux, distinctions et statistiques. Elle ne dispose pas systématiquement de la durée ni de tous les inscrits, notamment sans partie. | Enregistrer création et clôture, présenter les inscrits et les résultats d’équipes, conserver les anciens résultats et vérifier le téléchargement JSON. | Proposé |
+
+Aperçu accueil : **Créer une nouvelle soirée** · **Réutiliser les réglages** · **Reprendre la soirée active**. Une confirmation annonce l’archivage de la soirée précédente lorsqu’elle est remplacée.
+
+Onze tests ciblés sur le cycle serveur et les roulettes passent, dont le remplacement après incident et la sélection catégorie puis playlist. Les essais du téléchargement réel et sur Batocera restent à faire. Aucun changement applicatif à cette étape.
