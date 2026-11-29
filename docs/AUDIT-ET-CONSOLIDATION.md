@@ -164,3 +164,25 @@ La fin d’un jeu regroupe les commandes de suite, de retour au salon, de diffus
 Les nouvelles archives affichent les inscrits, les manches terminées et interrompues, les résultats d’équipe disponibles et la durée si la soirée a une heure de création enregistrée. Les archives antérieures conservent leurs données. La suppression d’une archive est une commande distincte avec confirmation et contrôle de la session animateur.
 
 Le test d’intégration redémarre le serveur et compare l’archive complète, puis la supprime dans le stockage de test en vérifiant que la soirée active reste accessible. L’export JSON a été vérifié en simulant le clic et en contrôlant le contenu du fichier généré. Le téléchargement dans un navigateur réel et l’essai Batocera restent à vérifier.
+
+## Chantier 4 — Régie professionnelle
+
+Audit du code publié sur show-experience à 6845b9d, avec main à 1d88691 comme référence. La régie dispose déjà d’un aperçu TV, de commandes de spectacle et de mixage, d’onglets Participants / Statistiques / Assistant, d’un état de manche et de suggestions locales. Cet audit porte sur le code. La lecture en situation réelle reste à valider.
+
+| Priorité | Constat et cause | Proposition | Statut |
+| --- | --- | --- | --- |
+| Haute | La manche, son chronomètre et les commandes sont au centre. La colonne de droite change entièrement selon l’onglet. | Entête fixe dans la colonne de droite avec phase, manche, chronomètre et réponses. Action principale dans la zone de commandes centrale. | Proposé |
+| Haute | La liste de droite connaît les connexions et la confirmation d’affichage. Une attente d’affichage et une absence de réponse sont facilement confondues pendant le direct. | Résumer inscrits, connectés, en lice et répondu. Montrer séparément connexion, état de manche et équipe. Accès rapide aux joueurs en attente ou déconnectés. Signaler un affichage non confirmé sans diagnostiquer un appareil à tort. | Proposé |
+| Haute | Les suggestions micro sont entre le bloc de révélation et l’onglet Assistant. Les cartes publiques et notes privées suivent des parcours différents. | Une ou deux phrases au même endroit, adaptées à la phase et au jeu. Écarter les données insuffisantes, les secrets et les répétitions. Conserver un aperçu avant diffusion. | Proposé |
+| Moyenne | Les statistiques et commandes TV existent, avec notamment moyenne et médiane des bonnes réponses, progression et résultats musicaux. | Distinguer données de pilotage et résultats diffusables. Vérifier les échantillons, les ex æquo et la signification des temps. Conserver l’aperçu et les modes automatique et manuel. | Proposé |
+
+### Maquette de travail
+
+| Aperçu et commandes | Console fixe à droite |
+| --- | --- |
+| Aperçu TV et ouverture de l’écran public | Manche 4 / 10 · Réponses ouvertes · 12 s |
+| Commande principale « Révéler » lorsque disponible | 8 inscrits · 7 connectés · 8 en lice · 6 réponses |
+| Pause et commandes secondaires | Morgan · Affichage non confirmé ; Lou · Déconnectée |
+| Spectacle et mixage | Après révélation, « Alex et Sam sont à égalité en tête. » Puis accès au suivi détaillé des joueurs, aux statistiques et à l’aperçu de diffusion. |
+
+Les valeurs sont fictives. Premier lot proposé : bandeau de manche, états des joueurs et action principale. Deuxième lot : suggestions micro locales et contexte propre à chaque jeu. Troisième lot : statistiques et commandes de diffusion. Les commandes d’incident reportées au chantier 2 restent reportées. Aucun changement applicatif ni test d’interface pour cet audit. Organisation en attente de validation.
