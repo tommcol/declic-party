@@ -329,3 +329,33 @@ Priorité haute. Constat : Blind test, Reprises, Cinéma musical et La bonne poc
 Statut : testé en environnement isolé. Résultat : 128 tests réussis sous Node.js 24.22.3. Les scénarios des jeux vérifient le moteur, et le test serveur vérifie un parcours entre plusieurs clients WebSocket. Les données des soirées réelles sont hors de cet environnement.
 
 Limites : contrôle visuel des podiums et téléchargement dans un navigateur réel à effectuer, ainsi que la lecture des extraits réels, la compatibilité Batocera avec Node.js 22 et les vérifications sur appareils. Les paliers de charge prolongée relèvent de 6.4. La validation définitive reste ouverte.
+
+### 6.4 — Tests de charge du serveur local
+
+Priorité haute. Le contrôle existant s’arrêtait après une question et omettait les paliers de 3 et 20 joueurs. Le script couvre désormais les huit paliers demandés, avec trois manches jusqu’à 200 joueurs et quinze manches à 300 joueurs par défaut. Une option permet de prolonger l’essai. Le scénario ouvre les connexions de la régie, de la TV et des joueurs, déclenche un envoi simultané des réponses, vérifie la confirmation de chaque réponse, compare les révisions de la régie et de la TV, puis passe à la manche suivante jusqu’au résultat final. Il coupe et rétablit une connexion toutes les trois manches et vérifie l’identité et l’heure de fin de la question après reconnexion.
+
+Le test tourne sur un port local libre et utilise des données temporaires par palier. Le serveur et les clients WebSocket simulés partagent un processus Node.js. La mémoire et le temps CPU incluent donc les deux. La confirmation est mesurée du début de la rafale jusqu’à sa réception par le client ; le délai de la régie et de la TV court jusqu’à la réception de l’état incluant toutes les réponses, avec le regroupement des mises à jour déjà prévu par le serveur. Une valeur p95 est atteinte par 95 % des confirmations ou des inscriptions mesurées.
+
+```sh
+node scripts/check-local-load.mjs
+DECLIC_LOAD_ROUNDS=50 node scripts/check-local-load.mjs 300
+```
+
+Résultats du 29 novembre 2026 sous Node.js 24.22.3 sur Linux x64 (AMD EPYC 9V74), clients sur la boucle locale.
+
+| Joueurs | Manches | Durée (s) | Réponses confirmées | Confirmation p95 (ms) | Régie max. (ms) | TV max. (ms) | Mémoire pic (Mio) |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 3 | 3 | 12,4 | 9 | 2,8 | 77,9 | 78 | 132,8 |
+| 10 | 3 | 12,4 | 30 | 7,1 | 78 | 78,1 | 118,2 |
+| 20 | 3 | 12,4 | 60 | 17,4 | 78,2 | 78,3 | 114,2 |
+| 30 | 3 | 12,4 | 90 | 35,7 | 78,4 | 78,6 | 130,7 |
+| 50 | 3 | 12,4 | 150 | 77,7 | 80,6 | 80,9 | 156,4 |
+| 100 | 3 | 12,8 | 300 | 261 | 265 | 265,3 | 268,7 |
+| 200 | 3 | 13,9 | 600 | 709 | 714,2 | 714,8 | 336 |
+| 300 | 15 | 124,9 | 4500 | 6939,5 | 7006,7 | 7007,4 | 623,6 |
+
+Aucune erreur ni déconnexion imprévue sur les huit paliers. Les 12 reconnexions provoquées ont conservé l’identité et l’échéance de la manche. À 300 joueurs, l’inscription totalise 608 ms au p95, le délai de confirmation atteint 7 secondes, les données WebSocket reçues cumulent 773 Mio, et la mémoire résidente commune passe de 339 Mio en début de partie à 609 Mio en fin de partie avec un pic à 624 Mio.
+
+Statut : testé avec des clients simulés. La capacité de 300 joueurs reste à valider. Le temps de réponse atteint 7 secondes en rafale, ce qui est trop long pour confirmer rapidement une réponse à un joueur. Piste à vérifier avant correction : contrôler le coût de construction et d’envoi des états après chaque réponse, notamment le traitement de l’historique alors que le joueur a surtout besoin de sa confirmation et de l’état courant. Aucune modification du moteur dans ce lot.
+
+Limites : partie de 15 manches et 125 secondes à 300 joueurs. L’endurance au-delà de ce scénario, le Wi-Fi et les navigateurs réels, et les performances de Batocera sous Node.js 22 restent à mesurer. Les deux commandes permettent de reproduire la campagne et de prolonger le palier de 300 joueurs.
