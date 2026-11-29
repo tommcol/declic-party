@@ -198,3 +198,11 @@ La suite locale a réussi et une simulation ciblée sur le rendu de la console v
 La console de droite affiche jusqu’à deux phrases issues de la manche révélée. L’assistant donne la priorité à un événement propre au jeu : palier ou attaque du Tyrolien, palier du Bingo, vies ou repêchage du Survivant, vote ou élimination du Maillon faible. Les informations générales déjà calculées complètent les suggestions lorsqu’elles sont pertinentes. Une réponse unique n’est signalée que sur un échantillon d’au moins quatre joueurs. La régie peut prévisualiser une suggestion de jeu avant de la diffuser sur la TV.
 
 Une simulation ciblée a vérifié les cas Bingo, Tyrolien, Survivant et Maillon faible, ainsi que l’absence de suggestion avant révélation. La suite locale et les tests de syntaxe ont été exécutés. Les essais en direct sur Batocera et le lot statistiques et diffusion restent ouverts.
+
+### Mise en œuvre — statistiques et diffusion
+
+La régie affiche le taux de réussite d’une manche sur le nombre de joueurs en lice, les temps moyen et médian des bonnes réponses, et les dernières réponses chronométrées côté régie. Les écarts de score sont indiqués lorsque le classement repose sur ces scores. Les détails par artiste, genre, décennie et titre restent accessibles.
+
+Le graphique de manche sépare les réponses bonnes, partielles, incorrectes et absentes. Il est disponible après révélation. Les cartes statistiques passent par une prévisualisation avant diffusion manuelle. Le serveur valide les catégories et bornes du graphique et empêche sa diffusion pendant les réponses. La diffusion automatique et les commandes de spectacle restent disponibles.
+
+La suite locale couvre les ex æquo, les temps et les valeurs acceptées par le graphique. L’essai visuel TV et Batocera reste à faire. Les développements du chantier suivant commenceront par un audit jeu par jeu.

@@ -52,6 +52,13 @@ export function showVenue(game, wheel, ceremony) {
   return sceneNames[showScene(game, wheel, ceremony)] || 'Le Tyrolien';
 }
 
+function latestTimedResponses(answered){
+  const timed=answered.filter(({result})=>Number.isFinite(result.completedElapsed??result.elapsed));
+  if(timed.length<2)return [];
+  const last=Math.max(...timed.map(({result})=>result.completedElapsed??result.elapsed));
+  return timed.filter(({result})=>(result.completedElapsed??result.elapsed)===last);
+}
+
 export function showRoundSummary(round) {
   const results = round?.results || [];
   const outcome=({result})=>roundOutcome(round?.question,result);
@@ -73,7 +80,8 @@ export function showRoundSummary(round) {
     median,
     mean:timed.length?timed.reduce((total,row)=>total+row.result.elapsed,0)/timed.length:null,
     fastest: timed.filter(({result}) => result.elapsed === fastest),
-    slowest: slowest === fastest ? [] : timed.filter(({result}) => result.elapsed === slowest)
+    slowest: slowest === fastest ? [] : timed.filter(({result}) => result.elapsed === slowest),
+    latestResponses: latestTimedResponses(answered)
   };
 }
 

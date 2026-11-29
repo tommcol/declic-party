@@ -1578,3 +1578,7 @@ button.vinyl-choice:focus-visible { outline: 3px solid #c9efb8; outline-offset: 
 .regie-round-status { display: grid; gap: .25rem; }
 .regie-round-status p,.regie-mic p { margin: .25rem 0; }
 .playlist-choice .playlist-add { width: 100%; padding-inline: .35rem; white-space: normal; }
+
+.show-response-bars { list-style: none; padding: 0; margin: .75rem 0; }
+.show-response-bars li { display: grid; grid-template-columns: minmax(7em, auto) minmax(4em, 1fr) 3ch; align-items: center; gap: .5em; }
+.show-response-bars meter { width: 100%; }

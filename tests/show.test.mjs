@@ -1,3 +1,4 @@
+import {normalizeShowCue} from '../public/spectacle.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {showRoundSummary,showScene,showVenue,stageReaction} from '../public/show.js';
@@ -25,7 +26,7 @@ test('La régie distingue réponses partielles, absences et ex æquo', () => {
     answer('b',{attempts:1,correct:true,elapsed:1000}),
     answer('c',{attempts:1,correct:true,elapsed:4000}),
     answer('d',{attempts:1,correct:false,parts:['title']}),
-    answer('e',{attempts:1,correct:false}),
+    answer('e',{attempts:1,correct:false,elapsed:5000}),
     answer('f',{})
   ];
   const summary=showRoundSummary({results:rows});
@@ -34,6 +35,7 @@ test('La régie distingue réponses partielles, absences et ex æquo', () => {
   assert.equal(summary.wrong,1);
   assert.equal(summary.absent,1);
   assert.equal(summary.median,1000);
+  assert.deepEqual(summary.latestResponses.map(row=>row.id),['e']);
   assert.deepEqual(summary.fastest.map(row=>row.id),['a','b']);
   assert.deepEqual(summary.slowest.map(row=>row.id),['c']);
   assert.deepEqual(showRoundSummary({results:rows.slice(0,2)}).slowest,[]);
@@ -44,4 +46,12 @@ test('La TV couronne le premier Bingo même lorsque la deuxième étape a un aut
   teams:[{id:'a',name:'Alpha',score:100},{id:'b',name:'Beta',score:150}],
   bingoMilestones:[{rows:1,winners:['a']},{rows:2,winners:['b']}]};
  assert.deepEqual(stageReaction(game).players.map(player=>player.id),['a']);
+});
+
+test('Le graphique TV accepte uniquement quatre compteurs de réponses bornés',()=>{
+ const cue={effect:'card',title:'Résultat',distribution:[12,2,3,1]};
+ assert.deepEqual(normalizeShowCue(cue).distribution,[12,2,3,1]);
+ assert.equal(normalizeShowCue({...cue,distribution:[300,1,0,0]}).distribution,undefined);
+ assert.equal(normalizeShowCue({...cue,distribution:[12,-2,3,1]}).distribution,undefined);
+ assert.equal(normalizeShowCue({...cue,effect:'spotlight'}).distribution,undefined);
 });

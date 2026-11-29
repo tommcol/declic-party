@@ -901,7 +901,7 @@ function musicOverview(music){
  const dimensions=[['artist','Artistes'],['genre','Genres'],['decade','Décennies']];
  return `<details class="settings-details"><summary>Connaissances musicales</summary>
  ${dimensions.map(([key,label])=>`<h3>${label}</h3><p>${music[key].sort((a,b)=>b.total-a.total).slice(0,8).map(row=>`${esc(row.name)} · ${row.correct}/${row.total}`).join(' · ')||'Données insuffisantes'}</p>`).join('')}
- ${music.track.filter(row=>row.total>=4).length?`<h3>Titres</h3><p>${music.track.filter(row=>row.total>=4).sort((a,b)=>b.rate-a.rate).slice(0,3).map(row=>`${esc(row.name)} · ${row.correct}/${row.total}`).join(' · ')}</p>
+ ${music.track.filter(row=>row.total>=4).length?`<h3>Titres les mieux reconnus</h3><p>${music.track.filter(row=>row.total>=4).sort((a,b)=>b.rate-a.rate).slice(0,3).map(row=>`${esc(row.name)} · ${row.correct}/${row.total}`).join(' · ')}</p>
  <p>Plus difficiles · ${music.track.filter(row=>row.total>=4).sort((a,b)=>a.rate-b.rate).slice(0,3).map(row=>`${esc(row.name)} · ${row.correct}/${row.total}`).join(' · ')}</p>`:''}</details>`;
 }
 function gameMicroCue(){
@@ -982,9 +982,9 @@ function deskStatistics(){
  const progress=roundProgress(game?.history||[]).filter(row=>row.gain>0).sort((left,right)=>right.gain-left.gain).slice(0,5);
  const music=musicPerformance(game?.history||[]);
  const cards=deskBroadcastCards();
- return `<h2>Statistiques</h2>${progress.length?`<p>${progress.map(row=>`${esc(row.name)} · +${row.gain} place(s)`).join(' · ')}</p>`:''}${musicOverview(music)}${cards.length?cards.map(([id,card])=>`<section class="desk-stat">
+ return `<h2>Statistiques</h2>${progress.length?`<p>${progress.map(row=>`${esc(row.name)} · +${row.gain} place(s)`).join(' · ')}</p>`:''}${musicOverview(music)}${deskScoreGap()}${deskPrivateTiming()}${cards.length?cards.map(([id,card])=>`<section class="desk-stat">
   <h3>${esc(card.title)}</h3><p>${esc(card.detail)}</p>
-  <button class="btn ghost" data-action="show-card" data-value="${id}">Diffuser à la TV</button></section>`).join(''):'<p>Les statistiques s’affichent pendant la manche.</p>'}
+  <button class="btn ghost" data-action="show-card" data-value="${id}">Aperçu TV</button></section>`).join(''):'<p>Les statistiques s’affichent pendant la manche.</p>'}
   ${game&&!game.settings?.autoHost?hostRoundStatistics():''}`;
 }
 function renderDeskSide(){
@@ -1020,18 +1020,41 @@ function renderDeskSide(){
  }
  if(panel.deskMarkup!==markup){panel.deskMarkup=markup;panel.innerHTML=markup;}
 }
+function deskScoreGap(){
+ if(!['reveal','finished'].includes(game?.phase)||game.mountain||game.tyrolien||game.settings?.bingo||game.settings?.survival)return '';
+ const order=game.randomTeams?.length?game.randomTeams:sorted().filter(player=>!player.eliminated);
+ const [first,second]=order;
+ if(!second||!Number.isFinite(first.score)||!Number.isFinite(second.score)||first.score<=0)return '';
+ const lead=first.score-second.score;
+ const detail=lead>0?`${first.name} devance ${second.name} de ${lead} pt(s)`:`Égalité en tête à ${first.score} pts`;
+ return `<p>${esc(detail)}</p>`;
+}
+function deskPrivateTiming(){
+ if(!['reveal','finished'].includes(game?.phase))return '';
+ const round=game.history?.at(-1);
+ if(!round)return '';
+ const {latestResponses}=showRoundSummary(round);
+ if(!latestResponses.length)return '';
+ return `<p>Dernière(s) réponse(s) chronométrée(s) · ${esc(latestResponses.map(row=>row.name).join(' · '))}</p>`;
+}
+function distributionMarkup(distribution){
+ if(!distribution)return '';
+ const labels=['Bonnes','Partielles','Incorrectes','Sans réponse'];
+ const total=distribution.reduce((sum,count)=>sum+count,0);
+ return `<ul class="show-response-bars">${distribution.map((count,index)=>`<li><span>${labels[index]}</span><meter min="0" max="${total||1}" value="${count}"></meter><strong>${count}</strong></li>`).join('')}</ul>`;
+}
 function deskBroadcastCards(){
  if(!game)return [];
  const cards=[];
  const {received,total}=deskAnswerCount();
- if(['playing','paused','reveal'].includes(game.phase)){
+ if(['playing','paused'].includes(game.phase)&&game.mode==='phone'&&game.input!=='buzzer'){
   cards.push(['answers',{title:'Participation à la manche',detail:`${received} sur ${total} réponses`}]);
  }
  const results=game.history?.at(-1);
  if(['reveal','finished'].includes(game.phase)&&results?.results?.length){
   const summary=showRoundSummary(results);
   if(summary.mean!==null)cards.push(['timing',{title:'Temps des bonnes réponses',detail:`Moyenne ${seconds(summary.mean)} · Médiane ${seconds(summary.median)}`}]);
-  cards.push(['round',{title:'Résultats de la manche',detail:`${summary.complete} bonnes · ${summary.wrong} mauvaises · ${summary.partial} partielles · ${summary.absent} absences`}]);
+  cards.push(['round',{title:'Résultats de la manche',detail:`${summary.complete} bonnes sur ${results.results.length} en lice · ${Math.round(100*summary.complete/results.results.length)} %`,distribution:[summary.complete,summary.partial,summary.wrong,summary.absent]}]);
   if(summary.fastest.length){
    cards.push(['fastest',{title:summary.fastest.length===1?'L’Éclair':'Les plus rapides',detail:`${summary.fastest.map(player=>player.name).join(' · ')} · ${seconds(summary.fastest[0].result.elapsed)}`}]);
   }
@@ -1044,8 +1067,8 @@ function deskBroadcastCards(){
  }
  return cards;
 }
-function publishShowCue(effect,{title,detail}={}){
- const cue=normalizeShowCue({effect,title,detail});
+function publishShowCue(effect,{title,detail,distribution}={}){
+ const cue=normalizeShowCue({effect,title,detail,distribution});
  if(!cue)return;
  if(game?.mode==='usb'||!room){
   channel.postMessage(cue);
@@ -1060,7 +1083,7 @@ function receiveShowCue(message){
   if(!['spotlight','card'].includes(cue.effect))desk.jingle(cue.effect==='opening'?'final':cue.effect);
   return;
  }
- if(role!=='tv')return;
+ if(role!=='tv'||cue.distribution&&!['reveal','finished'].includes(game?.phase))return;
  clearTimeout(spectacleTimer);
  $('.tv-spectacle-cue')?.remove();
  const node=document.createElement('section');
@@ -1075,6 +1098,7 @@ function receiveShowCue(message){
   detail.textContent=cue.detail;
   node.append(detail);
  }
+ if(cue.distribution)node.insertAdjacentHTML('beforeend',distributionMarkup(cue.distribution));
  document.body.append(node);
  if(cue.effect==='celebration')celebrate();
  if(['applause','celebration'].includes(cue.effect)&&game?.showAnimations!==false){
@@ -2304,9 +2328,13 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
    ${card.effect?`<button class="btn ghost" data-action="assistant-effect" data-value="${esc(v)}">${esc(SHOW_EFFECTS[card.effect])}</button>`:''}<button class="btn ghost" data-action="close-modal">Fermer</button>`);
   return;
  }
- if(act==='show-card'&&role==='host'){
+ if(['show-card','air-statistic'].includes(act)&&role==='host'){
   const card=new Map(deskBroadcastCards()).get(v);
-  if(card)publishShowCue('card',card);
+  if(!card){closeModal();return;}
+  if(act==='air-statistic'){publishShowCue('card',card);closeModal();return;}
+  modal(`<h2>${esc(card.title)}</h2><p>${esc(card.detail)}</p>${distributionMarkup(card.distribution)}
+   <button class="btn primary" data-action="air-statistic" data-value="${esc(v)}">Diffuser à la TV</button>
+   <button class="btn ghost" data-action="close-modal">Fermer</button>`);
   return;
  }
  if(act.startsWith('ty-')){
