@@ -192,3 +192,9 @@ Les valeurs sont fictives. Premier lot proposé : bandeau de manche, états des 
 Le premier lot validé place la phase, le numéro de manche, le chronomètre, les inscrits, les connexions et le nombre de réponses au-dessus des onglets de la console. Les commandes restent au centre. Le signal « Affichage non confirmé » concerne les joueurs connectés et en attente pendant l’ouverture des réponses. Le bandeau reste présent sur les onglets Participants, Statistiques et Assistant.
 
 La suite locale a réussi et une simulation ciblée sur le rendu de la console vérifie le changement d’onglet, le comptage et la fermeture des réponses. L’essai visuel sur Batocera et les lots Assistant, statistiques et diffusion restent à faire.
+
+### Mise en œuvre — À dire au micro
+
+La console de droite affiche jusqu’à deux phrases issues de la manche révélée. L’assistant donne la priorité à un événement propre au jeu : palier ou attaque du Tyrolien, palier du Bingo, vies ou repêchage du Survivant, vote ou élimination du Maillon faible. Les informations générales déjà calculées complètent les suggestions lorsqu’elles sont pertinentes. Une réponse unique n’est signalée que sur un échantillon d’au moins quatre joueurs. La régie peut prévisualiser une suggestion de jeu avant de la diffuser sur la TV.
+
+Une simulation ciblée a vérifié les cas Bingo, Tyrolien, Survivant et Maillon faible, ainsi que l’absence de suggestion avant révélation. La suite locale et les tests de syntaxe ont été exécutés. Les essais en direct sur Batocera et le lot statistiques et diffusion restent ouverts.
