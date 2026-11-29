@@ -29,3 +29,23 @@ test('Un extrait indisponible ne peut pas rejouer le morceau précédent',async 
  await assert.rejects(()=>desk.load({id:'absent',audioUrl:'/api/music/preview/123'}),/ne peut pas être chargé/);
  assert.equal(desk.buffer,null);
 });
+
+test('Le préchargement du prochain extrait garde la lecture et réutilise une seule requête',async t=>{
+ const desk=new SoundDesk();
+ const oldBuffer={duration:30};
+ desk.id='active';desk.buffer=oldBuffer;
+ let calls=0;
+ t.mock.method(globalThis,'fetch',async ()=>{
+  calls++;
+  return new Response(Uint8Array.of(1,2,3));
+ });
+ desk.ctx={state:'running',decodeAudioData:async bytes=>({duration:15,bytes})};
+ const url='/api/music/preview/321';
+ desk.prefetch(url);
+ desk.prefetch(url);
+ assert.equal(desk.id,'active');
+ assert.equal(desk.buffer,oldBuffer);
+ await desk.load({id:'next',audioUrl:url});
+ assert.equal(calls,1);
+ assert.deepEqual([...new Uint8Array(desk.buffer.bytes)],[1,2,3]);
+});

@@ -304,3 +304,13 @@ Le serveur Node accepte `--rehearsal-port 3102`. Lorsqu’il est configuré, l�
 **Répéter le Blind test** prépare une question sur une mélodie de démonstration et inscrit trois joueurs fictifs. Après le décompte, l’animateur peut simuler une bonne réponse, une erreur et une absence, ou une égalité avec un absent. Il déclenche ensuite la révélation et le podium depuis la régie habituelle. Depuis l’accueil du port de répétition, on peut recommencer le scénario ou revenir à la vraie soirée. Pour retrouver les joueurs fictifs après un rechargement de la régie, recommencer le scénario.
 
 La suite locale compte 123 tests. Un essai indépendant sur les deux ports a piloté la manche sur WebSocket jusqu’au podium ex æquo, puis clôturé la répétition et contrôlé que la vraie soirée et son historique étaient intacts. Le contrôle visuel et audio dans le navigateur et sur Batocera reste à faire. Les huit autres jeux, roulettes et votes du mode répétition restent à intégrer.
+
+### 6.2 — Vérification des extraits avant lancement
+
+La préparation contrôle les questions retenues avant de transmettre la partie au serveur. Les extraits défaillants sont nommés. Pour les sélections génériques, un titre compatible de la même sélection est essayé à la place et le remplacement est signalé. Les formats à contraintes propres (Bingo, Frise, Reprises, Cinéma et Pochettes) conservent leurs contrôles dédiés ; si un titre retenu devient indisponible au dernier contrôle, la préparation signale le manque afin de préserver la cohérence de la partie. Les liens et métadonnées ne sont pas écrasés.
+
+Le navigateur précharge au plus le prochain extrait de la liste en mémoire, sans interrompre la lecture en cours. Le démarrage de la manche vérifie la lecture réelle de son extrait. Le mixage existant permet de régler l’extrait, l’ambiance et les effets séparément. Aucun extrait n’est ajouté au stockage durable.
+
+Le préchargement, la réutilisation d’une requête et l’échec sans retour au vieux son sont couverts par des tests. Une simulation de préparation vérifie le remplacement et le signalement d’un titre indisponible. Restent à vérifier le comportement avec les extraits réels du fournisseur, la régie et la TV sur Batocera. La relance ou le remplacement au milieu d’une partie restent dans le lot reporté du chantier 2.
+
+Les étapes 6.3, 6.4 et 6.5 restent ouvertes pour une passe complète, une charge prolongée aux paliers demandés et les appareils réels.

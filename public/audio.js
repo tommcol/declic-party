@@ -20,6 +20,28 @@ function lobbyInstrumental(context) {
  return buffer;
 }
 
+async function fetchExcerpt(url){
+ if(!/^\/api\/music\/preview\/\d{1,20}$/.test(url))throw Error('Source audio invalide');
+ const response=await fetch(url,{signal:AbortSignal.timeout(20000)});
+ if(!response.ok||!response.body)throw Error('Cet extrait ne peut pas être chargé. Choisissez un autre titre.');
+ const reader=response.body.getReader(),chunks=[];
+ let size=0;
+ try{
+  while(true){
+   const {done,value}=await reader.read();
+   if(done)break;
+   size+=value.length;
+   if(size>8*1024*1024)throw Error('Extrait trop volumineux');
+   chunks.push(value);
+  }
+ }finally{await reader.cancel().catch(()=>{});}
+ if(!size)throw Error('Extrait vide.');
+ const bytes=new Uint8Array(size);
+ let offset=0;
+ for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.length;}
+ return bytes.buffer;
+}
+
 export class SoundDesk {
  constructor(){this.ctx=null;this.source=null;this.buffer=null;this.offset=0;this.started=0;this.rate=1;this.muted=false;this.master=.75;this.ambience=.5;this.effects=.7;this.id=null;this.generation=0;}
  async unlock(){if(!this.ctx)this.ctx=new AudioContext();if(this.ctx.state==='suspended')await this.ctx.resume();}
@@ -62,8 +84,19 @@ export class SoundDesk {
   source.start();
   this.lobbyVoice={source,gain};
  }
+ prefetch(url){
+  if(!url||this.nextExcerpt?.url===url)return;
+  this.nextExcerpt={url,bytes:fetchExcerpt(url).catch(()=>null)};
+ }
  async load(q,blob,effect){const generation=++this.generation;await this.unlock();if(generation!==this.generation)return;this.stop();this.buffer=null;this.id=q.id;this.offset=0;this.rate=effect==='fast'?1.35:effect==='slow'?.7:effect==='chipmunk'?1.8:1;
-  if(q.audioUrl){if(!/^\/api\/music\/preview\/\d{1,20}$/.test(q.audioUrl))throw Error('Source audio invalide');const response=await fetch(q.audioUrl,{signal:AbortSignal.timeout(20000)});if(!response.ok)throw Error('Cet extrait ne peut pas être chargé. Choisissez un autre titre.');const reader=response.body.getReader(),chunks=[];let size=0;while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>8*1024*1024){await reader.cancel();throw Error('Extrait trop volumineux');}chunks.push(value);}const bytes=new Uint8Array(size);let at=0;for(const c of chunks){bytes.set(c,at);at+=c.length;}const decoded=await this.ctx.decodeAudioData(bytes.buffer);if(generation!==this.generation)return;this.buffer=decoded;}
+  if(q.audioUrl){
+   const prepared=this.nextExcerpt;
+   if(prepared?.url===q.audioUrl)this.nextExcerpt=null;
+   const bytes=await (prepared?.url===q.audioUrl?prepared.bytes:null)||await fetchExcerpt(q.audioUrl);
+   const decoded=await this.ctx.decodeAudioData(bytes);
+   if(generation!==this.generation)return;
+   this.buffer=decoded;
+  }
   else if(blob){const decoded=await this.ctx.decodeAudioData(await blob.arrayBuffer());if(generation!==this.generation)return;this.buffer=decoded;}
   else if(q.notes){const sr=this.ctx.sampleRate,duration=q.notes.reduce((a,n)=>a+n[1],0)+.3;const b=this.ctx.createBuffer(1,Math.ceil(sr*duration),sr),d=b.getChannelData(0);let at=0;for(const [note,len] of q.notes){const hz=440*2**((note-69)/12);for(let i=0;i<len*sr;i++){const t=i/sr,e=Math.min(1,t/.012)*Math.exp(-t*3)*Math.min(1,(len-t)/.04);d[Math.floor(at*sr)+i]=Math.sin(2*Math.PI*hz*t)*e*.5+Math.sin(4*Math.PI*hz*t)*e*.1;}at+=len;}this.buffer=b;}
   else{this.buffer=null;return;}

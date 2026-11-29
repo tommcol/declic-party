@@ -1640,17 +1640,22 @@ async function playTimelineAnchor(){
  }catch(error){toast(error.message);}
  finally{busy=false;render();}
 }
+function questionPreview(q){
+ const track=q.provider==='Deezer'&&q.link?.match(/\/track\/(\d+)(?:[/?#]|$)/)?.[1];
+ return q.audioUrl||(track?'/api/music/preview/'+track:undefined);
+}
 let audioLoading;
 async function ensureAudio(q=currentQ()){
  if(!q||desk.id===q.id&&audioReady)return;
  if(audioLoading?.id===q.id)return audioLoading.promise;
  audioReady=false;
  audioError='';
- const track=q.provider==='Deezer'&&q.link?.match(/\/track\/(\d+)(?:[/?#]|$)/)?.[1];
+ const preview=questionPreview(q);
  const loading={id:q.id,promise:(async()=>{
-  await desk.load(!q.audioUrl&&track?{...q,audioUrl:'/api/music/preview/'+track}:q,
+  await desk.load(preview?{...q,audioUrl:preview}:q,
    q.mediaKey?await getBlob(q.mediaKey):null,q.kind==='lyrics'?'normal':game.effect||config.effect);
   if(desk.id!==q.id)return;
+  if(['audio','lyrics'].includes(q.kind)&&!desk.buffer)throw Error('Aucun son disponible pour cet extrait.');
   if(q.kind==='lyrics'&&desk.buffer&&q.cutAt>=desk.buffer.duration)throw Error('La coupure doit précéder la fin du fichier audio. Modifiez la question.');
   audioReady=true;
  })()};
@@ -2023,6 +2028,33 @@ async function prepareBattle(){
  battlePreparation={key,questions};
  return questions;
 }
+async function verifyGameAudio(questions,reserves=[]){
+ const chosen=[],unavailable=[],substitutions=[];
+ const names=question=>question.title||question.prompt;
+ async function available(q){
+  const preview=questionPreview(q);
+  if(preview){await checkPreview(preview);return;}
+  if(q.mediaKey){if(await getBlob(q.mediaKey))return;throw Error('Fichier introuvable');}
+  if(['audio','lyrics'].includes(q.kind)&&!q.notes?.length)throw Error('Extrait introuvable');
+ }
+ for(let offset=0;offset<questions.length;offset+=6){
+  const batch=questions.slice(offset,offset+6);
+  const checks=await Promise.allSettled(batch.map(available));
+  for(const [index,q] of batch.entries()){
+   if(checks[index].status==='fulfilled'){chosen.push(q);continue;}
+   let replacement;
+   while(reserves.length&&!replacement){
+    const candidate=reserves.shift();
+    try{await available(candidate);replacement=candidate;}catch{}
+   }
+   if(replacement){chosen.push(replacement);substitutions.push(names(q)+' → '+names(replacement));}
+   else unavailable.push(names(q));
+  }
+ }
+ if(unavailable.length)throw Error('Extraits indisponibles : '+unavailable.slice(0,5).join(' · ')+
+  (unavailable.length>5?` · + ${unavailable.length-5} autres`:'')+'. Ajustez la sélection ou réessayez.');
+ return {questions:chosen,substitutions};
+}
 async function launch(verifiedDuos){if(busy)return;busy=true;launchError='';catalogMessage='';audioError='';render();
  try{
  const blind=config.musicGame==='blind';
@@ -2056,6 +2088,12 @@ async function launch(verifiedDuos){if(busy)return;busy=true;launchError='';cata
  if(!special&&!bingo&&config.effect==='image'){qs=qs.filter(q=>q.kind==='image'||q.artwork);if(!qs.length)throw Error('Choisissez des questions avec une image ou des pochettes pour cet effet.');}
  const requested=special==='timeline'?Math.max(5,Number(config.timelineCount)||5)+1:bingo?BINGO_CARD_SIZE:config.count;
  if(!verifiedDuos&&!mountain&&qs.length<requested)throw Error(`La sélection contient ${qs.length} question(s) pour ${requested} demandées. Ajoutez des titres ou réduisez le nombre de questions.`);
+ const usedTracks=new Set(qs.map(q=>q.trackId));
+ const reserves=!special&&!bingo&&!covers&&!demoMountain?musicQuestions(catalogPool.tracks,{...config,count:qs.length+16})
+  .filter(q=>q.trackId&&!usedTracks.has(q.trackId)):[];
+ const checked=await verifyGameAudio(qs,reserves);
+ qs=checked.questions;
+ if(checked.substitutions.length)toast('Extraits remplacés : '+checked.substitutions.slice(0,3).join(' · '));
  if(!availableGame(config.musicGame||'blind'))throw Error('Ce jeu nécessite des téléphones.');
  if(config.mode==='usb'){const keys=config.teams.map(t=>t.key.toLowerCase());if(keys.some(k=>!k.trim())||new Set(keys).size!==keys.length)throw Error('Attribuez une touche différente à chaque équipe.');if(config.teams.some(t=>!t.name.trim()))throw Error('Donnez un nom à chaque équipe.');}
  await desk.unlock();
@@ -2309,6 +2347,7 @@ setInterval(()=>{
  if(role==='host'&&game.mode==='usb'&&ph==='reveal'&&game.nextAt&&now>=game.nextAt){send({type:'next'});return;}
  if(ph==='playing'){
   if(role==='host'&&now>=game.startAt&&now<game.endAt){const heard=currentQ()?.trackId;if(heard&&!eveningUsage.songs.includes(heard))rememberUsage('songs',[heard]);}
+  if(role==='host'){const next=game.questions?.[game.index+1];if(next)desk.prefetch(questionPreview(next));}
   const windowNow=roundWindow(now);
   if(renderedWindow!==windowNow){render();void prepareImage();}
   acknowledgeQuestion();
