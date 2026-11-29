@@ -1,5 +1,5 @@
 import {test} from 'node:test';import assert from 'node:assert/strict';
-import {createGame,applyAction,publicGame,matches} from '../public/engine.js';
+import {createGame,applyAction,publicGame,matches,eveningGameResult} from '../public/engine.js';
 import {musicQuestions,SPECIAL_TRACKS,specialQuestions,matchSpecialTrack} from '../public/catalog.js';
 const q={id:'song',universe:'music',kind:'audio',title:'Get Lucky',artist:'Daft Punk',artistAliases:['Daft Punk'],answer:'Get Lucky',target:'both',options:['Get Lucky','Imagine','Billie Jean','Dancing Queen'],duration:30,points:100};
 const start=(mode='usb',settings={})=>applyAction(createGame([q],[{id:'a',name:'A'},{id:'b',name:'B'}],mode,'text',{speed:false,streak:false,...settings}),{type:'play'},0);
@@ -124,3 +124,49 @@ test('La bonne pochette ignore les différentes tailles d’une même image et l
  assert.equal(questions.length,4);
  assert.ok(questions.every(q=>new Set(q.optionArtwork.map(url=>url.split('/')[5])).size===4));
 });
+
+const matchTracks=Array.from({length:5},(_,index)=>({
+ id:'track-'+index,title:'Titre '+index,artist:'Artiste '+index,
+ year:1990+index,preview:'/preview/'+index,artwork:'https://example.dzcdn.net/album-'+index,
+}));
+
+for(const [name,prepare] of [
+ ['Blind test',()=>musicQuestions(matchTracks,{challenge:'title',count:3,duration:20,mode:'phone',input:'qcm'})],
+ ['Reprises',()=>specialQuestions('coversQuiz',SPECIAL_TRACKS.coversQuiz.slice(0,3).map((entry,index)=>({
+  entry,track:{...matchTracks[index],title:entry[0],artist:entry[1]},
+ })),{coversDirection:'cover',count:3,duration:20})],
+ ['Cinéma musical',()=>specialQuestions('soundtrack',SPECIAL_TRACKS.soundtrack.slice(0,3).map((entry,index)=>({
+  entry,track:{...matchTracks[index],title:entry[0],artist:entry[1]},
+ })),{count:3,duration:20})],
+ ['La bonne pochette',()=>musicQuestions(matchTracks,{challenge:'coverChoice',count:3,duration:20,mode:'phone',input:'qcm'})],
+]){
+ test(name+' : trois manches jusqu’au podium, avec égalité et absence',()=>{
+  const questions=prepare();
+  assert.equal(questions.length,3);
+  const pointsPerAnswer=name==='Blind test'?50:100;
+  const players=['a','b','c','d'].map(id=>({id,name:id.toUpperCase()}));
+  let state=createGame(questions,players,'phone','qcm',{speed:false,streak:false});
+  for(const [index,question] of questions.entries()){
+   const start=index*30000;
+   assert.equal(state.phase,index===0?'lobby':'ready');
+   state=applyAction(state,{type:'play'},start);
+   assert.equal(publicGame(state,'a').question.answer,undefined);
+   for(const [team,correct] of [['a',true],['b',true],['c',index===0]]){
+    const answer=correct?question.answer:question.options.find(choice=>choice!==question.answer);
+    state=applyAction(state,{type:'answer',team,answer,questionId:question.id},start+5000);
+   }
+   state=applyAction(state,{type:'reveal'},start+7000);
+   assert.equal(state.phase,'reveal');
+   assert.equal(publicGame(state).question.answer,question.answer);
+   assert.equal(state.history.length,index+1);
+   assert.equal(state.history.at(-1).results.find(row=>row.id==='d').result.total,0);
+   state=applyAction(state,{type:'next'},start+8000);
+  }
+  assert.equal(publicGame(state).phase,'finished');
+  assert.equal(state.finishReason,'completed');
+  assert.deepEqual(state.teams.map(player=>player.score),[3*pointsPerAnswer,3*pointsPerAnswer,pointsPerAnswer,0]);
+  assert.deepEqual(eveningGameResult(state).rows.map(({rank,points})=>[rank,points]),[
+   [1,100],[1,100],[3,50],[4,0],
+  ]);
+ });
+}

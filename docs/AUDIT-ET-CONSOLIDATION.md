@@ -314,3 +314,18 @@ Le navigateur précharge au plus le prochain extrait de la liste en mémoire, sa
 Le préchargement, la réutilisation d’une requête et l’échec sans retour au vieux son sont couverts par des tests. Une simulation de préparation vérifie le remplacement et le signalement d’un titre indisponible. Restent à vérifier le comportement avec les extraits réels du fournisseur, la régie et la TV sur Batocera. La relance ou le remplacement au milieu d’une partie restent dans le lot reporté du chantier 2.
 
 Les étapes 6.3, 6.4 et 6.5 restent ouvertes pour une passe complète, une charge prolongée aux paliers demandés et les appareils réels.
+
+### 6.3 — Parcours fonctionnels automatisés
+
+Priorité haute. Constat : Blind test, Reprises, Cinéma musical et La bonne pochette disposaient de tests de préparation et de manche, avec une couverture plus limitée du classement à la fin d’une partie. Solution validée pour le contrôle qualité : ajouter un scénario complet de trois manches par jeu, de la génération des questions au résultat final. Les règles et les interfaces restent celles du jeu existant.
+
+| Parcours | Scénario vérifié |
+| --- | --- |
+| Blind test, Reprises, Cinéma musical, La bonne pochette | Génération, réponse masquée avant révélation, bonnes et mauvaises réponses, absence, fin de partie, première place partagée et points de soirée. |
+| Bingo, Frise, Dernier survivant, Maillon faible, Tyrolien | Tests existants rejoués jusqu’au résultat, avec les cas propres à chaque jeu : paliers, votes, ordre chronologique, éliminations, attaque et chute. |
+| Soirée et serveur Node | Tests existants rejoués : inscription, avatars, équipes, roulette, vote, playlists, jokers, statistiques, distinctions, interruptions, reconnexion, persistance des archives et reprise après redémarrage. |
+| Export d’archive | Gestionnaire du bouton exécuté avec une archive fictive : déclenchement du téléchargement, nom de fichier, type JSON, contenu lisible identique à la source et libération du lien temporaire. |
+
+Statut : testé en environnement isolé. Résultat : 128 tests réussis sous Node.js 24.22.3. Les scénarios des jeux vérifient le moteur, et le test serveur vérifie un parcours entre plusieurs clients WebSocket. Les données des soirées réelles sont hors de cet environnement.
+
+Limites : contrôle visuel des podiums et téléchargement dans un navigateur réel à effectuer, ainsi que la lecture des extraits réels, la compatibilité Batocera avec Node.js 22 et les vérifications sur appareils. Les paliers de charge prolongée relèvent de 6.4. La validation définitive reste ouverte.
