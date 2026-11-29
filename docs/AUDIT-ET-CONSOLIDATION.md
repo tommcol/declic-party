@@ -226,3 +226,11 @@ Vérifications réalisées : 39 tests existants ciblés. Simulation indépendant
 La rapidité affichée et la distinction L’Éclair utilisent l’instant où la réponse est complète lorsque le moteur l’a enregistré. Les scores et les bonus de rapidité gardent leur calcul actuel. Le Grand Studio regroupe le chronomètre et le nombre de réponses, met en évidence les éléments attendus de la révélation, puis montre la répartition par choix en QCM et un bilan des prises de main en buzzer. La synthèse écrit conserve la distinction entre réponses complètes, partielles, incorrectes et absentes.
 
 Le test de régression vérifie qu’un titre trouvé plus tôt ne devance pas une réponse complète donnée plus vite et que deux réponses complètes au même instant restent ex æquo. L’essai audiovisuel sur Batocera reste à effectuer.
+
+### Jeu 2 — Bingo musical
+
+L’audit confirme que les trois paliers, le journal des tirages, la révélation TV et l’arrêt sur le premier palier existent déjà. La version publiée compte les lignes et les colonnes. Cela diffère de la description initiale limitée aux lignes horizontales. Cette mécanique a été conservée.
+
+Le parcours explique les objectifs avant le lancement. En régie, les joueurs à une case sont regroupés par Bingo, Double Bingo et Triple Bingo, et la grille complète est affichée séparément. Le téléphone distingue les cases cochées, lignes et colonnes. Le classement de rapidité de la manche affiche les ex æquo.
+
+Le nouveau test joue les 16 tirages, contrôle les deux grilles complètes et les co-vainqueurs, et vérifie en parallèle l’arrêt au premier palier avec les mêmes points pour les deux joueurs à égalité. L’essai visuel sur les appareils de la soirée reste à faire.

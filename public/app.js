@@ -365,7 +365,7 @@ const participantNames=ids=>ids.map(id=>esc(game.teams.find(t=>t.id===id)?.name)
 function bingoGrandWinner(){
  const winners=bingoGrandWinners(game.teams,game.bingoFinishRows?game.bingoMilestones.filter(goal=>goal.rows===game.bingoFinishRows):game.bingoMilestones);
  if(!winners.length)return '';
- return `<div class="show-bingo-winners"><span class="eyebrow">${game.bingoFinishRows===1?'Victoire sur la première ligne':winners.length===1?'Grand gagnant':'Grands gagnants ex æquo'}</span>
+ return `<div class="show-bingo-winners"><span class="eyebrow">${game.bingoFinishRows===1?'Victoire au premier Bingo':winners.length===1?'Grand gagnant':'Grands gagnants ex æquo'}</span>
  <div class="show-bingo-cast">${winners.map(team=>`<div>${avatarBadge(team)||'<span class="show-avatar">🏆</span>'}<strong>${esc(team.name)}</strong><small>${team.score} pts</small></div>`).join('')}</div></div>`;
 }
 function bingoAwards(){
@@ -734,19 +734,29 @@ function bingoRows(){
   .map(row=>`<tr>${row.map((value,index)=>`<td>${esc(index===11?value+' %':index>=12&&index<=14?seconds(value):value)}</td>`).join('')}</tr>`).join('');
 }
 function bingoNearPalier(){
- const near=game.teams.filter(team=>{
-  if(!team.bingo)return false;
-  const progress=bingoProgress(team.bingo);
-  return progress.total<3&&progress.remaining===1;
- });
- return near.length?`<p><strong>À une case du prochain palier</strong> · ${participantNames(near.slice(0,8).map(team=>team.id))}${near.length>8?' · + '+(near.length-8):''}</p>`:'';
+ const near=new Map();
+ const full=[];
+ for(const player of game.teams){
+  if(!player.bingo)continue;
+  const {total,remaining}=bingoProgress(player.bingo);
+  if(player.bingo.marked.length===player.bingo.card.length){
+   full.push(player.id);
+  }else if(total<3&&remaining===1){
+   const goal=total+1;
+   near.set(goal,[...(near.get(goal)||[]),player.id]);
+  }
+ }
+ const names=ids=>participantNames(ids.slice(0,8))+(ids.length>8?' · + '+(ids.length-8):'');
+ return [...near].sort(([a],[b])=>a-b).map(([goal,ids])=>
+  `<p><strong>À une case du ${bingoNames[goal]}</strong> · ${names(ids)}</p>`).join('')+
+  (full.length?`<p><strong>Grille complète</strong> · ${names(full)}</p>`:'');
 }
 function bingoDesk(){
  const q=currentQ(),phase=game.phase;
  const answers=Object.values(game.answers||{}).filter(answer=>answer.attempts);
  const correct=answers.filter(answer=>answer.correct);
- const fastest=Object.entries(game.answers||{}).filter(([,a])=>a.correct)
-  .sort(([,a],[,b])=>a.elapsed-b.elapsed)[0];
+ const best=Math.min(...correct.map(answer=>answer.elapsed));
+ const fastest=Object.entries(game.answers||{}).filter(([,answer])=>answer.correct&&answer.elapsed===best).map(([id])=>id);
  const total=game.teams.length;
  const draw=game.index+1;
  const recaps=[...(game.history||[])].reverse();
@@ -759,8 +769,8 @@ function bingoDesk(){
  <span>En attente <b>${total-answers.length}</b></span><span>Correctes <b>${correct.length}</b></span>
  <span>Incorrectes <b>${answers.length-correct.length}</b></span><span>Réussite <b>${answers.length?Math.round(100*correct.length/answers.length):0} %</b></span>
  <span>Temps moyen <b>${seconds(correct.length?correct.reduce((sum,a)=>sum+a.elapsed,0)/correct.length:null)}</b></span>
- <span>Plus rapide <b>${fastest?participantNames([fastest[0]])+' · '+seconds(fastest[1].elapsed):'—'}</b></span></div>
- ${phase!=='finished'?bingoNearPalier():''}
+ <span>Plus rapide <b>${fastest.length?participantNames(fastest)+' · '+seconds(best):'—'}</b></span></div>
+ ${bingoNearPalier()}
  <h3>Participants</h3><input id="bingo-search" type="search" aria-label="Rechercher un participant" placeholder="Rechercher un participant" value="${esc(bingoSearch)}">
  <div class="bingo-table" tabindex="0" aria-label="Tableau des participants"><table><thead><tr>${bingoColumns.map((column,index)=>`<th scope="col" aria-sort="${index===bingoSort.column?(bingoSort.direction===1?'ascending':'descending'):'none'}"><button data-action="bingo-sort" data-value="${index}">${column}</button></th>`).join('')}</tr></thead>
  <tbody id="bingo-rows">${bingoRows()}</tbody></table></div>
@@ -845,7 +855,7 @@ function roundExitControls(phase, question){
  const line=game.settings?.bingo&&game.bingoMilestones?.some(goal=>goal.rows===1);
  if(!active)return '';
  return `<details class="regie-exit"><summary>Fin de jeu</summary>
- ${active?`<button class="btn ghost full" data-action="stop"${line?' data-value="bingo-line"':''}>${line?'Sacrer le gagnant de la première ligne':'Terminer le jeu et afficher les résultats'}</button>`:''}
+ ${active?`<button class="btn ghost full" data-action="stop"${line?' data-value="bingo-line"':''}>${line?'Terminer sur le premier Bingo':'Terminer le jeu et afficher les résultats'}</button>`:''}
  <button class="btn bad full" data-action="leave-game">${active?'Abandonner la partie et revenir au salon':'Retour au salon'}</button></details>`;
 }
 function monitorLink(){
@@ -1461,7 +1471,7 @@ function bingoPhone(){
  <h1>${countdown?'À vos marques…':phase==='reveal'?esc(q.title):phase==='paused'?'Pause':target==='artist'?'Choisis l’artiste':'Choisis le titre'}</h1>
  <p class="help" role="status">${phase==='reveal'?esc(q.artist):game.me?.attempts?'Réponse enregistrée.':sending?'Envoi en cours…':'Complétez des lignes ou des colonnes.'}</p>
  ${phase==='playing'?timerMarkup():''}
- <p>${progress.total} / 8 combinaisons · ${card.marked.length} / 16 cases</p>
+ <p>${card.marked.length===card.card.length?'Grille complète':`${card.marked.length} / ${card.card.length} cases`} · ${progress.rows} ligne(s) · ${progress.columns} colonne(s)</p>
  <div class="bingo-card ${card.card.length===9?'bingo-card-legacy':''}">${card.card.map(song=>{
   const active=selected===song.id;
   const marked=card.marked.includes(song.id);
@@ -2363,7 +2373,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
  }
  if(act==='mountain-vote'){send({type:'ty-vote',value:v});return;}
  if(act==='skip'||act==='stop'){
-  if(act==='stop'&&!window.confirm(v==='bingo-line'?'Terminer le Bingo et couronner le gagnant de la première ligne ?':'Terminer ce jeu et afficher les résultats ? Un arrêt avant la fin du jeu ne rapporte aucun point de soirée.'))return;
+  if(act==='stop'&&!window.confirm(v==='bingo-line'?'Terminer sur le premier Bingo validé et afficher le résultat ?':'Terminer ce jeu et afficher les résultats ? Un arrêt avant la fin du jeu ne rapporte aucun point de soirée.'))return;
   send({type:act,bingoLine:v==='bingo-line',questionId:currentQ()?.id});return;
  }
  if(act==='leave-game'){
@@ -3196,7 +3206,7 @@ let setupStep='game';
 function setupGameRules(){
  const examples={
   blind:'Écoutez un extrait et proposez son titre ou son interprète.',
-  bingo:'Si vous reconnaissez le titre, sélectionnez sa case pour avancer vers une ligne.',
+  bingo:'Identifiez chaque extrait sur votre grille de 16 cases. Au dévoilement, la case de l’extrait est cochée. Une ligne ou une colonne complète compte pour un Bingo ; deux combinaisons donnent un Double Bingo et trois un Triple Bingo. L’animateur peut terminer après le premier Bingo validé. Une grille complète correspond aux 16 cases cochées.',
   timeline:'Placez un titre de 1998 entre un titre de 1989 et un autre de 2003. En collectif, la frise commune avance à chaque révélation. En individuel, un titre rejoint votre propre frise si vous le placez correctement.',
   coversQuiz:'Écoutez une reprise et retrouvez son interprète original, ou jouez dans l’autre sens.',
   soundtrack:'Écoutez un générique et choisissez l’œuvre dont il vient.',

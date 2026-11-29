@@ -359,3 +359,32 @@ test('Le classement général plafonne les jeux à 100 points et partage les ran
  assert.deepEqual(eveningGamePoints(game),{a:100,b:0});
  assert.deepEqual(competitionRanking([{score:100},{score:100},{score:20}]).map(row=>row.rank),[1,1,3]);
 });
+
+test('Bingo complet : 16 cases cochées, co-vainqueurs à égalité et arrêt sur le premier palier',()=>{
+ const questions=Array.from({length:16},(_,i)=>({...audio,id:'bingo-complet-'+i,title:'Titre '+i}));
+ let game=createGame(questions,teams,'phone','qcm',{bingo:true,speed:false,streak:false});
+ let early;
+ for(const [index,question] of questions.entries()){
+  const now=1000+index*5000;
+  game=applyAction(game,{type:'play'},now);
+  if(index===0){
+   // Layouts mirrored by row are distinct and reach their milestones on the same draws.
+   game.teams[0].bingo.card=questions.slice();
+   game.teams[1].bingo.card=questions.flatMap((_,i)=>i%4===0?questions.slice(i,i+4).reverse():[]);
+  }
+  for(const team of teams)game=applyAction(game,{type:'bingo-mark',team:team.id,song:question.id},now+3100);
+  game=applyAction(game,{type:'reveal'},now+3200);
+  if(!early&&game.bingoMilestones.length){
+   early=applyAction(game,{type:'stop',bingoLine:true},now+3300);
+   assert.equal(early.phase,'finished');
+   assert.equal(early.bingoFinishRows,1);
+   assert.deepEqual(eveningGamePoints(early),{a:100,b:100});
+  }
+  game=applyAction(game,{type:'next'},now+3400);
+ }
+ assert.ok(early);
+ assert.equal(game.phase,'finished');
+ assert.equal(game.history.length,16);
+ assert.deepEqual(game.teams.map(team=>team.bingo.marked.length),[16,16]);
+ assert.deepEqual(bingoGrandWinners(game.teams,game.bingoMilestones).map(team=>team.id),['a','b']);
+});
