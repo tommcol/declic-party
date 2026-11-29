@@ -641,7 +641,8 @@ export function applyAction(game, action, now=Date.now()) {
    const [first,second]=tallies;
    const eliminated=first?.count&&(first.count!==second?.count||first.team.score!==second?.team.score)?first.team:null;
    if(eliminated)eliminated.eliminated=true;
-   s.chainResult={eliminated:eliminated?.id??null};
+   s.chainResult={eliminated:eliminated?.id??null,votes:votes.length,
+    reason:eliminated?'eliminated':votes.length?'tie':'no-votes'};
    s.chainVote=null;
    emit('chain-result');
    s.revision++;

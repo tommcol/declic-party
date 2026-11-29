@@ -264,3 +264,9 @@ Les tests ciblés couvrent les images absentes, deux tailles d’une même poche
 Les vies, les pertes, le bouclier et le mode spectateur sont déjà gérés. La régie et les écrans distinguent désormais une absence de réponse lorsqu’elle explique le résultat de la manche, signalent la dernière vie et rendent explicite le statut spectateur. Le titre de Dernier survivant est réservé au vainqueur désigné par le moteur. Si la partie s’achève avec plusieurs joueurs en lice, l’affichage le précise.
 
 Le test de bout en bout couvre un joueur absent qui sort, deux derniers joueurs sans réponse qui repartent avec une vie, le blocage d’un spectateur et l’attribution du résultat au vainqueur de la manche suivante. Les règles existantes de repêchage sont conservées. Pour l’audit : proposer de garder le repêchage à une vie et, si le stock est épuisé, d’afficher les joueurs encore en lice sans déclarer de vainqueur unique. L’essai à distance sur TV reste à faire.
+
+### Jeu 8 — Maillon faible
+
+Les règles existantes sont conservées. Sur téléphone, les points acquis et à risque sont visibles au-dessus des réponses. Lorsque le joueur peut sécuriser, le bouton est explicite et le transfert donne un retour chiffré. Le résultat d’un vote indique si l’absence d’élimination vient d’une égalité qui subsiste après départage ou d’un vote sans voix. L’identité des votants reste privée.
+
+Le test couvre sécurisation, mauvaise réponse, égalité, absence de vote, vote privé, joueur éliminé, transfert final et vainqueur. La relance de manche et les autres commandes d’incident reportées au chantier 2 restent hors de ce lot. L’essai visuel sur téléphone reste à faire.

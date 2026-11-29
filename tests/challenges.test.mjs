@@ -153,6 +153,10 @@ test('Maillon faible : points sécurisés, points perdus et vote privé',()=>{
  assert.equal(publicGame(s,'a').chainMyVote,'c');
  assert.equal(publicGame(s,'c').chainMyVote,undefined);
  const voting=s;
+ const tied=applyAction({...voting,chainVote:{a:'b',b:'c'}},{type:'next',closeVote:true},14000);
+ assert.deepEqual(tied.chainResult,{eliminated:null,votes:2,reason:'tie'});
+ const blank=applyAction({...voting,chainVote:{}},{type:'next',closeVote:true},14000);
+ assert.deepEqual(blank.chainResult,{eliminated:null,votes:0,reason:'no-votes'});
  action('next',14000);
  assert.equal(s,voting);
  assert.equal(publicGame(s).chainVoteCount,2);
@@ -165,6 +169,18 @@ test('Maillon faible : points sécurisés, points perdus et vote privé',()=>{
  const before=s;
  action('answer',18000,{team:'c',answer:'Titre'});
  assert.equal(s,before);
+ action('answer',18100,{team:'a',answer:'Titre'});
+ action('reveal',18200);
+ action('next',18300);
+ action('play',18400);
+ action('answer',21500,{team:'a',answer:'Titre'});
+ action('reveal',21600);
+ action('next',21700);
+ assert.equal(s.phase,'finished');
+ assert.equal(s.teams[0].score,150);
+ assert.equal(s.teams[0].unbanked,0);
+ assert.equal(publicGame(s).chainFinalBank.a,100);
+ assert.equal(eveningGamePoints(s).a,100);
 });
 
 for(const timelineMode of ['collective','individual']){

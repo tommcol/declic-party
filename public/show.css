@@ -1596,3 +1596,7 @@ button.vinyl-choice:focus-visible { outline: 3px solid #c9efb8; outline-offset: 
 .tv-shell .vinyl-stage[data-vinyl-phase="reveal"] .vinyl-choice.is-correct { grid-column: span 2; }
 .vinyl-votes { font-size: .85em; font-variant-numeric: tabular-nums; }
 .vinyl-phone .vinyl-grid { width: min(100%, 28rem); }
+
+.chain-score { display: flex; justify-content: center; flex-wrap: wrap; gap: .5em 1.5em; margin-bottom: .5rem; }
+.chain-score strong { font-size: 1.2em; color: #ffe2ac; }
+.chain-bank-confirmation { color: #c9efb8; font-weight: 700; }
