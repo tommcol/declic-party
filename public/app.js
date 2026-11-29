@@ -567,7 +567,7 @@ function battleDuo(q){
  const original=battleIsOriginal(q);
  return `<div class="battle-duo">${['Version originale','Reprise'].map((label,i)=>{
   const heard=original===(i===0);
-  return `<div class="${heard?'battle-heard':'battle-answer'}"><small>${label} · ${heard?'Version diffusée':'Réponse attendue'}</small><strong>${esc(heard?q.artist:q.answer)}</strong></div>`;
+  return `<div class="${heard?'battle-heard':'battle-answer'}"><small>${label} · ${heard?'Version diffusée':'Réponse attendue'}</small><strong>${esc(heard?q.artist:q.answer)}</strong>${heard&&Number.isInteger(q.year)?`<p>${q.year} · année de l’enregistrement diffusé</p>`:''}</div>`;
  }).join('')}</div>`;
 }
 function cinemaReveal(q){
@@ -2771,6 +2771,7 @@ async function resolvePlaylistSelection(selection,{allowPartial=false}={}){
  const fresh=[], heard=[];
  let failedBatches=0;
  const enough=tracks=>settings.musicGame==='soundtrack'?new Set(tracks.map(track=>workKey(track.entry?.[2]))).size>=required:
+  settings.musicGame==='coversQuiz'?new Set(tracks.map(track=>track.entry?.map(workKey).join('|'))).size>=required:
   tracks.length>=required&&(fixedGameMusic()||musicQuestions(tracks,settings).length>=required);
  const ordered=shuffle(candidates).sort((a,b)=>
   Number(played.has(known.get(a.id)?.id))-Number(played.has(known.get(b.id)?.id))||
@@ -2786,10 +2787,11 @@ async function resolvePlaylistSelection(selection,{allowPartial=false}={}){
    if(failedBatches>=2)throw Error('Le fournisseur d’extraits est indisponible. Réessayez dans quelques instants.');
   }
   const matches=new Map(missing.map((candidate,index)=>[candidate.id,
-   matchSpecialTrack(preview?.results[index]||[],candidate.title,candidate.artist)]));
+   matchSpecialTrack(preview?.results[index]||[],candidate.title,candidate.artist,undefined,{exactArtist:settings.musicGame==='coversQuiz'})]));
   const checked=await Promise.allSettled(batch.map(async candidate=>{
    const hit=known.get(candidate.id)||matches.get(candidate.id);
    if(!hit||!config.explicit&&hit.explicit)return null;
+   if(settings.musicGame==='coversQuiz'&&!matchSpecialTrack([hit],candidate.title,candidate.artist,undefined,{exactArtist:true}))return null;
    if(settings.musicGame==='covers')await checkVinylImage(hit.artwork);
    await checkPreview(hit.preview);
    return {...hit,referenceId:candidate.id,year:candidate.year,genre:candidate.genre,work:candidate.work,entry:specialEntry(candidate)};
@@ -2865,7 +2867,7 @@ async function loadSpecialQuestions(mode,fromLibrary=false){
   const batch=await Promise.allSettled(seeds.slice(i,i+3).map(async entry=>{
    const [title,artist,,alternateTitle]=entry;
    const data=await apiJSON('/api/music/search?q='+encodeURIComponent(title+' '+artist));
-   const track=matchSpecialTrack(data.tracks||[],title,artist,alternateTitle);
+   const track=matchSpecialTrack(data.tracks||[],title,artist,alternateTitle,{exactArtist:mode==='coversQuiz'});
    if(track&&(mode==='coversQuiz'||isCinema(mode))){
     if(!config.explicit&&track.explicit)return null;
     await checkPreview(track.preview);

@@ -240,3 +240,9 @@ Le nouveau test joue les 16 tirages, contrôle les deux grilles complètes et le
 Le Chronoscope affichait déjà la carte insérée avec animation et comptait les propositions par emplacement en régie. La TV présentait la frise chronologique mais n’exposait pas la répartition collective des emplacements. Elle indique maintenant les positions proposées, le choix arrivé en tête ou les ex æquo, et la position correcte selon les années voisines. En cas d’absence de vote, elle indique qu’aucun placement n’a été proposé. La frise continue d’insérer chaque chanson à sa place chronologique selon les règles existantes.
 
 Les tests parcourent les deux modes jusqu’au résultat final, dont des années égales, des absences de réponse et des placements simultanés. Ils vérifient que le détail des votes reste caché avant révélation et est partagé à la révélation en collectif. Le rendu en salle reste à vérifier.
+
+### Jeu 4 — Les Reprises
+
+Battle Stage disposait déjà du choix de sens, de la vérification de l’extrait effectivement joué, du compteur de questions, du raccourci avec le stock vérifié et de la présentation côte à côte. La consolidation exige un interprète correspondant exactement à la référence normalisée, écarte les doublons et exclut des réponses l’interprète de la version que les joueurs viennent d’entendre. L’année de l’enregistrement diffusé est visible à la révélation lorsqu’elle est renseignée. L’autre année apparaît seulement si des données dédiées sont ajoutées à une future version du catalogue.
+
+Les tests ciblés couvrent les deux sens, une fausse correspondance d’interprète, les doublons, les quatre choix et la confidentialité de l’année avant révélation. L’audio des fournisseurs en soirée et les années manquantes du catalogue restent à vérifier sur de vrais extraits.

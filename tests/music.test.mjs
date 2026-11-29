@@ -70,3 +70,27 @@ test('Génériques TV : les variantes de titre sont reconnues et le salon utilis
  assert.equal(q.answer,show);
  assert.equal(new Set(q.options).size,4);
 });
+
+test('Reprises : deux sens, duos uniques, choix non ambigus et année révélée',()=>{
+ const [title,cover,original]=SPECIAL_TRACKS.coversQuiz[0];
+ for(const coversDirection of ['original','cover']){
+  const heard=coversDirection==='original'?original:cover;
+  const other=coversDirection==='original'?cover:original;
+  const track={id:'one',title,artist:heard,year:1994,preview:'/preview/one'};
+  assert.equal(matchSpecialTrack([{...track,artist:heard+' Tribute'},track],title,heard,undefined,{exactArtist:true}),track);
+  const entry=[title,heard,other];
+  const questions=specialQuestions('coversQuiz',[{track,entry},{track:{...track,id:'duplicate'},entry}],
+   {coversDirection,count:10,duration:20});
+  assert.equal(questions.length,1);
+  const [q]=questions;
+  assert.equal(q.answer,other);
+  assert.equal(q.options.length,4);
+  assert.ok(!q.options.includes(heard));
+  let state=createGame([q],[{id:'a',name:'Alpha'}],'phone','qcm');
+  state=applyAction(state,{type:'play'},1000);
+  assert.equal(publicGame(state,'a').question.year,undefined);
+  state=applyAction(state,{type:'answer',team:'a',answer:other},4100);
+  state=applyAction(state,{type:'reveal'},4200);
+  assert.equal(publicGame(state).question.year,1994);
+ }
+});

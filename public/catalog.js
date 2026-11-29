@@ -54,17 +54,17 @@ export const SPECIAL_TRACKS={
   ['(I’ve Had) The Time of My Life','Bill Medley','Dirty Dancing']
  ]
 };
-export function matchSpecialTrack(tracks,title,artist,alternateTitle){
+export function matchSpecialTrack(tracks,title,artist,alternateTitle,{exactArtist=false}={}){
  const titles=[title,alternateTitle].filter(Boolean).map(normalize);
  const artistKey=normalize(artist);
- return tracks.find(t=>t.preview&&titles.includes(normalize(cleanTitle(t.title)))&&normalize(t.artist).startsWith(artistKey));
+ return tracks.find(t=>t.preview&&titles.includes(normalize(cleanTitle(t.title)))&&(exactArtist?normalize(t.artist)===artistKey:normalize(t.artist).startsWith(artistKey)));
 }
 export function specialQuestions(mode,entries,config){
  const soundtrack=['soundtrack','tvThemes','allSoundtracks'].includes(mode);
  const sources=mode==='allSoundtracks'?[...SPECIAL_TRACKS.soundtrack,...SPECIAL_TRACKS.tvThemes]:SPECIAL_TRACKS[mode];
  const choiceIndex=mode==='coversQuiz'&&config.coversDirection==='original'?1:2;
  const values=[...new Set([...sources.map(entry=>entry[choiceIndex]),...entries.map(item=>item.entry[2])])];
- const out=[],works=new Set();
+ const out=[],works=new Set(),duos=new Set();
  for(const {track,entry} of shuffle(entries)){
   if(soundtrack){
    const work=normalize(entry[2]);
@@ -72,6 +72,12 @@ export function specialQuestions(mode,entries,config){
    works.add(work);
   }
   const [title,artist,value]=entry;
+  if(mode==='coversQuiz'){
+   if(!track.preview||!normalize(artist)||!normalize(value)||normalize(artist)===normalize(value))continue;
+   const duo=[title,artist,value].map(normalize).join('|');
+   if(duos.has(duo))continue;
+   duos.add(duo);
+  }
   let prompt,answer,options,timeline;
   if(mode==='timeline'){
    const anchors=shuffle(SPECIAL_TRACKS.timeline.filter(row=>row!==entry)).slice(0,3).sort((a,b)=>a[2]-b[2]);
@@ -82,12 +88,15 @@ export function specialQuestions(mode,entries,config){
   }else{
    answer=value;
    const choiceCount=soundtrack?Math.min(5,Math.max(2,Number(config.soundtrackChoices)||4)):4;
-   options=shuffle([answer,...shuffle(values.filter(v=>v!==answer)).slice(0,choiceCount-1)]);
+   const other=mode==='coversQuiz'?[...new Map(values.filter(value=>normalize(value)&&normalize(value)!==normalize(answer)&&
+    normalize(value)!==normalize(artist)).map(value=>[normalize(value),value])).values()]:values.filter(value=>value!==answer);
+   if(mode==='coversQuiz'&&other.length<choiceCount-1)continue;
+   options=shuffle([answer,...shuffle(other).slice(0,choiceCount-1)]);
    prompt=mode==='coversQuiz'?(config.coversDirection==='original'?'Qui a interprété la reprise ?':'Qui a interprété la version originale ?'):'À quel film, série, dessin animé ou émission appartient cette musique ?';
   }
   if(mode==='tvThemes')prompt='À quelle série, émission ou dessin animé appartient ce générique ?';
   out.push({id:randomUUID(),universe:soundtrack?'film':'music',kind:'audio',
-   target:soundtrack?'soundtrack':mode,prompt,answer,options,timeline,title,artist,year:mode==='timeline'?value:undefined,
+   target:soundtrack?'soundtrack':mode,prompt,answer,options,timeline,title,artist,year:mode==='timeline'?value:mode==='coversQuiz'&&Number.isInteger(track.year)&&track.year>=1900&&track.year<=2100?track.year:undefined,
    explanation:mode==='timeline'?title+' — '+artist+' ('+value+').':title+' — '+artist+'.',
    trackId:track.id,genre:track.genre,audioUrl:track.preview,duration:config.duration,points:100,provider:'Deezer',link:track.link});
  }
