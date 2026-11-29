@@ -359,3 +359,13 @@ Aucune erreur ni déconnexion imprévue sur les huit paliers. Les 12 reconnexion
 Statut : testé avec des clients simulés. La capacité de 300 joueurs reste à valider. Le temps de réponse atteint 7 secondes en rafale, ce qui est trop long pour confirmer rapidement une réponse à un joueur. Piste à vérifier avant correction : contrôler le coût de construction et d’envoi des états après chaque réponse, notamment le traitement de l’historique alors que le joueur a surtout besoin de sa confirmation et de l’état courant. Aucune modification du moteur dans ce lot.
 
 Limites : partie de 15 manches et 125 secondes à 300 joueurs. L’endurance au-delà de ce scénario, le Wi-Fi et les navigateurs réels, et les performances de Batocera sous Node.js 22 restent à mesurer. Les deux commandes permettent de reproduire la campagne et de prolonger le palier de 300 joueurs.
+
+#### Diagnostic du délai à 300 joueurs
+
+Le profil Node du 29 novembre 2026 couvre six manches à 300 joueurs sur la même machine. Les 1 800 réponses ont été confirmées, avec un p95 de 2,91 s et un maximum de 2,94 s. Ce scénario plus court sert à localiser le coût et complète la mesure de quinze manches.
+
+Sur 39,2 s de profil, dont 24,8 s dans l’état inactif, le décodage V8 des données SQLite occupe environ 5,3 s et l’encodage 1,6 s. Ensemble, ils représentent environ 48 % des échantillons hors temps inactif. La fonction d’envoi des messages prend environ 0,8 s en temps propre. La mesure inclut l’inscription et les clients simulés. Elle pointe en priorité vers le stockage local.
+
+Le trajet d’une réponse ordinaire charge le salon avant l’aiguillage du message, puis relit le salon dans la transaction de réponse. Une réponse acceptée réécrit le salon entier, historique compris. Proposition à valider : exploiter la seule lecture transactionnelle pour ces réponses, puis refaire le profil sur quinze manches. Si le délai reste élevé, isoler les données de manche mises à jour à chaque réponse des données historiques, en conservant une écriture atomique avant confirmation et la compatibilité avec les soirées existantes. Vérifier la reprise après redémarrage et rejouer les huit paliers avant publication d’un correctif.
+
+Statut : diagnostic testé, correction proposée. Le moteur applicatif est celui du lot précédent. La capacité réelle sur Batocera et l’endurance restent ouvertes.
