@@ -96,8 +96,8 @@ test('Le serveur Node synchronise une manche et reprend ses données et alarmes 
 
  players[0].send({type:'show-preview',stage:'world',game:'bingo'});
  assert.match((await players[0].waitFor(m=>m.type==='error')).message,/non autorisée/);
- host.send({type:'show-preview',stage:'world',game:'bingo'});
- await tv.waitFor(m=>m.state?.showPreview?.game==='bingo');
+ host.send({type:'show-preview',stage:'rules',game:'bingo'});
+ await tv.waitFor(m=>m.state?.showPreview?.stage==='rules'&&m.state.showPreview.game==='bingo');
  host.send({type:'show-preview',stage:'cast',game:'bingo'});
  await tv.waitFor(m=>m.state?.showPreview?.stage==='cast');
  const lateTv=await connect(code);
@@ -124,8 +124,11 @@ test('Le serveur Node synchronise une manche et reprend ses données et alarmes 
  assert.equal(new Set(full.tracks.map(track=>track.id)).size,full.tracks.length);
 
  const question={id:'piano',universe:'music',kind:'question',prompt:'Quel instrument ?',answer:'Piano',options:['Piano','Guitare'],points:100,duration:5};
- await request('/api/rooms','POST',{room:code,token,questions:[question],input:'qcm',randomTeamCount:2});
+ await request('/api/rooms','POST',{room:code,token,questions:[question],input:'qcm',randomTeamCount:2,playlist:[selection.result.name]});
  assert.equal((await tv.waitFor(m=>m.state?.question?.id===question.id)).state.showPreview,undefined);
+ const prepared=await host.waitFor(m=>m.state?.questions?.[0]?.id===question.id);
+ assert.deepEqual(prepared.state.playlist,[selection.result.name]);
+ assert.ok(sessions.every(session=>prepared.state.teams.some(player=>player.id===session.id)));
  host.send({type:'play'});
  const playing=await phase(tv,'playing');
  assert.equal(playing.question.answer,undefined);

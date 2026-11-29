@@ -615,6 +615,9 @@ function publishCeremony(open){
  }
  if(ws?.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type:'ceremony',open,animation:showAnimations}));
 }
+function publishSetupPreview(){
+ publishLobbyPreview({rules:'rules',music:'world',cast:'cast'}[setupStep]||'welcome');
+}
 function publishLobbyPreview(stage){
  const preview=normalizeLobbyPreview(stage,config.musicGame);
  if(!preview)return;
@@ -1200,14 +1203,14 @@ function lobbyScreen(presentation){
  const selected=MUSIC_GAMES.find(([id])=>id===gameId);
  const title=moment==='welcome'?'Le Grand Soir':moment==='break'?'Entracte':moment==='cast'?'Les participants':selected?.[1];
  const detail=moment==='break'?'La manche reprend au signal de la régie.':
-  moment==='world'?showVenue({musicGame:gameId,phase:'ready',showPreview:presentation}):'';
+  ['world','rules'].includes(moment)?showVenue({musicGame:gameId,phase:'ready',showPreview:presentation}):'';
  const count=game?.teams?.length||0;
- return `<main class="lobby-tv" data-lobby-moment="${moment}" data-lobby-arrivals="${moment==='welcome'&&count>0}">
+ return `<main class="lobby-tv" data-lobby-moment="${moment==='rules'?'world':moment}" data-lobby-arrivals="${moment==='welcome'&&count>0}">
   <button class="btn lobby-tv-fullscreen" data-action="fullscreen">⛶ Plein écran</button>
   <div class="lobby-tv-title">${moment==='welcome'?'<span class="eyebrow">DÉCLIC PARTY</span>':''}
    <h1>${esc(title)}</h1>${detail?`<p>${esc(detail)}</p>`:''}
    ${moment==='cast'?`<p>${count} participant${count===1?'':'s'}</p>`:''}</div>
-  ${moment!=='world'?lobbyCast():''}
+  ${!['world','rules'].includes(moment)?lobbyCast():''}
   ${moment==='welcome'&&game?.phase==='lobby'?tvInvitation():''}
  </main>`;
 }
@@ -1892,7 +1895,7 @@ async function launch(verifiedDuos){if(busy)return;busy=true;launchError='';cata
  try{
  const blind=config.musicGame==='blind';
  const mountain=config.musicGame==='tyrolien';
- const demoMountain=mountain&&config.source==='demo';
+ const demoMountain=mountain&&config.source==='demo'&&!selectedPlaylists.length;
  config.effect='normal';
  if(!demoMountain)config.source='catalog';
  if(config.challenge==='lyrics')config.challenge='title';
@@ -2078,11 +2081,12 @@ function connect(){
    if(role==='host'&&resumeOnConnect){
     resumeOnConnect=false;
     if(game.showPreview){
-     if(game.showPreview.game&&config.musicGame!==game.showPreview.game)selectGame(game.showPreview.game);
-     setupStep=game.showPreview.stage==='cast'?'cast':game.showPreview.stage==='world'?'music':'game';
+     if(game.showPreview.game&&config.musicGame!==game.showPreview.game)selectGame(game.showPreview.game,false);
+     setupStep={cast:'cast',world:'music',rules:'rules'}[game.showPreview.stage]||'game';
      view='setup';
     }else if(!game.tyrolien&&!game.questions.length)view='setup';
    }
+   applyWheelResult(wheel);
    if(game.tyrolien){void receive();return;}
    game.teams=game.teams.map(({id,name,score,key,streak,eliminated,lives,bingo,avatar})=>
     ({id,name,score,key,streak,eliminated,lives,bingo,avatar}));
@@ -2276,7 +2280,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
  if(act==='fullscreen'){if(!document.fullscreenElement)await document.documentElement.requestFullscreen();else await document.exitFullscreen();return;}
  if(act==='toggle-show'){
   showAnimations=!showAnimations;write('declic.showAnimations',showAnimations);
-  if(view==='setup')publishLobbyPreview(setupStep==='cast'?'cast':setupStep==='music'?'world':'welcome');
+  if(view==='setup')publishSetupPreview();
   render();return;
  }
  if(act==='ceremony'){await desk.unlock();publishCeremony(!ceremony);return;}
@@ -2313,7 +2317,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
  if(act==='music-game'){surprisePending=false;selectGame(v);return;}
  if(act==='setup-step'){
   setupStep=v;
-  publishLobbyPreview(v==='cast'?'cast':v==='music'?'world':'welcome');
+  publishSetupPreview();
   render();$('.game-setup h2')?.scrollIntoView({block:'nearest'});
   if(v==='music'&&surprisePending&&preferredModes.playlist!=='manual')await startWheel('playlist',preferredModes.playlist);
   return;
@@ -2373,7 +2377,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
  if(act==='question-count'){customQuestionCount=v==='custom';if(!customQuestionCount){config[config.musicGame==='timeline'?'timelineCount':'count']=questionCount(v);saveConfig();}render();return;}
  if(act==='replay-playlist'){
   view='setup';
-  if(game?.musicGame)selectGame(game.musicGame);setupStep='music';render();
+  if(game?.musicGame)selectGame(game.musicGame,false);setupStep='music';publishSetupPreview();render();
   $('.setup-music')?.scrollIntoView({block:'start'});return;
  }
  if(act==='selection-panel'){selectionPanel=selectionPanel===v?'':v;render();return;}
@@ -2760,7 +2764,7 @@ const gameIcons={
  covers:'<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
  survival:'<path d="m13 2-9 12h7l-1 8 10-12h-7z"/>'
 };
-function selectGame(v){
+function selectGame(v,publish=true){
   if(!availableGame(v))return;
   setupStep='rules';
   advancedOpen=false;customQuestionCount=false;
@@ -2768,7 +2772,9 @@ function selectGame(v){
    count:10,duration:30,difficulty:'balanced',explicit:false,timelineMode:'collective',timelineCount:5,
    soundtrackCategory:'soundtrack',soundtrackChoices:4,coversDirection:'cover',settings:gameSettings()},gamePreferences[v]);
   if(!['blind','tyrolien'].includes(v)){config.input='qcm';config.source='catalog';}
-  config.explicit=!explicitPreference;saveConfig();render();
+  config.explicit=!explicitPreference;saveConfig();
+  if(publish)publishSetupPreview();
+  render();
 }
 function fixedGameMusic(id=config.musicGame){
  return ['timeline','coversQuiz','soundtrack'].includes(id);
@@ -2859,14 +2865,25 @@ function publishLocalWheel(){
  channel.postMessage({type:'roulette',wheel:state});
  showWheel(state);
 }
+function applyWheelResult(state){
+ if(role!=='host'||!state?.result||state.stage==='category'||appliedWheel===state.id)return false;
+ appliedWheel=state.id;
+ if(state.kind==='game')selectGame(state.result.id);
+ else {
+  selectedPlaylists=[state.result.id];
+  savePlaylistSelection();
+ }
+ return true;
+}
+function wheelResultLabel(){
+ const {kind,stage,result}=wheel;
+ return (kind==='game'?'Jeu retenu · ':stage==='category'?'Catégorie retenue · ':'Playlist retenue · ')+result.name;
+}
 function showWheel(state){
  if(role==='host'&&config.mode==='phone')channel.postMessage({type:'roulette',wheel:state});
  const previous=wheel;
  wheel=state;
- if(role==='host'&&state?.result&&state.stage!=='category'&&appliedWheel!==state.id){
-  appliedWheel=state.id;
-  if(state.kind==='game')selectGame(state.result.id);
-  else {selectedPlaylists=[state.result.id];savePlaylistSelection();}
+ if(applyWheelResult(state)){
   if(state.optionsCount===1&&!state.category&&!state.animation){
    void confirmWheel().catch(error=>toast(error.message));
   }
@@ -2901,7 +2918,7 @@ function voteMarkup(){
   const highlighted=role==='tv'&&wheel.promptedChoice===item.id;
   return `<div class="vote-result ${winner||highlighted?'vote-winner':''}"><strong>${esc(item.name)}</strong><span>${tally}</span><div class="vote-progress" style="--vote-share:${100*tally/maximum}%"></div></div>`;
  }).join('')}</div>
- ${wheel.result?`<p class="roulette-result" role="status">${esc(wheel.result.name)}</p>`:''}
+ ${wheel.result?`<p class="roulette-result" role="status">${esc(wheelResultLabel())}</p>`:''}
  ${role==='host'? `${config.mode==='usb'&&voting?'<p>Choisis l’option ouverte, puis les équipes votent avec leur buzzer.</p>':''}
  <div class="row">${voting?'<button class="btn primary" data-action="roulette-stop">Clôturer le vote</button>':''}
  ${wheel.result&&wheel.stage!=='category'?'<button class="btn primary" data-action="roulette-confirm">Continuer</button><button class="btn ghost" data-action="roulette-retry">Relancer</button>':''}
@@ -2943,7 +2960,7 @@ function rouletteMarkup(){
  ${wheel.player?`<p>${esc(wheel.player.name)}, c’est à toi de jouer ! Appuie sur STOP quand tu veux.</p>`:''}
  ${wheel.category?`<p class="wheel-category">${esc(wheel.category.name)}</p>`:''}
  ${wheelVisual(wheel.animation?state:'still')}
- <p class="roulette-result" role="status">${wheel.result?esc(wheel.result.name):state==='slowing'?'Résultat imminent…':`${wheel.optionsCount} choix en jeu`}</p>
+ <p class="roulette-result" role="status">${wheel.result?esc(wheelResultLabel()):state==='slowing'?'Résultat imminent…':`${wheel.optionsCount} choix en jeu`}</p>
  ${canStop?`<button class="btn primary roulette-stop" data-action="roulette-stop">${role==='host'?'Arrêter la roulette':'STOP'}</button>`:''}
  ${role==='host'?`<div class="row">${wheel.result&&wheel.stage!=='category'?'<button class="btn primary" data-action="roulette-confirm">Continuer</button><button class="btn ghost" data-action="roulette-retry">Relancer</button>':''}<button class="btn ghost" data-action="roulette-dismiss">Fermer</button></div>`:''}</section>`;
 }
@@ -3065,7 +3082,7 @@ function setupScreen(){
  return `<main class="game-setup" id="multiplayer">
  <div class="row setup-top-actions"><button class="btn ghost" data-action="${setupStep==='game'?'home':'setup-step'}" data-value="${{rules:'game',music:'rules',cast:'music'}[setupStep]||''}">← ${setupStep==='game'?'Retour à l’accueil':'Retour'}</button></div>
  <ol class="desk-steps" aria-label="Préparation du jeu">
-  ${[['game','Jeu'],['rules','Mode et règles'],['music','Univers et playlist'],['cast','Participants']].map(([step,label])=>
+  ${[['game','Jeu'],['rules','Mode et règles'],['music','Playlist'],['cast','Participants']].map(([step,label])=>
    `<li ${step===setupStep?'aria-current="step"':''}>${label}</li>`).join('')}
  </ol>
  <details class="qcard" id="setup-invitations" ${invitationsOpen?'open':''}><summary>Paramètres de la soirée${invite?' et invitations':''}</summary>
@@ -3086,7 +3103,7 @@ function setupScreen(){
  </fieldset>
  ${config.musicGame==='tyrolien'?`<div class="two-fields"><label>Paliers<input type="number" min="4" max="15" data-config="mountainLevels" value="${esc(config.mountainLevels||6)}"></label><label>Attaques<select data-config="mountainAttacks"><option value="on">Activées</option><option value="off" ${config.mountainAttacks==='off'?'selected':''}>Désactivées</option></select></label></div>`:''}
  <details class="settings-details" id="advanced-setup" ${advancedOpen?'open':''}><summary>Réglages avancés</summary>${setupAdvanced(fixedMusic)}</details>
- <button class="btn primary" data-action="setup-step" data-value="music">Choisir le décor et la musique →</button></section>`:''}
+ <button class="btn primary" data-action="setup-step" data-value="music">Choisir la musique →</button></section>`:''}
  ${setupStep==='music'?`<section class="setup-music">
  <div class="show-setup-preview" data-venue="${showScene({musicGame:config.musicGame,phase:'ready'})||'tyrolien'}"><h2>${showVenue({musicGame:config.musicGame,phase:'ready'})}</h2></div>
  <h2>On écoute quoi ?</h2>

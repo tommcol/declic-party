@@ -150,3 +150,9 @@ Onze tests ciblés sur le cycle serveur et les roulettes passent, dont le rempla
 Les trois actions d’accueil ont été validées et intégrées. Les deux chemins de création ouvrent le choix du jeu, avec une sélection vierge ou avec les derniers réglages et playlists mémorisés sur le navigateur de régie. La reprise rouvre la session active, y compris les résultats si la partie est terminée. La confirmation de clôture indique l’archivage et le retour à l’accueil.
 
 La suite locale et une simulation ciblée du parcours de création/réutilisation/clôture ont été exécutées. Le test dans un navigateur réel et le téléchargement de l’archive restent à vérifier. Les autres propositions du chantier 3 restent ouvertes.
+
+### Mise en œuvre — préparation du jeu
+
+Le parcours validé affiche le décor TV dès que le choix du jeu est connu. En reprenant une soirée, la régie retrouve exactement l’étape règles, playlist ou participants annoncée à la TV. Les votes et roulettes distinguent catégorie, jeu et playlist retenus. Une catégorie intermédiaire ne remplace jamais les playlists sélectionnées. La régie applique le résultat final lors de sa révélation ou à la réception de l’état de la soirée après reconnexion. Au Tyrolien, une playlist sélectionnée prime sur les extraits de démonstration.
+
+Le test d’intégration vérifie le décor TV pendant les réglages, la roulette en deux étapes, la playlist enregistrée dans la partie préparée et la conservation des identifiants joueurs. Une simulation ciblée vérifie l’application du résultat final côté régie. L’essai complet en navigateur, avec extraits réels, et l’installation Batocera restent à vérifier. La fin de jeu, le suivi des manches et les évolutions de l’historique restent ouverts avant le chantier 4.

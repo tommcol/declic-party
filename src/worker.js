@@ -646,7 +646,7 @@ export class PartyRoom extends DurableObject {
     if(a.role!=='host')throw Error('Action non autorisée');
     if(!['lobby','finished'].includes(s.phase))throw Error('Cette présentation est indisponible.');
     if(m.stage==='welcome')s.showPreview={stage:'welcome'};
-    else if(['world','cast'].includes(m.stage)&&MUSIC_GAME_IDS.includes(m.game)){
+    else if(['rules','world','cast'].includes(m.stage)&&MUSIC_GAME_IDS.includes(m.game)){
      s.showPreview={stage:m.stage,game:m.game};
     }else throw Error('Cette présentation est indisponible.');
     if(typeof m.animation==='boolean')s.showAnimations=m.animation;

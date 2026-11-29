@@ -14,7 +14,7 @@ const gameScenes = {
 
 export function normalizeLobbyPreview(stage, game) {
   if (stage === 'welcome') return {stage};
-  if (['world', 'cast'].includes(stage) && (Object.hasOwn(gameScenes, game) || game === 'tyrolien')) {
+  if (['rules', 'world', 'cast'].includes(stage) && (Object.hasOwn(gameScenes, game) || game === 'tyrolien')) {
     return {stage, game};
   }
   return null;
