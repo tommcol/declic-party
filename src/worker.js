@@ -194,6 +194,18 @@ export class PartyRoom extends DurableObject {
    if(data.history)return reply({history:await storage.get('archive-index')||[]});
    return reply({active});
   }
+  if(method==='DELETE'&&Object.hasOwn(data,'archive')){
+   if(!validCode(data.archive))return reply({error:'Archive introuvable.'},404);
+   const removed=await storage.transaction(async tx=>{
+    const key='archive:'+data.archive;
+    if(!await tx.get(key))return false;
+    const index=await tx.get('archive-index')||[];
+    await tx.delete(key);
+    await tx.put('archive-index',index.filter(row=>row.code!==data.archive));
+    return true;
+   });
+   return removed?reply({removed:true}):reply({error:'Archive introuvable.'},404);
+  }
   if(method==='PUT'){
    if(!active||data.code!==active.code)return conflict();
    if(!Number.isSafeInteger(data.revision)||data.revision<0||(data.state!==null&&(data.state?.mode!=='usb'||!Array.isArray(data.state.questions)||!Array.isArray(data.state.teams)))){
@@ -224,12 +236,12 @@ export class PartyRoom extends DurableObject {
   if((active?.code||null)!==data.expected)return conflict();
   if(method==='DELETE'){
    if(!active)return reply({active:null});
-   pending={old:{code:active.code,token:active.token,usb:active.usb?.state,usbGames:active.usbGames},next:null};
+   pending={old:{code:active.code,token:active.token,usb:active.usb?.state,usbGames:active.usbGames,startedAt:active.startedAt},next:null};
   }else{
    if(!hostToken(data.id))return reply({error:'Identifiant de création invalide.'},400);
    let code=roomCode();
    while(code===active?.code)code=roomCode();
-   pending={old:active&&{code:active.code,token:active.token,usb:active.usb?.state,usbGames:active.usbGames},next:{code,token:crypto.randomUUID(),operation:data.id}};
+   pending={old:active&&{code:active.code,token:active.token,usb:active.usb?.state,usbGames:active.usbGames,startedAt:active.startedAt},next:{code,token:crypto.randomUUID(),operation:data.id,startedAt:Date.now()}};
   }
   await storage.put('pending',pending);
   return reply({active:await this.finishEvening(pending)});
@@ -254,7 +266,8 @@ export class PartyRoom extends DurableObject {
     const games=[...new Map([...(phone?.games||[]),...(pending.old.usbGames||[]),...(usb?saveGameSnapshot(usb):[])].map(game=>[game.id,game])).values()];
     const endedAt=Date.now();
     const ranking=phone?.ranking||[],usbRanking=usb?competitionRanking(Object.values(eveningTotals(usb)),row=>row.points):[];
-    const archive={code,endedAt,games,ranking,usbRanking,distinctions:eveningDistinctions(games,ranking.length?ranking:usbRanking),music:musicPerformance(games.flatMap(game=>game.rounds))};
+    const participants=[...new Map([...(phone?.participants||[]),...games.filter(game=>game.mode==='phone').flatMap(game=>game.participants||[])].map(({id,name,avatar})=>[id,{id,name,avatar}])).values()];
+    const archive={code,startedAt:pending.old.startedAt,endedAt,participants,games,ranking,usbRanking,distinctions:eveningDistinctions(games,ranking.length?ranking:usbRanking),music:musicPerformance(games.flatMap(game=>game.rounds))};
     await storage.transaction(async tx=>{
      const index=await tx.get('archive-index')||[];
      await tx.put('archive:'+code,archive);
@@ -291,7 +304,7 @@ export class PartyRoom extends DurableObject {
   const room=await this.ctx.storage.get('room');
   if(!room)return null;
   if(room.hostHash!==hostHash)return 403;
-  return {games:saveGameSnapshot(room),ranking:competitionRanking(Object.values(eveningTotals(room)),player=>player.points)};
+  return {participants:room.teams.map(({id,name,avatar})=>({id,name,avatar})),games:saveGameSnapshot(room),ranking:competitionRanking(Object.values(eveningTotals(room)),player=>player.points)};
  }
  async removeRoom(hostHash){
   const room=await this.ctx.storage.get('room');
@@ -670,7 +683,7 @@ export class PartyRoom extends DurableObject {
    if(m.type==='ceremony'&&a.role==='host'&&['lobby','finished'].includes(s.phase)){
     const ranking=m.open?this.eveningRanking(s):null;
     for(const socket of this.ctx.getWebSockets()){
-     if(['host','tv'].includes(socket.deserializeAttachment()?.role))this.send(socket,{type:'ceremony',ranking,animation:m.animation!==false});
+     if(['host','tv'].includes(socket.deserializeAttachment()?.role))this.send(socket,{type:'ceremony',ranking,display:m.display==='ranking'?'ranking':'podium',animation:m.animation!==false});
     }
     return;
    }

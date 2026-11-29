@@ -156,3 +156,11 @@ La suite locale et une simulation ciblée du parcours de création/réutilisatio
 Le parcours validé affiche le décor TV dès que le choix du jeu est connu. En reprenant une soirée, la régie retrouve exactement l’étape règles, playlist ou participants annoncée à la TV. Les votes et roulettes distinguent catégorie, jeu et playlist retenus. Une catégorie intermédiaire ne remplace jamais les playlists sélectionnées. La régie applique le résultat final lors de sa révélation ou à la réception de l’état de la soirée après reconnexion. Au Tyrolien, une playlist sélectionnée prime sur les extraits de démonstration.
 
 Le test d’intégration vérifie le décor TV pendant les réglages, la roulette en deux étapes, la playlist enregistrée dans la partie préparée et la conservation des identifiants joueurs. Une simulation ciblée vérifie l’application du résultat final côté régie. L’essai complet en navigateur, avec extraits réels, et l’installation Batocera restent à vérifier. La fin de jeu, le suivi des manches et les évolutions de l’historique restent ouverts avant le chantier 4.
+
+### Mise en œuvre — fin de jeu et archives
+
+La fin d’un jeu regroupe les commandes de suite, de retour au salon, de diffusion du podium du jeu, du classement général, du podium général et de clôture. Le journal distingue les manches terminées des manches interrompues, y compris lorsqu’un extrait du Tyrolien est passé. Une interruption ne crée pas de manche validée ni de points de soirée. Les commandes de relance, remplacement et annulation restent reportées.
+
+Les nouvelles archives affichent les inscrits, les manches terminées et interrompues, les résultats d’équipe disponibles et la durée si la soirée a une heure de création enregistrée. Les archives antérieures conservent leurs données. La suppression d’une archive est une commande distincte avec confirmation et contrôle de la session animateur.
+
+Le test d’intégration redémarre le serveur et compare l’archive complète, puis la supprime dans le stockage de test en vérifiant que la soirée active reste accessible. L’export JSON a été vérifié en simulant le clic et en contrôlant le contenu du fichier généré. Le téléchargement dans un navigateur réel et l’essai Batocera restent à vérifier.

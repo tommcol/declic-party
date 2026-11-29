@@ -1,4 +1,4 @@
-import {applyAction, roundStatistics, targets} from '../public/engine.js';
+import {applyAction, interruptedRound, roundStatistics, targets} from '../public/engine.js';
 import {rouletteIndex} from '../public/roulette.js';
 import {resolveTyrolienRound, resolveTyrolienAttack} from './tyrolien.js';
 
@@ -86,6 +86,10 @@ export function applyMountain(game, action, now) {
       ['next','ty-tick'].includes(type) && game.phase === 'reveal') {
     const room = structuredClone(game);
     const mountain = room.mountain;
+    if (type === 'stop' || type === 'skip') {
+      const interrupted = interruptedRound(room);
+      if (interrupted) (room.interruptedRounds ??= []).push(interrupted);
+    }
     if (type === 'stop' || mountain.winner) {
       return {...room, phase:'finished', finishReason:mountain.winner?'completed':'interrupted', nextAt:0, pending:{}, revision:room.revision + 1, event:{type:'podium',id:crypto.randomUUID()}};
     }

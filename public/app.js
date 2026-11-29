@@ -607,13 +607,14 @@ function vinylPhone(q){
  </div></section>${jokerPanel()}${eveningRanking()}
  <details class="control"><summary>Classement</summary>${leaderboard()}${game.history?.length?'<button class="textbtn" data-action="v2-history">Le détail des manches →</button>':''}</details></main>`;
 }
-function publishCeremony(open){
+let ceremonyDisplay;
+function publishCeremony(open,display='podium'){
  if(game?.mode==='usb'){
   const ranking=open?competitionRanking(Object.values(eveningTotals(game)),row=>row.points):null;
-  const message={type:'ceremony',ranking,animation:showAnimations};
+  const message={type:'ceremony',ranking,display,animation:showAnimations};
   channel.postMessage(message);showCeremony(message);return;
  }
- if(ws?.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type:'ceremony',open,animation:showAnimations}));
+ if(ws?.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type:'ceremony',open,display,animation:showAnimations}));
 }
 function publishSetupPreview(){
  publishLobbyPreview({rules:'rules',music:'world',cast:'cast'}[setupStep]||'welcome');
@@ -633,14 +634,19 @@ function resetLocalLobbyPreview(){
 }
 function showCeremony(message){
  ceremony=message.ranking;
+ ceremonyDisplay=message.display;
  if(role==='tv')showAnimations=message.animation!==false;
  render();
- if(ceremony?.some(row=>row.points>0)&&showAnimations){
+ if(ceremonyDisplay!=='ranking'&&ceremony?.some(row=>row.points>0)&&showAnimations){
   if(role==='tv')showTVReaction({kind:'final',label:'Les champions de la soirée',players:ceremony.slice(0,1)});
   if(role==='host')desk.jingle('final');
  }
 }
 function ceremonyMarkup(){
+ if(ceremonyDisplay==='ranking')return `<main class="tv-shell evening-ceremony"><section class="stage">
+ <h1>Classement général</h1>${ceremony.filter(row=>row.played).map(row=>`<div class="leaderrow"><span>${row.rank}</span><strong>${esc(row.name)}</strong><span>${row.points} pts</span></div>`).join('')||'<p>Aucun résultat.</p>'}
+ </section></main>`;
+
  const played=ceremony.filter(row=>row.played&&row.points>0);
  const fastest=[...played].filter(row=>Number.isFinite(row.best)).sort((a,b)=>a.best-b.best)[0];
  const correct=[...played].sort((a,b)=>b.correct-a.correct)[0];
@@ -760,13 +766,16 @@ function timelineControls(phase){
   ?'<button class="btn primary full" data-action="reveal">Tout le monde a répondu · Révéler</button>':'';
 }
 function nextGameActions(){
- return `<section class="qcard next-game-actions"><h2>Et maintenant ?</h2><div class="row">
+ return `<section class="qcard next-game-actions"><h2>Fin de jeu</h2><p>${roundSummary(game)}</p><div class="row">
  <button class="btn primary" data-action="surprise-total">✨ Surprise totale</button>
  <button class="btn ghost" data-action="roulette-game" data-value="automatic">Roulette du prochain jeu</button>
  <button class="btn ghost" data-action="roulette-game" data-value="vote">Vote pour le prochain jeu</button>
  <button class="btn ghost" data-action="new-game">Choisir le prochain jeu</button>
  ${game?.tyrolien?'':'<button class="btn ghost" data-action="replay-playlist">Rejouer avec une autre playlist</button>'}
- <button class="btn ghost" data-action="ceremony">Classement général · TV</button>
+ <button class="btn ghost" data-action="leave-game">Revenir au salon</button>
+ <button class="btn ghost" data-action="game-podium">Podium du jeu · TV</button>
+ <button class="btn ghost" data-action="ceremony" data-value="ranking">Classement général · TV</button>
+ <button class="btn ghost" data-action="ceremony" data-value="podium">Podium général · TV</button>
  <button class="btn ghost" data-action="end-evening">Clôturer et archiver</button></div></section>`;
 }
 function hostRoundStatistics(){
@@ -819,7 +828,7 @@ function showControlStatus(){
 function roundExitControls(phase, question){
  const active=!['lobby','finished'].includes(phase);
  const line=game.settings?.bingo&&game.bingoMilestones?.some(goal=>goal.rows===1);
- if(!active&&!question&&phase!=='finished')return '';
+ if(!active)return '';
  return `<details class="regie-exit"><summary>Fin de jeu</summary>
  ${active?`<button class="btn ghost full" data-action="stop"${line?' data-value="bingo-line"':''}>${line?'Sacrer le gagnant de la première ligne':'Terminer le jeu et afficher les résultats'}</button>`:''}
  <button class="btn bad full" data-action="leave-game">${active?'Abandonner la partie et revenir au salon':'Retour au salon'}</button></details>`;
@@ -1148,7 +1157,7 @@ function automaticStudio(){
 function studio(){if(game?.settings?.autoHost)return automaticStudio();if(!game)return '<div class="empty">Aucune partie en cours.</div>';const q=currentQ(),ph=game.phase,wanted=q?targets(q):[],claimed=game.claimed||{};return `<main class="studio regie-studio"><section class="control regie-controls">
  <div class="desk-group-title"><h2>Jeu</h2>${showControlStatus()}</div>
  ${regieRoundStatus()}${regieMic()}${regieGameStats(q)}
- <h3>${ph==='lobby'?'Tout le monde est là ?':ph==='finished'?'Quelle soirée !':'À vous les commandes'}</h3>${game.mode==='phone'&&ph==='lobby'?`<p class="help">Partagez le code avec les joueurs.</p>${invitationMarkup()}<button class="btn ghost full" data-action="copy-link">Copier le lien d’invitation</button>`:''}${!['lobby','finished'].includes(ph)?`<div class="answerbox"><small>RÉPONSE · ANIMATEUR</small><strong>${esc(targets(q)[0]==='answer'&&q.target!=='coverChoice'&&q.target!=='timeline'?q.answer:q.title||q.answer)}</strong>${q.artist?`<br>${esc(q.artist)}`:''}</div>`:''}${timelineControls(ph)}${q&&['lobby','ready'].includes(ph)?`<button class="btn primary full" data-action="play" ${busy||Boolean(startConditions())?'disabled':''}>${busy?'Chargement de l’extrait…':'▶ '+(ph==='lobby'?'Démarrer la première manche':(q?.kind==='question'?'Afficher la question':'Lancer l’extrait'))}</button>`:''}${ph==='buzzed'?`${wanted.length===2?`<div class="judge-grid"><button class="btn good" data-action="v2-judge" data-value="title" ${claimed.title?'disabled':''}>✓ Titre</button><button class="btn good" data-action="v2-judge" data-value="artist" ${claimed.artist?'disabled':''}>✓ Artiste</button></div><button class="btn good full" data-action="good">✓ Les deux</button>`:'<button class="btn good full" data-action="good">✓ Bonne réponse</button>'}<button class="btn bad full" data-action="bad">✕ Mauvaise réponse</button>`:''}${isProgressive(game,q)&&['playing','paused'].includes(ph)&&(game.listenStep||0)<3?`<button class="btn lime full" data-action="listen-more">Écouter ${LISTEN_STEPS[(game.listenStep||0)+1]} secondes →</button>`:''}${pauseControl(ph)}${ph==='paused'?'<button class="btn lime full" data-action="resume">▶ Reprendre</button>':''}${!game.settings?.timelineMode&&game.mountain?.pausedReveal===undefined&&['playing','buzzed','paused'].includes(ph)?`<button class="btn ghost full" data-action="reveal" ${(game.musicGame==='blind'||game.settings?.bingo||game.settings?.survival||game.settings?.chain||game.mountain||['coverChoice','coversQuiz','soundtrack'].includes(q?.target))&&ph==='playing'&&roundNow()<game.startAt?'disabled':''}>Révéler et terminer la manche</button>`:''}${ph==='reveal'&&game.mountain?.phase!=='vote'?`<button class="btn primary full" data-action="${game.chainVote?'chain-close-vote':'next'}">${game.chainVote?'Clore le vote':game.mountain?(game.mountain.winner?'Le podium 🏆':game.mountain.beneficiary&&game.mountain.phase==='result'?'Lancer l’attaque':'Question suivante →'):game.survivalWinner||game.index+1>=(game.questions?.length||game.total)?'Le podium 🏆':game.settings?.timelineMode?'Extrait suivant →':'Question suivante →'}</button>${game.nextAt?`<p class="mini">La suite arrive automatiquement après ${game.settings?.autoNextSeconds||8} secondes.</p>`:''}`:''}${ph==='finished'||ph==='lobby'?'<button class="btn lime full" data-action="new-game">'+(q||ph==='finished'?'Choisir le jeu suivant':'Choisir le premier jeu')+'</button>':''}${game.mountain&&game.mountain.pausedReveal===undefined&&['playing','paused'].includes(ph)?'<button class="btn ghost full" data-action="skip">Passer l’extrait</button>':''}${roundExitControls(ph,q)}${Object.keys(claimed).length?`<p class="mini">${claimed.title?'✓ Titre trouvé ':''}${claimed.artist?'✓ Artiste trouvé':''}</p>`:''}<div class="divider"></div><span class="eyebrow">LE CLASSEMENT</span>${leaderboard()}${eveningRanking()}${ph==='finished'?'<button class="btn ghost full" data-action="ceremony">Podium de la soirée · TV</button>':''}${game.teams.length?'<button class="textbtn" data-action="adjust">Ajuster un score</button>':''}${game.history?.length?'<button class="textbtn full" data-action="v2-history">Voir le détail des manches →</button>':''}</section><details class="regie-round-details"><summary>Détail de la manche</summary>${game.settings?.bingo?bingoDesk():hostRound(q,ph)}</details>${game.mode==='usb'?`<div class="keytips">${game.teams.map(t=>`<strong>[${esc(t.key)}]</strong> ${esc(t.name)}${game.blocked?.includes(t.id)?' · bloqué':''}`).join(' · ')}<br>Gardez la fenêtre du PC active pour recevoir les buzzers.</div>`:''}${audioError?`<div class="catalog-message">${esc(audioError)}</div>`:''}${q?.provider?'<p class="media-notice">Extrait Deezer diffusé par le PC animateur. Le titre complet est accessible après la révélation.</p>':''}${ph==='finished'?nextGameActions():''}</main>`;}
+ <h3>${ph==='lobby'?'Tout le monde est là ?':ph==='finished'?'Quelle soirée !':'À vous les commandes'}</h3>${game.mode==='phone'&&ph==='lobby'?`<p class="help">Partagez le code avec les joueurs.</p>${invitationMarkup()}<button class="btn ghost full" data-action="copy-link">Copier le lien d’invitation</button>`:''}${!['lobby','finished'].includes(ph)?`<div class="answerbox"><small>RÉPONSE · ANIMATEUR</small><strong>${esc(targets(q)[0]==='answer'&&q.target!=='coverChoice'&&q.target!=='timeline'?q.answer:q.title||q.answer)}</strong>${q.artist?`<br>${esc(q.artist)}`:''}</div>`:''}${timelineControls(ph)}${q&&['lobby','ready'].includes(ph)?`<button class="btn primary full" data-action="play" ${busy||Boolean(startConditions())?'disabled':''}>${busy?'Chargement de l’extrait…':'▶ '+(ph==='lobby'?'Démarrer la première manche':(q?.kind==='question'?'Afficher la question':'Lancer l’extrait'))}</button>`:''}${ph==='buzzed'?`${wanted.length===2?`<div class="judge-grid"><button class="btn good" data-action="v2-judge" data-value="title" ${claimed.title?'disabled':''}>✓ Titre</button><button class="btn good" data-action="v2-judge" data-value="artist" ${claimed.artist?'disabled':''}>✓ Artiste</button></div><button class="btn good full" data-action="good">✓ Les deux</button>`:'<button class="btn good full" data-action="good">✓ Bonne réponse</button>'}<button class="btn bad full" data-action="bad">✕ Mauvaise réponse</button>`:''}${isProgressive(game,q)&&['playing','paused'].includes(ph)&&(game.listenStep||0)<3?`<button class="btn lime full" data-action="listen-more">Écouter ${LISTEN_STEPS[(game.listenStep||0)+1]} secondes →</button>`:''}${pauseControl(ph)}${ph==='paused'?'<button class="btn lime full" data-action="resume">▶ Reprendre</button>':''}${!game.settings?.timelineMode&&game.mountain?.pausedReveal===undefined&&['playing','buzzed','paused'].includes(ph)?`<button class="btn ghost full" data-action="reveal" ${(game.musicGame==='blind'||game.settings?.bingo||game.settings?.survival||game.settings?.chain||game.mountain||['coverChoice','coversQuiz','soundtrack'].includes(q?.target))&&ph==='playing'&&roundNow()<game.startAt?'disabled':''}>Révéler et terminer la manche</button>`:''}${ph==='reveal'&&game.mountain?.phase!=='vote'?`<button class="btn primary full" data-action="${game.chainVote?'chain-close-vote':'next'}">${game.chainVote?'Clore le vote':game.mountain?(game.mountain.winner?'Le podium 🏆':game.mountain.beneficiary&&game.mountain.phase==='result'?'Lancer l’attaque':'Question suivante →'):game.survivalWinner||game.index+1>=(game.questions?.length||game.total)?'Le podium 🏆':game.settings?.timelineMode?'Extrait suivant →':'Question suivante →'}</button>${game.nextAt?`<p class="mini">La suite arrive automatiquement après ${game.settings?.autoNextSeconds||8} secondes.</p>`:''}`:''}${ph==='lobby'?'<button class="btn lime full" data-action="new-game">'+(q?'Choisir le jeu suivant':'Choisir le premier jeu')+'</button>':''}${game.mountain&&game.mountain.pausedReveal===undefined&&['playing','paused'].includes(ph)?'<button class="btn ghost full" data-action="skip">Passer l’extrait</button>':''}${roundExitControls(ph,q)}${Object.keys(claimed).length?`<p class="mini">${claimed.title?'✓ Titre trouvé ':''}${claimed.artist?'✓ Artiste trouvé':''}</p>`:''}<div class="divider"></div><span class="eyebrow">LE CLASSEMENT</span>${leaderboard()}${eveningRanking()}${game.teams.length?'<button class="textbtn" data-action="adjust">Ajuster un score</button>':''}${game.history?.length?'<button class="textbtn full" data-action="v2-history">Voir le détail des manches →</button>':''}</section><details class="regie-round-details"><summary>Détail de la manche</summary>${game.settings?.bingo?bingoDesk():hostRound(q,ph)}</details>${game.mode==='usb'?`<div class="keytips">${game.teams.map(t=>`<strong>[${esc(t.key)}]</strong> ${esc(t.name)}${game.blocked?.includes(t.id)?' · bloqué':''}`).join(' · ')}<br>Gardez la fenêtre du PC active pour recevoir les buzzers.</div>`:''}${audioError?`<div class="catalog-message">${esc(audioError)}</div>`:''}${q?.provider?'<p class="media-notice">Extrait Deezer diffusé par le PC animateur. Le titre complet est accessible après la révélation.</p>':''}${ph==='finished'?nextGameActions():''}</main>`;}
 function avatarMotions(reaction){
  const round=game.history?.at(-1);
  const revealed=game.phase==='reveal'&&round?.index===game.index;
@@ -2225,6 +2234,13 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
   const {archive}=await hostRequest('/api/evening?archive='+encodeURIComponent(v));
   selectedArchive=archive;render();return;
  }
+ if(act==='archive-delete'&&role==='host'&&selectedArchive){
+  const code=selectedArchive.code;
+  if(!window.confirm('Supprimer définitivement cette archive ?'))return;
+  await eveningRequest('DELETE',{archive:code});
+  archivedEvenings=archivedEvenings.filter(item=>item.code!==code);
+  selectedArchive=null;render();return;
+ }
  if(act==='archive-export'&&role==='host'&&selectedArchive){
   const link=document.createElement('a');
   link.href=URL.createObjectURL(new Blob([JSON.stringify(selectedArchive,null,2)],{type:'application/json'}));
@@ -2283,7 +2299,20 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
   if(view==='setup')publishSetupPreview();
   render();return;
  }
- if(act==='ceremony'){await desk.unlock();publishCeremony(!ceremony);return;}
+ if(act==='game-podium'){
+  if(ceremony)publishCeremony(false);
+  const alpine=game.mountain||game.tyrolien;
+  const winner=alpine?.teams.find(team=>team.id===alpine.winner);
+  const detail=alpine?(winner?.name||'Jeu interrompu'):(game.eveningGameResult||(game.mode==='usb'?eveningGameResult(game):null))?.rows
+   .filter(row=>row.rank!==null&&row.rank<=3).sort((a,b)=>a.rank-b.rank).map(row=>row.name).join(' · ');
+  publishShowCue('podium',{title:'Podium du jeu',detail});
+  return;
+ }
+ if(act==='ceremony'){
+  await desk.unlock();
+  const display=v==='ranking'?'ranking':'podium';
+  publishCeremony(!ceremony||ceremonyDisplay!==display,display);return;
+ }
  if(act==='sound'){desk.muted=!desk.muted;write('declic.muted',desk.muted);render();return;}
  if(act==='create-evening'||act==='reuse-evening'){
   if(changingEvening||eveningStatus!=='ready')return;
@@ -2572,18 +2601,31 @@ function gameResultMarkup(result){
  ${row.bonuses?scoreBreakdown({breakdown:row.bonuses}):'<span>Bonus non détaillés</span>'}
  <span>+${row.points} pts de soirée · ${esc(row.reason)} · Total ${row.cumulative} pts</span></div>`).join('')}</details>`;
 }
+function roundSummary(state){
+ const completed=state.roundsPlayed??state.mountain?.roundsPlayed??state.rounds?.length??state.history?.length??0;
+ const interrupted=state.interruptedRounds?.length||0;
+ const status=state.result?.status??state.finishReason;
+ return `${completed} manche(s) terminée(s)${interrupted?` · ${interrupted} interrompue(s)`:''}${status==='interrupted'?' · Jeu interrompu':''}`;
+}
 function archiveScreen(){
  const saved=selectedArchive;
  const standings=(rows,label)=>rows?.length?`<h2>${label}</h2><ol>${rows.filter(row=>row.played).map(row=>`<li>${row.rank} · ${esc(row.name)} · ${row.points} pts</li>`).join('')}</ol>`:'';
  return `<main class="library"><h1>Historique des soirées</h1>${saved?`<button class="btn ghost" data-action="evening-archives">Retour à la liste</button>
  <button class="btn ghost" data-action="archive-export">Exporter cette soirée</button>
+ <button class="btn ghost" data-action="archive-delete">Supprimer l’archive</button>
  <h2>Soirée du ${esc(new Date(saved.endedAt).toLocaleString('fr-FR'))}</h2>
+ ${Number.isFinite(saved.startedAt)?`<p>Durée · ${Math.round((saved.endedAt-saved.startedAt)/60000)} min</p>`:''}
+ ${saved.participants?`<p>${saved.participants.length} inscrit(s) sur téléphone</p>`:''}
  ${standings(saved.ranking,'Classement sur téléphone')}${standings(saved.usbRanking,'Classement USB')}
- <h2>Jeux et playlists</h2>${saved.games.map(game=>`<details class="round-history"><summary>${esc(MUSIC_GAMES.find(([id])=>id===game.game)?.[1]||game.game)} · ${game.roundsPlayed??game.rounds.length} manches</summary>
+ <h2>Jeux et playlists</h2>${saved.games.map(game=>`<details class="round-history"><summary>${esc(MUSIC_GAMES.find(([id])=>id===game.game)?.[1]||game.game)} · ${roundSummary(game)}</summary>
  <p>${esc(game.playlist?.join(' · ')||'Sélection de la soirée')}</p>
  ${gameResultMarkup(game.result)}
  ${game.participants.slice().sort((a,b)=>b.score-a.score).map(player=>`<p>${esc(player.name)} · ${player.score} pts de jeu</p>`).join('')}
- ${game.teams?.length?`<p>Équipes · ${game.teams.map(team=>esc(team.name)).join(', ')}</p>`:''}</details>`).join('')||'<p>Aucune manche archivée.</p>'}
+ ${game.teams?.length?`<p>Équipes · ${game.teams.map((team,index)=>{
+  const members=game.participants.filter(player=>String(game.assignments?.[player.id])===String(team.id??index));
+  const score=members.reduce((total,player)=>total+player.score,0);
+  return `${esc(team.name)}${Number.isFinite(team.position)?` · palier ${team.position}${team.eliminated?' (éliminée)':''}`:members.length?` · ${score} pts`:''}`;
+ }).join(', ')}</p>`:''}</details>`).join('')||'<p>Aucune manche archivée.</p>'}
  <h2>Distinctions</h2>${saved.distinctions?.map(item=>`<p><strong>${esc(item.title)}</strong> · ${esc(item.name)} · ${esc(item.detail)}</p>`).join('')||'<p>Aucune distinction pour cette soirée.</p>'}
  ${saved.music?musicOverview(saved.music):''}`:
  archivedEvenings.map(item=>`<p><button class="btn ghost" data-action="archive-open" data-value="${esc(item.code)}">${esc(new Date(item.endedAt).toLocaleString('fr-FR'))} · ${item.games} jeu(x)</button></p>`).join('')||'<p>Aucune soirée archivée.</p>'}</main>`;

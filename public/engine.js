@@ -146,6 +146,10 @@ export function eveningTotals(room){
  }
  return totals;
 }
+export function interruptedRound(state){
+ if(!['playing','paused','buzzed'].includes(state.phase)||state.mountain?.pausedReveal!==undefined)return null;
+ return {index:state.mountain?.round?state.mountain.round-1:state.index,status:'interrupted'};
+}
 export function snapshotGame(state){
  const rounds=state.history||[];
  const result=eveningGameResult(state);
@@ -153,7 +157,8 @@ export function snapshotGame(state){
     state.phase==='lobby'&&!state.startAt))return null;
  return {id:state.gameId||state.questions?.[0]?.id||'tyrolien-'+state.tyrolien?.round,game:state.musicGame||'blind',mode:state.mode,
   playlist:state.playlist?.slice(0,30)||[],status:state.phase,rounds,
-  roundsPlayed:state.mountain?.roundsPlayed??rounds.length,result,
+  roundsPlayed:state.mountain?.roundsPlayed??rounds.length,
+  interruptedRounds:[...(state.interruptedRounds||[]),...([interruptedRound(state)].filter(Boolean))],result,
   participants:state.teams.map(({id,name,avatar,score,eliminated})=>({id,name,avatar,score,eliminated})),
   teams:state.mountain?.teams||state.tyrolien?.teams||state.roundTeamIdentities||[],
   assignments:state.mountain?Object.fromEntries((state.mountain.roster||[]).map(row=>[row.id,row.team]))
@@ -615,6 +620,8 @@ export function applyAction(game, action, now=Date.now()) {
   // An interruption keeps the rounds that were already revealed.
   const alreadyComplete=s.phase==='reveal'&&(s.index===s.questions.length-1||s.survivalWinner);
   s.finishReason=action.bingoLine?'bingo-line':alreadyComplete?'completed':'interrupted';
+  const interrupted=interruptedRound(s);
+  if(interrupted)(s.interruptedRounds??=[]).push(interrupted);
   if(chain)for(const team of s.teams){
    if(team.unbanked){s.chainFinalBank??={};s.chainFinalBank[team.id]=team.unbanked;}
    team.score+=team.unbanked||0;team.unbanked=0;

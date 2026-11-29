@@ -322,6 +322,10 @@ test('Le serveur Node synchronise une manche et reprend ses données et alarmes 
  const {archive}=await request('/api/evening?archive='+code);
  const archivedTyrolien=archive.games.find(game=>game.game==='tyrolien'&&game.rounds.length);
  assert.deepEqual(archivedTyrolien.result,hostResult.eveningGameResult);
+ assert.equal(archivedTyrolien.roundsPlayed,1);
+ assert.equal(archivedTyrolien.interruptedRounds.length,1);
+ assert.equal(archive.participants.length,6);
+ assert.ok(archive.startedAt<=archive.endedAt);
  assert.deepEqual(archive.ranking,finished.eveningRanking);
  assert.ok(archive.ranking.some(row=>row.correct>=1));
  assert.ok(!JSON.stringify(archive).includes(token));
@@ -329,5 +333,9 @@ test('Le serveur Node synchronise une manche et reprend ses données et alarmes 
  app=null;
  await boot();
  assert.deepEqual((await request('/api/evening?archive='+code)).archive,archive);
+ const activeAfterArchive=(await request('/api/evening','POST',{expected:null,id:crypto.randomUUID()})).active;
+ assert.deepEqual(await request('/api/evening','DELETE',{archive:code}),{removed:true});
+ assert.ok((await request('/api/evening?history=1')).history.every(row=>row.code!==code));
+ assert.equal((await request('/api/evening')).active.code,activeAfterArchive.code);
 
 });
