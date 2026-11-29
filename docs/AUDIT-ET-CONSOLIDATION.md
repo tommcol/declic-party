@@ -296,3 +296,11 @@ Référence auditée : show-experience à f6ba14c, main à 1d88691. Le dépôt c
 Découpage proposé : valider d’abord l’isolation et un scénario complet de Blind test avec mini-podium. Étendre ensuite aux huit autres jeux, aux votes et roulettes, puis à l’audio réel et aux vérifications de charge. Prévoir un environnement de test avec un stockage et une origine navigateur distincts. Le port dédié constitue une option d’installation compatible avec le serveur Node existant.
 
 Vérification réalisée : deux serveurs Node temporaires avec le même identifiant d’animateur et des répertoires distincts ont produit des codes différents. Clôturer la répétition a laissé la soirée de référence intacte. Les soirées réelles et leurs archives n’ont pas servi au test. Organisation proposée en attente de validation. Aucun code applicatif modifié.
+
+### Mise en œuvre — première répétition
+
+Le serveur Node accepte `--rehearsal-port 3102`. Lorsqu’il est configuré, l’accueil de la vraie soirée propose **Mode répétition**. Ce lien ouvre le port de répétition avec stockage temporaire et origine distincts. La régie, la TV et le téléphone y affichent le bandeau RÉPÉTITION.
+
+**Répéter le Blind test** prépare une question sur une mélodie de démonstration et inscrit trois joueurs fictifs. Après le décompte, l’animateur peut simuler une bonne réponse, une erreur et une absence, ou une égalité avec un absent. Il déclenche ensuite la révélation et le podium depuis la régie habituelle. Depuis l’accueil du port de répétition, on peut recommencer le scénario ou revenir à la vraie soirée. Pour retrouver les joueurs fictifs après un rechargement de la régie, recommencer le scénario.
+
+La suite locale compte 123 tests. Un essai indépendant sur les deux ports a piloté la manche sur WebSocket jusqu’au podium ex æquo, puis clôturé la répétition et contrôlé que la vraie soirée et son historique étaient intacts. Le contrôle visuel et audio dans le navigateur et sur Batocera reste à faire. Les huit autres jeux, roulettes et votes du mode répétition restent à intégrer.

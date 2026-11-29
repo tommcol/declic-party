@@ -1,30 +1,65 @@
 import {fileURLToPath} from 'node:url';
+import {mkdtemp,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 import {buildLocal} from './build.mjs';
 import {createLocalServer} from './local/server.mjs';
 
 const args=process.argv.slice(2);
-const portIndex=args.indexOf('--port');
-const port=portIndex<0 ? process.env.PORT||'3000' : args[portIndex+1];
-if((args.length!==0&&(args.length!==2||portIndex<0))||
-   !/^[0-9]+$/.test(port||'')||Number(port)<1||Number(port)>65535){
- throw Error('Usage : node dev.mjs [--port 3000]');
+const options=new Map();
+for(let index=0;index<args.length;index+=2){
+ const [name,value]=args.slice(index,index+2);
+ if(!['--port','--rehearsal-port'].includes(name)||options.has(name)||!validPort(value))throw usage();
+ options.set(name,Number(value));
+}
+const portValue=String(options.get('--port')??(process.env.PORT||'3000'));
+const port=Number(portValue);
+const rehearsalPort=options.get('--rehearsal-port');
+if(!validPort(portValue)||port===rehearsalPort)throw usage();
+
+function validPort(port){
+ return /^[0-9]+$/.test(port||'')&&Number(port)>=1&&Number(port)<=65535;
+}
+function usage(){
+ return Error('Usage : node dev.mjs [--port 3000] [--rehearsal-port 3102]');
+}
+function listen(server,port){
+ return new Promise((resolve,reject)=>{
+  server.once('error',reject);
+  server.listen(port,'0.0.0.0',()=>{
+   server.off('error',reject);
+   resolve();
+  });
+ });
 }
 
 await buildLocal();
 const {default:worker,PartyRoom,MusicLibrary}=await import('./dist/local-worker.mjs');
+const runtime={worker,PartyRoom,MusicLibrary};
 const directory=process.env.DECLIC_DATA_DIR||fileURLToPath(new URL('.declic-local/',import.meta.url));
-const {server,close}=createLocalServer({worker,PartyRoom,MusicLibrary},directory);
-server.listen(Number(port),'0.0.0.0',()=>console.log('Déclic Party — serveur local sur http://0.0.0.0:'+port));
-server.on('error',async error=>{
+const servers=[];
+let rehearsalDirectory,stopping=false;
+async function stop(){
+ if(stopping)return;
+ stopping=true;
+ await Promise.allSettled(servers.map(app=>app.close()));
+ if(rehearsalDirectory)await rm(rehearsalDirectory,{recursive:true,force:true});
+}
+for(const signal of ['SIGTERM','SIGINT'])process.on(signal,()=>void stop());
+try{
+ if(rehearsalPort){
+  rehearsalDirectory=await mkdtemp(join(tmpdir(),'declic-rehearsal-'));
+  const rehearsal=createLocalServer(runtime,rehearsalDirectory,{active:true,livePort:port});
+  servers.push(rehearsal);
+  await listen(rehearsal.server,rehearsalPort);
+  console.log('Déclic Party — répétition sur http://0.0.0.0:'+rehearsalPort);
+ }
+ const live=createLocalServer(runtime,directory,{port:rehearsalPort});
+ servers.push(live);
+ await listen(live.server,port);
+ console.log('Déclic Party — serveur local sur http://0.0.0.0:'+port);
+}catch(error){
  console.error(error.message);
  process.exitCode=1;
- await close();
-});
-let stopping=false;
-for(const signal of ['SIGTERM','SIGINT']){
- process.on(signal,async()=>{
-  if(stopping)return;
-  stopping=true;
-  await close();
- });
+ await stop();
 }

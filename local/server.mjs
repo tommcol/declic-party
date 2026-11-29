@@ -4,7 +4,7 @@ import {pipeline} from 'node:stream/promises';
 import {WebSocketServer} from 'ws';
 import {openStorage} from './storage.mjs';
 
-export function createLocalServer({worker, PartyRoom, MusicLibrary}, directory) {
+export function createLocalServer({worker, PartyRoom, MusicLibrary}, directory, rehearsal = {}) {
   const rooms=new Map();
   let closing=false;
   const upgrades=new WeakMap();
@@ -75,6 +75,11 @@ export function createLocalServer({worker, PartyRoom, MusicLibrary}, directory) 
 
   const server=createServer(async(req,res)=>{
     try {
+      if(req.method==='GET'&&req.url==='/api/rehearsal'){
+        res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});
+        res.end(JSON.stringify(rehearsal));
+        return;
+      }
       const response=await worker.fetch(asRequest(req),env);
       res.writeHead(response.status,Object.fromEntries(response.headers));
       if(response.body)await pipeline(Readable.fromWeb(response.body),res);
