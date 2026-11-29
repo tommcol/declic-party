@@ -624,7 +624,14 @@ export class PartyRoom extends DurableObject {
     await this.updateTeamPlan(m,a,now);
     return;
    }
-   const hash=m.type==='host'&&hostToken(m.token)?await digest(m.token):null;let s=await this.ctx.storage.get('room');if(!s||s.expires<now)throw Error('Partie expirée');
+   const hash=m.type==='host'&&hostToken(m.token)?await digest(m.token):null;
+   const playerAnswer=m.type==='answer'&&a.role==='player';
+   // Answers validate against the persisted room inside the transaction below.
+   let s;
+   if(!playerAnswer){
+    s=await this.ctx.storage.get('room');
+    if(!s||s.expires<now)throw Error('Partie expirée');
+   }
    if(m.type==='host'){if(hash!==s.hostHash)throw Error('Accès animateur refusé');a.role='host';ws.serializeAttachment(a);this.sendState(ws,s,a);return;}
    if(m.type==='tv'){a.role='tv';ws.serializeAttachment(a);this.sendState(ws,s,a);return;}
    if(m.type==='join'){
@@ -708,7 +715,7 @@ export class PartyRoom extends DurableObject {
     this.broadcast(lobby);
     return;
    }
-   if(s.tyrolien){
+   if(s?.tyrolien){
     if(m.type==='ty-tick')throw Error('Action non autorisée');
     s=await this.updateTyrolien(m,a,now);
     this.broadcast(s,m.type==='ty-answer'||m.type==='ty-vote'?a.team:undefined);
@@ -716,6 +723,10 @@ export class PartyRoom extends DurableObject {
    }
    const result=await this.ctx.storage.transaction(async tx=>{
     s=await tx.get('room');
+    if(playerAnswer){
+     if(!s||s.expires<now)throw Error('Partie expirée');
+     if(s.tyrolien)throw Error('Cette action est indisponible.');
+    }
     if(!s||s.expires<=now||s.tyrolien)throw Error('Cette partie est indisponible.');
     const previous=s;
     const act=(action)=>s.mountain?applyMountain(s,action,now):applyAction(s,action,now);

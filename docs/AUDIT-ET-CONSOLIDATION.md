@@ -369,3 +369,24 @@ Sur 39,2 s de profil, dont 24,8 s dans l’état inactif, le décodage V8 des do
 Le trajet d’une réponse ordinaire charge le salon avant l’aiguillage du message, puis relit le salon dans la transaction de réponse. Une réponse acceptée réécrit le salon entier, historique compris. Proposition à valider : exploiter la seule lecture transactionnelle pour ces réponses, puis refaire le profil sur quinze manches. Si le délai reste élevé, isoler les données de manche mises à jour à chaque réponse des données historiques, en conservant une écriture atomique avant confirmation et la compatibilité avec les soirées existantes. Vérifier la reprise après redémarrage et rejouer les huit paliers avant publication d’un correctif.
 
 Statut : diagnostic testé, correction proposée. Le moteur applicatif est celui du lot précédent. La capacité réelle sur Batocera et l’endurance restent ouvertes.
+
+#### Première optimisation du traitement des réponses
+
+Les réponses WebSocket des joueurs chargent le salon dans la transaction de validation. La lecture préalable redondante a été supprimée pour ce trajet. Le serveur conserve l’écriture validée avant l’envoi de la confirmation. Les autres actions utilisent leur trajet habituel.
+
+La suite Node sous Linux x64 a passé ses 128 tests. La campagne de charge a été rejouée aux huit paliers sur le serveur Node isolé.
+
+| Joueurs | Manches | Confirmations | p95 avant (ms) | p95 après (ms) | Régie max. après (ms) | TV max. après (ms) |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 3 | 3 | 9 | 2,8 | 3,6 | 78,2 | 78,3 |
+| 10 | 3 | 30 | 7,1 | 5,7 | 77,6 | 77,7 |
+| 20 | 3 | 60 | 17,4 | 14,7 | 79,6 | 79,7 |
+| 30 | 3 | 90 | 35,7 | 23,9 | 77,8 | 77,9 |
+| 50 | 3 | 150 | 77,7 | 52,6 | 78,9 | 79 |
+| 100 | 3 | 300 | 261 | 204,2 | 205,9 | 206,2 |
+| 200 | 3 | 600 | 709 | 554 | 562,9 | 563,3 |
+| 300 | 15 | 4500 | 6939,5 | 4843,2 | 4892,2 | 4892,9 |
+
+À 300 joueurs, les quinze manches ont duré 108,7 secondes. Le p95 est passé de 6939,5 à 4843,2 ms, soit un recul de 30,2 %. Le délai maximum de confirmation est passé de 7000,9 à 4886,2 ms. Pic de mémoire du serveur et des clients simulés réunis : 615,1 Mio. La campagne ne signale ni erreur ni déconnexion imprévue. Les reconnexions provoquées ont conservé l’identité et l’échéance de la manche.
+
+Statut : première optimisation testée avec des clients simulés. Le coût de réécriture de l’historique à chaque réponse reste une piste pour la suite. La capacité sur Batocera et l’endurance en soirée réelle restent à valider.
