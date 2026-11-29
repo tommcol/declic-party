@@ -303,8 +303,10 @@ La synchronisation GitHub est indépendante de la mise à jour sur Batocera.
 
 La route `/tv` et l’aperçu en régie utilisent la même scène logique de 1920 × 1080.
 La scène conserve ce format en plein écran et le cadre noir absorbe les différences
-de proportions. Le classement général défile par pages de 12 lignes toutes les
-8 secondes. Les listes longues d’équipes et les ex æquo au podium restent accessibles sur plusieurs pages.
+de proportions. La TV reste sur la scène choisie par la régie, avec les lumières
+du plateau et une animation d’entrée des résultats. Le classement général présente
+les dix premières places et le nombre total de participants classés. Les listes
+longues restent consultables dans la régie.
 
 Pendant le jeu, les commandes de manche restent dans la colonne de gauche.
 La console à droite regroupe les participants, le détail de manche, les scores,

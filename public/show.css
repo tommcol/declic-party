@@ -1641,12 +1641,56 @@ button.vinyl-choice:focus-visible { outline: 3px solid #c9efb8; outline-offset: 
 .tv-canvas #app[data-show-role="tv"] .tv-shell .stage { min-height: 0; }
 .tv-canvas #app[data-show-role="tv"] .tv-shell:not(.evening-ceremony) .stage { min-height: 630px; }
 .tv-canvas .tv-shell .scorebar { width: 100%; }
-.tv-canvas .ceremony-ranking { display: block; max-width: 1120px; margin-inline: auto; }
-.tv-canvas .ceremony-ranking .leaderrow { grid-template-columns: 65px minmax(0, 1fr) 150px; gap: 18px; }
-.tv-canvas .ceremony-ranking h1 { margin-block: .2em; }
+.tv-canvas .evening-ceremony {
+  min-height: 1080px;
+  display: grid;
+  align-items: center;
+}
+.tv-canvas #app[data-show-role="tv"] .evening-ceremony .stage {
+  width: min(100%, 1450px);
+  margin-inline: auto;
+  padding: 48px 68px;
+  text-align: center;
+}
+.tv-canvas .ceremony-ranking { display: block; }
+.ceremony-ranking header h1 { margin: .12em auto .38em; }
+.ceremony-standings {
+  display: grid;
+  grid-template-rows: repeat(5, auto);
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 12px 24px;
+  margin: 30px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.ceremony-standings li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 68px;
+  padding: 10px 18px;
+  border: 1px solid #f0c47d59;
+  border-radius: 10px;
+  background: linear-gradient(100deg, #301d26, #152535 75%);
+  font-size: 1.35rem;
+  text-align: left;
+}
+.ceremony-standings li:first-child {
+  border-color: #f4c97f;
+  background: linear-gradient(100deg, #6a4126, #302124 75%);
+}
+.ceremony-standings li strong { min-width: 0; overflow-wrap: anywhere; }
+.ceremony-rank { width: 2ch; text-align: center; color: #ffdc9c; font-weight: 800; }
+.ceremony-points { margin-left: auto; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ceremony-caption, .tv-team-count { margin: 1.2rem auto 0; color: #ffebc8; text-align: center; }
 .tv-canvas .ceremony-podium { flex-wrap: wrap; justify-content: center; }
-.tv-canvas .ceremony-page { flex-basis: 100%; text-align: center; }
-.tv-canvas.public-monitor [data-action="tv-ceremony-view"] { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .tv-canvas #app:not(.show-reduced) .ceremony-standings li,
+  .tv-canvas #app:not(.show-reduced) .ceremony-podium > div { animation: show-reveal .55s ease-out both; }
+  .tv-canvas #app:not(.show-reduced) .ceremony-standings li:nth-child(n+3) { animation-delay: .13s; }
+  .tv-canvas #app:not(.show-reduced) .ceremony-standings li:nth-child(n+6) { animation-delay: .25s; }
+}
 
 .desk-shell [hidden], .desk-shell:not([data-live-desk]) [data-live-tab] { display: none !important; }
 .desk-player-search { position: relative; margin-top: 10px; }
@@ -1718,5 +1762,3 @@ button.vinyl-choice:focus-visible { outline: 3px solid #c9efb8; outline-offset: 
   .desk-shell[data-live-desk] .desk-players small { white-space: normal; text-align: right; }
   .desk-shell[data-live-desk] .desk-side .desk-spectacle { margin-top: 8px; }
 }
-
-.tv-list-page { margin: .25em auto; text-align: center; color: #fff3da; }

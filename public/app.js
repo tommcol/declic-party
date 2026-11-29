@@ -247,7 +247,7 @@ function render(){
  if(view==='setup'&&!playlistGroups)loadPlaylistGroups();
  const a=$('#app');
  if(publicMonitor)a.toggleAttribute('data-monitor-offline',Boolean(room&&!connected));
- a.classList.toggle('no-show-animation',role==='host'?!showAnimations:game?.showAnimations===false);
+ a.classList.toggle('no-show-animation',role==='host'||ceremony?!showAnimations:game?.showAnimations===false);
  const reduced=a.classList.contains('no-show-animation');
  const presentation=role==='tv'?tvLobbyPresentation():null;
  const onAirGame=presentation&&presentation.stage!=='break'?{...game,phase:game?.phase||'lobby',showPreview:presentation}:game;
@@ -282,7 +282,14 @@ function render(){
   a.innerHTML=tvTeamCards(plan);
   return;
  }
- if(role==='tv'&&ceremony){a.innerHTML=ceremonyMarkup();return;}
+ if(role==='tv'&&ceremony){
+   const markup=ceremonyMarkup();
+   if(a.ceremonyMarkup!==markup||!a.querySelector('.evening-ceremony')){
+    a.innerHTML=markup;
+    a.ceremonyMarkup=markup;
+   }
+   return;
+  }
  a.classList.toggle('party-interface',role!=='host'||view!=='home');
  if($('#catalog-player'))desk.stop();
  if(view==='music-library'){
@@ -632,7 +639,7 @@ function vinylPhone(q){
  </div></section>${jokerPanel()}${eveningRanking()}
  <details class="control"><summary>Classement</summary>${leaderboard()}${game.history?.length?'<button class="textbtn" data-action="v2-history">Le détail des manches →</button>':''}</details></main>`;
 }
-let ceremonyDisplay, ceremonyPage=0, tvListPage=0;
+let ceremonyDisplay;
 function publishCeremony(open,display='podium'){
  if(game?.mode==='usb'){
   const ranking=open?competitionRanking(Object.values(eveningTotals(game)),row=>row.points):null;
@@ -658,7 +665,6 @@ function resetLocalLobbyPreview(){
  channel.postMessage({type:'show-preview',preview:null});
 }
 function showCeremony(message){
- if(ceremonyDisplay!==message.display||!ceremony||!message.ranking)ceremonyPage=0;
  ceremony=message.ranking;
  ceremonyDisplay=message.display;
  if(role==='tv')showAnimations=message.animation!==false;
@@ -670,24 +676,27 @@ function showCeremony(message){
 }
 function ceremonyMarkup(){
  const ranked=ceremony.filter(row=>row.played);
- if(ceremonyDisplay==='ranking')return `<main class="tv-shell evening-ceremony"><section class="stage ceremony-ranking">
- <h1>Classement général</h1><button class="btn" data-action="tv-ceremony-view" data-value="podium">Voir le podium</button>${ceremonyRows(ranked,12,row=>`<div class="leaderrow"><span>${row.rank}</span><strong>${esc(row.name)}</strong><span>${row.points} pts</span></div>`)||'<p>Aucun résultat.</p>'}
- </section></main>`;
+ if(ceremonyDisplay==='ranking'){
+  const featured=ranked.slice(0,10);
+  return `<main class="tv-shell evening-ceremony"><section class="stage ceremony-ranking">
+   <header><span class="eyebrow">LE GRAND SOIR</span><h1>Classement général</h1></header>
+   ${featured.length?`<ol class="ceremony-standings">${featured.map(row=>`<li>
+    <span class="ceremony-rank">${row.rank}</span>${avatarBadge(row)}<strong>${esc(row.name)}</strong><span class="ceremony-points">${row.points} pts</span>
+   </li>`).join('')}</ol><p class="ceremony-caption">${featured.length} sur ${ranked.length} participants classés</p>`:'<p>Aucun résultat.</p>'}
+  </section></main>`;
+ }
 
  const played=ranked.filter(row=>row.points>0);
+ const medalists=played.filter(row=>row.rank<=3);
  const fastest=[...played].filter(row=>Number.isFinite(row.best)).sort((a,b)=>a.best-b.best)[0];
  const correct=[...played].sort((a,b)=>b.correct-a.correct)[0];
- return `<main class="tv-shell evening-ceremony"><section class="stage"><div class="stage-content"><h1>Le podium de la soirée</h1>
- ${played.length?`<div class="podium ceremony-podium">${ceremonyRows(played.filter(row=>row.rank<=3),6,row=>`<div><span>${['🏆','🥈','🥉'][row.rank-1]||''}</span>${avatarBadge(row)}<strong>${esc(row.name)}</strong><span>${row.points} points</span></div>`)}</div>`:'<p>Aucun point de soirée attribué.</p>'}
+ return `<main class="tv-shell evening-ceremony"><section class="stage"><div class="stage-content">
+ <span class="eyebrow">LE GRAND SOIR</span><h1>Le podium de la soirée</h1>
+ ${medalists.length?`<div class="podium ceremony-podium">${medalists.slice(0,6).map(row=>`<div><span>${['🏆','🥈','🥉'][row.rank-1]||''}</span>${avatarBadge(row)}<strong>${esc(row.name)}</strong><span>${row.points} points</span></div>`).join('')}</div>
+ ${medalists.length>6?`<p class="ceremony-caption">${medalists.length} participants sur le podium, ex æquo compris</p>`:''}`:'<p>Aucun point de soirée attribué.</p>'}
  ${fastest?`<p>Réponse éclair · ${esc(fastest.name)} · ${(fastest.best/1000).toFixed(2)} s</p>`:''}
  ${correct?`<p>Meilleur total de bonnes réponses · ${esc(correct.name)} · ${correct.correct}</p>`:''}
- <p>${played.reduce((total,row)=>total+row.correct,0)} bonnes réponses cumulées</p><button class="btn" data-action="tv-ceremony-view" data-value="ranking">Voir le classement général</button></div></section></main>`;
-}
-function ceremonyRows(rows, pageSize, markup){
- const pages=Math.ceil(rows.length/pageSize);
- const page=pages ? ceremonyPage%pages : 0;
- return rows.slice(page*pageSize,(page+1)*pageSize).map(markup).join('')+
-  (pages>1?`<p class="ceremony-page" data-ceremony-pages="${pages}">Page ${page+1} / ${pages}</p>`:'');
+ <p>${played.reduce((total,row)=>total+row.correct,0)} bonnes réponses cumulées</p></div></section></main>`;
 }
 function eveningRanking(){
  if(role==='player'){
@@ -707,20 +716,17 @@ function eveningRanking(){
  return `<details class="control" ${podium&&['paused','finished'].includes(game.phase)?'open':''}><summary>Classement de la soirée</summary>
  <div${role==='host'&&view==='studio'?' data-desk-score-list="evening"':''}>${rows.map((row,index)=>`<div class="leaderrow"><span>${row.rank??index+1}</span><span>${esc(row.name)}</span><span>${row.correct}/${row.played} bonnes · ${row.played?Math.round(100*row.correct/row.played):0} %</span><strong>${row.points} pts</strong></div>`).join('')}</div></details>${gameResultMarkup(detail)}`;
 }
-function tvListSlice(rows,pageSize){
- const pages=Math.ceil(rows.length/pageSize);
- const page=pages?tvListPage%pages:0;
- const marker=pages>1?`<p class="tv-list-page" data-tv-list-page>Page ${page+1} / ${pages}</p>`:'';
- return {items:rows.slice(page*pageSize,(page+1)*pageSize),marker};
-}
 function tvTeamCards(plan){
- const {items,marker}=tvListSlice(plan.groups,12);
- return teamCards({...plan,groups:items},'tv',null,esc)+marker;
+ const groups=plan.groups.slice(0,12);
+ return teamCards({...plan,groups},'tv',null,esc)+tvTeamCount(groups.length,plan.groups.length);
+}
+function tvTeamCount(visible,total){
+ return visible<total?`<p class="tv-team-count">${visible} équipes affichées sur ${total}</p>`:'';
 }
 function randomTeamScores(){
  if(!game?.randomTeams?.length)return '';
- const {items,marker}=role==='tv'?tvListSlice(game.randomTeams,10):{items:game.randomTeams,marker:''};
- return `<section class="scorebar" aria-label="Classement des équipes">${items.map(group=>`<div class="scorecard" style="border-inline-start:4px solid ${group.color||'#ab82ec'}"><span>${esc(group.icon||'')} ${esc(group.name)}</span><strong>${group.score} pts</strong></div>`).join('')}</section>${marker}`;
+ const teams=role==='tv'?game.randomTeams.slice(0,10):game.randomTeams;
+ return `<section class="scorebar" aria-label="Classement des équipes">${teams.map(group=>`<div class="scorecard" style="border-inline-start:4px solid ${group.color||'#ab82ec'}"><span>${esc(group.icon||'')} ${esc(group.name)}</span><strong>${group.score} pts</strong></div>`).join('')}</section>${tvTeamCount(teams.length,game.randomTeams.length)}`;
 }
 function scorebar(){
  if(game?.phase!=='lobby'&&game?.randomTeams?.length)return randomTeamScores();
@@ -2460,13 +2466,6 @@ setInterval(()=>{
 },150);
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(!b||b.disabled)return;const act=b.dataset.action,v=b.dataset.value;
  try{
- if(act==='tv-ceremony-view'&&role==='tv'&&ceremony){
-  ceremonyDisplay=v;
-  ceremonyPage=0;
-  render();
-  $('[data-action="tv-ceremony-view"]')?.focus();
-  return;
- }
  if(act==='desk-score-page'&&role==='host'){
   const key=b.dataset.key;
   if(!Object.hasOwn(deskScorePages,key))return;
@@ -3711,11 +3710,6 @@ function gameRules(flexible,fixedMusic){return `${config.musicGame==='survival'?
 const params=new URLSearchParams(location.search);
 if(location.pathname==='/tv'){
  role='tv';view='tv';
- setInterval(()=>{
-  if(ceremony&&$('[data-ceremony-pages]')){ceremonyPage++;render();}
-  else if($('[data-tv-list-page]')){tvListPage++;render();}
-  else tvListPage=0;
- },8000);
  room=(params.get('code')||'').toUpperCase();
  if(/^[A-Z2-9]{8}$/.test(room)){auth={type:'tv'};connect();}
  else{room=null;channel.postMessage({type:'request'});}
