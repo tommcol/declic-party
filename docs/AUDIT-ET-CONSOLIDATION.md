@@ -258,3 +258,9 @@ Le scénario de test couvre cinq propositions, deux variantes de la même œuvre
 La sélection vérifie déjà l’audio et les pochettes avant le lancement. Les options A–D restent anonymes avant la révélation et les tests existants couvrent les jokers. La révélation TV agrandit maintenant la pochette gagnante et affiche le nombre de derniers choix par lettre. Les absents restent distincts. Une même image Deezer en deux tailles ne constitue plus deux propositions. La grille mobile conserve deux colonnes.
 
 Les tests ciblés couvrent les images absentes, deux tailles d’une même pochette et le comptage d’un seul vote par joueur. Les cas de visuels distincts mais similaires et la lisibilité réelle sur smartphone et TV Batocera restent à vérifier.
+
+### Jeu 7 — Dernier survivant
+
+Les vies, les pertes, le bouclier et le mode spectateur sont déjà gérés. La régie et les écrans distinguent désormais une absence de réponse lorsqu’elle explique le résultat de la manche, signalent la dernière vie et rendent explicite le statut spectateur. Le titre de Dernier survivant est réservé au vainqueur désigné par le moteur. Si la partie s’achève avec plusieurs joueurs en lice, l’affichage le précise.
+
+Le test de bout en bout couvre un joueur absent qui sort, deux derniers joueurs sans réponse qui repartent avec une vie, le blocage d’un spectateur et l’attribution du résultat au vainqueur de la manche suivante. Les règles existantes de repêchage sont conservées. Pour l’audit : proposer de garder le repêchage à une vie et, si le stock est épuisé, d’afficher les joueurs encore en lice sans déclarer de vainqueur unique. L’essai à distance sur TV reste à faire.

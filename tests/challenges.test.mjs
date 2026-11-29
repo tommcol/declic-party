@@ -33,6 +33,9 @@ test('Dernier survivant : vies, départage et réponses des éliminés',()=>{
  assert.equal(s.teams.find(t=>t.id==='c').score,0);
  assert.ok(!s.history.at(-1).results.some(row=>row.id==='c'));
  assert.equal(publicGame(s).survivalRound.replay,true);
+ assert.deepEqual(publicGame(s).survivalRound.outcomes,[
+  {id:'a',status:'eliminated',answered:false},{id:'b',status:'eliminated',answered:false}
+ ]);
  assert.equal(s.survivalWinner,undefined);
  assert.deepEqual(s.teams.map(t=>t.lives),[1,1,0]);
  act('next',14000);
@@ -40,8 +43,11 @@ test('Dernier survivant : vies, départage et réponses des éliminés',()=>{
  act('answer',19000,{team:'b',answer:'Titre'});
  act('reveal',20000);
  assert.equal(publicGame(s,'b').survivalWinner,'b');
+ assert.equal(s.teams.find(t=>t.id==='b').lives,1);
  act('next',21000);
  assert.equal(s.phase,'finished');
+ assert.equal(publicGame(s).survivalWinner,'b');
+ assert.equal(eveningGamePoints(s).b,100);
 });
 
 test('Bingo : mêmes 16 titres, choix secret, cochage à la révélation et trois étapes',()=>{

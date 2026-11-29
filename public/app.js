@@ -465,12 +465,18 @@ function survivalLives(player){
  const lives=player.lives??game.settings.survivalLives??3;
  return lives?`<span class="arena-lives" aria-label="${lives} ${lives===1?'vie':'vies'}">${'♥ '.repeat(lives).trim()}</span>`:'<span>Hors course</span>';
 }
+function survivalOutcomeLabel(outcome){
+ if(!outcome)return '';
+ const status=game.survivalRound?.replay?'Repart avec une vie':survivalStatuses[outcome.status];
+ return outcome.answered?status:`Sans réponse · ${status}`;
+}
 function survivalRoster(players,outcomes,{regie=false,limit=players.length,answers=[]}={}){
- const statuses=new Map((outcomes||[]).map(result=>[result.id,result.status]));
+ const statuses=new Map((outcomes||[]).map(result=>[result.id,result]));
  return `<ul class="arena-roster">${players.slice(0,limit).map(player=>{
+  const outcome=statuses.get(player.id);
   const state=regie&&game.phase==='playing'&&!player.eliminated?(answers.includes(player.id)?'A répondu':'En attente'):
-   game.survivalRound?.replay&&statuses.has(player.id)?'Repart avec une vie':survivalStatuses[statuses.get(player.id)];
-  return `<li class="${player.eliminated?'arena-out':player.lives===1?'arena-last-life':''}" data-outcome="${statuses.get(player.id)||''}">
+   survivalOutcomeLabel(outcome)||(player.lives===1&&!player.eliminated?'Dernière vie':'');
+  return `<li class="${player.eliminated?'arena-out':player.lives===1?'arena-last-life':''}" data-outcome="${outcome?.status||''}">
    <strong>${avatarBadge(player)} ${esc(player.name)}</strong>${survivalLives(player)}${state?`<small>${state}</small>`:''}</li>`;
  }).join('')}</ul>${players.length>limit?`<p>+ ${players.length-limit} autres</p>`:''}`;
 }
@@ -480,9 +486,9 @@ function survivalRoundTitle(q){
 function survivalStage(q,phase,total){
  const {active,answered,eligible,outcomes}=survivalPlayers();
  const reveal=phase==='reveal',finished=phase==='finished';
- const winner=game.teams.find(player=>player.id===game.survivalWinner)|| (finished&&active.length===1?active[0]:undefined);
+ const winner=game.teams.find(player=>player.id===game.survivalWinner);
  const count=phase==='playing'&&Math.max(0,Math.ceil((game.startAt-roundNow())/1000));
- const title=finished?(winner?winner.name:active.length?'Survivants ex æquo':'Partie terminée'):
+ const title=finished?(winner?winner.name:active.length>1?'Plusieurs joueurs encore en lice':'Partie terminée'):
   reveal?survivalRoundTitle(q):count?`Départ dans ${count}`:phase==='lobby'?'Entrez dans l’arène':phase==='ready'?'Prochain extrait':q?.prompt||'À vous de jouer';
  const visible=finished?active:[...active,...game.teams.filter(player=>player.eliminated&&outcomes?.some(result=>result.id===player.id))];
  const label=active.length===1?'joueur en lice':'joueurs en lice';
@@ -504,18 +510,19 @@ function survivalPhone(q){
  const playing=phase==='playing'||phase==='paused';
  const headline=finished?'Votre bilan':me?.eliminated?'Vous suivez la partie':reveal?survivalRoundTitle(q):phase==='paused'?'En pause':phase==='playing'?q?.prompt||'À vous de jouer':phase==='ready'?'Prochain extrait':'Entrez dans l’arène';
  const successes=(game.history||[]).filter(round=>round.results?.some(row=>row.id===teamId&&row.result.correct)).length;
- const verdict=outcome?(game.survivalRound?.replay?'Vous repartez avec une vie.':survivalStatuses[outcome.status]):
+ const verdict=outcome?survivalOutcomeLabel(outcome):
   !reveal&&r.attempts?'Réponse enregistrée.':'';
  return `<main class="phone-shell arena-phone"><div class="row">${brand()}${phoneScore()}</div>
  <section class="stage"><div class="stage-content arena-stage"><span class="eyebrow">Dernier survivant</span><h1>${esc(headline)}</h1>
  <div class="arena-personal">${me?survivalLives(me):''}<span>${active.length} en lice</span></div>
  ${game.joker?.shield&&!me?.eliminated?'<p>Bouclier actif</p>':''}
+ ${me?.eliminated&&playing?'<p>Mode spectateur · Suivez la manche sur la TV.</p>':''}
  ${playing?timerMarkup():''}
  ${canAnswer?`<div class="options">${(q?.options||[]).map(option=>`<button type="button" class="option" data-action="answer" data-value="${esc(option)}">${esc(option)}</button>`).join('')}</div>`:''}
  ${verdict?`<p role="status">${verdict}</p>`:''}
  ${reveal&&q?`<p>${esc(me?.eliminated?survivalRoundTitle(q):q.target==='artist'?q.title:q.artist)}</p>${r.attempts?`<div class="round-points">+${r.total||0} points</div>${scoreBreakdown(r)}`:''}`:''}
  ${finished?`<p>${successes} ${successes===1?'bonne réponse':'bonnes réponses'} · ${me?.score||0} points</p>
- <p>${game.survivalWinner===teamId?'Vous êtes le dernier survivant.':me?.eliminated?'Hors course':active.length>1?'Survivants ex æquo':'Partie terminée'}</p>`:''}
+ <p>${game.survivalWinner===teamId?'Vous êtes le dernier survivant.':me?.eliminated?'Hors course':active.length>1?'Plusieurs joueurs terminent encore en lice.':'Partie terminée'}</p>`:''}
  </div></section>${!me?.eliminated?jokerPanel():''}${eveningRanking()}
  <details class="control"><summary>Classement</summary>${leaderboard()}</details></main>`;
 }
