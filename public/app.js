@@ -105,9 +105,9 @@ const desk=new SoundDesk();
 const mixLevels=read('declic.mixLevels',{});
 for(const [channel,level] of Object.entries(mixLevels))desk.setLevel(channel,level);
 let showAuto=read('declic.showAuto',false);
-let deskTab='participants';
+let deskTab='participants', deskPlayerFilter='', deskPlayerPage=0;
+const deskScorePages={game:0,evening:0};
 let spectacleTimer;
-let monitorResize;
 let arrivalSound=read('declic.arrivalSound',false);
 let lobbyAmbience=read('declic.lobbyAmbience',false);
 let localLobbyPreview=null;
@@ -269,7 +269,7 @@ function render(){
  }
  if(plan&&(role==='tv'||role==='player')&&(game.phase==='lobby'&&plan.open||game.phase==='finished'&&plan.open)&&!wheel&&!ceremony){
   a.classList.add('party-interface');
-  a.innerHTML=teamCards(plan,role,teamId,esc);
+  a.innerHTML=role==='tv'?tvTeamCards(plan):teamCards(plan,role,teamId,esc);
   return;
  }
  if(role==='player'&&plan&&game.phase==='lobby'&&myPlannedTeam()&&!wheel){
@@ -279,7 +279,7 @@ function render(){
  }
  if(role==='tv'&&plan?.gather&&safeTeamPhases.includes(game.phase)&&!ceremony){
   a.classList.add('party-interface');
-  a.innerHTML=teamGather(plan,role,teamId,esc);
+  a.innerHTML=tvTeamCards(plan);
   return;
  }
  if(role==='tv'&&ceremony){a.innerHTML=ceremonyMarkup();return;}
@@ -632,7 +632,7 @@ function vinylPhone(q){
  </div></section>${jokerPanel()}${eveningRanking()}
  <details class="control"><summary>Classement</summary>${leaderboard()}${game.history?.length?'<button class="textbtn" data-action="v2-history">Le détail des manches →</button>':''}</details></main>`;
 }
-let ceremonyDisplay;
+let ceremonyDisplay, ceremonyPage=0, tvListPage=0;
 function publishCeremony(open,display='podium'){
  if(game?.mode==='usb'){
   const ranking=open?competitionRanking(Object.values(eveningTotals(game)),row=>row.points):null;
@@ -658,6 +658,7 @@ function resetLocalLobbyPreview(){
  channel.postMessage({type:'show-preview',preview:null});
 }
 function showCeremony(message){
+ if(ceremonyDisplay!==message.display||!ceremony||!message.ranking)ceremonyPage=0;
  ceremony=message.ranking;
  ceremonyDisplay=message.display;
  if(role==='tv')showAnimations=message.animation!==false;
@@ -668,19 +669,25 @@ function showCeremony(message){
  }
 }
 function ceremonyMarkup(){
- if(ceremonyDisplay==='ranking')return `<main class="tv-shell evening-ceremony"><section class="stage">
- <h1>Classement général</h1>${ceremony.filter(row=>row.played).map(row=>`<div class="leaderrow"><span>${row.rank}</span><strong>${esc(row.name)}</strong><span>${row.points} pts</span></div>`).join('')||'<p>Aucun résultat.</p>'}
+ const ranked=ceremony.filter(row=>row.played);
+ if(ceremonyDisplay==='ranking')return `<main class="tv-shell evening-ceremony"><section class="stage ceremony-ranking">
+ <h1>Classement général</h1><button class="btn" data-action="tv-ceremony-view" data-value="podium">Voir le podium</button>${ceremonyRows(ranked,12,row=>`<div class="leaderrow"><span>${row.rank}</span><strong>${esc(row.name)}</strong><span>${row.points} pts</span></div>`)||'<p>Aucun résultat.</p>'}
  </section></main>`;
 
- const played=ceremony.filter(row=>row.played&&row.points>0);
+ const played=ranked.filter(row=>row.points>0);
  const fastest=[...played].filter(row=>Number.isFinite(row.best)).sort((a,b)=>a.best-b.best)[0];
  const correct=[...played].sort((a,b)=>b.correct-a.correct)[0];
  return `<main class="tv-shell evening-ceremony"><section class="stage"><div class="stage-content"><h1>Le podium de la soirée</h1>
- ${played.length?'<div class="podium">':'<p>Aucun point de soirée attribué.</p>'}${played.filter(row=>row.rank<=3).map(row=>`<div><span>${['🏆','🥈','🥉'][row.rank-1]||''}</span>${avatarBadge(row)}<strong>${esc(row.name)}</strong><span>${row.points} points</span></div>`).join('')}${played.length?'</div>':''}
+ ${played.length?`<div class="podium ceremony-podium">${ceremonyRows(played.filter(row=>row.rank<=3),6,row=>`<div><span>${['🏆','🥈','🥉'][row.rank-1]||''}</span>${avatarBadge(row)}<strong>${esc(row.name)}</strong><span>${row.points} points</span></div>`)}</div>`:'<p>Aucun point de soirée attribué.</p>'}
  ${fastest?`<p>Réponse éclair · ${esc(fastest.name)} · ${(fastest.best/1000).toFixed(2)} s</p>`:''}
  ${correct?`<p>Meilleur total de bonnes réponses · ${esc(correct.name)} · ${correct.correct}</p>`:''}
- <p>${played.reduce((total,row)=>total+row.correct,0)} bonnes réponses cumulées</p></div></section>
- <details class="control"><summary>Classement général</summary>${ceremony.filter(row=>row.played).map(row=>`<div class="leaderrow"><span>${row.rank}</span><span>${esc(row.name)}</span><strong>${row.points} pts</strong></div>`).join('')}</details></main>`;
+ <p>${played.reduce((total,row)=>total+row.correct,0)} bonnes réponses cumulées</p><button class="btn" data-action="tv-ceremony-view" data-value="ranking">Voir le classement général</button></div></section></main>`;
+}
+function ceremonyRows(rows, pageSize, markup){
+ const pages=Math.ceil(rows.length/pageSize);
+ const page=pages ? ceremonyPage%pages : 0;
+ return rows.slice(page*pageSize,(page+1)*pageSize).map(markup).join('')+
+  (pages>1?`<p class="ceremony-page" data-ceremony-pages="${pages}">Page ${page+1} / ${pages}</p>`:'');
 }
 function eveningRanking(){
  if(role==='player'){
@@ -698,11 +705,22 @@ function eveningRanking(){
  const detail=role==='host'&&game.phase==='finished'?game.eveningGameResult||(game.mode==='usb'?eveningGameResult(game):null):null;
  const rows=ranking.slice(0,podium?10:undefined);
  return `<details class="control" ${podium&&['paused','finished'].includes(game.phase)?'open':''}><summary>Classement de la soirée</summary>
- ${rows.map((row,index)=>`<div class="leaderrow"><span>${row.rank??index+1}</span><span>${esc(row.name)}</span><span>${row.correct}/${row.played} bonnes · ${row.played?Math.round(100*row.correct/row.played):0} %</span><strong>${row.points} pts</strong></div>`).join('')}</details>${gameResultMarkup(detail)}`;
+ <div${role==='host'&&view==='studio'?' data-desk-score-list="evening"':''}>${rows.map((row,index)=>`<div class="leaderrow"><span>${row.rank??index+1}</span><span>${esc(row.name)}</span><span>${row.correct}/${row.played} bonnes · ${row.played?Math.round(100*row.correct/row.played):0} %</span><strong>${row.points} pts</strong></div>`).join('')}</div></details>${gameResultMarkup(detail)}`;
+}
+function tvListSlice(rows,pageSize){
+ const pages=Math.ceil(rows.length/pageSize);
+ const page=pages?tvListPage%pages:0;
+ const marker=pages>1?`<p class="tv-list-page" data-tv-list-page>Page ${page+1} / ${pages}</p>`:'';
+ return {items:rows.slice(page*pageSize,(page+1)*pageSize),marker};
+}
+function tvTeamCards(plan){
+ const {items,marker}=tvListSlice(plan.groups,12);
+ return teamCards({...plan,groups:items},'tv',null,esc)+marker;
 }
 function randomTeamScores(){
  if(!game?.randomTeams?.length)return '';
- return `<section class="scorebar" aria-label="Classement des équipes">${game.randomTeams.map(group=>`<div class="scorecard" style="border-inline-start:4px solid ${group.color||'#ab82ec'}"><span>${esc(group.icon||'')} ${esc(group.name)}</span><strong>${group.score} pts</strong></div>`).join('')}</section>`;
+ const {items,marker}=role==='tv'?tvListSlice(game.randomTeams,10):{items:game.randomTeams,marker:''};
+ return `<section class="scorebar" aria-label="Classement des équipes">${items.map(group=>`<div class="scorecard" style="border-inline-start:4px solid ${group.color||'#ab82ec'}"><span>${esc(group.icon||'')} ${esc(group.name)}</span><strong>${group.score} pts</strong></div>`).join('')}</section>${marker}`;
 }
 function scorebar(){
  if(game?.phase!=='lobby'&&game?.randomTeams?.length)return randomTeamScores();
@@ -892,28 +910,53 @@ function renderDesk(root,markup){
    </section><div class="desk-under"><div class="desk-content"></div>${deskSpectacle()}</div></div>
    <aside class="desk-side" aria-label="Console de suivi">
     <div class="desk-live"></div>
-    <div class="desk-tabs">${[['participants','Participants'],['stats','Statistiques'],['assistant','Assistant']].map(([tab,label])=>
-    `<button class="btn ghost" data-action="desk-tab" data-value="${tab}">${label}</button>`).join('')}</div>
-    <div class="desk-context"></div></aside>
+    <div class="desk-tabs" aria-label="Panneaux de régie">${[
+      ['participants','Participants'],['round','Manche'],['scores','Scores'],['events','Événements'],
+      ['stats','Statistiques'],['assistant','Au micro'],['show','TV et son']
+    ].map(([tab,label])=>`<button class="btn ghost" data-action="desk-tab" data-value="${tab}"${['round','scores','show','events'].includes(tab)?' data-live-tab':''}>${label}</button>`).join('')}</div>
+    <label class="desk-player-search"><span class="desk-search-label">Rechercher par pseudo</span>
+     <input type="search" placeholder="Rechercher un pseudo" autocomplete="off"></label>
+    <div class="desk-context"></div><div class="desk-supplement"></div></aside>
   </div>${footer()}</div>`;
-  const viewport=root.querySelector('.desk-monitor-frame');
-  monitorResize?.disconnect();
-  monitorResize=new ResizeObserver(([entry])=>{
-   viewport.style.setProperty('--monitor-scale',String(entry.contentRect.width/1280));
+  const search=root.querySelector('.desk-player-search input');
+  search.value=deskPlayerFilter;
+  search.addEventListener('input',()=>{
+   deskPlayerFilter=search.value;
+   deskPlayerPage=0;
+   renderDeskSide();
   });
-  monitorResize.observe(viewport);
  }
+ const shell=root.querySelector('.desk-shell');
+ const live=view==='studio';
+ shell.toggleAttribute('data-live-desk',live);
+ if(!live&&['round','scores','show','events'].includes(deskTab))deskTab='participants';
  const frame=root.querySelector('.desk-monitor iframe');
  const link=monitorLink();
  if(frame.getAttribute('src')!==link)frame.setAttribute('src',link);
  const content=root.querySelector('.desk-content');
+ const supplement=root.querySelector('.desk-supplement');
+ const spectacle=root.querySelector('.desk-spectacle');
+ const spectacleParent=live?supplement.parentElement:content.parentElement;
+ if(spectacle.parentElement!==spectacleParent)spectacleParent.append(spectacle);
  content.parentElement.dataset.view=view;
  if(content.dataset.view!==view||content.deskMarkup!==markup){
-  const openPanels=['.regie-exit','.regie-round-details','.regie-game-stats','#setup-invitations'].filter(selector=>content.querySelector(selector)?.open);
+  const openPanels=['.regie-exit','.regie-round-details','.regie-game-stats','#setup-invitations','details:has([data-desk-score-list="evening"])']
+   .filter(selector=>content.querySelector(selector)?.open||supplement.querySelector(selector)?.open);
   content.dataset.view=view;
   content.deskMarkup=markup;
   content.innerHTML=markup;
-  for(const selector of openPanels)content.querySelector(selector)?.setAttribute('open','');
+  supplement.replaceChildren();
+  if(live){
+   for(const section of content.querySelectorAll('[data-desk-detail]'))supplement.append(section);
+   const legacy=content.querySelector('.ty-screen');
+   if(legacy){
+    const standings=legacy.querySelector('.ty-final');
+    if(standings){standings.dataset.deskDetail='scores';supplement.append(standings);}
+    const controls=legacy.querySelector('.ty-controls');
+    if(controls)legacy.prepend(controls);
+   }
+  }
+  for(const selector of openPanels)(content.querySelector(selector)||supplement.querySelector(selector))?.setAttribute('open','');
  }
  const auto=root.querySelector('[data-action="show-auto"]');
  auto.textContent=showAuto?'Diffusion automatique':'Diffusion manuelle';
@@ -1016,34 +1059,87 @@ function renderDeskSide(){
  const panel=$('.desk-context');
  if(!panel)return;
  const live=$('.desk-live');
- const summary=game?regieRoundStatus()+regieMic():'';
+ const liveDesk=Boolean($('.desk-shell[data-live-desk]'));
+ const summary=game?regieRoundStatus()+(liveDesk?'':regieMic()):'';
  if(live.deskMarkup!==summary){live.deskMarkup=summary;live.innerHTML=summary;}
  for(const tab of document.querySelectorAll('.desk-tabs button')){
   tab.setAttribute('aria-pressed',String(tab.dataset.value===(deskTab==='teams'?'participants':deskTab)));
  }
+ const supplement=$('.desk-supplement');
+ const showTab=deskTab==='show';
+ const detailsTab=['round','scores'].includes(deskTab);
+ $('.desk-player-search').hidden=deskTab!=='participants';
+ panel.hidden=showTab||detailsTab;
+ supplement.hidden=!detailsTab;
+ $('.desk-spectacle').hidden=liveDesk&&!showTab;
+ for(const section of supplement.children)section.hidden=section.dataset.deskDetail!==deskTab;
+ if(detailsTab&&!Array.from(supplement.children).some(section=>!section.hidden)){
+  panel.hidden=false;
+  panel.innerHTML='<p>Aucun détail disponible pour cette manche.</p>';
+  panel.deskMarkup=null;
+ }
+ if(deskTab==='scores')renderDeskScorePages(supplement);
+ if(showTab||detailsTab)return;
+
  let markup;
  if(deskTab==='stats')markup=deskStatistics();
- else if(deskTab==='assistant')markup=deskAssistant();
+ else if(deskTab==='events'){
+  const cards=assistantCards().filter(([,card])=>!card.private);
+  markup=`<h2>Événements</h2>${cards.map(([,card])=>`<section class="desk-stat"><h3>${esc(card.title)}</h3><p>${esc(card.detail)}</p></section>`).join('')||'<p>Les événements marquants s’affichent ici.</p>'}`;
+ }
+ else if(deskTab==='assistant')markup=(game&&liveDesk?regieMic():'')+deskAssistant();
  else if(deskTab==='teams'){
   markup=`<button class="btn ghost" data-action="desk-tab" data-value="participants">Retour aux participants</button>
    ${teamAdmin()||'<p>La composition des équipes est disponible avant la partie et entre deux jeux.</p>'}
    ${previousTeamGames()}${game?.randomTeamAssignments?randomTeamScores():''}`;
  }else{
   const players=deskPlayers();
+  const query=deskPlayerFilter.trim().toLocaleLowerCase('fr');
+  const filtered=players.filter(player=>String(player.name).toLocaleLowerCase('fr').includes(query));
+  const pageSize=5;
+  const pages=Math.max(1,Math.ceil(filtered.length/pageSize));
+  deskPlayerPage=Math.max(0,Math.min(deskPlayerPage,pages-1));
+  const visible=filtered.slice(deskPlayerPage*pageSize,(deskPlayerPage+1)*pageSize);
   const present=new Set(game?.connectedPlayers||[]);
   const phoneMode=game?.mode==='phone';
   const roundLive=['playing','paused','reveal'].includes(game?.phase);
   markup=`<div class="desk-group-title"><h2>Participants</h2>${phoneMode?`<button class="btn ghost" data-action="desk-tab" data-value="teams">Équipes</button>`:''}</div>
    <p class="desk-presence">${players.length} inscrit${players.length===1?'':'s'}${phoneMode?` · ${present.size} connecté${present.size===1?'':'s'} · ${players.filter(player=>!present.has(player.id)).length} déconnectés`:''}</p>
-   ${players.length?`<ul class="desk-players">${players.map(player=>{
+   ${visible.length?`<ul class="desk-players">${visible.map(player=>{
     const responded=game?.answers?.[player.id]?.attempts>0;
     const status=phoneMode&&!present.has(player.id)?(responded?'Déconnecté · a répondu':'Déconnecté'):player.eliminated?'Éliminé':
      roundLive?(responded?'A répondu':game.phase==='reveal'?'Sans réponse':
       phoneMode&&!game.displayedPlayers?.includes(player.id)?'Affichage en attente':game.phase==='paused'?'En pause':'Question affichée'):phoneMode?'Connecté':'Prêt';
     return `<li>${avatarBadge(player)}<strong>${esc(player.name)}</strong><small>${status}</small></li>`;
-   }).join('')}</ul>`:'<p>En attente des inscriptions.</p>'}`;
+   }).join('')}</ul>`:players.length?'<p>Aucun pseudo trouvé.</p>':'<p>En attente des inscriptions.</p>'}
+    ${pages>1?`<nav class="desk-player-pages" aria-label="Pages des participants">
+     <button class="btn ghost" data-action="desk-players-page" data-value="-1" ${deskPlayerPage===0?'disabled':''}>Précédent</button>
+     <span>Page ${deskPlayerPage+1} / ${pages}</span>
+     <button class="btn ghost" data-action="desk-players-page" data-value="1" ${deskPlayerPage+1===pages?'disabled':''}>Suivant</button></nav>`:''}`;
  }
  if(panel.deskMarkup!==markup){panel.deskMarkup=markup;panel.innerHTML=markup;}
+}
+function renderDeskScorePages(panel){
+ for(const list of panel.querySelectorAll('[data-desk-score-list]')){
+  const key=list.dataset.deskScoreList;
+  const rows=[...list.children].filter(row=>row.matches('.leaderrow'));
+  const size=5;
+  const pages=Math.max(1,Math.ceil(rows.length/size));
+  const page=deskScorePages[key]=Math.max(0,Math.min(deskScorePages[key],pages-1));
+  for(const [index,row] of rows.entries())row.hidden=Math.floor(index/size)!==page;
+  let nav=list.querySelector('.desk-player-pages');
+  if(!nav){
+   nav=document.createElement('nav');
+   nav.className='desk-player-pages';
+   nav.setAttribute('aria-label',key==='game'?'Pages du classement de la partie':'Pages du classement de la soirée');
+   list.append(nav);
+  }
+  const markup=`<button class="btn ghost" data-action="desk-score-page" data-key="${key}" data-value="-1" ${page===0?'disabled':''}>Précédent</button>
+   <span>Page ${page+1} / ${pages}</span>
+   <button class="btn ghost" data-action="desk-score-page" data-key="${key}" data-value="1" ${page+1===pages?'disabled':''}>Suivant</button>`;
+  if(nav.deskMarkup!==markup){nav.deskMarkup=markup;nav.innerHTML=markup;}
+  nav.hidden=pages<2;
+ }
 }
 function deskScoreGap(){
  if(!['reveal','finished'].includes(game?.phase)||game.mountain||game.tyrolien||game.settings?.bingo||game.settings?.survival)return '';
@@ -1253,8 +1349,8 @@ function automaticStudio(){
 }
 function studio(){if(game?.settings?.autoHost)return automaticStudio();if(!game)return '<div class="empty">Aucune partie en cours.</div>';const q=currentQ(),ph=game.phase,wanted=q?targets(q):[],claimed=game.claimed||{};return `<main class="studio regie-studio"><section class="control regie-controls">
  <div class="desk-group-title"><h2>Jeu</h2>${showControlStatus()}</div>
- ${regieGameStats(q)}${rehearsalControls()}
- <h3>${ph==='lobby'?'Tout le monde est là ?':ph==='finished'?'Quelle soirée !':'À vous les commandes'}</h3>${game.mode==='phone'&&ph==='lobby'?`<p class="help">Partagez le code avec les joueurs.</p>${invitationMarkup()}<button class="btn ghost full" data-action="copy-link">Copier le lien d’invitation</button>`:''}${!['lobby','finished'].includes(ph)?`<div class="answerbox"><small>RÉPONSE · ANIMATEUR</small><strong>${esc(targets(q)[0]==='answer'&&q.target!=='coverChoice'&&q.target!=='timeline'?q.answer:q.title||q.answer)}</strong>${q.artist?`<br>${esc(q.artist)}`:''}</div>`:''}${timelineControls(ph)}${q&&['lobby','ready'].includes(ph)?`<button class="btn primary full" data-action="play" ${busy||Boolean(startConditions())?'disabled':''}>${busy?'Chargement de l’extrait…':'▶ '+(ph==='lobby'?'Démarrer la première manche':(q?.kind==='question'?'Afficher la question':'Lancer l’extrait'))}</button>`:''}${ph==='buzzed'?`${wanted.length===2?`<div class="judge-grid"><button class="btn good" data-action="v2-judge" data-value="title" ${claimed.title?'disabled':''}>✓ Titre</button><button class="btn good" data-action="v2-judge" data-value="artist" ${claimed.artist?'disabled':''}>✓ Artiste</button></div><button class="btn good full" data-action="good">✓ Les deux</button>`:'<button class="btn good full" data-action="good">✓ Bonne réponse</button>'}<button class="btn bad full" data-action="bad">✕ Mauvaise réponse</button>`:''}${isProgressive(game,q)&&['playing','paused'].includes(ph)&&(game.listenStep||0)<3?`<button class="btn lime full" data-action="listen-more">Écouter ${LISTEN_STEPS[(game.listenStep||0)+1]} secondes →</button>`:''}${pauseControl(ph)}${ph==='paused'?'<button class="btn lime full" data-action="resume">▶ Reprendre</button>':''}${!game.settings?.timelineMode&&game.mountain?.pausedReveal===undefined&&['playing','buzzed','paused'].includes(ph)?`<button class="btn ghost full" data-action="reveal" ${(game.musicGame==='blind'||game.settings?.bingo||game.settings?.survival||game.settings?.chain||game.mountain||['coverChoice','coversQuiz','soundtrack'].includes(q?.target))&&ph==='playing'&&roundNow()<game.startAt?'disabled':''}>Révéler et terminer la manche</button>`:''}${ph==='reveal'&&game.mountain?.phase!=='vote'?`<button class="btn primary full" data-action="${game.chainVote?'chain-close-vote':'next'}">${game.chainVote?'Clore le vote':game.mountain?(game.mountain.winner?'Le podium 🏆':game.mountain.beneficiary&&game.mountain.phase==='result'?'Lancer l’attaque':'Question suivante →'):game.survivalWinner||game.index+1>=(game.questions?.length||game.total)?'Le podium 🏆':game.settings?.timelineMode?'Extrait suivant →':'Question suivante →'}</button>${game.nextAt?`<p class="mini">La suite arrive automatiquement après ${Math.max(q?.target==='soundtrack'?6:0,game.settings?.autoNextSeconds||8)} secondes.</p>`:''}`:''}${ph==='lobby'?'<button class="btn lime full" data-action="new-game">'+(q?'Choisir le jeu suivant':'Choisir le premier jeu')+'</button>':''}${game.mountain&&game.mountain.pausedReveal===undefined&&['playing','paused'].includes(ph)?'<button class="btn ghost full" data-action="skip">Passer l’extrait</button>':''}${roundExitControls(ph,q)}${Object.keys(claimed).length?`<p class="mini">${claimed.title?'✓ Titre trouvé ':''}${claimed.artist?'✓ Artiste trouvé':''}</p>`:''}<div class="divider"></div><span class="eyebrow">LE CLASSEMENT</span>${leaderboard()}${eveningRanking()}${game.teams.length?'<button class="textbtn" data-action="adjust">Ajuster un score</button>':''}${game.history?.length?'<button class="textbtn full" data-action="v2-history">Voir le détail des manches →</button>':''}</section><details class="regie-round-details"><summary>Détail de la manche</summary>${game.settings?.bingo?bingoDesk():hostRound(q,ph)}</details>${game.mode==='usb'?`<div class="keytips">${game.teams.map(t=>`<strong>[${esc(t.key)}]</strong> ${esc(t.name)}${game.blocked?.includes(t.id)?' · bloqué':''}`).join(' · ')}<br>Gardez la fenêtre du PC active pour recevoir les buzzers.</div>`:''}${audioError?`<div class="catalog-message">${esc(audioError)}</div>`:''}${q?.provider?'<p class="media-notice">Extrait Deezer diffusé par le PC animateur. Le titre complet est accessible après la révélation.</p>':''}${ph==='finished'?nextGameActions():''}</main>`;}
+ <div data-desk-detail="round">${regieGameStats(q)}${rehearsalControls()}</div>
+ <h3>${ph==='lobby'?'Tout le monde est là ?':ph==='finished'?'Quelle soirée !':'À vous les commandes'}</h3>${game.mode==='phone'&&ph==='lobby'?`<p class="help">Partagez le code avec les joueurs.</p>${invitationMarkup()}<button class="btn ghost full" data-action="copy-link">Copier le lien d’invitation</button>`:''}${!['lobby','finished'].includes(ph)?`<div class="answerbox"><small>RÉPONSE · ANIMATEUR</small><strong>${esc(targets(q)[0]==='answer'&&q.target!=='coverChoice'&&q.target!=='timeline'?q.answer:q.title||q.answer)}</strong>${q.artist?`<br>${esc(q.artist)}`:''}</div>`:''}${timelineControls(ph)}${q&&['lobby','ready'].includes(ph)?`<button class="btn primary full" data-action="play" ${busy||Boolean(startConditions())?'disabled':''}>${busy?'Chargement de l’extrait…':'▶ '+(ph==='lobby'?'Démarrer la première manche':(q?.kind==='question'?'Afficher la question':'Lancer l’extrait'))}</button>`:''}${ph==='buzzed'?`${wanted.length===2?`<div class="judge-grid"><button class="btn good" data-action="v2-judge" data-value="title" ${claimed.title?'disabled':''}>✓ Titre</button><button class="btn good" data-action="v2-judge" data-value="artist" ${claimed.artist?'disabled':''}>✓ Artiste</button></div><button class="btn good full" data-action="good">✓ Les deux</button>`:'<button class="btn good full" data-action="good">✓ Bonne réponse</button>'}<button class="btn bad full" data-action="bad">✕ Mauvaise réponse</button>`:''}${isProgressive(game,q)&&['playing','paused'].includes(ph)&&(game.listenStep||0)<3?`<button class="btn lime full" data-action="listen-more">Écouter ${LISTEN_STEPS[(game.listenStep||0)+1]} secondes →</button>`:''}${pauseControl(ph)}${ph==='paused'?'<button class="btn lime full" data-action="resume">▶ Reprendre</button>':''}${!game.settings?.timelineMode&&game.mountain?.pausedReveal===undefined&&['playing','buzzed','paused'].includes(ph)?`<button class="btn ghost full" data-action="reveal" ${(game.musicGame==='blind'||game.settings?.bingo||game.settings?.survival||game.settings?.chain||game.mountain||['coverChoice','coversQuiz','soundtrack'].includes(q?.target))&&ph==='playing'&&roundNow()<game.startAt?'disabled':''}>Révéler et terminer la manche</button>`:''}${ph==='reveal'&&game.mountain?.phase!=='vote'?`<button class="btn primary full" data-action="${game.chainVote?'chain-close-vote':'next'}">${game.chainVote?'Clore le vote':game.mountain?(game.mountain.winner?'Le podium 🏆':game.mountain.beneficiary&&game.mountain.phase==='result'?'Lancer l’attaque':'Question suivante →'):game.survivalWinner||game.index+1>=(game.questions?.length||game.total)?'Le podium 🏆':game.settings?.timelineMode?'Extrait suivant →':'Question suivante →'}</button>${game.nextAt?`<p class="mini">La suite arrive automatiquement après ${Math.max(q?.target==='soundtrack'?6:0,game.settings?.autoNextSeconds||8)} secondes.</p>`:''}`:''}${ph==='lobby'?'<button class="btn lime full" data-action="new-game">'+(q?'Choisir le jeu suivant':'Choisir le premier jeu')+'</button>':''}${game.mountain&&game.mountain.pausedReveal===undefined&&['playing','paused'].includes(ph)?'<button class="btn ghost full" data-action="skip">Passer l’extrait</button>':''}${roundExitControls(ph,q)}${Object.keys(claimed).length?`<p class="mini">${claimed.title?'✓ Titre trouvé ':''}${claimed.artist?'✓ Artiste trouvé':''}</p>`:''}<section data-desk-detail="scores"><h2>Classement de la partie</h2><div data-desk-score-list="game">${leaderboard()}</div>${eveningRanking()}${game.teams.length?'<button class="textbtn" data-action="adjust">Ajuster un score</button>':''}${game.history?.length?'<button class="textbtn full" data-action="v2-history">Voir le détail des manches →</button>':''}</section></section><details data-desk-detail="round" class="regie-round-details" open><summary>Détail de la manche</summary>${game.settings?.bingo?bingoDesk():hostRound(q,ph)}</details>${game.mode==='usb'?`<div data-desk-detail="round" class="keytips">${game.teams.map(t=>`<strong>[${esc(t.key)}]</strong> ${esc(t.name)}${game.blocked?.includes(t.id)?' · bloqué':''}`).join(' · ')}<br>Gardez la fenêtre du PC active pour recevoir les buzzers.</div>`:''}${audioError?`<div class="catalog-message">${esc(audioError)}</div>`:''}${q?.provider?'<p data-desk-detail="round" class="media-notice">Extrait Deezer diffusé par le PC animateur. Le titre complet est accessible après la révélation.</p>':''}${ph==='finished'?nextGameActions():''}</main>`;}
 function avatarMotions(reaction){
  const round=game.history?.at(-1);
  const revealed=game.phase==='reveal'&&round?.index===game.index;
@@ -2364,6 +2460,29 @@ setInterval(()=>{
 },150);
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(!b||b.disabled)return;const act=b.dataset.action,v=b.dataset.value;
  try{
+ if(act==='tv-ceremony-view'&&role==='tv'&&ceremony){
+  ceremonyDisplay=v;
+  ceremonyPage=0;
+  render();
+  $('[data-action="tv-ceremony-view"]')?.focus();
+  return;
+ }
+ if(act==='desk-score-page'&&role==='host'){
+  const key=b.dataset.key;
+  if(!Object.hasOwn(deskScorePages,key))return;
+  deskScorePages[key]+=Number(v);
+  const list=b.closest('[data-desk-score-list]');
+  renderDeskScorePages(list.closest('.desk-supplement'));
+  (list.querySelector(`[data-value="${v}"]:not(:disabled)`)||list.querySelector('button:not(:disabled)'))?.focus();
+  return;
+ }
+ if(act==='desk-players-page'&&role==='host'){
+  deskPlayerPage+=Number(v);
+  renderDeskSide();
+  ($(`[data-action="desk-players-page"][data-value="${v}"]:not(:disabled)`)||
+   $('[data-action="desk-players-page"]:not(:disabled)')||$('.desk-player-search input'))?.focus();
+  return;
+ }
  if(act==='desk-tab'&&role==='host'){
   deskTab=v;
   renderDeskSide();
@@ -3592,6 +3711,11 @@ function gameRules(flexible,fixedMusic){return `${config.musicGame==='survival'?
 const params=new URLSearchParams(location.search);
 if(location.pathname==='/tv'){
  role='tv';view='tv';
+ setInterval(()=>{
+  if(ceremony&&$('[data-ceremony-pages]')){ceremonyPage++;render();}
+  else if($('[data-tv-list-page]')){tvListPage++;render();}
+  else tvListPage=0;
+ },8000);
  room=(params.get('code')||'').toUpperCase();
  if(/^[A-Z2-9]{8}$/.test(room)){auth={type:'tv'};connect();}
  else{room=null;channel.postMessage({type:'request'});}

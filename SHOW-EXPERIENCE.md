@@ -297,3 +297,23 @@ La synchronisation GitHub est indépendante de la mise à jour sur Batocera.
 - Les Reprises peuvent démarrer avec les duos vérifiés ou revenir au choix des playlists. Les cartes distinguent les titres du catalogue du nombre d’extraits vérifiés localement lorsqu’il est connu.
 - La sélection manuelle est proposée par défaut. Les réglages de sélection déjà enregistrés sont repris.
 - Validation technique par les tests Node. La validation en soirée sur Batocera reste à faire.
+
+
+### Écran TV fixe et régie en direct
+
+La route `/tv` et l’aperçu en régie utilisent la même scène logique de 1920 × 1080.
+La scène conserve ce format en plein écran et le cadre noir absorbe les différences
+de proportions. Le classement général défile par pages de 12 lignes toutes les
+8 secondes. Les listes longues d’équipes et les ex æquo au podium restent accessibles sur plusieurs pages.
+
+Pendant le jeu, les commandes de manche restent dans la colonne de gauche.
+La console à droite regroupe les participants, le détail de manche, les scores,
+les événements, les statistiques, les suggestions micro et la diffusion TV/son.
+Les participants se recherchent par pseudo et les listes principales se parcourent
+avec les boutons de pagination. Les panneaux détaillés et les fenêtres très petites
+gardent le défilement pour accéder au contenu long.
+
+À contrôler sur Batocera avec un navigateur et de vrais écrans. Vérifier le rendu du
+salon au podium, le QR code, le plein écran, l’aperçu en régie et le maintien des
+commandes lors des transitions de manche. Le moteur de jeu et le serveur local
+utilisent les mêmes mécanismes de synchronisation.

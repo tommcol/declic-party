@@ -1123,7 +1123,6 @@
 .desk-monitor, .desk-side { position: sticky; top: 8px; }
 .desk-monitor { z-index: 3; }
 .desk-monitor-frame {
-  --monitor-scale: .4;
   position: relative;
   aspect-ratio: 16 / 9;
   width: min(100%, calc(54svh * 16 / 9));
@@ -1135,11 +1134,9 @@
 }
 .desk-monitor-frame iframe {
   display: block;
-  width: 1280px;
-  height: 720px;
+  width: 100%;
+  height: 100%;
   border: 0;
-  transform: scale(var(--monitor-scale));
-  transform-origin: top left;
   pointer-events: none;
 }
 .public-monitor { overflow: hidden; scrollbar-width: none; }
@@ -1602,3 +1599,124 @@ button.vinyl-choice:focus-visible { outline: 3px solid #c9efb8; outline-offset: 
 .chain-bank-confirmation { color: #c9efb8; font-weight: 700; }
 
 .rehearsal-banner { position: fixed; z-index: 15; top: 0; left: 50%; transform: translateX(-50%); padding: .25rem .9rem; color: #23160b; background: #ffd893; border-radius: 0 0 .5rem .5rem; font-weight: 800; pointer-events: none; }
+
+/* The public app renders against the same viewport on every display and in the monitor. */
+.tv-display, .tv-display body, .tv-canvas, .tv-canvas body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #000;
+}
+.tv-display #app {
+  position: relative;
+  height: 100%;
+  width: 100%;
+  overflow: hidden;
+}
+.tv-display #app > iframe {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 1920px;
+  height: 1080px;
+  border: 0;
+  transform: translate(-50%, -50%) scale(var(--tv-scale, 0));
+}
+.tv-display-fullscreen {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 1;
+}
+.tv-display:fullscreen .tv-display-fullscreen { opacity: 0; }
+.tv-display:fullscreen .tv-display-fullscreen:is(:hover, :focus-visible) { opacity: 1; }
+.tv-canvas #app {
+  width: 1920px;
+  min-height: 1080px;
+  transform: var(--scene-fit, none);
+  transform-origin: top center;
+}
+.tv-canvas [data-action="fullscreen"] { display: none; }
+.tv-canvas :is(.stage-content, .scorecard, .leaderrow, .podium strong) { overflow-wrap: anywhere; }
+.tv-canvas #app[data-show-role="tv"] .tv-shell .stage { min-height: 0; }
+.tv-canvas #app[data-show-role="tv"] .tv-shell:not(.evening-ceremony) .stage { min-height: 630px; }
+.tv-canvas .tv-shell .scorebar { width: 100%; }
+.tv-canvas .ceremony-ranking { display: block; max-width: 1120px; margin-inline: auto; }
+.tv-canvas .ceremony-ranking .leaderrow { grid-template-columns: 65px minmax(0, 1fr) 150px; gap: 18px; }
+.tv-canvas .ceremony-ranking h1 { margin-block: .2em; }
+.tv-canvas .ceremony-podium { flex-wrap: wrap; justify-content: center; }
+.tv-canvas .ceremony-page { flex-basis: 100%; text-align: center; }
+.tv-canvas.public-monitor [data-action="tv-ceremony-view"] { display: none; }
+
+.desk-shell [hidden], .desk-shell:not([data-live-desk]) [data-live-tab] { display: none !important; }
+.desk-player-search { position: relative; margin-top: 10px; }
+.desk-player-search input { width: 100%; font-size: .9rem; }
+.desk-search-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.desk-player-pages { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.desk-player-pages .btn { padding: .45em .65em; }
+.desk-supplement { min-width: 0; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.desk-supplement .host-round { margin: 0; }
+.desk-supplement .vinyl-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.desk-supplement .leaderrow { overflow-wrap: anywhere; }
+.desk-side .desk-spectacle { min-height: 0; overflow: auto; }
+
+@media (min-width: 760px) and (min-height: 500px) {
+  .party-interface .desk-shell[data-live-desk] {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    height: 100vh;
+    height: 100dvh;
+    padding-bottom: 10px;
+  }
+  .desk-shell[data-live-desk] .topbar { padding-block: 7px; }
+  .desk-shell[data-live-desk] > .footer { display: none; }
+  .desk-shell[data-live-desk] .desk-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(300px, 33%);
+    align-items: stretch;
+    gap: 12px;
+    min-height: 0;
+    padding-top: 8px;
+  }
+  .desk-shell[data-live-desk] .desk-main {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    min-height: 0;
+  }
+  .desk-shell[data-live-desk] :is(.desk-monitor, .desk-side) { position: static; min-height: 0; padding: 8px; }
+  .desk-shell[data-live-desk] .desk-monitor-frame { width: min(100%, calc(20vh * 16 / 9)); }
+  .desk-shell[data-live-desk] .desk-under[data-view="studio"] {
+    display: block;
+    min-height: 0;
+    margin-top: 8px;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  .desk-shell[data-live-desk] .regie-studio { padding-top: 0; }
+  .desk-shell[data-live-desk] .regie-controls {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 10px;
+  }
+  .desk-shell[data-live-desk] .regie-controls > :not(.btn) { grid-column: 1 / -1; }
+  .desk-shell[data-live-desk] .regie-controls > .btn {
+    width: 100%;
+    min-height: 42px;
+    margin: 0;
+    padding: 7px 10px;
+  }
+  .desk-shell[data-live-desk] .regie-controls > .btn.primary { grid-column: 1 / -1; }
+  .desk-shell[data-live-desk] .regie-controls > h3 { display: none; }
+  .desk-shell[data-live-desk] .regie-controls > .answerbox { margin: 0; padding-block: 8px; }
+  .desk-shell[data-live-desk] .regie-exit { padding-block: 6px 0; }
+  .desk-shell[data-live-desk] .desk-tabs .btn { padding: 6px 8px; }
+  .desk-shell[data-live-desk] .desk-players li { min-height: 32px; padding-block: 3px; }
+  .desk-shell[data-live-desk] .desk-players small { white-space: normal; text-align: right; }
+  .desk-shell[data-live-desk] .desk-side .desk-spectacle { margin-top: 8px; }
+}
+
+.tv-list-page { margin: .25em auto; text-align: center; color: #fff3da; }
