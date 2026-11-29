@@ -1198,11 +1198,13 @@
   color: #fff2d6;
   background: #624822;
 }
-.desk-context { margin-top: 10px; }
+.desk-live:not(:empty) { margin-bottom: 10px; }
+.desk-side { display: flex; flex-direction: column; max-height: calc(100svh - 16px); }
+.desk-context { margin-top: 10px; min-height: 0; overflow: auto; }
 .desk-context h2 { margin-bottom: 7px; font-size: 1.15rem; }
 .desk-context :is(.desk-presence,.desk-answer-count) { margin: .5em 0; }
 .desk-answer-count strong { color: #ffdb9a; }
-.desk-players { list-style: none; padding: 0; margin: 8px 0 2px; max-height: 53svh; overflow: auto; }
+.desk-players { list-style: none; padding: 0; margin: 8px 0 2px;  }
 .desk-players li {
   display: flex;
   align-items: center;
@@ -1261,6 +1263,7 @@
 @media (max-width: 860px) {
   .desk-layout { grid-template-columns: 1fr; }
   .desk-monitor,.desk-side { position: static; }
+  .desk-side { max-height: none; }
 }
 .show-bingo-cast strong { font-size: clamp(1.4rem, 4vw, 3.1rem); }
 .setup-top-actions { margin-bottom: 1rem; gap: .65rem; flex-wrap: wrap; }

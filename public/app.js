@@ -856,6 +856,7 @@ function renderDesk(root,markup){
     <div class="desk-monitor-frame"><iframe title="Écran public de Déclic Party" tabindex="-1"></iframe></div>
    </section><div class="desk-under"><div class="desk-content"></div>${deskSpectacle()}</div></div>
    <aside class="desk-side" aria-label="Console de suivi">
+    <div class="desk-live"></div>
     <div class="desk-tabs">${[['participants','Participants'],['stats','Statistiques'],['assistant','Assistant']].map(([tab,label])=>
     `<button class="btn ghost" data-action="desk-tab" data-value="${tab}">${label}</button>`).join('')}</div>
     <div class="desk-context"></div></aside>
@@ -947,6 +948,9 @@ function deskStatistics(){
 function renderDeskSide(){
  const panel=$('.desk-context');
  if(!panel)return;
+ const live=$('.desk-live');
+ const summary=game?regieRoundStatus():'';
+ if(live.deskMarkup!==summary){live.deskMarkup=summary;live.innerHTML=summary;}
  for(const tab of document.querySelectorAll('.desk-tabs button')){
   tab.setAttribute('aria-pressed',String(tab.dataset.value===(deskTab==='teams'?'participants':deskTab)));
  }
@@ -962,10 +966,8 @@ function renderDeskSide(){
   const present=new Set(game?.connectedPlayers||[]);
   const phoneMode=game?.mode==='phone';
   const roundLive=['playing','paused','reveal'].includes(game?.phase);
-  const {received,total}=deskAnswerCount();
   markup=`<div class="desk-group-title"><h2>Participants</h2>${phoneMode?`<button class="btn ghost" data-action="desk-tab" data-value="teams">Équipes</button>`:''}</div>
    <p class="desk-presence">${players.length} inscrit${players.length===1?'':'s'}${phoneMode?` · ${present.size} connecté${present.size===1?'':'s'} · ${players.filter(player=>!present.has(player.id)).length} déconnectés`:''}</p>
-   ${roundLive?`<p class="desk-answer-count">${total} en lice · <strong>${received} / ${total}</strong> réponses · ${total-received} restantes</p>`:''}
    ${players.length?`<ul class="desk-players">${players.map(player=>{
     const responded=game?.answers?.[player.id]?.attempts>0;
     const status=phoneMode&&!present.has(player.id)?(responded?'Déconnecté · a répondu':'Déconnecté'):player.eliminated?'Éliminé':
@@ -1070,25 +1072,30 @@ function setupStartConditions(){
 }
 function regieRoundStatus(){
  const phase=game.phase, q=currentQ();
- const countingDown=phase==='playing'&&roundNow()<game.startAt;
- const issue=startConditions();
+ const windowNow=roundWindow();
+ const countingDown=typeof windowNow==='number';
+ const issue=phase==='lobby'?startConditions():'';
  const status={
   lobby:issue|| (q?'Les participants sont prêts.':'Préparez le premier jeu.'),
   ready:'Prêt pour la prochaine manche',
-  playing:countingDown?'Décompte':game.input==='buzzer'?'Buzzers ouverts':'Réponses ouvertes',
+  playing:countingDown?'Décompte':windowNow==='closed'?'Réponses closes':game.input==='buzzer'?'Buzzers ouverts':'Réponses ouvertes',
   paused:'En pause', buzzed:'Buzz reçu · validez la réponse',
   reveal:'Révélation', finished:'Résultats'
  }[phase];
  const live=['playing','paused','buzzed'].includes(phase);
- const available=game.input!=='buzzer'&&live&&!countingDown;
+ const available=game.mode==='phone'&&game.input!=='buzzer'&&live;
  const pending=available?game.teams.filter(player=>!player.eliminated&&!game.answers?.[player.id]?.attempts):[];
  const {received,total}=deskAnswerCount();
- const group=game.mode==='usb'?'équipes':'joueurs';
+ const participants=deskPlayers();
+ const connectedCount=participants.filter(player=>game.connectedPlayers?.includes(player.id)).length;
+ const displayWaiting=windowNow==='open'&&game.mode==='phone'?
+  pending.filter(player=>game.connectedPlayers?.includes(player.id)&&!game.displayedPlayers?.includes(player.id)).length:0;
  return `<section class="regie-round-status"><strong role="status">${esc(busy?'Vérification de l’extrait…':status)}</strong>
  ${q&&phase!=='lobby'&&phase!=='finished'?`<span>Manche ${questionNumber()}</span>`:''}
  ${live?timerMarkup():''}
- ${available?`<p>${received} / ${total} réponses · ${pending.length} ${group} en attente</p>
- ${pending.length?`<p class="mini">${participantNames(pending.slice(0,8).map(player=>player.id))}${pending.length>8?` · + ${pending.length-8}`:''}</p>`:''}`:''}
+ <p>${participants.length} ${game.mode==='phone'?`inscrit(s) · ${connectedCount} connecté(s)`:'équipe(s)'}</p>
+ ${available?`<p><strong>${received} / ${total} réponses</strong> · ${pending.length} en attente</p>`:''}
+ ${displayWaiting?`<p class="mini">Affichage non confirmé · ${displayWaiting} joueur(s)</p>`:''}
  </section>`;
 }
 function pauseControl(phase){
@@ -1145,7 +1152,6 @@ function automaticStudio(){
  return `<main class="studio regie-studio"><section class="control regie-controls">
  <h2>Je joue aussi</h2><p role="status">${status||''}</p>
  ${phase==='lobby'?`<div class="automatic-invite">${invitationMarkup()}<button class="btn ghost" data-action="copy-link">Copier le lien d’invitation</button><p>${game.teams.length} participant(s) · Rejoins la soirée sur ton téléphone.</p></div>${teamAdmin()}`:''}
- ${regieRoundStatus()}
  <p class="help">Les réponses restent masquées ici. Garde cet onglet ouvert pour diffuser les extraits.</p>
  ${audioError?`<p role="alert">${esc(audioError)}</p>`:''}
  ${['lobby','ready'].includes(phase)?`<button class="btn primary" data-action="play" ${busy||Boolean(startConditions())?'disabled':''}>${busy?'Chargement de l’extrait…':phase==='lobby'?'Démarrer la première manche':'Lancer la manche'}</button>`:''}
@@ -1156,7 +1162,7 @@ function automaticStudio(){
 }
 function studio(){if(game?.settings?.autoHost)return automaticStudio();if(!game)return '<div class="empty">Aucune partie en cours.</div>';const q=currentQ(),ph=game.phase,wanted=q?targets(q):[],claimed=game.claimed||{};return `<main class="studio regie-studio"><section class="control regie-controls">
  <div class="desk-group-title"><h2>Jeu</h2>${showControlStatus()}</div>
- ${regieRoundStatus()}${regieMic()}${regieGameStats(q)}
+ ${regieMic()}${regieGameStats(q)}
  <h3>${ph==='lobby'?'Tout le monde est là ?':ph==='finished'?'Quelle soirée !':'À vous les commandes'}</h3>${game.mode==='phone'&&ph==='lobby'?`<p class="help">Partagez le code avec les joueurs.</p>${invitationMarkup()}<button class="btn ghost full" data-action="copy-link">Copier le lien d’invitation</button>`:''}${!['lobby','finished'].includes(ph)?`<div class="answerbox"><small>RÉPONSE · ANIMATEUR</small><strong>${esc(targets(q)[0]==='answer'&&q.target!=='coverChoice'&&q.target!=='timeline'?q.answer:q.title||q.answer)}</strong>${q.artist?`<br>${esc(q.artist)}`:''}</div>`:''}${timelineControls(ph)}${q&&['lobby','ready'].includes(ph)?`<button class="btn primary full" data-action="play" ${busy||Boolean(startConditions())?'disabled':''}>${busy?'Chargement de l’extrait…':'▶ '+(ph==='lobby'?'Démarrer la première manche':(q?.kind==='question'?'Afficher la question':'Lancer l’extrait'))}</button>`:''}${ph==='buzzed'?`${wanted.length===2?`<div class="judge-grid"><button class="btn good" data-action="v2-judge" data-value="title" ${claimed.title?'disabled':''}>✓ Titre</button><button class="btn good" data-action="v2-judge" data-value="artist" ${claimed.artist?'disabled':''}>✓ Artiste</button></div><button class="btn good full" data-action="good">✓ Les deux</button>`:'<button class="btn good full" data-action="good">✓ Bonne réponse</button>'}<button class="btn bad full" data-action="bad">✕ Mauvaise réponse</button>`:''}${isProgressive(game,q)&&['playing','paused'].includes(ph)&&(game.listenStep||0)<3?`<button class="btn lime full" data-action="listen-more">Écouter ${LISTEN_STEPS[(game.listenStep||0)+1]} secondes →</button>`:''}${pauseControl(ph)}${ph==='paused'?'<button class="btn lime full" data-action="resume">▶ Reprendre</button>':''}${!game.settings?.timelineMode&&game.mountain?.pausedReveal===undefined&&['playing','buzzed','paused'].includes(ph)?`<button class="btn ghost full" data-action="reveal" ${(game.musicGame==='blind'||game.settings?.bingo||game.settings?.survival||game.settings?.chain||game.mountain||['coverChoice','coversQuiz','soundtrack'].includes(q?.target))&&ph==='playing'&&roundNow()<game.startAt?'disabled':''}>Révéler et terminer la manche</button>`:''}${ph==='reveal'&&game.mountain?.phase!=='vote'?`<button class="btn primary full" data-action="${game.chainVote?'chain-close-vote':'next'}">${game.chainVote?'Clore le vote':game.mountain?(game.mountain.winner?'Le podium 🏆':game.mountain.beneficiary&&game.mountain.phase==='result'?'Lancer l’attaque':'Question suivante →'):game.survivalWinner||game.index+1>=(game.questions?.length||game.total)?'Le podium 🏆':game.settings?.timelineMode?'Extrait suivant →':'Question suivante →'}</button>${game.nextAt?`<p class="mini">La suite arrive automatiquement après ${game.settings?.autoNextSeconds||8} secondes.</p>`:''}`:''}${ph==='lobby'?'<button class="btn lime full" data-action="new-game">'+(q?'Choisir le jeu suivant':'Choisir le premier jeu')+'</button>':''}${game.mountain&&game.mountain.pausedReveal===undefined&&['playing','paused'].includes(ph)?'<button class="btn ghost full" data-action="skip">Passer l’extrait</button>':''}${roundExitControls(ph,q)}${Object.keys(claimed).length?`<p class="mini">${claimed.title?'✓ Titre trouvé ':''}${claimed.artist?'✓ Artiste trouvé':''}</p>`:''}<div class="divider"></div><span class="eyebrow">LE CLASSEMENT</span>${leaderboard()}${eveningRanking()}${game.teams.length?'<button class="textbtn" data-action="adjust">Ajuster un score</button>':''}${game.history?.length?'<button class="textbtn full" data-action="v2-history">Voir le détail des manches →</button>':''}</section><details class="regie-round-details"><summary>Détail de la manche</summary>${game.settings?.bingo?bingoDesk():hostRound(q,ph)}</details>${game.mode==='usb'?`<div class="keytips">${game.teams.map(t=>`<strong>[${esc(t.key)}]</strong> ${esc(t.name)}${game.blocked?.includes(t.id)?' · bloqué':''}`).join(' · ')}<br>Gardez la fenêtre du PC active pour recevoir les buzzers.</div>`:''}${audioError?`<div class="catalog-message">${esc(audioError)}</div>`:''}${q?.provider?'<p class="media-notice">Extrait Deezer diffusé par le PC animateur. Le titre complet est accessible après la révélation.</p>':''}${ph==='finished'?nextGameActions():''}</main>`;}
 function avatarMotions(reaction){
  const round=game.history?.at(-1);

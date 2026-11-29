@@ -186,3 +186,9 @@ Audit du code publié sur show-experience à 6845b9d, avec main à 1d88691 comme
 | Spectacle et mixage | Après révélation, « Alex et Sam sont à égalité en tête. » Puis accès au suivi détaillé des joueurs, aux statistiques et à l’aperçu de diffusion. |
 
 Les valeurs sont fictives. Premier lot proposé : bandeau de manche, états des joueurs et action principale. Deuxième lot : suggestions micro locales et contexte propre à chaque jeu. Troisième lot : statistiques et commandes de diffusion. Les commandes d’incident reportées au chantier 2 restent reportées. Aucun changement applicatif ni test d’interface pour cet audit. Organisation en attente de validation.
+
+### Mise en œuvre — bandeau de direct
+
+Le premier lot validé place la phase, le numéro de manche, le chronomètre, les inscrits, les connexions et le nombre de réponses au-dessus des onglets de la console. Les commandes restent au centre. Le signal « Affichage non confirmé » concerne les joueurs connectés et en attente pendant l’ouverture des réponses. Le bandeau reste présent sur les onglets Participants, Statistiques et Assistant.
+
+La suite locale a réussi et une simulation ciblée sur le rendu de la console vérifie le changement d’onglet, le comptage et la fermeture des réponses. L’essai visuel sur Batocera et les lots Assistant, statistiques et diffusion restent à faire.
