@@ -74,7 +74,7 @@ export function openStorage(directory, deliverAlarm) {
         onCheckpoint?.(checkpoint);
         const live=load(liveKey);
         if(live&&live.gameId===checkpoint.gameId&&live.baseRevision===checkpoint.revision){
-          return {...live.room,history:checkpoint.history,...(checkpoint.archivedRounds?{archivedRounds:checkpoint.archivedRounds}:{})};
+          return {...checkpoint,...live.room};
         }
         return checkpoint;
       };
@@ -112,20 +112,18 @@ export function openStorage(directory, deliverAlarm) {
               const live=answerCheckpoint&&load(liveKey);
               if(live&&live.gameId===answerCheckpoint.gameId&&live.baseRevision===answerCheckpoint.revision){
                 checkpoint=answerCheckpoint;
-                return {...live.room,history:checkpoint.history,...(checkpoint.archivedRounds?{archivedRounds:checkpoint.archivedRounds}:{})};
+                return {...checkpoint,...live.room};
               }
-              return get('room',value=>{
-                const {gameId,revision,history,archivedRounds}=value;
-                checkpoint=answerCheckpoint={gameId,revision,history,archivedRounds};
-              });
+              return get('room',value=>{checkpoint=answerCheckpoint=value;});
             },
             put:(key,value)=>{
               changes.set(key,serialize(value));
               if(key==='room')changes.set(liveKey,null);
             },
             putRoomAnswer(value){
-              // The checkpoint keeps the historical rounds until the next full write.
-              const {history,archivedRounds,...room}=value;
+              // Keep the committed checkpoint and persist only the fields changed
+              // since then. Older live records contain the full room and still merge.
+              const room=Object.fromEntries(Object.entries(value).filter(([key,entry])=>entry!==checkpoint[key]));
               changes.set(liveKey,serialize({gameId:checkpoint.gameId,baseRevision:checkpoint.revision,room}));
             },
             delete:key=>{
