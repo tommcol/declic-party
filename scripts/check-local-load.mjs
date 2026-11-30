@@ -176,7 +176,7 @@ for(const n of requested.length?requested:levels){
   assert.deepEqual(errors,[]);
   console.log(JSON.stringify({joueurs:n,manches:rounds,dureeS:rounded((performance.now()-eveningStart)/1000),inscrits:joins.length,confirmations:acknowledgements.length,
    inscriptionP95Ms:rounded(quantile(joins.map(j=>j.ms),.95)),reponseP50Ms:rounded(quantile(acknowledgements,.5)),
-   reponseP95Ms:rounded(quantile(acknowledgements,.95)),reponseMaxMs:rounded(Math.max(...acknowledgements)),
+   reponseP95Ms:rounded(quantile(acknowledgements,.95)),reponseP99Ms:rounded(quantile(acknowledgements,.99)),reponseMaxMs:rounded(Math.max(...acknowledgements)),
    regieSyncMaxMs:rounded(Math.max(...sync.map(sample=>sample.regie))),tvSyncMaxMs:rounded(Math.max(...sync.map(sample=>sample.tv))),
    reconnexions:reconnects.length,reconnexionMaxMs:rounded(Math.max(...reconnects)),erreurs:errors.length,deconnexionsInattendues:unexpectedDisconnects,
    cpuMs:rounded((cpu.user+cpu.system)/1000),rssDebutMio:rounded(rssStart/2**20),rssPicMio:rounded(memory/2**20),rssFinMio:rounded(rssEnd/2**20),
