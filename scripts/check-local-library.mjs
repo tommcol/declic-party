@@ -29,3 +29,16 @@ for(const name of ['Santa','Florent Pagny','Pierre Garnier']){
  console.log(name+' : '+total+' titre(s)');
 }
 console.log('Catalogue '+revision+' — '+library.total+' références servies par '+origin);
+
+const {tracks}=await get('/api/library/candidates?playlist=mix');
+const genreIds=new Set(library.categories.find(group=>group.id==='genres').playlists.map(playlist=>playlist.id));
+const dated=tracks.filter(track=>Number.isInteger(track.year)&&track.year>0);
+const withGenre=tracks.filter(track=>track.playlists.some(id=>genreIds.has(id)));
+const withWork=tracks.filter(track=>track.work&&!track.workUnconfirmed);
+assert.equal(tracks.length,library.total);
+assert.equal(new Set(tracks.map(track=>track.id)).size,tracks.length);
+const coverage=count=>`${count}/${tracks.length} (${(100*count/tracks.length).toFixed(1)} %)`;
+console.log('Année renseignée — '+coverage(dated.length));
+console.log('Genre renseigné — '+coverage(withGenre.length));
+console.log('Œuvre renseignée sans marqueur d’incertitude — '+coverage(withWork.length));
+console.log('Couverture des champs uniquement. Les versions et les extraits restent à vérifier.');
