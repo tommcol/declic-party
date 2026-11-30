@@ -13,9 +13,10 @@ S’il est lancé par un service, arrêtez ce service avant la copie. Attendez l
 retour de l’invite. La base SQLite et ses fichiers associés doivent être au repos.
 
 Depuis le terminal **Batocera**, exécutez ce bloc. Il cherche l’installation
-Studio TV et s’arrête si le dossier est ambigu, si le chroot manque de
-`/dev/null` ou si Git détecte des modifications suivies. Il conserve le commit
-actuel et le dossier de données avant la mise à jour.
+Studio TV et s’arrête si le dossier est ambigu ou si Git détecte des modifications
+suivies. Si le chroot Debian n’a pas accès à `/dev/null`, le bloc lui rend les
+périphériques de Batocera accessibles avec un montage de `/dev`. Il sauvegarde
+le commit et les données avant la mise à jour.
 
 ```bash
 (
@@ -28,9 +29,10 @@ actuel et le dossier de données avant la mise à jour.
   fi
   debian="${dossiers[0]%/opt/applications/declic-party-design/.git}"
   if [ ! -c "$debian/dev/null" ]; then
-    printf '%s\n' 'Le chroot Debian doit avoir /dev monté avant la mise à jour.' >&2
-    exit 1
+    mkdir -p "$debian/dev"
+    mount --bind /dev "$debian/dev"
   fi
+  test -c "$debian/dev/null"
   chroot "$debian" /usr/bin/env PATH=/opt/node22/bin:/usr/bin:/bin /bin/sh -ec '
     cd /opt/applications/declic-party-design
     test -z "$(git status --porcelain --untracked-files=no)"
@@ -44,7 +46,7 @@ actuel et le dossier de données avant la mise à jour.
     npm ci --omit=dev
     node --version
     git log -1 --oneline
-    exec env DECLIC_DATA_DIR="$PWD/.declic-local" node dev.mjs --port 3101
+    exec env DECLIC_DATA_DIR="$PWD/.declic-local" node dev.mjs --port 3101 --rehearsal-port 3102
   '
 )
 ```
@@ -54,7 +56,9 @@ Gardez ce terminal ouvert. Depuis un appareil sur le même Wi-Fi, ouvrez
 `http://ADRESSE-IP-BATOCERA:3101/`. Ouvrez la TV depuis la régie pour recevoir
 le bon code de soirée. Si 3101 est déjà occupé, relancez après avoir arrêté
 l’ancienne instance Studio TV. Un avertissement Node sur SQLite expérimental
-peut apparaître.
+peut apparaître. Le bouton **Mode répétition** ouvre le port 3102 sur le même
+appareil et utilise des données d’essai séparées. Si ce port est déjà pris,
+choisissez un port libre dans la commande.
 
 ## 2. Faire l’essai réel
 
