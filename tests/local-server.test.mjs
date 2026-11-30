@@ -263,15 +263,30 @@ test('Le serveur Node synchronise une manche et reprend ses données et alarmes 
  third.send({type:'teams-choose',group:'1'});
  assert.match((await third.waitFor(m=>m.type==='error')).message,/verrouillées/);
  await sleep(Math.max(0,grouped.state.startAt-Date.now())+25);
+ const answer={type:'answer',questionId:question.id,answer:'Piano'};
+ third.send(answer);
+ await third.waitFor(message=>message.type==='received'&&message.accepted);
  leader.send({type:'pause'});
- await phase(leader,'paused');
+ const paused=await phase(leader,'paused');
+ assert.ok(paused.remaining>0);
+ const participants=[third,loser];
+ for(const player of participants)for(let index=0;index<4;index++)player.send(answer);
+ await Promise.all(participants.map(async player=>{
+  for(let index=0;index<4;index++)assert.equal((await player.waitFor(message=>message.type==='received')).accepted,false);
+ }));
  leader.send({type:'teams-gather',active:true});
  await teamMessage(leader,plan=>plan.gather);
  leader.send({type:'resume'});
  const resumed=await leader.waitFor(m=>m.state?.phase==='playing'&&m.state.event?.type==='resume');
  assert.equal(resumed.state.teamPlan,null);
+ assert.equal(resumed.state.endAt-resumed.state.startAt,paused.remaining);
+ assert.deepEqual(Object.keys(resumed.state.answers),[thirdSession.id]);
+ loser.send(answer);
+ await loser.waitFor(message=>message.type==='received'&&message.accepted);
  leader.send({type:'reveal'});
- await phase(leader,'reveal');
+ const groupedVerdict=await phase(leader,'reveal');
+ assert.deepEqual(groupedVerdict.history.at(-1).results.filter(row=>row.result.correct).map(row=>row.id).sort(),
+  [thirdSession.id,loserId].sort());
  leader.send({type:'next'});
  await phase(leader,'finished');
  await request('/api/rooms','POST',{room:code,token,questions:[question],input:'qcm',musicGame:'blind'});
