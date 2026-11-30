@@ -45,3 +45,7 @@ Les 141 tests Node.js 22 ont réussi. Le scénario WebSocket fait jouer les figu
 ## Joker, Bingo et catalogue
 
 La suite de 141 tests Node.js 22 a réussi après ajout du joker double gagné et consommé par un figurant, avec bonus dans le verdict, et du Bingo vérifié sur les 16 tirages avec première ligne détectée et trois grilles remplies. La recette de fin anticipée reste couverte par le test du moteur. Neuf tests ciblés du catalogue et de l’audio ont ensuite réussi après correction des codes HTTP. Essai réel Deezer limité à deux cas : un extrait MP3 disponible (200), et un identifiant inexistant (404). Une panne fournisseur reste simulée (502). Le catalogue local de révision 187253f9c786 contient 5 380 références, dont 5 360 datées, 5 380 avec genre et 469 avec œuvre renseignée sans marqueur d’incertitude. Ces comptages mesurent la couverture des champs, pas l’exactitude des versions.
+
+## Pause sous rafale de réponses
+
+Le test d’intégration du serveur local a réussi sous Node.js 22. Deux clients ont envoyé chacun quatre réponses après confirmation de la pause. Les huit envois ont été refusés. À la reprise, le temps restant et la réponse déjà acquise ont été conservés. Une réponse valide supplémentaire a été acceptée et les deux joueurs ont figuré une seule fois au verdict. Cet essai couvre une rafale de messages, avec la charge Wi-Fi physique restant ouverte.
