@@ -151,6 +151,12 @@ export function eveningTotals(room){
  }
  return totals;
 }
+export function canCancelRound(state,question){
+ const settings=state.settings||{};
+ return Boolean(question&&['blind','covers','coversQuiz','soundtrack','timeline'].includes(state.musicGame)&&
+  !state.mountain&&!settings.bingo&&!settings.chain&&!settings.survival&&(!settings.timelineMode||state.musicGame==='timeline')&&
+  ['ready','playing','paused','buzzed'].includes(state.phase));
+}
 export function interruptedRound(state,now=Date.now()){
  if(!['playing','paused','buzzed'].includes(state.phase)||state.mountain?.pausedReveal!==undefined)return null;
  const trackId=(state.phase!=='playing'||now>=state.startAt)?state.questions?.[state.index]?.trackId:undefined;
@@ -639,21 +645,26 @@ export function applyAction(game, action, now=Date.now()) {
   reveal();
  }
  else if(action.type==='cancel-round'){
-  if(s.musicGame!=='blind'||s.mountain||bingo||chain||timeline||survival||action.questionId!==q?.id||!['ready','playing','paused','buzzed'].includes(s.phase))return game;
+  if(!canCancelRound(s,q)||action.questionId!==q.id)return game;
   const interrupted=interruptedRound(s,now);
   (s.interruptedRounds??=[]).push({...interrupted,index:s.index,status:'cancelled'});
   for(const {joker} of s.teams){
-   const refunded=joker?.extraAttempt?'retry':joker?.armed==='double'?'double':null;
+   const refunded=joker?.extraAttempt?'retry':joker?.armed==='double'?'double':joker?.hidden?.length?'half':joker?.decade!=null?'decade':null;
    if(!refunded)continue;
    joker.held=refunded;
    joker.armed=undefined;
    joker.extraAttempt=false;
+   joker.hidden=undefined;
+   joker.decade=undefined;
    if(joker.used?.at(-1)===refunded)joker.used.pop();
   }
   s.index++;
   s.phase=s.index<s.questions.length?'ready':'finished';
-  if(s.phase==='finished')s.finishReason=s.history.length?'completed':'interrupted';
-  Object.assign(s,{answers:{},pending:{},claimed:{},blocked:[],cooldowns:{},buzz:null,startAt:0,endAt:0,nextAt:0,remaining:0,audioElapsed:0,listenStep:0});
+  if(s.phase==='finished'){
+   s.finishReason=s.history.length?'completed':'interrupted';
+   if(timeline)s.teams.sort(compareTimeline);
+  }
+  Object.assign(s,{timelinePlacements:undefined,answers:{},pending:{},claimed:{},blocked:[],cooldowns:{},buzz:null,startAt:0,endAt:0,nextAt:0,remaining:0,audioElapsed:0,listenStep:0});
   emit(s.phase==='finished'?'podium':'next');
  }
  else if(action.type==='stop'&&['ready','playing','buzzed','paused','reveal'].includes(s.phase)){
