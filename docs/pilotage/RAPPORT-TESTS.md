@@ -2,14 +2,14 @@
 
 ## 30 novembre 2026 — Lot 1
 
-- Linux x64, Node 22.23.5, SQLite temporaire. La suite `node --test tests/*.test.mjs` a donné 140 réussites après l’intégration de la préparation du Tyrolien et du journal des scores. La suite inclut la compilation du serveur local, les transitions WebSocket, le redémarrage SQLite, l’archivage et la reconnexion.
-- Chromium, données de test. Audio WAV audible, silence et fichier corrompu. Verdicts TV des neuf jeux et mouvement réduit. Roulette STOP, vote, confirmation du Blind test, archivage et export. Répétition Blind test avec dix figurants et reconnexion. Recette Tyrolien avec réponse audio lente et illisible, chrono arrêté et remplacement sans pénalité.
+- Linux x64, Node 22.23.5, SQLite temporaire. La suite `node --test tests/*.test.mjs` a donné 141 réussites après l’intégration de la recette de répétition des neuf jeux. La suite inclut la compilation du serveur local, les transitions WebSocket, le redémarrage SQLite, l’archivage et la reconnexion.
+- Chromium, données de test. Audio WAV audible, silence et fichier corrompu. Verdicts TV des neuf jeux et mouvement réduit. Cadre TV contrôlé à 1280 × 1024, 1920 × 1080, 3840 × 2160 et 768 × 1024. Roulette STOP, vote, confirmation du Blind test, archivage et export. Répétition Blind test avec 10 et 300 figurants et reconnexion. Choix des neuf jeux vérifié dans Chromium et réponses des figurants vérifiées par WebSocket sur chaque jeu. Recette Tyrolien avec réponse audio lente et illisible, chrono arrêté et remplacement sans pénalité.
 - [GitHub Actions, push réussi](https://github.com/tommcol/declic-party/actions/runs/46424407323). Les commits intermédiaires entre la modification du Tyrolien et la mise à jour de ses tests ont déclenché trois exécutions en échec. Le lot complet a ensuite passé la suite. Protection de branche à vérifier séparément.
 - [Captures des neuf verdicts TV](https://chatgpt.com/library?file_id=libfile_14c423f7d914819187e6fb487b12bee5&account_id=personal). Captures Chromium, données injectées et recadrage de la planche sur la zone vidéo. Les pochettes ne contiennent pas d’images dans le scénario de test.
 
 ## Campagne de charge simulée
 
-Blind test QCM avec clients WebSocket en boucle locale. Le même processus héberge les clients et le serveur. Le CPU cumulé, le pic RSS et le trafic reçu couvrent donc l’ensemble du scénario. Le délai TV est celui de la réception WebSocket par l’observateur. L’essai 300 initial a chevauché quelques tests Chromium. Le second a repris le même scénario de 15 manches après optimisation des réponses.
+Blind test QCM avec clients WebSocket en boucle locale. Le même processus héberge les clients et le serveur. Le CPU cumulé, le pic RSS et le trafic reçu couvrent donc l’ensemble du scénario. Le délai TV est celui de la réception WebSocket par l’observateur. L’essai 300 initial a chevauché quelques tests Chromium. Le second a repris le même scénario de 15 manches après optimisation des réponses. Cinq reconnexions ont été provoquées dans chaque essai à 300.
 
 | Joueurs | Manches | Confirmations | p50 ms | p95 ms | p99 ms | TV max ms | CPU ms | Pic RSS Mio | Trafic reçu Mio | Reconnexions provoquées | Erreurs | Déconnexions inattendues |
 |---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
