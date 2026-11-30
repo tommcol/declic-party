@@ -5,7 +5,7 @@ import {changeRoulette,rouletteView,rouletteAdvanceAt,wheelChoices,wheelSector,w
 import {tyrolienScreen,mountainPanel,mountainMoment,mountainExplanation} from './tyrolien-ui.js';
 import {openMusicLibrary} from './music-library.js';
 import {THEMES,CHALLENGES,musicQuestions,shuffle,SPECIAL_TRACKS,matchSpecialTrack,specialQuestions,screenTitle} from './catalog.js';
-import {randomUUID,createGame,applyAction,publicGame,DEMO,targets,gameSettings,isBuzzer,isProgressive,LISTEN_STEPS,audioRemaining,listeningLimit,roundOutcome,responseElapsed,roundStatistics,roundSuccessRates,bingoProgress,bingoGrandWinners,BINGO_CARD_SIZE,competitionRanking,compareTimeline,eveningGameResult,eveningTotals,roundProgress,musicPerformance,eveningDistinctions,saveGameSnapshot} from './engine.js';
+import {randomUUID,createGame,applyAction,publicGame,DEMO,targets,gameSettings,isBuzzer,isProgressive,LISTEN_STEPS,audioRemaining,listeningLimit,roundOutcome,responseElapsed,roundStatistics,roundSuccessRates,bingoProgress,bingoGrandWinners,BINGO_CARD_SIZE,competitionRanking,compareTimeline,eveningGameResult,eveningTotals,roundProgress,playedTrackIds,musicPerformance,eveningDistinctions,saveGameSnapshot} from './engine.js';
 import qrcode from './qrcode.js';
 import {SoundDesk,storeBlob,getBlob} from './audio.js';
 import {normalizeShowCue,SHOW_EFFECTS} from './spectacle.js';
@@ -170,6 +170,9 @@ function savePlaylistSelection(){
 function useEveningHistory(){
  if(!activeEvening)return;
  eveningUsage=read('declic.usage.'+activeEvening.code,{games:[],playlists:[],songs:[],spinners:[]});
+ const usb=activeEvening.usb?.state;
+ const heard=playedTrackIds([...(activeEvening.usbGames||[]),...(usb?saveGameSnapshot(usb):[])]);
+ if(heard.some(id=>!eveningUsage.songs.includes(id)))rememberUsage('songs',heard);
 }
 function rememberUsage(key,values){
  if(!activeEvening)return;
@@ -2467,6 +2470,8 @@ function connect(){
    game.teams=game.teams.map(({id,name,score,key,streak,eliminated,lives,bingo,avatar,timelineElapsed})=>
     ({id,name,score,key,streak,eliminated,lives,bingo,avatar,timelineElapsed}));
    if(role==='host'){
+    const heard=game.playedTracks||[];
+    if(heard.some(id=>!eveningUsage.songs.includes(id)))rememberUsage('songs',heard);
     if(!game.questions.length&&game.event?.type==='salon'){desk.stop();desk.id=null;}
     const saved=read('declic.host',{});
     if(saved.room===room){
@@ -2928,6 +2933,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
   const round=currentQ()?.id, phase=game.phase;
   if(act==='reveal'&&(game?.musicGame==='blind'||game?.settings?.bingo||game?.settings?.survival||game?.settings?.chain||game?.mountain||['coverChoice','coversQuiz','soundtrack'].includes(currentQ()?.target))&&roundNow()<game.startAt)return;
   await desk.unlock();
+  if((act==='resume'&&game.mountain?.pausedReveal===undefined)||act==='listen-more')await ensureAudio();
   if(currentQ()?.id!==round||game.phase!==phase)return;
   send(act==='good'||act==='bad'?{type:'judge',correct:act==='good',questionId:round}:{type:act,questionId:round});return;
  }
@@ -3098,6 +3104,7 @@ async function resolvePlaylistSelection(selection,{allowPartial=false}={}){
   }
  }
  const tracks=enough(fresh)?fresh:[...fresh,...heard];
+ if(tracks!==fresh&&heard.length)toast('La sélection contient trop peu de titres inédits. Certains titres déjà joués pourront revenir.');
  if(!enough(tracks)&&settings.musicGame==='covers')throw vinylSelectionError(musicQuestions(tracks,settings).length,required);
  if(!enough(tracks)&&config.musicGame==='bingo'){
   const playable=musicQuestions(tracks,settings).length;
