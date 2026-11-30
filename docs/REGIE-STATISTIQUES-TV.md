@@ -1,0 +1,13 @@
+# Régie et statistiques à l’antenne
+
+L’assistant local ajoute les records de rapidité, l’arrivée d’une égalité en tête et les séries aux seuils de trois, cinq et dix bonnes réponses. Un record nécessite une manche de référence et une baisse mesurable du temps. L’égalité est annoncée lorsqu’elle succède à une première place seule. Une réponse partielle conserve son libellé et sa réaction visuelle. Une partie interrompue ne déclenche plus la réaction de victoire.
+
+Le bilan affiche les premiers ex æquo ensemble et n’attribue pas un vainqueur individuel dans les jeux au classement distinct. La régie ajoute les résultats par artiste, genre et décennie lorsqu’elle dispose de deux manches et de six possibilités de réponse. Ces chiffres restent à la régie. À la TV, la distribution utilise des barres animées avec effectifs et libellés. La réalisation manuelle et automatique utilise les mêmes chiffres. Une distribution n’est diffusable qu’après la révélation.
+
+[Apache ECharts](https://github.com/apache/echarts) (Apache 2.0) est une référence pour les barres et la progression des valeurs. Quatre barres fixes ne justifient pas un nouveau moteur graphique. L’animation utilise CSS, conserve les effectifs lisibles et respecte la préférence de mouvement réduit.
+
+## Vérifications
+
+136 tests Node.js 22.23.5, dont records, égalité, série, réponse partielle et interruption. Chromium vérifie le rendu des barres et le plateau fixe 16:9 aux résolutions 1280 × 1024, 1920 × 1080 et 3840 × 2160. Ces essais emploient des écrans simulés.
+
+Retour arrière. Utiliser `git revert` sur le commit du lot. Aucune migration.

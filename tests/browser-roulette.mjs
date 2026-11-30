@@ -144,6 +144,20 @@ try {
  await phone.getByRole('status').filter({hasText:'Réponse reçue · Piano'}).waitFor();
  send({type:'reveal',questionId:question.id});
  await phone.getByRole('heading',{name:'Piano',exact:true}).waitFor();
+ send({type:'spectacle',effect:'card',title:'Résultats de la manche',distribution:[1,0,0,0]});
+ const bars=tv.locator('.show-response-bars');
+ await bars.waitFor();
+ assert.equal(await bars.locator('li').count(),4);
+ assert.equal(await bars.locator('li').first().locator('strong').textContent(),'1');
+ assert.equal(await bars.locator('i').first().evaluate(node=>node.style.getPropertyValue('--bar-share')),'1');
+ for(const [width,height] of [[1280,1024],[1920,1080],[3840,2160]]){
+  await television.setViewportSize({width,height});
+  await television.waitForFunction(expected=>Math.abs(document.querySelector('iframe').getBoundingClientRect().width-expected)<2,Math.min(width,height*16/9));
+  const canvas=await television.locator('iframe').boundingBox();
+  assert.ok(Math.abs(canvas.width/canvas.height-16/9)<.002);
+  assert.ok(Math.abs(canvas.width-Math.min(width,height*16/9))<2);
+  assert.equal(await tv.locator('html').evaluate(node=>node.scrollWidth),1920);
+ }
  console.log('Chromium : roue automatique, STOP téléphone, catégories et 221 playlists, départage, reconnexions TV et téléphone, confirmation du Blind test.');
 } finally {
  socket?.close();

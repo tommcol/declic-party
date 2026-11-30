@@ -1,7 +1,7 @@
 import {normalizeShowCue} from '../public/spectacle.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {showRoundSummary,vinylVoteCounts,showScene,showVenue,stageReaction} from '../public/show.js';
+import {showRoundSummary,roundHighlights,vinylVoteCounts,showScene,showVenue,stageReaction} from '../public/show.js';
 
 test('Grand Soir ouvre un décor par jeu et revient en salle aux entractes', () => {
   const expected={blind:'studio',progressive:'laboratory',bingo:'disco',timeline:'chronology',coversQuiz:'duel',
@@ -71,4 +71,26 @@ test('Vinyl Factory compte le dernier choix de chaque joueur sans compter les ab
   {result:{selectedCover:'C',attempts:1}},
   {result:{attempts:0}}
  ]}),{A:1,B:0,C:2,D:0});
+});
+
+test('Les annonces détectent un nouveau record, une égalité et une série au seuil atteint',()=>{
+ const row=(id,score,elapsed,correct=true)=>({id,name:id,score,result:{attempts:1,correct,elapsed}});
+ const before={results:[row('Alice',100,1500),row('Bastien',50,400,false)]};
+ const latest={results:[row('Alice',150,1200),row('Bastien',150,1200)]};
+ const stories=new Map(roundHighlights([before,latest],[{id:'Alice',name:'Alice',streak:3}]));
+ assert.match(stories.get('record').detail,/Alice, Bastien.*1,20 s.*1,50 s/);
+ assert.match(stories.get('tie-lead').detail,/Alice, Bastien à 150 points/);
+ assert.match(stories.get('series').detail,/Alice · 3 bonnes réponses/);
+ assert.deepEqual(roundHighlights([latest,latest],[{id:'Alice',name:'Alice',streak:4}]),[]);
+ assert.deepEqual(roundHighlights([latest],[]),[]);
+});
+
+test('Une interruption et une réponse partielle ont un libellé fidèle à la manche',()=>{
+ assert.deepEqual(stageReaction({phase:'finished',finishReason:'interrupted',event:{type:'podium'}},null),
+  {kind:'round',label:'Bilan de la partie',players:[]});
+ const row={id:'a',name:'Alice',result:{total:50,attempts:1,parts:['title'],correct:true}};
+ const partial={phase:'reveal',index:0,event:{type:'reveal'},history:[{
+  index:0,question:{target:'both',title:'Titre',artist:'Artiste'},results:[row]
+ }],teams:[row]};
+ assert.equal(stageReaction(partial,null).label,'Réponse partielle');
 });

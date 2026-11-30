@@ -1,4 +1,4 @@
-import {roundOutcome,responseElapsed} from './engine.js';
+import {roundOutcome,responseElapsed,roundProgress,competitionRanking} from './engine.js';
 
 const gameScenes = {
   blind: 'studio',
@@ -92,6 +92,46 @@ export function showRoundSummary(round) {
     slowest: slowest === fastest ? [] : timed.filter(({result}) => responseElapsed(result) === slowest),
     latestResponses: latestTimedResponses(answered)
   };
+}
+
+function participantNames(rows){
+ const names=rows.slice(0,3).map(row=>row.name).join(', ');
+ return rows.length>3?names+` et ${rows.length-3} autres`:names;
+}
+
+export function roundHighlights(rounds,teams){
+ const round=rounds.at(-1);
+ if(!round?.results.length)return [];
+ const cards=[];
+ const summary=showRoundSummary(round);
+ const history=rounds.slice(0,-1);
+ const fastest=summary.fastest[0]&&responseElapsed(summary.fastest[0].result);
+ let previousBest=Infinity;
+ for(const earlier of history){
+  for(const row of earlier.results){
+   const elapsed=responseElapsed(row.result);
+   if(Number.isFinite(elapsed)&&roundOutcome(earlier.question,row.result)==='complete'){
+    previousBest=Math.min(previousBest,elapsed);
+   }
+  }
+ }
+ if(Number.isFinite(previousBest)&&Number.isFinite(fastest)&&fastest<previousBest){
+  const seconds=new Intl.NumberFormat('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2});
+  cards.push(['record',{title:'Record de rapidité',detail:`${participantNames(summary.fastest)} · ${seconds.format(fastest/1000)} s, contre ${seconds.format(previousBest/1000)} s jusque-là.`,effect:'applause'}]);
+ }
+ const progression=roundProgress(rounds);
+ const priorLeaders=competitionRanking(rounds.at(-2)?.results||[]).filter(row=>row.rank===1);
+ const leaders=progression.filter(row=>row.rank===1&&row.score>0);
+ if(leaders.length>1&&priorLeaders.length===1){
+  cards.push(['tie-lead',{title:'Égalité en tête',detail:`${participantNames(leaders)} à ${leaders[0].score} points.`,effect:'suspense'}]);
+ }
+ const series=teams.filter(player=>[3,5,10].includes(player.streak)&&
+  round.results.some(row=>row.id===player.id&&roundOutcome(round.question,row.result)==='complete'));
+ if(series.length){
+  const count=Math.max(...series.map(row=>row.streak));
+  cards.push(['series',{title:'Série de bonnes réponses',detail:`${participantNames(series.filter(player=>player.streak===count))} · ${count} bonnes réponses consécutives.`,effect:'applause'}]);
+ }
+ return cards;
 }
 
 const lobbySnapshots = new WeakMap();
@@ -300,6 +340,7 @@ export function stageReaction(game, previousLeader) {
   const event=game.event;
   if(event.type==='start')return {kind:'start',label:'Place au jeu',players:[]};
   if(event.type==='podium'){
+    if(game.finishReason==='interrupted')return {kind:'round',label:'Bilan de la partie',players:[]};
     const goal=game.settings?.bingo&&[...(game.bingoMilestones||[])]
       .filter(row=>!game.bingoFinishRows||row.rows===game.bingoFinishRows).sort((a,b)=>b.rows-a.rows)[0];
     const mountainWinner=game.mountain?.teams.find(team=>team.id===game.mountain.winner);
@@ -326,6 +367,9 @@ export function stageReaction(game, previousLeader) {
     if(previousLeader&&leader?.id!==previousLeader&&leader?.score>ranked[1]?.score)
       return {kind:'leader',label:'Nouveau leader',players:[leader,...players.filter(player=>player.name!==leader.name)]};
     if(players.some(player=>player.streak>=3))return {kind:'streak',label:'Série de bonnes réponses',players};
+    if(scores.length===1&&roundOutcome(round.question,scores[0].result)==='partial'){
+      return {kind:'round',label:'Réponse partielle',players};
+    }
     return {kind:scores.length>1?'round':'correct',label:scores.length>1?'Les points de la manche':'Bonne réponse',players};
   }
   if(event.type==='wrong')return {kind:'wrong',label:'Mauvaise réponse',players:[]};
