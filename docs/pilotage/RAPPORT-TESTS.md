@@ -29,3 +29,7 @@ Blind test QCM avec clients WebSocket en boucle locale. Le même processus hébe
 | 300 | 15 | 4500 | 231 | 290.7 | 295.6 | 299.2 | 15777.8 | 379.5 | 591.9 | 5 | 0 | 0 |
 
 Les deux cibles de délai sont atteintes sur cet essai simulé. Les 4 500 réponses attendues ont été confirmées, les 15 révélations ont le nombre attendu de réponses et le contrôle d’équité par manche réussit. Les appareils physiques, un Wi-Fi de soirée, les extraits du fournisseur et l’endurance sur plusieurs heures restent à tester.
+
+## Reprise de la répétition après arrêt
+
+Node 22.23.5 sous Linux. La suite compte 141 réussites. Le test WebSocket met le Blind test en pause après deux réponses, ferme puis recrée le serveur sur la même base SQLite, restaure les trois figurants, vérifie les identifiants et les réponses à l’identique, reconnecte un figurant et reprend la manche. Le test des neuf jeux a ensuite réussi à nouveau avec la vérification stricte des jetons de reconnexion. Essai physique Batocera ouvert.
