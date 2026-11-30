@@ -383,3 +383,103 @@ export function stageReaction(game, previousLeader) {
   }
   return null;
 }
+
+const tvVerdicts = new WeakMap();
+
+export function playTVVerdict(root, game) {
+ if(!game||game.phase==='lobby')tvVerdicts.delete(root);
+ if(!game||game.phase!=='reveal'||game.showAnimations===false||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ const {musicGame,index,gameId}=game;
+ const question=game.question||game.questions?.[index];
+ const elimination=musicGame==='chain'&&game.chainResult?.eliminated;
+ const key=JSON.stringify([gameId,question?.id,index,musicGame,elimination||null]);
+ if(tvVerdicts.get(root)===key)return;
+ tvVerdicts.set(root,key);
+
+ const enter=(selector,frames,duration,delay=0,stagger=0)=>{
+  for(const [position,node] of [...root.querySelectorAll(selector)].entries()){
+   node.animate(frames,{duration,delay:delay+stagger*position,fill:'backwards',easing:'cubic-bezier(.18,.74,.28,1)'});
+  }
+ };
+ const up=(distance,scale=1)=>[
+  {opacity:0,transform:`translateY(${distance}px) scale(${scale})`},
+  {opacity:1,transform:'none'}
+ ];
+ switch(musicGame){
+  case 'blind':
+   enter('.blind-reveal > div:first-child',up(25,.94),460);
+   enter('.blind-reveal > div:nth-child(2)',up(15),430,230);
+   enter('.blind-stage .show-round-distinction > span',up(12),360,530,110);
+   break;
+  case 'bingo':
+   for(const cell of root.querySelectorAll('[data-bingo-line]')){
+    const step=Number(cell.dataset.bingoLine);
+    const last=cell.hasAttribute('data-bingo-last');
+    cell.animate([
+     {background:'#25203a',color:'transparent',transform:last?'scale(.76)':'none'},
+     {background:'#ffe291',color:'#271530',transform:last?'scale(1.13)':'none',offset:.65},
+     {transform:'none'}
+    ],{duration:400,delay:last?0:290+step*90,fill:'backwards'});
+   }
+   enter('[data-bingo-award]',up(18,.91),420,root.querySelector('.bingo-tv-grids')?920:0);
+   break;
+  case 'timeline':
+   enter('.chronoscope-revealed',[
+    {opacity:0,transform:'translateY(-45px) rotate(-7deg)'},
+    {opacity:1,transform:'translateY(5px) rotate(1deg)',offset:.72},
+    {transform:'none'}
+   ],650);
+   enter('.chronoscope-placement,.stage-content > h2',up(12),400,440);
+   break;
+  case 'coversQuiz':
+   enter('.battle-heard',[{opacity:0,transform:'translateX(-48px)'},{opacity:1,transform:'none'}],480);
+   enter('.battle-answer',[{opacity:0,transform:'translateX(48px) scale(.94)'},{opacity:1,transform:'none'}],560,250);
+   break;
+  case 'soundtrack':
+   enter('.cinema-reveal h1',[
+    {opacity:0,clipPath:'inset(0 50%)',transform:'scale(.94)'},
+    {opacity:1,clipPath:'inset(0)',transform:'none'}
+   ],700);
+   enter('.cinema-reveal p',up(12),350,420);
+   break;
+  case 'covers':
+   enter('.vinyl-stage .vinyl-choice:not(.is-correct)',[{opacity:1},{opacity:.42,offset:.6},{opacity:1}],850);
+   enter('.vinyl-stage .is-correct .vinyl-sleeve',[
+    {transform:'scale(.91) rotate(-5deg)'},
+    {transform:'translateY(-8px) scale(1.08) rotate(2deg)',offset:.55},
+    {transform:'none'}
+   ],720,140);
+   enter('.vinyl-stage .vinyl-votes',up(8),260,660,40);
+   break;
+  case 'survival':
+   enter('.arena-lost-heart',[
+    {opacity:1,transform:'scale(1.25)'},{opacity:.75,transform:'translateY(6px) rotate(16deg)'},
+    {opacity:.2,transform:'translateY(18px) rotate(28deg)'}
+   ],490);
+   enter('.arena-roster [data-outcome="lost"] .arena-lives',[
+    {opacity:1,transform:'translateX(-6px)'},{opacity:.45,transform:'translateX(4px)'},{opacity:1,transform:'none'}
+   ],460);
+   enter('.arena-roster [data-outcome="eliminated"]',[
+    {opacity:1,transform:'none'},{opacity:.25,transform:'translateX(25px)'},{opacity:1,transform:'none'}
+   ],620,300,75);
+   enter('.arena-roster [data-outcome="shield"]',up(12,.95),400);
+   break;
+  case 'chain':
+   if(elimination){
+    enter('[data-chain-verdict="elimination"]',[
+     {opacity:0,transform:'translateX(-36px)'},{opacity:1,transform:'none'}
+    ],530);
+   }else{
+    enter('.chain-tv-locked[data-secured="true"] strong',[
+     {opacity:0,transform:'translateX(-75px) scale(.85)'},
+     {opacity:1,transform:'translateX(4px) scale(1.16)',offset:.68},
+     {transform:'none'}
+    ],610);
+    enter('.chain-tv-locked[data-secured="false"]',up(9),360);
+   }
+   break;
+  default:
+   // The persistent Tyrolien map animates the climber when its confirmed position changes.
+   break;
+ }
+}

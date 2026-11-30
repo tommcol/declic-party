@@ -7,7 +7,7 @@ function trackPoint(level,levels){
  const fraction=index%1;
  return {x:x+(nextX-x)*fraction,y:y+(nextY-y)*fraction};
 }
-export function tyrolienMountain(g,esc,animate=true) {
+export function tyrolienMountain(g,esc,animate=true,puppet=false) {
   const points=g.teams.map((team,index)=>{
     const falling=team.eliminated&&(g.phase==='result'&&team.id===g.loser||g.phase==='attack'&&team.id===g.target);
     if(team.eliminated&&!falling)return '';
@@ -16,7 +16,7 @@ export function tyrolienMountain(g,esc,animate=true) {
     const climbing=g.phase==='result'&&team.id===g.loser||g.phase==='attack'&&team.id===g.target;
     const lane=index-(g.teams.length-1)/2;
     const label=`${team.name} · ${falling?'Éliminée':`Palier ${team.position}/${g.levels}`}`;
-    return `<div class="ty-climber ${falling?'falling':climbing?'climbing':''} ${g.winner===team.id?'ty-winner':''}" aria-label="${esc(label)}" style="--x:${x}%;--y:${y}%;--lane:${lane};--from-x:${previous.x}%;--from-y:${previous.y}%;--team:${team.color}"><span aria-hidden="true">🧗</span><b>${esc(team.icon||'')} ${esc(team.name)}</b></div>`;
+    return `<div class="ty-climber ${falling?'falling':climbing?'climbing':''} ${g.winner===team.id?'ty-winner':''}" aria-label="${esc(label)}" style="--x:${x}%;--y:${y}%;--lane:${lane};--from-x:${previous.x}%;--from-y:${previous.y}%;--team:${team.color}">${puppet?`<span class="ty-puppet" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>`:'<span aria-hidden="true">🧗</span>'}<b>${esc(team.icon||'')} ${esc(team.name)}</b></div>`;
   }).join('');
   const steps=Array.from({length:g.levels+1},(_,i)=>{
     const {x,y}=trackPoint(i,g.levels);
@@ -140,7 +140,7 @@ export function mountainPanel(game, role, esc, animate) {
     ${host||tv?`<header class="ty-live-header"><div><span class="eyebrow">LE TYROLIEN · MANCHE ${round}</span><h2>${moment.label}</h2></div>
      ${clock?`<div class="ty-vote-meter"><b data-ty-clock>${Math.max(0,Math.ceil((game.nextAt-Date.now())/1000))} s</b><span>${g.voteCount??Object.keys(g.votes||{}).length} / ${g.voteEligible??g.roster?.filter(player=>player.team===g.beneficiary).length??0} votes</span></div>`:''}</header>`:''}
     ${host||tv?`<div class="ty-live-map" data-moment="${moment.kind}" data-map-key="${esc(mapKey)}">
-      ${tyrolienMountain(game.phase==='paused'?{...g,phase:null}:g,esc,animate&&!finished)}
+      ${tyrolienMountain(game.phase==='paused'?{...g,phase:null}:g,esc,animate&&!finished,tv)}
       ${tv&&['climb','attack','fall','podium'].includes(moment.kind)?'<i class="ty-summit-flare" aria-hidden="true"></i>':''}
      </div>`:''}
     ${message?`<p class="ty-live-message" data-moment="${moment.kind}" role="status">${message}</p>`:''}

@@ -122,7 +122,11 @@ test('Bingo : colonne, ligne et double étape simultanée avec ex æquo',()=>{
  assert.deepEqual(state.bingoMilestones,[
   {rows:1,winners:['a','b'],index:6},{rows:2,winners:['a','b'],index:6}
  ]);
- assert.deepEqual(state.bingoProgressions,[{id:'a',previous:0,count:2},{id:'b',previous:0,count:2}]);
+ const spotlight={size:4,cell:0,lines:[[0,1,2,3],[0,4,8,12]]};
+ assert.deepEqual(state.bingoProgressions,[
+  {id:'a',previous:0,count:2,spotlight},{id:'b',previous:0,count:2,spotlight}
+ ]);
+ assert.deepEqual(publicGame(state).bingoProgressions[0].spotlight,spotlight);
  act('next');
  assert.equal(state.phase,'ready');
 });

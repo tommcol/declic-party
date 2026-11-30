@@ -1,5 +1,5 @@
 import {returnToLobby} from './engine.js';
-import {normalizeLobbyPreview,playlistShowTheme,showRoundSummary,roundHighlights,vinylVoteCounts,showScene,showVenue,stageReaction,updateLobbyArrivals,updateShow,reactAvatars} from './show.js';
+import {normalizeLobbyPreview,playlistShowTheme,showRoundSummary,roundHighlights,vinylVoteCounts,showScene,showVenue,stageReaction,playTVVerdict,updateLobbyArrivals,updateShow,reactAvatars} from './show.js';
 import {teamCards,teamGather,teamHost} from './team-ui.js';
 import {changeRoulette,rouletteView,rouletteAdvanceAt,wheelChoices,wheelSector,wheelTurn} from './roulette.js';
 import {tyrolienScreen,mountainPanel,mountainMoment,mountainExplanation} from './tyrolien-ui.js';
@@ -233,6 +233,9 @@ function acknowledgeQuestion(){
  ws.displayedQuestion=questionId;
  ws.send(JSON.stringify({type:'question-displayed',questionId}));
 }
+let lastTvMarkup;
+let lastTvReduced;
+let lastTvRoot;
 function render(){
  renderedWindow=roundWindow();
  if(role==='host'){
@@ -324,9 +327,15 @@ function render(){
  if(role==='tv'){
   const previousMap=a.querySelector('.ty-live-map');
   const previousRanks=new Map([...a.querySelectorAll('[data-score-id]')].map(node=>[node.dataset.scoreId,node.getBoundingClientRect()]));
-  a.innerHTML=tvScreen();
+  const markup=tvScreen();
+  if(markup===lastTvMarkup&&reduced===lastTvReduced&&a.firstElementChild===lastTvRoot)return;
+  lastTvMarkup=markup;
+  lastTvReduced=reduced;
+  a.innerHTML=markup;
+  lastTvRoot=a.firstElementChild;
   const nextMap=a.querySelector('.ty-live-map');
   if(previousMap&&nextMap&&previousMap.dataset.mapKey===nextMap.dataset.mapKey)nextMap.replaceWith(previousMap);
+  if(!reduced)playTVVerdict(a,game);
   if(!reduced&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
    for(const node of a.querySelectorAll('[data-score-id]')){
     const previous=previousRanks.get(node.dataset.scoreId);
@@ -379,6 +388,13 @@ function bingoGrandWinner(){
 function bingoAwards(){
  return (game.bingoMilestones||[]).map(goal=>`<p><strong>${bingoNames[goal.rows]}</strong> · ${participantNames(goal.winners)}</p>`).join('');
 }
+function bingoTVGrid(spotlight){
+ const {size,cell,lines}=spotlight;
+ const order=new Map(lines.flat().map((index,step)=>[index,step%size]));
+ return `<div class="bingo-tv-grid" style="--bingo-size:${size}" aria-hidden="true">${Array.from({length:size*size},(_,index)=>
+  `<span ${index===cell?'data-bingo-last':''} ${order.has(index)?`data-bingo-line="${order.get(index)}"`:''}>${order.has(index)?'✓':''}</span>`
+ ).join('')}</div>`;
+}
 function bingoAnnouncement(){
  const progress=game.bingoProgressions||[];
  if(!progress.length)return '';
@@ -386,7 +402,9 @@ function bingoAnnouncement(){
  const ids=progress.filter(p=>Math.min(3,p.count)===highest&&p.previous<3).map(p=>p.id);
  if(!ids.length)return '';
  const official=game.bingoMilestones?.find(m=>m.rows===highest&&m.index===game.index)?.winners||[];
- return `<div class="bingo-announcement"><strong>${bingoNames[highest]} !</strong><p>${participantNames(ids.slice(0,12))}${ids.length>12?` et ${ids.length-12} autres`:''}</p>${official.length?'<small>Victoire officielle</small>':''}</div>`;
+ const featured=role==='tv'?progress.filter(row=>ids.includes(row.id)&&row.spotlight).slice(0,2):[];
+ return `<div class="bingo-announcement">${featured.length?`<div class="bingo-tv-grids">${featured.map(row=>`<figure>${bingoTVGrid(row.spotlight)}<figcaption>${participantNames([row.id])}</figcaption></figure>`).join('')}</div>`:''}
+ <div data-bingo-award><strong>${bingoNames[highest]} !</strong><p>${participantNames(ids.slice(0,12))}${ids.length>12?` et ${ids.length-12} autres`:''}</p>${official.length?'<small>Victoire officielle</small>':''}</div></div>`;
 }
 function showRoundAwards(){
  if(role!=='tv'||game.mountain||game.tyrolien||game.timelineMode||game.settings?.timelineMode)return '';
@@ -459,7 +477,7 @@ function stage(){if(!game)return grandSoirWelcome();const q=currentQ(),phase=gam
  if(q?.target==='coversQuiz'&&phase==='playing')return `<div class="stage-content battle-stage"><span class="eyebrow">${battleIsOriginal(q)?'On écoute l’original':'On écoute la reprise'}</span><h1>${esc(q.prompt)}</h1>${timerMarkup()}<p>${game.answered?.length??Object.keys(game.answers||{}).length} / ${game.teams.length} réponses</p></div>`;
  if(q?.target==='coverChoice'&&['ready','playing','reveal'].includes(phase))return vinylStage(q,phase,total);
  const reveal=phase==='reveal',count=phase==='playing'&&roundNow()<game.startAt?Math.ceil((game.startAt-roundNow())/1000):0;const art=q?.artwork&&(q.target==='cover'||q.target!=='coverChoice'&&game.effect==='image'||reveal);
- return `<span class="counter">${game.mountain?'Manche '+questionNumber():game.index+1+' / '+total}</span><div class="stage-content"><span class="eyebrow">${q?.universe==='film'?'CINÉMA MUSICAL':'MUSIQUE'} · ${q?.kind==='lyrics'?'PAROLES À COMPLÉTER':q?.kind==='question'?'QUESTION':CHALLENGES.find(v=>v[0]===q?.target)?.[2]||'LE DÉFI'}</span>${role==='tv'&&game.mode==='phone'&&game.input!=='buzzer'&&phase==='playing'&&!game.mountain?`<p class="bingo-tv-count">${game.bingoAnswered??game.answered?.length??0} / ${game.teams.length} réponses</p>`:''}${count?`<h1 class="countdown">${count}</h1><p class="help">À vos marques…</p>`:`${reveal?'':`<h1>${esc(game.timelineMode||game.settings?.timelineMode?'Où placer cette chanson sur la frise ?':q?.prompt)}</h1>${q?.target==='artistTitle'?`<div class="artist-cue">${esc(q.artist||q.displayArtist)}</div>`:''}${art?`<img src="${esc(q.artwork)}" alt="Pochette à identifier" ${q.target==='cover'||game.effect==='image'?'data-mystery':''}>`:q?.mediaKey&&q.kind==='image'||q?.imageUrl?'<div data-image></div>':q?.emoji?`<div class="big-emoji" data-mystery>${esc(q.emoji)}</div>`:q?.kind==='audio'?'<div class="record" aria-hidden="true"></div>':''}${phase==='buzzed'?`<div class="buzz-banner">${avatarBadge(game.teams.find(t=>t.id===game.buzz))||'⚡'} ${esc(game.teams.find(t=>t.id===game.buzz)?.name)} a buzzé !</div>`:''}${phase==='paused'?'<div class="pause-banner">Ⅱ En pause · l’animateur garde la main</div>':''}`}${reveal?`<span class="eyebrow">LA RÉPONSE</span><h2>${esc(targets(q)[0]==='answer'&&q.target!=='coverChoice'&&q.target!=='timeline'?q.answer:q.title||q.answer)}${game.timelineMode&&Number.isInteger(q.year)?' · '+q.year:''}</h2>${art?`<img class="reveal-cover" src="${esc(q.artwork)}" alt="Pochette du titre révélé">`:''}${q.artist?`<p class="reveal-artist">${esc(q.artist)}</p>`:''}${questionExplanation(q)}${showRoundAwards()}${roundRecap()}${timelineDistribution()}${chronoscopeReveal(q)}${chainVotePanel()}${q.provider?`<a class="source-credit" href="${esc(q.link)}" target="_blank" rel="noopener noreferrer">Extrait fourni par Deezer · écouter le titre ↗</a>`:''}`:phase==='ready'?'<p class="help">Une nouvelle question vous attend.</p>':''}${listeningMarkup()}${(game.timelineMode||game.settings?.timelineMode)==='collective'?timelineList(game.timelineCards,[],reveal&&showAnimations?q?.id:undefined):''}${!reveal&&!(game.timelineMode||game.settings?.timelineMode)&&game.input==='qcm'&&game.mode==='phone'&&q?.options?.length?`<div class="options ${q.optionArtwork?'cover-options':''}">${q.options.map((o,i)=>`<div class="option"><span class="letter">${'ABCDE'[i]}</span>${q.optionArtwork?`<img src="${esc(q.optionArtwork[i])}" alt="Pochette ${esc(o)}" width="160" height="160">`:esc(o)}</div>`).join('')}</div>`:''}${timerMarkup()}`}</div>`;
+ return `<span class="counter">${game.mountain?'Manche '+questionNumber():game.index+1+' / '+total}</span><div class="stage-content"><span class="eyebrow">${q?.universe==='film'?'CINÉMA MUSICAL':'MUSIQUE'} · ${q?.kind==='lyrics'?'PAROLES À COMPLÉTER':q?.kind==='question'?'QUESTION':CHALLENGES.find(v=>v[0]===q?.target)?.[2]||'LE DÉFI'}</span>${role==='tv'&&game.mode==='phone'&&game.input!=='buzzer'&&phase==='playing'&&!game.mountain?`<p class="bingo-tv-count">${game.bingoAnswered??game.answered?.length??0} / ${game.teams.length} réponses</p>`:''}${count?`<h1 class="countdown">${count}</h1><p class="help">À vos marques…</p>`:`${reveal?'':`<h1>${esc(game.timelineMode||game.settings?.timelineMode?'Où placer cette chanson sur la frise ?':q?.prompt)}</h1>${q?.target==='artistTitle'?`<div class="artist-cue">${esc(q.artist||q.displayArtist)}</div>`:''}${art?`<img src="${esc(q.artwork)}" alt="Pochette à identifier" ${q.target==='cover'||game.effect==='image'?'data-mystery':''}>`:q?.mediaKey&&q.kind==='image'||q?.imageUrl?'<div data-image></div>':q?.emoji?`<div class="big-emoji" data-mystery>${esc(q.emoji)}</div>`:q?.kind==='audio'?'<div class="record" aria-hidden="true"></div>':''}${phase==='buzzed'?`<div class="buzz-banner">${avatarBadge(game.teams.find(t=>t.id===game.buzz))||'⚡'} ${esc(game.teams.find(t=>t.id===game.buzz)?.name)} a buzzé !</div>`:''}${phase==='paused'?'<div class="pause-banner">Ⅱ En pause · l’animateur garde la main</div>':''}`}${reveal?`<span class="eyebrow">LA RÉPONSE</span><h2>${esc(targets(q)[0]==='answer'&&q.target!=='coverChoice'&&q.target!=='timeline'?q.answer:q.title||q.answer)}${game.timelineMode&&Number.isInteger(q.year)?' · '+q.year:''}</h2>${art?`<img class="reveal-cover" src="${esc(q.artwork)}" alt="Pochette du titre révélé">`:''}${q.artist?`<p class="reveal-artist">${esc(q.artist)}</p>`:''}${questionExplanation(q)}${showRoundAwards()}${roundRecap()}${timelineDistribution()}${chronoscopeReveal(q)}${chainTVReveal()}${chainVotePanel()}${q.provider?`<a class="source-credit" href="${esc(q.link)}" target="_blank" rel="noopener noreferrer">Extrait fourni par Deezer · écouter le titre ↗</a>`:''}`:phase==='ready'?'<p class="help">Une nouvelle question vous attend.</p>':''}${listeningMarkup()}${(game.timelineMode||game.settings?.timelineMode)==='collective'?timelineList(game.timelineCards,[],reveal&&showAnimations?q?.id:undefined):''}${!reveal&&!(game.timelineMode||game.settings?.timelineMode)&&game.input==='qcm'&&game.mode==='phone'&&q?.options?.length?`<div class="options ${q.optionArtwork?'cover-options':''}">${q.options.map((o,i)=>`<div class="option"><span class="letter">${'ABCDE'[i]}</span>${q.optionArtwork?`<img src="${esc(q.optionArtwork[i])}" alt="Pochette ${esc(o)}" width="160" height="160">`:esc(o)}</div>`).join('')}</div>`:''}${timerMarkup()}`}</div>`;
 }
 const survivalStatuses={safe:'Vie conservée',shield:'Bouclier utilisé',lost:'Une vie perdue',eliminated:'Sortie de l’arène'};
 function survivalPlayers(){
@@ -485,7 +503,7 @@ function survivalRoster(players,outcomes,{regie=false,limit=players.length,answe
   const state=regie&&game.phase==='playing'&&!player.eliminated?(answers.includes(player.id)?'A répondu':'En attente'):
    survivalOutcomeLabel(outcome)||(player.lives===1&&!player.eliminated?'Dernière vie':'');
   return `<li class="${player.eliminated?'arena-out':player.lives===1?'arena-last-life':''}" data-outcome="${outcome?.status||''}">
-   <strong>${avatarBadge(player)} ${esc(player.name)}</strong>${survivalLives(player)}${state?`<small>${state}</small>`:''}</li>`;
+   <strong>${avatarBadge(player)} ${esc(player.name)}</strong>${survivalLives(player)}${role==='tv'&&outcome?.status==='lost'?'<span class="arena-lost-heart" aria-hidden="true">♥</span>':''}${state?`<small>${state}</small>`:''}</li>`;
  }).join('')}</ul>${players.length>limit?`<p>+ ${players.length-limit} autres</p>`:''}`;
 }
 function survivalRoundTitle(q){
@@ -1621,6 +1639,12 @@ function bingoPhone(){
  ${fastest?'<span class="bingo-honour">L’Éclair</span>':''}${combo?'<span class="bingo-honour">Combo</span>':''}`:''}
  ${ownProgress?`<p class="bingo-congrats">Bravo ! ${ownProgress.count} combinaison(s) complète(s)</p>`:''}`}</div></section>${eveningRanking()}</main>`;
 }
+function chainTVReveal(){
+ if(role!=='tv'||!game.settings?.chain||game.phase!=='reveal')return '';
+ const secured=game.chainBankedTotal??Object.values(game.chainBanked||{}).reduce((sum,points)=>sum+points,0);
+ return `<div class="chain-tv-locked" data-secured="${Boolean(secured)}"><span>${secured?'Points sécurisés sur la manche':'Chaîne en jeu'}</span>
+ <strong>${secured?`+${secured} pts`:'—'}</strong></div>`;
+}
 function chainVotePanel(regie=false){
  const vote=game.chainVote||game.chainVoting;
  if(!game.settings?.chain||game.phase!=='reveal')return '';
@@ -1629,7 +1653,7 @@ function chainVotePanel(regie=false){
   const message=eliminated?`${eliminated.name} quitte la compétition.`:game.chainResult.reason==='tie'?
    'Égalité après départage · Personne ne quitte la compétition.':game.chainResult.reason==='no-votes'?
    'Aucun vote reçu · Personne ne quitte la compétition.':'Aucune élimination.';
-  return `<p class="reaction-vote" role="status">${esc(message)}</p>`;
+  return `<p class="reaction-vote" data-chain-verdict="${eliminated?'elimination':'result'}" role="status">${esc(message)}</p>`;
  }
  if(!vote)return '';
  const eligible=game.teams.filter(player=>!player.eliminated);
@@ -1732,7 +1756,7 @@ async function receive(){
    }
   }
  }
- if(role==='tv'&&reaction)showTVReaction(reaction);
+ if(role==='tv'&&reaction&&game.phase!=='reveal')showTVReaction(reaction);
  if(freshEvent&&(role==='host'?showAnimations:game?.showAnimations!==false)){
   const motions=avatarMotions(reaction);
   reactAvatars($('#app'),motions);
