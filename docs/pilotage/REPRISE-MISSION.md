@@ -1,9 +1,10 @@
 # Reprise de la mission
 
 - Dépôt `tommcol/declic-party`, branche `show-experience`.
-- Dernier commit de réalisation `345c87d69e3c21fe7f6e6a5b6f3fadb181141bab`. Les commits de pilotage suivants sont visibles dans le journal Git.
+- Dernier commit de réalisation `e669ba63721fc00c1963a2649359d3077b8605f4`. Les commits de pilotage suivants sont visibles dans le journal Git.
 - Dernières exigences traitées F44, F33 et F47. Les écarts E01 à E07 ont des corrections et recettes automatisées. E08 reste soumis à validation utilisateur. Lot 2 en cours de recette, avec vérification du canvas TV utile au lot 3.
-- Reprendre par la recette F44. Vérifier les scénarios spécifiques non joués de bout en bout : arrêt sur première ligne du Bingo via la régie. Utiliser [le protocole de répétition](../LABORATOIRE-REPETITION.md) et conserver une trace navigateur/serveur par cas.
+- Arrêt du Bingo à la première ligne vérifié dans Chromium. La régie propose deux actions distinctes, victoire à la première ligne ou fin générale du jeu.
+- F19. L’annulation est disponible au Blind test, garde les scores des manches validées et archive l’incident. Étendre la recette et les commandes de relance/remplacement aux jeux compatibles.
 - La reprise de répétition restaure les figurants et les réponses au redémarrage, validée via WebSocket sur un Blind test mis en pause.
 - Les figurants peuvent voter au Maillon faible et au Tyrolien. La recette serveur couvre les droits de vote, le dépouillement et son effet sur la partie.
 - Écoute progressive du Blind test vérifiée avec figurants. Une réponse fausse au premier extrait peut être corrigée au deuxième et les points déjà acquis restent identiques.
