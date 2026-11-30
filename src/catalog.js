@@ -11,7 +11,7 @@ const catalogError=()=>reply({error:'Le catalogue Deezer est momentanément indi
 async function deezer(path,params={}){
  const url=new URL('https://api.deezer.com'+path);for(const [k,v]of Object.entries(params))url.searchParams.set(k,String(v));
  const key=new Request(url),cache=globalThis.caches?.default;let response=await cache?.match(key);
- if(!response){response=await fetch(url,{headers:{Accept:'application/json'},signal:AbortSignal.timeout(10000)});if(!response.ok)throw Error('Catalogue indisponible');if(!response.headers.get('content-type')?.includes('json'))throw Error('Réponse non JSON');const raw=await boundedProviderBody(response,600000);const data=JSON.parse(raw);if(data.error)throw Error('Deezer '+String(data.error.type||'API')+': '+String(data.error.message||'indisponible').slice(0,140));await cache?.put(key,new Response(raw,{headers:{'Content-Type':'application/json','Cache-Control':'public, max-age=300'}}));return data;}
+ if(!response){response=await fetch(url,{headers:{Accept:'application/json'},signal:AbortSignal.timeout(10000)});if(!response.ok)throw Error('Catalogue indisponible');if(!response.headers.get('content-type')?.includes('json'))throw Error('Réponse non JSON');const raw=await boundedProviderBody(response,600000);const data=JSON.parse(raw);if(data.error)throw Object.assign(Error('Deezer '+String(data.error.type||'API')+': '+String(data.error.message||'indisponible').slice(0,140)),{providerCode:data.error.code});await cache?.put(key,new Response(raw,{headers:{'Content-Type':'application/json','Cache-Control':'public, max-age=300'}}));return data;}
  return response.json();
 }
 async function boundedProviderBody(response,max){const reader=response.body.getReader();let size=0;const chunks=[];try{while(true){const {value,done}=await reader.read();if(done)break;size+=value.byteLength;if(size>max){await reader.cancel();throw Error('Réponse trop grande');}chunks.push(value);}}finally{reader.releaseLock();}const bytes=new Uint8Array(size);let at=0;for(const b of chunks){bytes.set(b,at);at+=b.byteLength;}return new TextDecoder().decode(bytes);}
@@ -48,7 +48,14 @@ export async function musicRoute(req){const url=new URL(req.url),path=url.pathna
    tracks=uniqueTracks(tracks);if(!tracks.length)return catalogError();return reply({name:ids.map(id=>THEMES[id].name).join(' + '),tracks});
   }
   const preview=path.match(/^\/api\/music\/preview\/(\d{1,20})$/);
-  if(preview){const t=await deezer('/track/'+preview[1]);const mapped=track(t);if(!mapped)return reply({error:'Cet extrait n’est plus disponible.'},404);let target=new URL(t.preview),remote;for(let hop=0;hop<4;hop++){if(target.protocol!=='https:'||!target.hostname.endsWith('.dzcdn.net'))throw Error('Redirection audio non reconnue');remote=await fetch(target,{signal:AbortSignal.timeout(15000),redirect:'manual'});if(remote.status<300||remote.status>=400)break;const location=remote.headers.get('Location');if(!location)throw Error('Redirection audio incomplète');target=new URL(location,target);}if(remote.status>=300&&remote.status<400)throw Error('Trop de redirections audio');if(!remote.ok)throw Error('CDN audio HTTP '+remote.status);return new Response(remote.body,{headers:{'Content-Type':'audio/mpeg','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});}
+  if(preview){
+   let t;
+   try{t=await deezer('/track/'+preview[1]);}
+   catch(error){
+    if(error.providerCode===800)return reply({error:'Cet extrait n’est plus disponible.'},404);
+    throw error;
+   }
+   const mapped=track(t);if(!mapped)return reply({error:'Cet extrait n’est plus disponible.'},404);let target=new URL(t.preview),remote;for(let hop=0;hop<4;hop++){if(target.protocol!=='https:'||!target.hostname.endsWith('.dzcdn.net'))throw Error('Redirection audio non reconnue');remote=await fetch(target,{signal:AbortSignal.timeout(15000),redirect:'manual'});if(remote.status<300||remote.status>=400)break;const location=remote.headers.get('Location');if(!location)throw Error('Redirection audio incomplète');target=new URL(location,target);}if(remote.status>=300&&remote.status<400)throw Error('Trop de redirections audio');if(!remote.ok)throw Error('CDN audio HTTP '+remote.status);return new Response(remote.body,{headers:{'Content-Type':'audio/mpeg','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});}
   return reply({error:'Route musicale inconnue'},404);
  }catch(e){console.warn(JSON.stringify({event:'catalog_unavailable',message:e.message}));return reply({error:'Le catalogue Deezer est momentanément indisponible. Vos questions et fichiers personnels restent disponibles.'},502);}
 }
