@@ -21,3 +21,15 @@ test('Le lecteur ne suit pas une redirection audio hors du CDN autorisé',async(
  globalThis.fetch=async(input,options)=>{calls++;if(String(input).startsWith('https://api.deezer.com'))return Response.json({id:1,title:'Titre',artist:{name:'Artiste'},preview:'https://cdn.dzcdn.net/preview.mp3'});assert.equal(options.redirect,'manual');return new Response(null,{status:302,headers:{Location:'https://untrusted.example/audio.mp3'}});};
  try{const response=await musicRoute(new Request('https://declic.test/api/music/preview/1'));assert.equal(response.status,502);assert.equal(calls,2);assert.equal((await response.json()).diagnostic,undefined);}finally{globalThis.fetch=previousFetch;globalThis.caches=previousCaches;}
 });
+
+
+test('Le lecteur distingue un titre introuvable d’une panne du fournisseur',async()=>{
+ const previousFetch=globalThis.fetch;
+ try{
+  globalThis.fetch=async()=>Response.json({error:{type:'DataException',message:'no data',code:800}});
+  const preview=()=>musicRoute(new Request('https://declic.test/api/music/preview/1'));
+  assert.equal((await preview()).status,404);
+  globalThis.fetch=async()=>new Response(null,{status:503});
+  assert.equal((await preview()).status,502);
+ }finally{globalThis.fetch=previousFetch;}
+});
