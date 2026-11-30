@@ -13,7 +13,7 @@ test('Les figurants répondent dans les neuf jeux via les mêmes actions que les
  await buildLocal();
  const {default:worker,PartyRoom,MusicLibrary}=await import('../dist/local-worker.mjs');
  const directory=await mkdtemp(join(tmpdir(),'declic-repetition-jeux-'));
- const app=createLocalServer({worker,PartyRoom,MusicLibrary},directory,{active:true});
+ let app=createLocalServer({worker,PartyRoom,MusicLibrary},directory,{active:true});
  let socket;
  t.after(async()=>{
   socket?.close();
@@ -22,7 +22,7 @@ test('Les figurants répondent dans les neuf jeux via les mêmes actions que les
  });
  app.server.listen(0,'127.0.0.1');
  await once(app.server,'listening');
- const origin='http://127.0.0.1:'+app.server.address().port;
+ let origin='http://127.0.0.1:'+app.server.address().port;
  const headers={origin,authorization:'Bearer '+'a'.repeat(64),'content-type':'application/json'};
  async function post(path,data){
   const response=await fetch(origin+path,{method:'POST',headers,body:JSON.stringify(data)});
@@ -32,12 +32,16 @@ test('Les figurants répondent dans les neuf jeux via les mêmes actions que les
  const rehearse=data=>post('/api/rehearsal/players',data);
  const {active:{code,token}}=await post('/api/evening',{expected:null,id:crypto.randomUUID()});
  await rehearse({type:'start',count:3});
- socket=new WebSocket(origin.replace('http:','ws:')+'/api/rooms/'+code,{origin});
  const messages=[];
- socket.on('message',raw=>messages.push(JSON.parse(raw.toString())));
- await once(socket,'open');
+ async function connectHost(){
+  messages.length=0;
+  socket=new WebSocket(origin.replace('http:','ws:')+'/api/rooms/'+code,{origin});
+  socket.on('message',raw=>messages.push(JSON.parse(raw.toString())));
+  await once(socket,'open');
+  send({type:'host',token});
+ }
  const send=data=>socket.send(JSON.stringify(data));
- send({type:'host',token});
+ await connectHost();
  async function wait(predicate,label){
   const deadline=Date.now()+5000;
   while(Date.now()<deadline){
@@ -86,6 +90,24 @@ test('Les figurants répondent dans les neuf jeux via les mêmes actions que les
   const answered=await wait(message=>inGame(message)&&message.state.phase==='playing'&&Object.keys(message.state.answers||{}).length===2,
    musicGame+' deux réponses');
   assert.deepEqual(Object.values(answered.answers).map(answer=>answer.correct).sort(),[false,true],musicGame);
+  if(musicGame==='blind'){
+   send({type:'pause'});
+   await wait(message=>message.state?.phase==='paused','Blind test en pause');
+   await app.close();
+   app=createLocalServer({worker,PartyRoom,MusicLibrary},directory,{active:true});
+   app.server.listen(0,'127.0.0.1');
+   await once(app.server,'listening');
+   origin='http://127.0.0.1:'+app.server.address().port;
+   headers.origin=origin;
+   assert.equal((await rehearse({type:'status'})).players,3);
+   await connectHost();
+   const restored=await wait(message=>message.state?.phase==='paused','Pause conservée après redémarrage');
+   assert.deepEqual(restored.teams.map(team=>team.id),answered.teams.map(team=>team.id));
+   assert.deepEqual(restored.answers,answered.answers);
+   assert.equal((await rehearse({type:'reconnect'})).name,'Figurant 1');
+   send({type:'resume'});
+   await wait(message=>message.state?.phase==='playing','Blind test repris');
+  }
   send({type:'stop'});
   await wait(message=>inGame(message)&&message.state.phase==='finished',musicGame+' arrêt');
  }
