@@ -177,3 +177,21 @@ test('Une roulette en cours créée avant la mise à jour reste lisible',()=>{
  const view=rouletteView(stopped,2600);
  assert.equal(wheelChoices(view)[wheelSector(wheelTurn(view,2600),choices.length)].id,view.result.id);
 });
+
+test('Le vote pour une catégorie est suivi d’un nouveau vote sur ses playlists',()=>{
+ const categories=[
+  {id:'genres',name:'Genres',playlists:choices},
+  {id:'decades',name:'Décennies',playlists:[{id:'1980',name:'Années 1980'}]}
+ ];
+ const vote=changeRoulette(null,{...start,kind:'playlist',mode:'vote',options:categories,categories,animation:false},host,players,[],1000);
+ const cast=(state,player,choice,now)=>changeRoulette(state,{type:'roulette-vote',id:state.id,choice},{role:'player',team:player},players,[],now);
+ const chosen=cast(cast(vote,'a','genres',1100),'b','genres',1200);
+ const stage=changeRoulette(chosen,{type:'roulette-advance',id:vote.id},{role:'server'},players,[],1200);
+ assert.equal(stage.mode,'vote');
+ assert.equal(stage.category.id,'genres');
+ assert.deepEqual(stage.choices,choices);
+ assert.equal(rouletteView(stage,1200,'a').canVote,true);
+ assert.equal(cast(stage,'a','1980',1250),stage);
+ const result=cast(cast(stage,'a',choices[1].id,1300),'b',choices[1].id,1350);
+ assert.deepEqual(rouletteView(result,1350).result,choices[1]);
+});

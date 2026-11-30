@@ -119,7 +119,8 @@ export function changeRoulette(current, action, identity, participants, history,
  if(action.type==='roulette-advance'&&identity.role==='server'&&current?.id===action.id){
   const advanceAt=rouletteAdvanceAt(current);
   if(advanceAt===null||now<advanceAt)return current;
-  return beginWheel(current.categories[current.selected.id],'playlist',current.mode==='participatory'?'participatory':'automatic',
+  const mode=current.mode==='vote'&&!current.voted?.length?'automatic':current.mode;
+  return beginWheel(current.categories[current.selected.id],'playlist',mode,
    participants,history,now,current.settings,null,current.selected,current.player?.id,current.originMode);
  }
  if(!current||action.id!==current.id)return current;

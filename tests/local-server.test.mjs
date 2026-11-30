@@ -112,10 +112,13 @@ test('Le serveur Node synchronise une manche et reprend ses données et alarmes 
   options:groups,categories:groups.map(group=>({...group,playlists}))});
  const {wheel:vote}=await players[0].waitFor(m=>m.wheel?.canVote);
  players.forEach(player=>player.send({type:'roulette-vote',id:vote.id,choice:'genres'}));
+ const {wheel:playlistVote}=await players[0].waitFor(m=>m.wheel?.stage==='choice'&&m.wheel.canVote);
+ assert.equal(playlistVote.category.id,'genres');
+ players.forEach(player=>player.send({type:'roulette-vote',id:playlistVote.id,choice:playlists[3].id}));
  const {wheel:selection}=await tv.waitFor(m=>m.wheel?.result&&m.wheel?.stage==='choice');
- assert.equal(selection.category.id,'genres');
- assert.equal(selection.optionsCount,7);
- assert.equal(selection.player,null);
+ assert.equal(selection.optionsCount,1);
+ assert.equal(selection.mode,'vote');
+ assert.deepEqual(selection.result,playlists[3]);
  assert.equal((await request('/api/evening')).active.code,code);
  host.send({type:'roulette-dismiss',id:selection.id});
  await tv.waitFor(m=>m.type==='roulette'&&m.wheel===null);

@@ -3171,8 +3171,13 @@ function recordLaunch(){
   write('declic.playlistRecent',recentPlaylists);
  }
 }
+function requiredPlaylistSize(settings){
+ if(settings.musicGame==='bingo')return BINGO_CARD_SIZE;
+ if(settings.musicGame==='timeline')return Math.max(5,Number(settings.timelineCount)||5)+1;
+ return Number(settings.count)||10;
+}
 function compatiblePlaylistGroups(settings=config, shortlist=selectedPlaylists){
- const required=settings.musicGame==='bingo'?BINGO_CARD_SIZE:settings.musicGame==='timeline'?Math.max(5,Number(settings.timelineCount)||5)+1:Number(settings.count)||10;
+ const required=requiredPlaylistSize(settings);
  return (playlistGroups||[]).map(group=>({...group,playlists:group.playlists.filter(item=>
   item.references>=required&&(!shortlist.length||shortlist.includes(item.id)))}))
   .filter(group=>group.playlists.length);
@@ -3707,9 +3712,11 @@ function playlistSetup(){
 }
 function playlistTile(item){
  const pressed=selectedPlaylists.includes(item.id), favorite=favoritePlaylists.includes(item.id);
+ const minimum=requiredPlaylistSize(config);
+ const short=item.references<minimum;
  return `<div class="playlist-choice" data-cover-theme="${playlistShowTheme([item.id])}"><button class="theme-card playlist-tile" data-action="playlist-open" data-value="${esc(item.id)}">
  <span class="playlist-icon" aria-hidden="true">${esc(item.icon)}</span><strong>${esc(item.name)}</strong>
- <small>${item.references} titres au catalogue</small></button>
+ <small>${item.references} titres au catalogue${short?` · ${minimum} requis pour le tirage`:''}</small></button>
  <button class="btn ghost playlist-add" data-action="playlist-toggle" data-value="${esc(item.id)}" aria-label="${pressed?'Retirer de la partie':'Ajouter à la partie'} · ${esc(item.name)}" aria-pressed="${pressed}">${pressed?'Retirer de la partie':'Ajouter à la partie'}</button>
  ${verifiedPlaylists[item.id]?.tracks.length?`<small>${verifiedPlaylists[item.id].tracks.length} extraits vérifiés</small>`:''}
  <button class="iconbtn playlist-star" data-action="playlist-favorite" data-value="${esc(item.id)}" aria-label="Favori · ${esc(item.name)}" aria-pressed="${favorite}">${favorite?'★':'☆'}</button></div>`;
@@ -3724,9 +3731,10 @@ function playlistResults(){
  const items=words.length?playlistGroups.flatMap(group=>group.playlists.filter(item=>
   words.every(word=>normalize([group.name,item.name,item.id].join(' ')).includes(word)))):categoryPlaylists();
  const letters=alphabetical?[...new Set(items.map(letter))].sort():[];
- const required=config.musicGame==='bingo'?BINGO_CARD_SIZE:config.musicGame==='timeline'?Number(config.timelineCount||5)+1:config.musicGame==='tyrolien'?1:Number(config.count)||10;
+ const required=config.musicGame==='tyrolien'?1:requiredPlaylistSize(config);
+ const browsingCatalogue=alphabetical||words.length>0;
  const matches=(alphabetical&&playlistLetter?items.filter(item=>letter(item)===playlistLetter):items)
-  .filter(item=>item.references==null||item.references>=required||selectedPlaylists.includes(item.id));
+  .filter(item=>item.references==null||item.references>=required||browsingCatalogue&&item.references>0||selectedPlaylists.includes(item.id));
  if(alphabetical)matches.sort((a,b)=>a.name.localeCompare(b.name,'fr'));
  const size=36;
  const page=Math.min(playlistPage,Math.max(0,Math.ceil(matches.length/size)-1));

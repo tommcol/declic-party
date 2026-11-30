@@ -60,7 +60,7 @@ try {
  await waitFor(message=>message.state?.phase==='lobby');
 
  async function checkPointer(screen,choices,result) {
-  const face=screen.locator('[data-wheel-face]');
+  const face=screen.locator('[data-wheel-face][style*="#b16e18"]');
   const sample=await face.evaluate(element=>{
    const computed=getComputedStyle(element);
    const matrix=new DOMMatrixReadOnly(computed.transform);
@@ -118,6 +118,23 @@ try {
   }
   await tv.locator('.roulette-surfaces').waitFor({state:'detached'});
  }
+ const musicVote=waitFor(message=>message.wheel?.stage==='category'&&message.wheel.mode==='vote');
+ const shortLists=playlists.slice(0,5);
+ send({type:'roulette-start',kind:'playlist',mode:'vote',animation:false,options:groups,
+  categories:groups.map(group=>({...group,playlists:shortLists}))});
+ await musicVote;
+ const playlistVote=waitFor(message=>message.wheel?.stage==='choice'&&message.wheel.mode==='vote'&&message.wheel.stopAt===null);
+ await phone.locator('[data-action="roulette-vote"][data-value="genres"]').click();
+ const {wheel:ballot}=await playlistVote;
+ assert.equal(ballot.category.id,'genres');
+ const winningPlaylist=waitFor(message=>message.wheel?.id===ballot.id&&message.wheel.result);
+ const target=shortLists[3];
+ await phone.locator(`[data-action="roulette-vote"][data-value="${target.id}"]`).click();
+ assert.deepEqual((await winningPlaylist).wheel.result,target);
+ await tv.getByRole('status').filter({hasText:target.name}).waitFor();
+ await host.getByRole('button',{name:'Continuer'}).click();
+ await tv.locator('.roulette-surfaces').waitFor({state:'detached'});
+
  const spin=waitFor(message=>message.wheel?.player&&message.wheel.stopAt===null);
  send({type:'roulette-start',kind:'game',mode:'participatory',options:games});
  const {wheel:disconnected}=await spin;
@@ -126,6 +143,7 @@ try {
  await phone.goto('about:blank');
  const {wheel:afterDisconnect}=await resolved;
  assert.ok(afterDisconnect.stopAt<disconnected.deadline);
+ await tv.getByRole('status').filter({hasText:afterDisconnect.result.name}).waitFor();
  await checkPointer(tv,games,afterDisconnect.result);
  await phone.goto(origin+'/join?code='+code);
  await phone.getByRole('status').filter({hasText:afterDisconnect.result.name}).waitFor();
@@ -138,6 +156,13 @@ try {
  });
  assert.equal(prepared.status,200,await prepared.text());
  send({type:'play',questionId:question.id});
+ await phone.getByRole('button',{name:/Piano/}).waitFor();
+ for(const viewport of [{width:844,height:390},{width:768,height:1024},{width:390,height:844}]){
+  await phone.setViewportSize(viewport);
+  assert.ok(await phone.getByRole('button',{name:/Piano/}).isVisible());
+  const layout=await phone.evaluate(()=>({width:innerWidth,content:document.documentElement.scrollWidth}));
+  assert.ok(layout.content<=layout.width+1);
+ }
  await phone.getByRole('button',{name:/Piano/}).click();
  await phone.getByRole('status').filter({hasText:'Réponse reçue · Piano'}).waitFor();
  await phone.reload();
@@ -199,6 +224,12 @@ try {
  assert.deepEqual(await host.evaluate(()=>JSON.parse(localStorage.getItem('declic.playlistSelection'))),[]);
  const fresh=await (await fetch(origin+'/api/evening',{headers:{Authorization:'Bearer '+hostKey}})).json();
  assert.notEqual(fresh.active.code,code);
+ await host.locator('[data-action="music-game"][data-value="blind"]').click();
+ await host.locator('[data-action="setup-step"][data-value="music"]').click();
+ await host.locator('#setup-playlist-search').fill('Santa');
+ const santa=host.locator('[data-action="playlist-open"][data-value="artist-curated-73-61-6e-74-61"]');
+ await santa.waitFor();
+ assert.match(await santa.textContent(),/5 titres au catalogue · 10 requis pour le tirage/);
  console.log('Chromium : roue automatique, STOP téléphone, catégories et 221 playlists, départage, reconnexions, confirmation du Blind test, huit décors, archivage et export.');
 } finally {
  socket?.close();
