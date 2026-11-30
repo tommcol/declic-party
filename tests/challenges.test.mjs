@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createGame,applyAction,publicGame,bingoGrandWinners,audioRemaining,DEMO,roundStatistics,eveningGamePoints,competitionRanking} from '../public/engine.js';
+import {createGame,applyAction,publicGame,bingoGrandWinners,audioRemaining,DEMO,roundStatistics,roundSuccessRates,eveningGamePoints,competitionRanking} from '../public/engine.js';
 const teams=[{id:'a',name:'Alpha'},{id:'b',name:'Beta'}];
 const audio={id:'audio',kind:'audio',prompt:'Le titre ?',answer:'Titre',title:'Titre',artist:'Artiste',target:'title',options:['Titre','Faux','Non','Autre'],duration:30,points:100};
 const start=(input='buzzer',settings={},q=audio)=>applyAction(createGame([q],teams,'phone',input,{speed:false,streak:false,...settings}),{type:'play'},1000);
@@ -421,4 +421,27 @@ test('Bingo complet : 16 cases cochées, co-vainqueurs à égalité et arrêt su
  assert.equal(game.history.length,16);
  assert.deepEqual(game.teams.map(team=>team.bingo.marked.length),[16,16]);
  assert.deepEqual(bingoGrandWinners(game.teams,game.bingoMilestones).map(team=>team.id),['a','b']);
+});
+
+test('Le taux de réussite distingue les quatre issues d’une manche',()=>{
+ const question={...audio,target:'both'};
+ const results=[
+  {attempts:1,parts:['title','artist']},
+  {attempts:1,parts:['title']},
+  {attempts:1,parts:[]},
+  {}
+ ];
+ const history=results.map(result=>({question,results:[{id:'a',result}]}));
+ const [stats]=roundStatistics(history,teams);
+ assert.deepEqual(roundSuccessRates(stats),{complete:25,partial:25,atLeastPartial:50});
+});
+
+test('La Frise donne le même rang aux joueurs à égalité stricte',()=>{
+ const game=createGame([{...audio,year:2000}],teams,'phone','qcm',{timelineMode:'individual'});
+ game.phase='finished';
+ game.teams=game.teams.map(team=>({...team,score:1,timelineElapsed:500}));
+ assert.equal(publicGame(game,'a').timelineResult.rank,1);
+ assert.equal(publicGame(game,'b').timelineResult.rank,1);
+ game.teams.find(team=>team.id==='b').timelineElapsed=600;
+ assert.equal(publicGame(game,'b').timelineResult.rank,2);
 });
