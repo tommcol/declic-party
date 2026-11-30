@@ -49,3 +49,9 @@ La suite de 141 tests Node.js 22 a réussi après ajout du joker double gagné e
 ## Pause sous rafale de réponses
 
 Le test d’intégration du serveur local a réussi sous Node.js 22. Deux clients ont envoyé chacun quatre réponses après confirmation de la pause. Les huit envois ont été refusés. À la reprise, le temps restant et la réponse déjà acquise ont été conservés. Une réponse valide supplémentaire a été acceptée et les deux joueurs ont figuré une seule fois au verdict. Cet essai couvre une rafale de messages, avec la charge Wi-Fi physique restant ouverte.
+
+## Arrêt du Bingo et annulation d’une manche de Blind test
+
+Chromium, régie 1440 × 900, serveur Node local. La première ligne a été détectée par le moteur. Le clic « Terminer sur le premier Bingo » a clôturé au tirage courant et transmis le classement des vainqueurs. L’arrêt général du jeu reste visible dans la régie.
+
+Les 30 tests ciblés du moteur et du serveur ont réussi sous Node.js 22. Une réponse reçue avant annulation est écartée, une demande d’annulation émise par un téléphone est refusée, les scores validés sont conservés et l’archive marque la manche annulée. Un test du moteur vérifie également que le joker est rendu lors de l’annulation et qu’une action tardive visant l’ancienne manche est refusée. Batocera reste à vérifier.
