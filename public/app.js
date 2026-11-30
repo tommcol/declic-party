@@ -787,7 +787,7 @@ function scorebar(){
   `<span title="${esc(player.name)}" aria-label="${esc(player.name)}">${avatar(player,index)}</span>`).join('')}</div>`:''}`;
 }
 function leaderboard(){
- const timeline=game.phase==='finished'&&(game.timelineMode||game.settings?.timelineMode);
+ const timeline=game?.phase==='finished'&&(game.timelineMode||game.settings?.timelineMode);
  const teams=sorted();
  if(timeline)teams.sort(compareTimeline);
  let rank=0;
@@ -2021,9 +2021,8 @@ async function resumeEvening(){
  if(changingEvening)return;
  await desk.unlock();
  if(rehearsal.active&&activeEvening){
-  const {players,questions,answered}=await rehearsalRequest({type:'status'});
+  const {players,answered}=await rehearsalRequest({type:'status'});
   rehearsalCount=players;
-  rehearsalQuestions=new Set(questions);
   rehearsalAnswered=new Set(answered);
  }
  if(!activeEvening){
@@ -2708,7 +2707,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
   publishCeremony(!ceremony||ceremonyDisplay!==display,display);return;
  }
  if(act==='sound'){desk.muted=!desk.muted;write('declic.muted',desk.muted);render();return;}
- if(act==='rehearsal-start'){await startRehearsal(Number($('#rehearsal-players')?.value));return;}
+ if(act==='rehearsal-start'){await startRehearsal(Number($('#rehearsal-players')?.value),v!=='choose');return;}
  if(act==='rehearsal-answer'){await answerRehearsal(v);return;}
  if(act==='rehearsal-reconnect'){await reconnectRehearsalBot();return;}
  if(act==='rehearsal-wheel'&&rehearsal.active&&rehearsalCount&&wheel?.stopAt===null){
@@ -3505,7 +3504,7 @@ function homeCard(action,icon,label,detail='',{prominent=false,disabled=false}={
 const rehearsalSizes=[3,10,20,30,50,100,200,300];
 let rehearsal={};
 let rehearsalSize=3,rehearsalReconnecting=false,rehearsalCount=0;
-let rehearsalQuestions=new Set(),rehearsalAnswered=new Set();
+let rehearsalAnswered=new Set();
 function rehearsalUrl(port){
  const url=new URL('/',location.origin);
  url.port=port;
@@ -3515,10 +3514,9 @@ const rehearsalRequest=data=>hostRequest('/api/rehearsal/players','POST',data);
 async function closeRehearsalBots(){
  if(activeEvening)await rehearsalRequest({type:'close'});
  rehearsalCount=0;
- rehearsalQuestions.clear();
  rehearsalAnswered.clear();
 }
-async function startRehearsal(count){
+async function startRehearsal(count,quick){
  if(!rehearsal.active||changingEvening||eveningStatus!=='ready'||!rehearsalSizes.includes(count))return;
  if(activeEvening&&!window.confirm('Recommencer la répétition ?'))return;
  changingEvening=true;
@@ -3529,14 +3527,20 @@ async function startRehearsal(count){
   const {active}=await eveningRequest('POST',{expected:activeEvening?.code||null,id:randomUUID()});
   clearEvening();
   activeEvening=active;useEveningHistory();
+  if(!quick){
+   resetEveningSetup(null);
+   const {players}=await rehearsalRequest({type:'start',count});
+   rehearsalCount=players;
+   openHostRoom(active,[],'normal','setup');
+   return;
+  }
   const questions=DEMO.filter(question=>question.kind==='audio').slice(0,3)
    .map(question=>({...question,id:randomUUID(),duration:15}));
   const clean=questions.map(({notes,...question})=>question);
   const data=await requestRoom({room:active.code,token:active.token,input:'qcm',questions:clean,musicGame:'blind',
    settings:{speed:false,streak:false}});
-  const {players}=await rehearsalRequest({type:'start',count,questions:questions.map(question=>question.id)});
+  const {players}=await rehearsalRequest({type:'start',count});
   rehearsalCount=players;
-  rehearsalQuestions=new Set(questions.map(question=>question.id));
   openHostRoom(data,questions,'normal','studio');
  }catch(error){
   await loadEvening();
@@ -3554,12 +3558,11 @@ async function reconnectRehearsalBot(){
 }
 async function answerRehearsal(scenario){
  const question=currentQ();
- if(!rehearsal.active||!rehearsalQuestions.has(question?.id)||rehearsalAnswered.has(question.id)||roundWindow()!=='open')return;
+ if(!rehearsal.active||!question?.id||rehearsalAnswered.has(question.id)||roundWindow()!=='open')return;
  rehearsalAnswered.add(question.id);
  renderDeskSide();
  try{
-  await rehearsalRequest({type:'answer',questionId:question.id,answer:question.answer,
-   incorrect:question.options.find(choice=>choice!==question.answer),scenario});
+  await rehearsalRequest({type:'answer',questionId:question.id,scenario});
  }catch(error){
   rehearsalAnswered.delete(question.id);
   renderDeskSide();
@@ -3569,9 +3572,10 @@ async function answerRehearsal(scenario){
 function rehearsalControls(){
  if(!rehearsal.active||!rehearsalCount)return '';
  const questionId=currentQ()?.id;
- const canAnswer=rehearsalQuestions.has(questionId)&&roundWindow()==='open'&&!rehearsalAnswered.has(questionId);
- return `<div class="row"><button class="btn ghost" data-action="rehearsal-answer" data-value="mixed" ${canAnswer?'':'disabled'}>Simuler juste, faux et absent</button>
- <button class="btn ghost" data-action="rehearsal-answer" data-value="tie" ${canAnswer?'':'disabled'}>Simuler une égalité</button>
+ const canAnswer=questionId&&game?.mode==='phone'&&roundWindow()==='open'&&!rehearsalAnswered.has(questionId);
+ const buzzer=game?.input==='buzzer';
+ return `<div class="row"><button class="btn ghost" data-action="rehearsal-answer" data-value="mixed" ${canAnswer?'':'disabled'}>${buzzer?'Simuler un buzz':'Simuler juste, faux et absent'}</button>
+ ${buzzer?'':`<button class="btn ghost" data-action="rehearsal-answer" data-value="tie" ${canAnswer?'':'disabled'}>Simuler une égalité</button>`}
  <button class="btn ghost" data-action="rehearsal-reconnect" ${rehearsalReconnecting?'disabled':''}>Reconnexion d’un figurant</button></div>`;
 }
 function home(){
@@ -3610,10 +3614,11 @@ function home(){
    </div>
    ${rehearsal.active?
    `<a class="btn ghost" href="${esc(rehearsalUrl(rehearsal.livePort))}">Retour à la vraie soirée</a>
-    <section class="control" aria-label="Répétition du Blind test">
+    <section class="control" aria-label="Répétition avec figurants">
      <label for="rehearsal-players">Nombre de joueurs fictifs</label>
      <select id="rehearsal-players" ${ready?'':'disabled'}>${rehearsalSizes.map(count=>`<option value="${count}" ${count===rehearsalSize?'selected':''}>${count} joueurs</option>`).join('')}</select>
      <button class="btn primary" data-action="rehearsal-start" ${ready?'':'disabled'}>Répéter le Blind test</button>
+     <button class="btn ghost" data-action="rehearsal-start" data-value="choose" ${ready?'':'disabled'}>Choisir un autre jeu à répéter</button>
      ${changingEvening?`<p role="status" data-rehearsal-progress>Connexion de ${rehearsalSize} figurants…</p>`:''}
     </section>`:
    rehearsal.port?`<a class="btn ghost" href="${esc(rehearsalUrl(rehearsal.port))}">Mode répétition</a>`:''}
