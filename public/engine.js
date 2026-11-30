@@ -70,6 +70,9 @@ export function competitionRanking(players,score=player=>player.score){
   return {...player,rank};
  });
 }
+function compareTimeline(a,b){
+ return b.score-a.score||(a.timelineElapsed||0)-(b.timelineElapsed||0);
+}
 export function eveningGameResult(state, statistics=roundStatistics(state.history,state.teams||[],state.archivedStats)){
  const alpine=state.mountain||state.tyrolien;
  const assignments=state.mountain?Object.fromEntries((alpine.roster||[]).map(row=>[row.id,row.team]))
@@ -272,6 +275,11 @@ export function eveningDistinctions(games,ranking=[]){
  award('Le Chasseur',p=>p.chases,v=>v+' places gagnées en cours de jeu');
  award('Le Roi du Retour',p=>p.recovery,v=>v+' bonnes après deux erreurs',2);
  return awards;
+}
+export function roundSuccessRates({played,correct,partial}){
+ if(!played)return {complete:null,partial:null,atLeastPartial:null};
+ const percent=count=>Math.round(100*count/played);
+ return {complete:percent(correct),partial:percent(partial),atLeastPartial:percent(correct+partial)};
 }
 export function roundStatistics(history,teams,previous) {
  const rows=new Map(teams.map(({id,name})=>[id,{id,name,correct:0,wrong:0,absent:0,
@@ -635,7 +643,7 @@ export function applyAction(game, action, now=Date.now()) {
    team.score+=team.unbanked||0;team.unbanked=0;
   }
   s.chainVote=null;s.phase='finished';s.buzz=null;s.blocked=[];s.answers={};s.pending={};s.claimed={};s.cooldowns={};s.nextAt=0;s.endAt=0;s.remaining=0;
-  if(timeline)s.teams.sort((left,right)=>right.score-left.score||(left.timelineElapsed||0)-(right.timelineElapsed||0));
+  if(timeline)s.teams.sort(compareTimeline);
   emit('podium');
  }
  else if(action.type==='next'&&s.phase==='reveal'){
@@ -656,7 +664,7 @@ export function applyAction(game, action, now=Date.now()) {
   }
   s.index++;s.phase=s.survivalWinner||s.index>=s.questions.length?'finished':'ready';s.buzz=null;s.blocked=[];s.answers={};s.pending={};s.claimed={};s.cooldowns={};s.nextAt=0;
   if(s.phase==='finished')s.finishReason='completed';
-  if(timeline&&s.phase==='finished')s.teams.sort((left,right)=>right.score-left.score||(left.timelineElapsed||0)-(right.timelineElapsed||0));
+  if(timeline&&s.phase==='finished')s.teams.sort(compareTimeline);
   emit(s.phase==='finished'?'podium':'next');}
  else if(action.type==='adjust'&&s.teams.some(t=>t.id===action.team)&&Number.isFinite(action.points)&&Math.abs(action.points)<=1000){s.teams.find(t=>t.id===action.team).score+=Math.round(action.points);emit('adjust');}
  else return game;
@@ -703,7 +711,7 @@ export function publicGame(s,teamId){
  const cards=timeMode?(s.phase==='lobby'&&s.settings.timelineAnchor?[timelineSong(s.settings.timelineAnchor)]:timelineCards(s,timelineTeam)):undefined;
  const visibleCards=timeMode==='individual'&&teamId&&revealed?cards.filter(card=>card.id!==q.id):cards;
  const timelineResult=timeMode&&s.phase==='finished'&&timelineTeam?{
-  rank:s.teams.findIndex(team=>team.id===teamId)+1,
+  rank:1+s.teams.filter(team=>compareTimeline(team,timelineTeam)<0).length,
   correct:timelineTeam.score,total:s.history?.length??0
  }:undefined;
  const distribution=timeMode==='individual'&&!teamId&&(revealed||s.phase==='finished')?Object.entries(
