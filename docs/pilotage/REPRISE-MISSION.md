@@ -1,9 +1,11 @@
 # Reprise de la mission
 
 - Dépôt `tommcol/declic-party`, branche `show-experience`.
-- Dernier commit de code et de recette de cette séquence `ca3528885c2214583200373397a8364beefa19a8`. Les mises à jour documentaires suivantes se repèrent dans le journal Git de la branche.
-- Derniers éléments traités E07/F10 et F45. Lot 1 fonctionnellement avancé, recettes P0 encore ouvertes et première campagne de charge du lot 2 effectuée.
-- Première action de reprise de la recette générale. Exécuter `npm ci --omit=dev` et `npm test` sous Node 22. Relancer `tests/browser-tyrolien-audio.mjs`, puis attaquer F44 en consultant `local/rehearsal.mjs`, `public/app.js` et `docs/LABORATOIRE-REPETITION.md`. Le mode répétition public couvre le Blind test. Ajouter les jeux un par un avec des données isolées avant d’étendre les scénarios d’incident.
-- P0 encore ouverts. Couverture des métadonnées et disponibilité des extraits réels, gestion uniforme des incidents, reconnexions sur appareils après veille et Wi-Fi, règle de protection Actions, endurance et essais de restauration sur Batocera.
-- Matériel. Voir [mise à jour, sauvegarde et retour arrière](../../BATOCERA-VALIDATION.md). Aller jusqu’à la restauration d’une copie et au test de deux téléphones, de la TV et de la régie. Conserver les mesures physiques à part.
-- Lots 3 et 4. Les verdicts TV actuels ont passé un essai Chromium. L’audit de chaque phase des neuf jeux, la régie et l’ergonomie smartphone restent ouverts. Les innovations P2 restent soumises aux validations prévues.
+- Dernier commit de réalisation `13a0a4321847e7ae6867aaef6ee9f0a6f5892b27`. Les commits de pilotage suivants sont visibles dans le journal Git.
+- Dernières exigences traitées F44, F33 et F47. Les écarts E01 à E07 ont des corrections et recettes automatisées. E08 reste soumis à validation utilisateur. Lot 2 en cours de recette, avec vérification du canvas TV utile au lot 3.
+- Reprendre par la recette F44. Vérifier les scénarios spécifiques non joués de bout en bout : pause en rafale, joker et écoute progressive au Blind test, première ligne et grille complète au Bingo, votes du Maillon faible et du Tyrolien, restauration des figurants après redémarrage. Utiliser [le protocole de répétition](../LABORATOIRE-REPETITION.md) et conserver une trace navigateur/serveur par cas.
+- P0 ouverts. Couverture des métadonnées, extraits fournisseur, incidents de tous les jeux, Wi-Fi physique et endurance, restauration réelle et protection de branche Actions.
+- Matériel. Suivre la [mise à jour et le retour arrière Batocera](../../BATOCERA-VALIDATION.md). Lancer une soirée de répétition avec la régie, la TV, Android et iPhone. Tester une coupure réseau, un remplacement audio, un arrêt puis une reprise et la restauration d’une copie.
+- Lot 3. Les animations de verdict et le format TV ont passé la recette Chromium. Reste à passer jeu par jeu de l’entrée au podium, évaluer les commandes de régie sur sa résolution réelle et les confirmations personnalisées sur smartphone.
+- Lot 4. Examiner les innovations facultatives après les critères réalisables des lots précédents. Garder l’activation des changements P2 pour la validation utilisateur.
+- La branche historique contient toujours la tâche de synchronisation issue de main. Aucune fusion n’a été effectuée par cette mission.
