@@ -108,7 +108,7 @@ export function createLocalServer({worker, PartyRoom, MusicLibrary}, directory, 
             chunks.push(chunk);
           }
           const message=JSON.parse(Buffer.concat(chunks,size).toString('utf8'));
-          const room=['answer','game-vote'].includes(message?.type)?await runRoom(active.code,actor=>actor.ctx.storage.get('room')):undefined;
+          const room=['answer','game-vote','joker'].includes(message?.type)?await runRoom(active.code,actor=>actor.ctx.storage.get('room')):undefined;
           const result=await actors.run('http://127.0.0.1:'+server.address().port,active.code,message,room);
 
           res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'}).end(JSON.stringify(result));
