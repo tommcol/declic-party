@@ -216,6 +216,7 @@ export function showBackdrop() {
     <div class="show-artwork"></div>
     <div class="show-arrivals"></div>
     <div class="show-wash"></div>
+    <div class="show-set-motion"></div>
     <div class="show-floor"></div>
     <div class="show-set-piece show-set-piece-left"></div>
     <div class="show-set-piece show-set-piece-right"></div>
@@ -301,6 +302,9 @@ export function playShowCue(context,type,destination=context.destination){
    'battle-reveal':[[45,0,.2],[57,.09,.21],[69,.18,.4],[76,.19,.38]],
    'arena-reveal':[[40,0,.23],[52,.09,.32],[59,.19,.38]],
    'arena-replay':[[43,0,.22],[55,.08,.25],[67,.15,.26],[74,.23,.35]],
+   'disco-reveal':[[48,0,.17],[60,.09,.16],[67,.18,.18],[72,.31,.32]],
+   'chronology-reveal':[[52,0,.12],[59,.08,.12],[64,.16,.12],[71,.26,.42]],
+   'chain-reveal':[[45,0,.17],[50,.11,.19],[57,.22,.2],[62,.34,.4]],
    arrival:[[55,0,.2],[67,.065,.2],[79,.14,.25]],
    streak:[[60,0,.14],[67,.07,.14],[72,.14,.2],[84,.24,.4]],
    tie:[[64,0,.22],[71,0,.22],[76,.16,.3],[83,.16,.3]],

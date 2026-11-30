@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
-import {mkdtemp,rm} from 'node:fs/promises';
+import {mkdtemp,readFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
@@ -158,7 +158,48 @@ try {
   assert.ok(Math.abs(canvas.width-Math.min(width,height*16/9))<2);
   assert.equal(await tv.locator('html').evaluate(node=>node.scrollWidth),1920);
  }
- console.log('Chromium : roue automatique, STOP téléphone, catégories et 221 playlists, départage, reconnexions TV et téléphone, confirmation du Blind test.');
+ const effects=await tv.locator('html').evaluate(async()=>{
+  const {updateShow}=await import('/show.js');
+  const wrapper=document.createElement('div');
+  const root=document.createElement('main');
+  wrapper.append(root);
+  document.body.append(wrapper);
+  const titles=['blind','bingo','timeline','soundtrack','coversQuiz','covers','survival','chain'];
+  const styles=titles.map(musicGame=>{
+   updateShow(root,{role:'tv',game:{musicGame,phase:'reveal'},reduced:false});
+   const motion=wrapper.querySelector('.show-set-motion');
+   const animation=getComputedStyle(motion,'::before').animationName;
+   updateShow(root,{role:'tv',game:{musicGame,phase:'reveal'},reduced:true});
+   return [animation,getComputedStyle(motion,'::before').animationName];
+  });
+  wrapper.remove();
+  return styles;
+ });
+ assert.equal(new Set(effects.map(([animation])=>animation)).size,8);
+ assert.ok(effects.every(([animation,reduced])=>animation!=='none'&&reduced==='none'));
+
+ const finished=waitFor(message=>message.state?.phase==='finished');
+ send({type:'next',questionId:question.id});
+ await finished;
+ await host.goto(origin);
+ await host.locator('[data-action="end-evening"]').click();
+ await host.locator('[data-action="confirm-end"]').click();
+ await host.locator('[data-action="evening-archives"]').click();
+ await host.locator(`[data-action="archive-open"][data-value="${code}"]`).click();
+ const downloading=host.waitForEvent('download');
+ await host.locator('[data-action="archive-export"]').click();
+ const download=await downloading;
+ const archive=JSON.parse(await readFile(await download.path(),'utf8'));
+ assert.equal(archive.code,code);
+ assert.ok(archive.ranking.some(player=>player.name==='Alice'&&player.points>0));
+ assert.equal(archive.games.at(-1).game,'blind');
+ await host.goto(origin);
+ await host.locator('[data-action="create-evening"]').click();
+ await host.locator('#music-games').waitFor();
+ assert.deepEqual(await host.evaluate(()=>JSON.parse(localStorage.getItem('declic.playlistSelection'))),[]);
+ const fresh=await (await fetch(origin+'/api/evening',{headers:{Authorization:'Bearer '+hostKey}})).json();
+ assert.notEqual(fresh.active.code,code);
+ console.log('Chromium : roue automatique, STOP téléphone, catégories et 221 playlists, départage, reconnexions, confirmation du Blind test, huit décors, archivage et export.');
 } finally {
  socket?.close();
  await browser?.close();

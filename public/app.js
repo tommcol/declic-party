@@ -1702,6 +1702,9 @@ async function receive(){
     game.mountain?.phase==='result'&&game.mountain.loser?'wrong':
     game.phase==='reveal'&&game.settings?.survival?(game.survivalRound?.replay?'arena-replay':'arena-reveal'):
     game.phase==='reveal'&&game.musicGame==='blind'?'blind-reveal':
+    game.phase==='reveal'&&game.settings?.bingo?'disco-reveal':
+    game.phase==='reveal'&&game.settings?.timelineMode?'chronology-reveal':
+    game.phase==='reveal'&&game.settings?.chain?'chain-reveal':
     game.phase==='reveal'&&currentQ()?.target==='soundtrack'?'cinema-reveal':
     game.phase==='reveal'&&currentQ()?.target==='coversQuiz'?'battle-reveal':
     game.phase==='reveal'&&currentQ()?.target==='coverChoice'?'vinyl':reaction?.kind||(scored?'correct':ev.type));
