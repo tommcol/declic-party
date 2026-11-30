@@ -95,12 +95,13 @@ export function rehearsalPlayers(storage){
  }
 
  function answer(session,message,room){
-  const {questionId,scenario}=message;
+  const {questionId,scenario,listenStep=0}=message;
   const question=room?.questions?.[room.index];
-  if(!question||questionId!==question.id||room.phase!=='playing'||Date.now()<room.startAt||Date.now()>=room.endAt||
+  if(!question||questionId!==question.id||listenStep!==(room.listenStep||0)||room.phase!=='playing'||Date.now()<room.startAt||Date.now()>=room.endAt||
    !['mixed','tie'].includes(scenario))throw Error('Cette manche n’est pas ouverte à la répétition.');
-  if(session.pending.has(questionId))return;
-  session.pending.add(questionId);
+  const answerKey=questionId+':'+listenStep;
+  if(session.pending.has(answerKey))return;
+  session.pending.add(answerKey);
   const teams=new Map(room.teams.map(team=>[team.id,team]));
   for(const [index,player] of session.players.entries()){
    const team=teams.get(player.id);
@@ -108,7 +109,7 @@ export function rehearsalPlayers(storage){
    const correct=scenario==='tie'||index%3===0;
    const action=answerAction(room,question,team,correct,scenario==='mixed'&&index%6===4);
    if(!action)continue;
-   const wait=scenario==='tie'?0:90+index*173%1800;
+   const wait=scenario==='tie'?0:90+index*173%(room.settings?.listening==='progressive'?800:1800);
    const timer=setTimeout(()=>{
     session.timers.delete(timer);
     if(player.socket.readyState===WebSocket.OPEN)player.socket.send(JSON.stringify(action));
