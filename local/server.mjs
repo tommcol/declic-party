@@ -6,12 +6,12 @@ import {openStorage} from './storage.mjs';
 import {rehearsalPlayers} from './rehearsal.mjs';
 
 export function createLocalServer({worker, PartyRoom, MusicLibrary}, directory, rehearsal = {}) {
-  const actors=rehearsal.active?rehearsalPlayers():null;
   const rooms=new Map();
   let closing=false;
   const upgrades=new WeakMap();
   const sockets=new WebSocketServer({noServer:true,maxPayload:80000});
   const storage=openStorage(directory,(name,deliver)=>runRoom(name,room=>deliver(()=>room.alarm())));
+  const actors=rehearsal.active?rehearsalPlayers(storage.room('rehearsal-actors')):null;
   const env={
     DECLIC_LOCAL:'true',
     ROOMS:{getByName:name=>new Proxy({},{
