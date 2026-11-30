@@ -5,3 +5,4 @@ src/assets.generated.js
 dist/
 
 .declic-local/
+.declic-local-repetition/
