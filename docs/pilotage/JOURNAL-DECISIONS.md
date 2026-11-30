@@ -7,3 +7,6 @@
 | 30 novembre 2026 | Conserver les manches anciennes dans la partie persistée | Le flux en direct reste limité à 20 manches. SQLite conserve les détails plus anciens et la régie reçoit les agrégats à la fin. |
 | 30 novembre 2026 | Enregistrer une annulation comme un mouvement motivé | La correction initiale reste traçable et sa compensation ne peut être appliquée qu’une fois. Le barème et l’éligibilité de la soirée suivent le moteur existant. |
 | 30 novembre 2026 | Compiler la version locale dans GitHub Actions | La recette cible Node 22 et SQLite. Le workflow n’effectue aucun déploiement. |
+| 30 novembre 2026 | Persister les champs modifiés par les réponses dans SQLite | La confirmation suit toujours l’écriture. Les anciens enregistrements peuvent encore être relus. La confirmation compacte va directement au socket qui a envoyé la réponse. |
+| 30 novembre 2026 | Retrouver les titres joués depuis l’historique de soirée | Une autre régie peut reprendre la sélection avec ces titres. Lorsque le nombre d’inédits est insuffisant, le catalogue propose le repli existant avec un avertissement. |
+| 30 novembre 2026 | Réutiliser la préparation réelle pour les neuf jeux de répétition | Les figurants utilisent le serveur isolé et les mêmes commandes que les joueurs. Le Blind test conserve un démarrage rapide avec mélodies intégrées. |
