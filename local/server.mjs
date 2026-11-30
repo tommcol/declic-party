@@ -3,8 +3,10 @@ import {Readable} from 'node:stream';
 import {pipeline} from 'node:stream/promises';
 import {WebSocketServer} from 'ws';
 import {openStorage} from './storage.mjs';
+import {rehearsalPlayers} from './rehearsal.mjs';
 
 export function createLocalServer({worker, PartyRoom, MusicLibrary}, directory, rehearsal = {}) {
+  const actors=rehearsal.active?rehearsalPlayers():null;
   const rooms=new Map();
   let closing=false;
   const upgrades=new WeakMap();
@@ -83,6 +85,37 @@ export function createLocalServer({worker, PartyRoom, MusicLibrary}, directory, 
         res.end(JSON.stringify(rehearsal));
         return;
       }
+      if(actors&&req.method==='POST'&&req.url==='/api/rehearsal/players'){
+        const request=asRequest(req);
+        if(request.headers.get('origin')!==new URL(request.url).origin){
+          res.writeHead(403).end(JSON.stringify({error:'Origine refusée.'}));
+          return;
+        }
+        const status=await worker.fetch(new Request(new URL('/api/evening',request.url),{
+          headers:{authorization:request.headers.get('authorization')||''}
+        }),env);
+        const {active}=await status.json();
+        if(!active){
+          res.writeHead(403).end(JSON.stringify({error:'Aucune répétition autorisée.'}));
+          return;
+        }
+        try{
+          const chunks=[];
+          let size=0;
+          for await(const chunk of request.body){
+            size+=chunk.byteLength;
+            if(size>4096)throw Error('Demande de répétition trop longue.');
+            chunks.push(chunk);
+          }
+          const message=JSON.parse(Buffer.concat(chunks,size).toString('utf8'));
+          const result=await actors.run('http://127.0.0.1:'+server.address().port,active.code,message);
+
+          res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'}).end(JSON.stringify(result));
+        }catch(error){
+          res.writeHead(400,{'Content-Type':'application/json','Cache-Control':'no-store'}).end(JSON.stringify({error:error.message}));
+        }
+        return;
+      }
       const response=await worker.fetch(asRequest(req),env);
       res.writeHead(response.status,Object.fromEntries(response.headers));
       if(response.body)await pipeline(Readable.fromWeb(response.body),res);
@@ -117,6 +150,7 @@ export function createLocalServer({worker, PartyRoom, MusicLibrary}, directory, 
   storage.restoreAlarms();
   return {server, async close(){
     closing=true;
+    actors?.close();
     storage.stopAlarms();
     for(const socket of sockets.clients)socket.terminate();
     await new Promise(resolve=>server.close(resolve));

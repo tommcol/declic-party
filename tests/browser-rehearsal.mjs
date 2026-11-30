@@ -1,0 +1,147 @@
+import assert from 'node:assert/strict';
+import {once} from 'node:events';
+import {mkdtemp,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {pathToFileURL} from 'node:url';
+import {WebSocket} from 'ws';
+import {buildLocal} from '../build.mjs';
+import {createLocalServer} from '../local/server.mjs';
+
+const playwright=process.env.DECLIC_PLAYWRIGHT_PATH;
+const {chromium}=await import(playwright?pathToFileURL(playwright).href:'playwright');
+await buildLocal();
+const {default:worker,PartyRoom,MusicLibrary}=await import('../dist/local-worker.mjs');
+const directory=await mkdtemp(join(tmpdir(),'declic-rehearsal-browser-'));
+const runtime={worker,PartyRoom,MusicLibrary};
+const live=createLocalServer(runtime,join(directory,'live'));
+let rehearsal,browser,socket,control;
+async function listen(app){
+ app.server.listen(0,'127.0.0.1');
+ await once(app.server,'listening');
+ return app.server.address().port;
+}
+try {
+ const livePort=await listen(live);
+ rehearsal=createLocalServer(runtime,join(directory,'rehearsal'),{active:true,livePort});
+ const port=await listen(rehearsal);
+ const origin='http://127.0.0.1:'+port;
+ const count=Number(process.env.DECLIC_REHEARSAL_TEST_PLAYERS||10);
+ browser=await chromium.launch({executablePath:process.env.DECLIC_CHROMIUM_PATH,args:['--disable-gpu']});
+ const host=await browser.newPage({viewport:{width:1440,height:900}});
+ host.setDefaultTimeout(15000);
+ host.on('console',message=>{if(message.type()==='error')console.error(message.text());});
+ host.on('pageerror',error=>console.error(error.message));
+
+ await host.goto(origin);
+ const size=host.locator('#rehearsal-players');
+ await size.selectOption(String(count));
+ assert.deepEqual(await size.locator('option').evaluateAll(options=>options.map(option=>Number(option.value))),
+  [3,10,20,30,50,100,200,300]);
+ await host.getByRole('button',{name:'Répéter le Blind test'}).click();
+ try {
+  await host.locator('[data-action="play"]').waitFor({timeout:55000});
+ } catch(error) {
+  console.error(await host.locator('body').innerText());
+  throw error;
+ }
+ const credential=await host.evaluate(()=>JSON.parse(localStorage.getItem('declic.hostKey')));
+ const authorization='Bearer '+credential;
+ const fetched=await fetch(origin+'/api/evening',{headers:{authorization}});
+ const {active:{code,token}}=await fetched.json();
+
+ socket=new WebSocket(origin.replace('http:','ws:')+'/api/rooms/'+code,{origin});
+ await once(socket,'open');
+ function next(predicate,value=message=>message.state){
+  return new Promise((resolve,reject)=>{
+   const timeout=setTimeout(()=>{socket.off('message',receive);reject(Error('État de répétition manquant'));},15000);
+   function receive(raw){
+    const message=JSON.parse(raw.toString());
+    const candidate=value(message);
+    if(!candidate||!predicate(candidate))return;
+    clearTimeout(timeout);
+    socket.off('message',receive);
+    resolve(candidate);
+   }
+   socket.on('message',receive);
+  });
+ }
+ const state=predicate=>next(predicate);
+ const wheel=predicate=>next(predicate,message=>message.wheel);
+ const joined=state(value=>value.teams.length===count);
+ socket.send(JSON.stringify({type:'tv'}));
+ const lobby=await joined;
+ assert.ok(lobby.teams.every(player=>Number.isInteger(player.avatar)));
+ await host.locator('[data-action="play"]').click();
+ await host.locator('[data-action="desk-tab"][data-value="round"]').click();
+ const answered=state(value=>value.phase==='playing'&&value.answered.length===count-Math.floor(count/3));
+ await host.getByRole('button',{name:'Simuler juste, faux et absent'}).click();
+ await answered;
+ await host.getByRole('button',{name:'Reconnexion d’un figurant'}).click();
+ await host.getByText('Figurant 1 est reconnecté avec son inscription.').waitFor();
+ const verdict=state(value=>value.phase==='reveal');
+ await host.locator('[data-action="reveal"]').click();
+ const result=await verdict;
+ const counts=result.history.at(-1).results.reduce((sum,player)=>{
+  sum[player.result.correct?'correct':player.result.attempts?'wrong':'absent']++;
+  return sum;
+ },{correct:0,wrong:0,absent:0});
+ assert.deepEqual(counts,{correct:Math.ceil(count/3),wrong:Math.floor((count+1)/3),absent:Math.floor(count/3)});
+ assert.deepEqual(result.teams.map(player=>player.id),lobby.teams.map(player=>player.id));
+ if(count===10){
+  for(let index=1;index<3;index++){
+   const ready=state(value=>value.phase==='ready'&&value.index===index);
+   await host.locator('[data-action="next"]').click();
+   await ready;
+   await host.locator('[data-action="play"]').click();
+   const scored=state(value=>value.phase==='playing'&&value.answered.length===7);
+   await host.getByRole('button',{name:'Simuler une égalité'}).click();
+   await scored;
+   const revealed=state(value=>value.phase==='reveal'&&value.index===index);
+   await host.locator('[data-action="reveal"]').click();
+   const row=await revealed;
+   assert.equal(row.history.at(-1).results.filter(player=>player.result.correct).length,7);
+  }
+  const finished=state(value=>value.phase==='finished');
+  await host.locator('[data-action="next"]').click();
+  await finished;
+
+  control=new WebSocket(origin.replace('http:','ws:')+'/api/rooms/'+code,{origin});
+  await once(control,'open');
+  const send=message=>control.send(JSON.stringify(message));
+  send({type:'host',token});
+  const action=async message=>{
+   const response=await fetch(origin+'/api/rehearsal/players',{
+    method:'POST',headers:{origin,authorization,'Content-Type':'application/json'},body:JSON.stringify(message)
+   });
+   assert.equal(response.status,200,await response.text());
+  };
+  const options=[{id:'blind',name:'Blind test'},{id:'bingo',name:'Bingo musical'}];
+  const startingVote=wheel(value=>value.mode==='vote'&&value.stopAt===null);
+  send({type:'roulette-start',kind:'game',mode:'vote',options});
+  const vote=await startingVote;
+  const tie=wheel(value=>value.id===vote.id&&value.stopAt!==null);
+  await action({type:'wheel',id:vote.id,choices:options.map(option=>option.id)});
+  const result=await tie;
+  assert.equal(result.tiebreak,true);
+  assert.deepEqual(result.tally,{blind:5,bingo:5});
+  send({type:'roulette-dismiss',id:vote.id});
+  const spinning=wheel(value=>value.mode==='participatory'&&value.stopAt===null);
+  send({type:'roulette-start',kind:'game',mode:'participatory',options});
+  const spin=await spinning;
+  assert.ok(spin.player.name.startsWith('Figurant'));
+  const stopped=wheel(value=>value.id===spin.id&&value.stopAt!==null);
+  await action({type:'wheel',id:spin.id,playerId:spin.player.id});
+  assert.ok((await stopped).stopAt<spin.deadline);
+ }
+ const liveEvening=await fetch('http://127.0.0.1:'+livePort+'/api/evening',{headers:{authorization}});
+ assert.deepEqual(await liveEvening.json(),{active:null});
+ console.log(`Chromium : répétition avec ${count} figurants, reconnexion, résultats et séparation des soirées.`);
+} finally {
+ control?.close();
+ socket?.close();
+ await browser?.close();
+ await rehearsal?.close();
+ await live.close();
+ await rm(directory,{recursive:true,force:true});
+}
