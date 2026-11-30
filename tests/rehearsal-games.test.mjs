@@ -55,7 +55,7 @@ test('Les figurants répondent dans les neuf jeux via les mêmes actions que les
  const anchor={id:'anchor',title:'Ancre',artist:'Studio',year:1960};
  const coverUrls=['a','b','c','d'].map(name=>'https://cover.dzcdn.net/'+name);
  const games=[
-  ['blind',{},{}],
+  ['blind',{listening:'progressive'},{}],
   ['bingo',{bingo:true},{}],
   ['timeline',{timelineMode:'individual',timelineAnchor:anchor},{target:'timeline'}],
   ['covers',{},{target:'coverChoice',answer:'A',options:['A','B','C','D'],optionArtwork:coverUrls,artwork:coverUrls[0]}],
@@ -108,6 +108,13 @@ test('Les figurants répondent dans les neuf jeux via les mêmes actions que les
    assert.equal((await rehearse({type:'reconnect'})).name,'Figurant 1');
    send({type:'resume'});
    await wait(message=>message.state?.phase==='playing','Blind test repris');
+   send({type:'listen-more',questionId:questions[0].id});
+   const second=await wait(message=>message.state?.listenStep===1,'Deuxième écoute');
+   await sleep(Math.max(0,second.startAt-Date.now())+40);
+   await rehearse({type:'answer',questionId:questions[0].id,scenario:'tie',listenStep:1});
+   const retried=await wait(message=>Object.values(message.state?.answers||{}).filter(answer=>answer.correct).length===2,'Nouvelle réponse au second extrait');
+   const initialWinner=Object.entries(answered.answers).find(([,answer])=>answer.correct)[0];
+   assert.deepEqual(retried.answers[initialWinner].breakdown,answered.answers[initialWinner].breakdown);
   }
   if(musicGame==='chain'){
    for(let index=0;index<3;index++){
