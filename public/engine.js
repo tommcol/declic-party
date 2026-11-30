@@ -151,9 +151,10 @@ export function eveningTotals(room){
  }
  return totals;
 }
-export function interruptedRound(state){
+export function interruptedRound(state,now=Date.now()){
  if(!['playing','paused','buzzed'].includes(state.phase)||state.mountain?.pausedReveal!==undefined)return null;
- return {index:state.mountain?.round?state.mountain.round-1:state.index,status:'interrupted'};
+ const trackId=(state.phase!=='playing'||now>=state.startAt)?state.questions?.[state.index]?.trackId:undefined;
+ return {index:state.mountain?.round?state.mountain.round-1:state.index,status:'interrupted',...(trackId?{trackId}:{})};
 }
 export function snapshotGame(state){
  const rounds=[...(state.archivedRounds||[]),...(state.history||[])];
@@ -174,6 +175,14 @@ export function snapshotGame(state){
 export function saveGameSnapshot(state){
  const snapshot=snapshotGame(state);
  return snapshot?[...(state.completedGames||[]).filter(game=>game.id!==snapshot.id),snapshot]:state.completedGames||[];
+}
+export function playedTrackIds(games){
+ const ids=new Set();
+ for(const game of games){
+  for(const round of game.rounds||[])if(round.question?.trackId)ids.add(String(round.question.trackId));
+  for(const round of game.interruptedRounds||[])if(round.trackId)ids.add(String(round.trackId));
+ }
+ return [...ids];
 }
 export function roundProgress(rounds){
  const latest=rounds.at(-1), previous=rounds.at(-2);
@@ -637,7 +646,7 @@ export function applyAction(game, action, now=Date.now()) {
   // An interruption keeps the rounds that were already revealed.
   const alreadyComplete=s.phase==='reveal'&&(s.index===s.questions.length-1||s.survivalWinner);
   s.finishReason=action.bingoLine?'bingo-line':alreadyComplete?'completed':'interrupted';
-  const interrupted=interruptedRound(s);
+  const interrupted=interruptedRound(s,now);
   if(interrupted)(s.interruptedRounds??=[]).push(interrupted);
   if(chain)for(const team of s.teams){
    if(team.unbanked){s.chainFinalBank??={};s.chainFinalBank[team.id]=team.unbanked;}
