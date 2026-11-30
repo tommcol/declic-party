@@ -281,7 +281,7 @@ test('Le serveur Node synchronise une manche et reprend ses données et alarmes 
  assert.ok(individual.state.teamResults.some(result=>result.game==='blind'&&result.groups.some(group=>group.name==='Les Comètes')));
  assert.ok(individual.state.eveningRanking.some(row=>row.id===sessions[0].id&&row.points>0));
 
- const clip={...question,id:'clip-piano',kind:'audio',target:'title',title:'Piano',artist:'Déclic Party'};
+ const clip={...question,id:'clip-piano',trackId:'77',kind:'audio',target:'title',title:'Piano',artist:'Déclic Party'};
  await request('/api/rooms','POST',{room:code,token,musicGame:'tyrolien',questions:[clip],input:'qcm',mountain:{levels:4,bonuses:false}});
  await leader.waitFor(m=>m.state?.mountain&&m.state.phase==='lobby');
  await sleep(1050);
@@ -326,6 +326,8 @@ test('Le serveur Node synchronise une manche et reprend ses données et alarmes 
  assert.equal(finished.gameStatistics.filter(player=>player.correct===1).length,3);
  const {state:hostResult}=await leader.waitFor(m=>m.state?.phase==='finished'&&m.state?.mountain);
  assert.equal(hostResult.eveningGameResult.status,'interrupted');
+ assert.ok(hostResult.playedTracks.includes('77'));
+ assert.equal(finished.playedTracks,undefined);
  assert.ok(hostResult.eveningGameResult.rows.every(row=>row.points===0));
  assert.deepEqual(hostResult.eveningRanking,finished.eveningRanking);
  const {state:phoneResult}=await extraPlayers[0].waitFor(m=>m.state?.phase==='finished'&&m.state?.mountain);
@@ -333,6 +335,11 @@ test('Le serveur Node synchronise une manche et reprend ses données et alarmes 
  await request('/api/rooms','POST',{room:code,token,questions:[question],input:'qcm',musicGame:'blind'});
  const {state:after}=await restoredTv.waitFor(m=>m.state?.musicGame==='blind'&&m.state.phase==='lobby'&&m.state.teams.length===6);
  assert.equal(after.eveningRanking.filter(row=>row.correct>=1).length>=3,true);
+ const freshHost=await connect(code);
+ freshHost.send({type:'host',token});
+ const {state:freshSetup}=await freshHost.waitFor(m=>m.state?.phase==='lobby');
+ assert.ok(freshSetup.playedTracks.includes('77'));
+ freshHost.close();
  assert.equal((await request('/api/evening')).active.code,code);
 
  await request('/api/evening','DELETE',{expected:code});
