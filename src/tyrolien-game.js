@@ -36,7 +36,7 @@ function attackMountain(room, now) {
   room.nextAt = result.winner || room.settings.autoHost || room.settings.autoNext ? now + 2300 : 0;
 }
 
-function nextMountainQuestion(room, now) {
+function nextMountainQuestion(room) {
   const mountain = room.mountain;
   const questions = room.questions;
   const previous = questions[room.index];
@@ -55,7 +55,8 @@ function nextMountainQuestion(room, now) {
   const sourceId = question.sourceId || question.id;
   questions[index] = {...question, sourceId, id:crypto.randomUUID()};
   Object.assign(mountain, {phase:null, loser:null, target:null, beneficiary:null, results:[], votes:{}, round:(mountain.round || 1) + 1});
-  return applyAction({...room, index, phase:'ready', nextAt:0}, {type:'play'}, now);
+  return {...room,index,phase:'ready',nextAt:0,startAt:0,endAt:0,remaining:0,
+    answers:{},pending:{},event:null,revision:room.revision+1};
 }
 
 export function applyMountain(game, action, now) {
@@ -82,7 +83,7 @@ export function applyMountain(game, action, now) {
         !mountain.teams.some(team => team.id === action.value && !team.eliminated && team.id !== mountain.beneficiary)) return game;
     return {...game, revision:game.revision + 1, mountain:{...mountain, votes:{...mountain.votes, [action.player]:action.value}}};
   }
-  if (type === 'stop' || type === 'skip' && ['playing','paused'].includes(game.phase) ||
+  if (type === 'stop' || type === 'skip' && ['playing','paused','ready'].includes(game.phase) && game.mountain.pausedReveal === undefined ||
       ['next','ty-tick'].includes(type) && game.phase === 'reveal') {
     const room = structuredClone(game);
     const mountain = room.mountain;
@@ -93,7 +94,7 @@ export function applyMountain(game, action, now) {
     if (type === 'stop' || mountain.winner) {
       return {...room, phase:'finished', finishReason:mountain.winner?'completed':'interrupted', nextAt:0, pending:{}, revision:room.revision + 1, event:{type:'podium',id:crypto.randomUUID()}};
     }
-    if (type === 'skip') return nextMountainQuestion(room, now);
+    if (type === 'skip') return nextMountainQuestion(room);
     if (mountain.phase === 'vote' && type !== 'ty-tick') return game;
     if (mountain.phase === 'vote' || mountain.phase === 'result' && mountain.beneficiary &&
         mountain.teams.filter(team => !team.eliminated).length === 2) {
@@ -102,11 +103,12 @@ export function applyMountain(game, action, now) {
       mountain.phase = 'vote';
       room.nextAt = now + 10000;
     } else {
-      return nextMountainQuestion(room, now);
+      return nextMountainQuestion(room);
     }
     room.revision++;
     return room;
   }
+  if (type === 'play' && game.phase === 'ready' && action.questionId !== question?.id) return game;
   const room = applyAction(game, action, now);
   if (room === game || room.phase !== 'reveal' || game.phase === 'reveal') return room;
   const mountain = room.mountain;
@@ -120,6 +122,7 @@ export function applyMountain(game, action, now) {
   const excess = room.history.length - 20;
   if (excess > 0) {
     const compacted = room.history.splice(0, excess);
+    room.archivedRounds = [...(room.archivedRounds || []), ...compacted];
     room.archivedStats = Object.fromEntries(roundStatistics(compacted, room.teams, room.archivedStats).map(row => [row.id,row]));
   }
   if (result.winner || result.bonus) room.nextAt ||= now + 5600;
