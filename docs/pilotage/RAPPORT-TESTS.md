@@ -41,3 +41,7 @@ Les 141 tests Node.js 22 ont réussi. Le scénario WebSocket fait jouer les figu
 ## Blind test en écoute progressive
 
 141 tests réussis sous Node 22. Après pause, redémarrage et reprise, un figurant répond correctement au deuxième palier après une erreur au premier. Les points acquis par le premier figurant sont inchangés. Contrôle WebSocket, avec les écrans et l’audio physique encore à vérifier.
+
+## Joker, Bingo et catalogue
+
+La suite de 141 tests Node.js 22 a réussi après ajout du joker double gagné et consommé par un figurant, avec bonus dans le verdict, et du Bingo vérifié sur les 16 tirages avec première ligne détectée et trois grilles remplies. La recette de fin anticipée reste couverte par le test du moteur. Neuf tests ciblés du catalogue et de l’audio ont ensuite réussi après correction des codes HTTP. Essai réel Deezer limité à deux cas : un extrait MP3 disponible (200), et un identifiant inexistant (404). Une panne fournisseur reste simulée (502). Le catalogue local de révision 187253f9c786 contient 5 380 références, dont 5 360 datées, 5 380 avec genre et 469 avec œuvre renseignée sans marqueur d’incertitude. Ces comptages mesurent la couverture des champs, pas l’exactitude des versions.
