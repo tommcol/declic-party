@@ -21,17 +21,23 @@ test('Les réponses locales survivent au redémarrage et rejoignent l’historiq
   }),/transaction interrompue/);
   assert.deepEqual(room.get('room'),initial);
   await room.transaction(async tx=>{
-   assert.deepEqual(tx.get('room'),initial);
+   assert.deepEqual(tx.getRoomForAnswer(),initial);
    tx.putRoomAnswer(answer);
+  });
+  const second={...answer,revision:7,answers:{...answer.answers,b:{correct:false}}};
+  await room.transaction(async tx=>{
+   assert.deepEqual(tx.getRoomForAnswer(),answer);
+   tx.putRoomAnswer(second);
   });
   storage.close();
   storage=openStorage(directory,()=>{});
   room=storage.room('test');
-  const revealed={...answer,revision:7,phase:'reveal',history:[...history,{index:1,results:[{id:'a',score:200}]}]};
+  const revealed={...second,revision:8,phase:'reveal',history:[...history,{index:1,results:[{id:'a',score:200}]}]};
   await room.transaction(async tx=>{
-   assert.deepEqual(tx.get('room'),answer);
+   assert.deepEqual(tx.getRoomForAnswer(),second);
    tx.put('room',revealed);
   });
+  await room.transaction(async tx=>assert.deepEqual(tx.getRoomForAnswer(),revealed));
   assert.deepEqual(room.get('room'),revealed);
   await room.transaction(async tx=>{
    tx.get('room');

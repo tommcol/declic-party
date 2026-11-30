@@ -63,6 +63,7 @@ export function openStorage(directory, deliverAlarm) {
     close(){db.close();},
     room(actor){
       const liveKey='room-live-answer';
+      let answerCheckpoint;
       const load=key=>{
         const record=read.get(actor,key);
         return record?deserialize(record.value):undefined;
@@ -79,15 +80,24 @@ export function openStorage(directory, deliverAlarm) {
       };
       const put=(key,value)=>{
         write.run(actor,key,serialize(value));
-        if(key==='room')remove.run(actor,liveKey);
+        if(key==='room'){
+          answerCheckpoint=undefined;
+          remove.run(actor,liveKey);
+        }
       };
       const del=key=>{
         remove.run(actor,key);
-        if(key==='room')remove.run(actor,liveKey);
+        if(key==='room'){
+          answerCheckpoint=undefined;
+          remove.run(actor,liveKey);
+        }
       };
       const updateAlarm=at=>at===null?deleteAlarm.run(actor):setAlarm.run(actor,at);
       return {
-        get,put,delete:del,deleteAll:()=>clear.run(actor),
+        get,put,delete:del,deleteAll(){
+          answerCheckpoint=undefined;
+          clear.run(actor);
+        },
         setAlarm(at){updateAlarm(at);arm(actor,at);},
         deleteAlarm(){updateAlarm(null);arm(actor,null);},
         async transaction(callback){
@@ -96,6 +106,19 @@ export function openStorage(directory, deliverAlarm) {
           let alarm,checkpoint;
           const result=await callback({
             get:key=>changes.has(key)?(changes.get(key)?deserialize(changes.get(key)):undefined):get(key,value=>{checkpoint=value;}),
+            getRoomForAnswer(){
+              // A live answer changes score inputs only. Reuse the checkpoint's
+              // read-only history while continuing to load current answers from disk.
+              const live=answerCheckpoint&&load(liveKey);
+              if(live&&live.gameId===answerCheckpoint.gameId&&live.baseRevision===answerCheckpoint.revision){
+                checkpoint=answerCheckpoint;
+                return {...live.room,history:checkpoint.history};
+              }
+              return get('room',value=>{
+                const {gameId,revision,history}=value;
+                checkpoint=answerCheckpoint={gameId,revision,history};
+              });
+            },
             put:(key,value)=>{
               changes.set(key,serialize(value));
               if(key==='room')changes.set(liveKey,null);
@@ -124,6 +147,7 @@ export function openStorage(directory, deliverAlarm) {
             db.exec('ROLLBACK');
             throw error;
           }
+          if(changes.has('room'))answerCheckpoint=undefined;
           if(alarm!==undefined)arm(actor,alarm);
           return result;
         }

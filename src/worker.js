@@ -736,7 +736,7 @@ export class PartyRoom extends DurableObject {
     return;
    }
    const result=await this.ctx.storage.transaction(async tx=>{
-    s=await tx.get('room');
+    s=await (playerAnswer&&tx.getRoomForAnswer?tx.getRoomForAnswer():tx.get('room'));
     if(playerAnswer){
      if(!s||s.expires<now)throw Error('Partie expirée');
      if(s.tyrolien)throw Error('Cette action est indisponible.');

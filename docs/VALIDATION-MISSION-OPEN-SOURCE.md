@@ -43,3 +43,11 @@ Campagne de huit paliers, Node.js 22.23.5 sur Linux x64, boucle locale. La mesur
 | 300 | 15 | 4 500 | 3 875,7 ms | 3 885,5 ms |
 
 Aucune erreur ni déconnexion inattendue. Au dernier palier, cinq reconnexions provoquées réussies, 548,5 Mio de mémoire résidente au pic et 592 Mio échangés. Le délai à 300 reste trop élevé pour une soirée dans de bonnes conditions. La validation matérielle sur Batocera reste ouverte.
+
+### Nouvelle mesure après optimisation du stockage local
+
+Le serveur Node conserve en mémoire l’historique déjà lu entre les réponses d’une même manche. Les réponses en cours restent lues et écrites dans SQLite. La référence à l’historique est réutilisée uniquement si l’identifiant de partie et la révision du point de sauvegarde correspondent. Une écriture complète ou une suppression libère la référence. Le format de la base est identique et le programme peut relire les soirées qui existaient avant la mise à jour.
+
+Sur le même scénario de 15 manches à 300 joueurs, les 4 500 réponses ont de nouveau été confirmées. Le p95 de confirmation passe de 3 875,7 ms à 815 ms et le délai maximal TV de 3 885,5 ms à 830 ms. Le pic de mémoire du processus commun serveur et clients passe de 548,5 Mio à 342,4 Mio. La durée de l’essai passe de 104,2 s à 80,7 s. Cinq reconnexions provoquées, aucune erreur et aucune déconnexion inattendue. Le Wi-Fi et le matériel Batocera restent à mesurer.
+
+Les 137 tests Node.js 22.23.5 passent, dont l’abandon d’une transaction, deux réponses successives, la relecture de SQLite après redémarrage et le remplacement de l’historique à la révélation. Le parcours Chromium a été rejoué sur ce lot. Un `git revert` peut être effectué au salon, sans migration de données.
