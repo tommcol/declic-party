@@ -74,7 +74,7 @@ export function openStorage(directory, deliverAlarm) {
         onCheckpoint?.(checkpoint);
         const live=load(liveKey);
         if(live&&live.gameId===checkpoint.gameId&&live.baseRevision===checkpoint.revision){
-          return {...live.room,history:checkpoint.history};
+          return {...live.room,history:checkpoint.history,...(checkpoint.archivedRounds?{archivedRounds:checkpoint.archivedRounds}:{})};
         }
         return checkpoint;
       };
@@ -112,11 +112,11 @@ export function openStorage(directory, deliverAlarm) {
               const live=answerCheckpoint&&load(liveKey);
               if(live&&live.gameId===answerCheckpoint.gameId&&live.baseRevision===answerCheckpoint.revision){
                 checkpoint=answerCheckpoint;
-                return {...live.room,history:checkpoint.history};
+                return {...live.room,history:checkpoint.history,...(checkpoint.archivedRounds?{archivedRounds:checkpoint.archivedRounds}:{})};
               }
               return get('room',value=>{
-                const {gameId,revision,history}=value;
-                checkpoint=answerCheckpoint={gameId,revision,history};
+                const {gameId,revision,history,archivedRounds}=value;
+                checkpoint=answerCheckpoint={gameId,revision,history,archivedRounds};
               });
             },
             put:(key,value)=>{
@@ -125,7 +125,7 @@ export function openStorage(directory, deliverAlarm) {
             },
             putRoomAnswer(value){
               // The checkpoint keeps the historical rounds until the next full write.
-              const {history,...room}=value;
+              const {history,archivedRounds,...room}=value;
               changes.set(liveKey,serialize({gameId:checkpoint.gameId,baseRevision:checkpoint.revision,room}));
             },
             delete:key=>{
