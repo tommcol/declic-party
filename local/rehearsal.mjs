@@ -130,6 +130,29 @@ export function rehearsalPlayers(storage){
    if(message.type==='status')return session?{players:session.players.length,answered:[...session.pending]}:{players:0};
    if(!session)throw Error('Aucun figurant n’est connecté à cette soirée.');
    if(message.type==='answer'){answer(session,message,room);return {};}
+   if(message.type==='game-vote'){
+    const questionId=room?.questions?.[room.index]?.id;
+    if(!questionId||questionId!==message.questionId||room.phase!=='reveal')throw Error('Ce vote n’est plus ouvert.');
+    const mountain=room.mountain;
+    const attack=mountain?.phase==='vote'&&Date.now()<room.nextAt;
+    if(!attack&&!room.chainVote)throw Error('Ce vote n’est plus ouvert.');
+    const key='game:'+questionId;
+    if(session.wheels.has(key))return {};
+    session.wheels.add(key);
+    const candidates=room.teams.filter(team=>!team.eliminated);
+    const attackTarget=attack&&mountain.teams.find(team=>!team.eliminated&&team.id!==mountain.beneficiary);
+    for(const player of session.players){
+     if(player.socket.readyState!==WebSocket.OPEN)continue;
+     if(attack){
+      if(attackTarget&&!mountain.votes[player.id]&&mountain.roster.some(member=>member.id===player.id&&member.team===mountain.beneficiary))
+       player.socket.send(JSON.stringify({type:'ty-vote',questionId,value:attackTarget.id}));
+     }else if(!room.chainVote[player.id]&&candidates.some(team=>team.id===player.id)){
+      const candidate=candidates.find(team=>team.id!==player.id);
+      if(candidate)player.socket.send(JSON.stringify({type:'chain-vote',questionId,candidate:candidate.id}));
+     }
+    }
+    return {};
+   }
    if(message.type==='wheel'){
     const {id,choices,playerId}=message;
     if(typeof id!=='string'||id.length>80)throw Error('Tirage invalide.');
