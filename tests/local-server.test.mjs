@@ -314,6 +314,13 @@ test('Le serveur Node synchronise une manche et reprend ses données et alarmes 
  leader.send({type:'next',questionId:ty.question.id});
  const {state:recycled}=await restoredTv.waitFor(m=>m.state?.mountain?.round===2);
  assert.notEqual(recycled.question.id,ty.question.id);
+ assert.equal(recycled.phase,'ready');
+ assert.equal(recycled.startAt,0);
+ assert.equal(recycled.question.answer,undefined);
+ extraPlayers[0].send({type:'answer',questionId:recycled.question.id,answer:'Piano'});
+ await extraPlayers[0].waitFor(m=>m.type==='received'&&m.accepted===false);
+ leader.send({type:'play',questionId:recycled.question.id});
+ await restoredTv.waitFor(m=>m.state?.mountain?.round===2&&m.state.phase==='playing');
  leader.send({type:'stop'});
  const {state:finished}=await restoredTv.waitFor(m=>m.state?.mountain&&m.state.phase==='finished');
  assert.equal(finished.gameStatistics.filter(player=>player.correct===1).length,3);
