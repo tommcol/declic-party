@@ -9,7 +9,7 @@ import {WebSocket} from 'ws';
 import {buildLocal} from '../build.mjs';
 import {createLocalServer} from '../local/server.mjs';
 
-test('Les figurants répondent dans les neuf jeux via les mêmes actions que les téléphones',{timeout:75000},async t=>{
+test('Les figurants répondent dans les neuf jeux via les mêmes actions que les téléphones',{timeout:100000},async t=>{
  await buildLocal();
  const {default:worker,PartyRoom,MusicLibrary}=await import('../dist/local-worker.mjs');
  const directory=await mkdtemp(join(tmpdir(),'declic-repetition-jeux-'));
@@ -42,8 +42,8 @@ test('Les figurants répondent dans les neuf jeux via les mêmes actions que les
  }
  const send=data=>socket.send(JSON.stringify(data));
  await connectHost();
- async function wait(predicate,label){
-  const deadline=Date.now()+5000;
+ async function wait(predicate,label,timeout=5000){
+  const deadline=Date.now()+timeout;
   while(Date.now()<deadline){
    const index=messages.findIndex(predicate);
    if(index>=0)return messages.splice(index,1)[0].state;
@@ -77,9 +77,10 @@ test('Les figurants répondent dans les neuf jeux via les mêmes actions que les
   const inGame=message=>message.state?.musicGame===musicGame;
   await wait(message=>inGame(message)&&message.state.phase==='lobby',musicGame+' salon');
   if(musicGame==='tyrolien'){
+   send({type:'teams-config',count:3});
    send({type:'teams-mode',mode:'auto'});
    send({type:'teams-shuffle'});
-   await wait(message=>message.teamPlan?.groups.every(group=>group.members.length>0),musicGame+' équipes');
+   await wait(message=>message.teamPlan?.groups.length===3&&message.teamPlan.groups.every(group=>group.members.length===1),musicGame+' équipes');
   }
   send({type:'play',questionId:questions[0].id});
   const live=await wait(message=>inGame(message)&&message.state.phase==='playing',musicGame+' départ');
@@ -107,6 +108,52 @@ test('Les figurants répondent dans les neuf jeux via les mêmes actions que les
    assert.equal((await rehearse({type:'reconnect'})).name,'Figurant 1');
    send({type:'resume'});
    await wait(message=>message.state?.phase==='playing','Blind test repris');
+  }
+  if(musicGame==='chain'){
+   for(let index=0;index<3;index++){
+    if(index){
+     send({type:'next'});
+     await wait(message=>message.state?.phase==='ready'&&message.state.index===index,'Maillon faible prêt');
+     send({type:'play',questionId:questions[index].id});
+     const playing=await wait(message=>message.state?.phase==='playing'&&message.state.index===index,'Maillon faible ouvert');
+     await sleep(Math.max(0,playing.startAt-Date.now())+40);
+    }
+    send({type:'reveal'});
+    await wait(message=>message.state?.phase==='reveal'&&message.state.index===index,'Verdict Maillon faible');
+   }
+   const questionId=questions[2].id;
+   await rehearse({type:'game-vote',questionId});
+   const voted=await wait(message=>Object.keys(message.state?.chainVote||{}).length===3,'Trois bulletins');
+   await rehearse({type:'game-vote',questionId});
+   send({type:'next',closeVote:true});
+   const eliminated=await wait(message=>message.state?.chainResult?.votes===3,'Vote dépouillé');
+   assert.equal(eliminated.chainResult.eliminated,voted.teams[0].id);
+  }
+  if(musicGame==='tyrolien'){
+   let questionId=questions[0].id;
+   for(let round=1;round<=4;round++){
+    if(round>1){
+     const ready=await wait(message=>message.state?.phase==='ready'&&message.state.mountain?.round===round,'Tyrolien prêt');
+     questionId=ready.questions[ready.index].id;
+     send({type:'play',questionId});
+     const playing=await wait(message=>message.state?.phase==='playing'&&message.state.mountain?.round===round,'Tyrolien ouvert');
+     await sleep(Math.max(0,playing.startAt-Date.now())+40);
+     await rehearse({type:'answer',questionId,scenario:'mixed'});
+     await sleep(550);
+    }
+    send({type:'reveal',questionId});
+    await wait(message=>message.state?.mountain?.phase==='result'&&(message.state.mountain.round||1)===round,'Verdict Tyrolien');
+    send({type:'next',questionId});
+   }
+   const voting=await wait(message=>message.state?.mountain?.phase==='vote','Vote Tyrolien ouvert');
+   const target=voting.mountain.teams.find(team=>team.id!==voting.mountain.beneficiary);
+   await rehearse({type:'game-vote',questionId});
+   const voted=await wait(message=>message.state?.mountain?.voteCount===1,'Bulletin du Tyrolien');
+   assert.equal(voted.mountain.tallies[target.id],1);
+   await rehearse({type:'game-vote',questionId});
+   const attack=await wait(message=>message.state?.mountain?.phase==='attack','Attaque Tyrolien',12000);
+   assert.equal(attack.mountain.target,target.id);
+   assert.equal(attack.mountain.teams.find(team=>team.id===target.id).position,target.position+1);
   }
   send({type:'stop'});
   await wait(message=>inGame(message)&&message.state.phase==='finished',musicGame+' arrêt');
