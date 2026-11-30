@@ -119,8 +119,30 @@ try{
  display(scenes[0],'reveal',true);
  await scene.locator('#app.no-show-animation .blind-reveal').waitFor();
  assert.equal(await scene.locator('.blind-reveal > div').first().evaluate(node=>node.getAnimations().length),0);
+ const frame=television.locator('iframe');
+ const canvas=scene.locator('html');
+ const nativeStage=await canvas.evaluate(html=>{
+  const rect=html.querySelector('.stage').getBoundingClientRect();
+  return {x:rect.x,y:rect.y,width:rect.width,height:rect.height};
+ });
+ for(const [width,height] of [[1280,1024],[1920,1080],[3840,2160],[768,1024]]){
+  await television.setViewportSize({width,height});
+  const scale=Math.min(width/1920,height/1080);
+  await television.waitForFunction(expected=>{
+   const rect=document.querySelector('iframe').getBoundingClientRect();
+   return Math.abs(rect.width-expected[0])<1&&Math.abs(rect.height-expected[1])<1;
+  },[1920*scale,1080*scale]);
+  const box=await frame.boundingBox();
+  assert.ok(Math.abs(box.x-(width-box.width)/2)<1);
+  assert.ok(Math.abs(box.y-(height-box.height)/2)<1);
+  assert.deepEqual(await canvas.evaluate(html=>{
+   const rect=html.querySelector('.stage').getBoundingClientRect();
+   return {x:rect.x,y:rect.y,width:rect.width,height:rect.height};
+  }),nativeStage);
+  assert.deepEqual(await television.evaluate(()=>[document.documentElement.scrollWidth,document.documentElement.scrollHeight]),[width,height]);
+ }
  assert.deepEqual(errors,[]);
- console.log('Chromium : suivi en direct et verdicts des neuf jeux, Bingo ex æquo, mouvement réduit.');
+ console.log('Chromium : suivi en direct et verdicts des neuf jeux, Bingo ex æquo, mouvement réduit et cadre fixe sur quatre résolutions.');
 }finally{
  await browser?.close();
  await app.close();
