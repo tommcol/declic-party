@@ -55,3 +55,7 @@ Le test d’intégration du serveur local a réussi sous Node.js 22. Deux client
 Chromium, régie 1440 × 900, serveur Node local. La première ligne a été détectée par le moteur. Le clic « Terminer sur le premier Bingo » a clôturé au tirage courant et transmis le classement des vainqueurs. L’arrêt général du jeu reste visible dans la régie.
 
 Les 30 tests ciblés du moteur et du serveur ont réussi sous Node.js 22. Une réponse reçue avant annulation est écartée, une demande d’annulation émise par un téléphone est refusée, les scores validés sont conservés et l’archive marque la manche annulée. Un test du moteur vérifie également que le joker est rendu lors de l’annulation et qu’une action tardive visant l’ancienne manche est refusée. Batocera reste à vérifier.
+
+## Annulation étendue à quatre jeux
+
+32 tests ciblés moteur et serveur local réussis sous Node 22. Les tests ajoutés couvrent la conservation de l’historique, la restitution du 50/50 aux Pochettes, Reprises et Cinéma musical ainsi que la conservation de la frise et la restitution de l’indice décennie. Trois tests d’annulation ont également réussi après le contrôle de classement final de la Frise. Essai navigateur de ces nouvelles commandes et Batocera ouverts.
