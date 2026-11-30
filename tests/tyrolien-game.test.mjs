@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {createGame, publicGame, roundStatistics} from '../public/engine.js';
+import {createGame, publicGame, roundStatistics, snapshotGame, musicPerformance} from '../public/engine.js';
 import {teamIdentity} from '../public/teams.js';
 import {applyMountain, mountainSettings, mountainView, startMountain} from '../src/tyrolien-game.js';
 
@@ -15,6 +15,10 @@ function fixture(count, settings={}, options={}){
  startMountain(room,{groups,assignments});
  room=applyMountain(room,{type:'play'},0);
  return room;
+}
+function playReady(room,now){
+ assert.equal(room.phase,'ready');
+ return applyMountain(room,{type:'play',questionId:room.questions[room.index].id},now);
 }
 function answer(room,player,right,elapsed){
  const q=room.questions[room.index];
@@ -48,7 +52,7 @@ test('Série collective, attaque votée et participation après élimination',()
   room=answer(room,'p1',true,200);
   room=answer(room,'p2',false,200);
   room=applyMountain(room,{type:'reveal'},room.startAt+500);
-  if(i<3)room=applyMountain(room,{type:'next'},room.startAt+600);
+  if(i<3)room=playReady(applyMountain(room,{type:'next'},room.startAt+600),room.startAt+600);
  }
  assert.equal(room.mountain.beneficiary,'0');
  assert.ok(room.teams[0].joker.held);
@@ -64,7 +68,7 @@ test('Série collective, attaque votée et participation après élimination',()
  assert.deepEqual(room.mountain.eliminated,['2']);
  assert.equal(room.mountain.teams[0].streak,0);
  assert.equal(room.nextAt,0);
- room=applyMountain(room,{type:'next'},room.startAt+17000);
+ room=playReady(applyMountain(room,{type:'next'},room.startAt+17000),room.startAt+17000);
  assert.equal(mountainView(room,'player','p2').team,'2');
  room=answer(room,'p2',true,10);
  room=answer(room,'p0',true,100);
@@ -80,19 +84,32 @@ test('Égalité parfaite, pause, recyclage automatique et historique borné',()=
  assert.equal(room.phase,'paused');
  room=applyMountain(room,{type:'resume'},10000);
  assert.equal(room.endAt,14500);
- let previous;
+ let previous,first;
  for(let i=0;i<25;i++){
   const q=room.questions[room.index];
+  first??=q;
   assert.notEqual(q.title,previous?.title);
   assert.notEqual(q.id,previous?.id);
   if(previous)assert.equal(applyMountain(room,{type:'answer',team:'p0',questionId:previous.id,answer:q.answer},room.startAt+100),room);
   room=applyMountain(room,{type:'timeout'},room.endAt);
   assert.equal(room.mountain.loser,null);
   previous=q;
-  room=applyMountain(room,{type:'ty-tick'},room.nextAt);
+  const now=room.nextAt;
+  room=applyMountain(room,{type:'ty-tick'},now);
+  const ready=room;
+  assert.equal(ready.startAt,0);
+  assert.equal(applyMountain(ready,{type:'ty-tick'},now+60000),ready);
+  assert.equal(applyMountain(ready,{type:'answer',team:'p0',answer:'Autre titre'},now+60000),ready);
+  assert.equal(applyMountain(ready,{type:'play',questionId:q.id},now+60000),ready);
+  room=playReady(ready,now+60000);
  }
  assert.equal(room.mountain.roundsPlayed,25);
  assert.equal(room.history.length,20);
+ assert.equal(publicGame(room,'p0').history.length,20);
+ const archive=snapshotGame(room);
+ assert.equal(archive.rounds.length,25);
+ assert.equal(archive.rounds[0].question.id,first.id);
+ assert.equal(musicPerformance(archive.rounds).artist[0].rounds,25);
  assert.equal(roundStatistics(room.history,room.teams,room.archivedStats)[0].absent,25);
 });
 
@@ -102,7 +119,7 @@ test('Deux équipes, attaque directe, victoire et arrêt du moteur',()=>{
   room=answer(room,'p0',true,100);
   room=answer(room,'p3',true,100);
   room=applyMountain(room,{type:'reveal'},room.startAt+500);
-  if(i<3)room=applyMountain(room,{type:'next'},room.startAt+600);
+  if(i<3)room=playReady(applyMountain(room,{type:'next'},room.startAt+600),room.startAt+600);
  }
  room=applyMountain(room,{type:'ty-tick'},room.nextAt);
  assert.equal(room.mountain.phase,'attack');
