@@ -1,0 +1,31 @@
+# Rapport des tests
+
+## 30 novembre 2026 — Lot 1
+
+- Linux x64, Node 22.23.5, SQLite temporaire. La suite `node --test tests/*.test.mjs` a donné 140 réussites après l’intégration de la préparation du Tyrolien et du journal des scores. La suite inclut la compilation du serveur local, les transitions WebSocket, le redémarrage SQLite, l’archivage et la reconnexion.
+- Chromium, données de test. Audio WAV audible, silence et fichier corrompu. Verdicts TV des neuf jeux et mouvement réduit. Roulette STOP, vote, confirmation du Blind test, archivage et export. Répétition Blind test avec dix figurants et reconnexion. Recette Tyrolien avec réponse audio lente et illisible, chrono arrêté et remplacement sans pénalité.
+- [GitHub Actions, push réussi](https://github.com/tommcol/declic-party/actions/runs/46424407323). Les commits intermédiaires entre la modification du Tyrolien et la mise à jour de ses tests ont déclenché trois exécutions en échec. Le lot complet a ensuite passé la suite. Protection de branche à vérifier séparément.
+- [Captures des neuf verdicts TV](https://chatgpt.com/library?file_id=libfile_14c423f7d914819187e6fb487b12bee5&account_id=personal). Captures Chromium, données injectées et recadrage de la planche sur la zone vidéo. Les pochettes ne contiennent pas d’images dans le scénario de test.
+
+## Campagne de charge simulée
+
+Blind test QCM avec clients WebSocket en boucle locale. Le même processus héberge les clients et le serveur. Le CPU cumulé, le pic RSS et le trafic reçu couvrent donc l’ensemble du scénario. Le délai TV est celui de la réception WebSocket par l’observateur. L’essai 300 initial a chevauché quelques tests Chromium. Le second a repris le même scénario de 15 manches après optimisation des réponses.
+
+| Joueurs | Manches | Confirmations | p50 ms | p95 ms | p99 ms | TV max ms | CPU ms | Pic RSS Mio | Trafic reçu Mio | Reconnexions provoquées | Erreurs | Déconnexions inattendues |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 3 | 3 | 9 | 3.6 | 8.6 | 8.6 | 83.2 | 282.6 | 136.4 | 0.1 | 1 | 0 | 0 |
+| 10 | 3 | 30 | 5.3 | 8.5 | 8.9 | 77.6 | 199.7 | 123.8 | 0.4 | 1 | 0 | 0 |
+| 20 | 3 | 60 | 9.7 | 23.1 | 23.3 | 84.9 | 275.5 | 125.6 | 1.1 | 1 | 0 | 0 |
+| 30 | 3 | 90 | 21.8 | 27.5 | 27.6 | 87.7 | 296.6 | 132.8 | 2 | 1 | 0 | 0 |
+| 50 | 3 | 150 | 29.9 | 52.8 | 56.5 | 83.7 | 429.2 | 151.6 | 4.6 | 1 | 0 | 0 |
+| 100 | 3 | 300 | 72.4 | 92.3 | 92.5 | 93 | 668.6 | 164.3 | 15.4 | 1 | 0 | 0 |
+| 200 | 3 | 600 | 248.8 | 262.9 | 263.2 | 265.2 | 1714.5 | 249.1 | 55.7 | 1 | 0 | 0 |
+| 300 | 15 | 4500 | 547.8 | 865.3 | 874.1 | 885.4 | 21779.9 | 461.7 | 591.9 | 5 | 0 | 0 |
+
+### Essai 300 après optimisation
+
+| Joueurs | Manches | Confirmations | p50 ms | p95 ms | p99 ms | TV max ms | CPU ms | Pic RSS Mio | Trafic reçu Mio | Reconnexions provoquées | Erreurs | Déconnexions inattendues |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 300 | 15 | 4500 | 231 | 290.7 | 295.6 | 299.2 | 15777.8 | 379.5 | 591.9 | 5 | 0 | 0 |
+
+Les deux cibles de délai sont atteintes sur cet essai simulé. Les 4 500 réponses attendues ont été confirmées, les 15 révélations ont le nombre attendu de réponses et le contrôle d’équité par manche réussit. Les appareils physiques, un Wi-Fi de soirée, les extraits du fournisseur et l’endurance sur plusieurs heures restent à tester.
