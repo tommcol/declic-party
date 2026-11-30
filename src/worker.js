@@ -4,7 +4,7 @@ import {changeRoulette,rouletteView,rouletteIndex,rouletteAdvanceAt} from '../pu
 import {normalizeShowCue} from '../public/spectacle.js';
 import {applyTyrolien,tyrolienView} from './tyrolien-room.js';
 import { DurableObject } from 'cloudflare:workers';
-import {returnToLobby,createGame,applyAction,publicGame,publicRoundAnswer,normalizeQuizCredit,roundStatistics,BINGO_CARD_SIZE,competitionRanking,eveningTotals,eveningGameResult,saveGameSnapshot,eveningDistinctions,musicPerformance} from '../public/engine.js';
+import {returnToLobby,createGame,applyAction,publicGame,publicRoundAnswer,normalizeQuizCredit,roundStatistics,BINGO_CARD_SIZE,competitionRanking,eveningTotals,eveningGameResult,saveGameSnapshot,playedTrackIds,eveningDistinctions,musicPerformance} from '../public/engine.js';
 import {MusicLibrary,libraryRouteParams} from './library.js';
 export {MusicLibrary};
 import {musicRoute,libraryPreviews} from './catalog.js';
@@ -405,6 +405,9 @@ export class PartyRoom extends DurableObject {
   state.teamResults=['lobby','paused','finished'].includes(s.phase)&&(a.role==='host'||a.role==='tv')?s.teamResults:undefined;
   if(a.role==='host'&&['lobby','finished'].includes(s.phase)){
    state.roulettePlayers=this.rouletteParticipants(s);
+   state.playedTracks=playedTrackIds([...(s.completedGames||[]),{
+    rounds:[...(s.archivedRounds||[]),...(s.history||[])],interruptedRounds:s.interruptedRounds
+   }]);
   }
   if(a.role==='host'){
    state.connectedPlayers=(state.roulettePlayers||this.rouletteParticipants(s)).map(player=>player.id);
@@ -447,17 +450,14 @@ export class PartyRoom extends DurableObject {
    }
   }
  }
- broadcastClassicAnswer(room,player){
-  for(const socket of this.ctx.getWebSockets()){
-   const identity=socket.deserializeAttachment();
-   if(identity?.role!=='player'||identity.team!==player)continue;
-   if(identity.compactAnswer&&room.musicGame==='blind'&&room.input==='qcm'){
-    const answer=room.answers[player];
-    const joker=room.teams.find(team=>team.id===player)?.joker;
-    this.send(socket,{type:'round-answer',questionId:this.displayQuestionId(room),revision:room.revision,
-     me:publicRoundAnswer(room,player),canRetry:joker?.held==='retry'&&!!answer?.attempts&&!answer.correct});
-   }else this.sendState(socket,room,identity);
-  }
+ broadcastClassicAnswer(room,socket,identity){
+  const player=identity.team;
+  if(identity.compactAnswer&&room.musicGame==='blind'&&room.input==='qcm'){
+   const answer=room.answers[player];
+   const joker=room.teams.find(team=>team.id===player)?.joker;
+   this.send(socket,{type:'round-answer',questionId:this.displayQuestionId(room),revision:room.revision,
+    me:publicRoundAnswer(room,player),canRetry:joker?.held==='retry'&&!!answer?.attempts&&!answer.correct});
+  }else this.sendState(socket,room,identity);
   this.pendingAnswerState=room;
   if(this.answerObserverTimer)return;
   this.answerObserverTimer=setTimeout(()=>{
@@ -775,7 +775,7 @@ export class PartyRoom extends DurableObject {
     else throw Error('Action non autorisée');
 
     if(s===previous)return {room:s,changed:false};
-    if(s.teamPlan&&!['lobby','paused','finished'].includes(s.phase))s.teamPlan.gather=false;
+    if(s.teamPlan?.gather&&!['lobby','paused','finished'].includes(s.phase))s.teamPlan={...s.teamPlan,gather:false};
     if(playerAnswer&&s.phase==='playing'&&s.history===previous.history&&tx.putRoomAnswer){
      await tx.putRoomAnswer(s);
     }else await tx.put('room',s);
@@ -791,7 +791,7 @@ export class PartyRoom extends DurableObject {
    if(m.type==='answer'&&s.mountain)this.broadcastMountainAnswer(s,a.team);
    else if(m.type==='bingo-mark')this.broadcastBingoAnswer(s,a.team);
    else if(m.type==='answer'&&s.phase==='playing'){
-    this.broadcastClassicAnswer(s,a.team);
+    this.broadcastClassicAnswer(s,ws,a);
    }
    else this.broadcast(s,['answer','joker','chain-vote','ty-vote'].includes(m.type)?a.team:undefined);
   }catch(e){this.send(ws,{type:'error',message:e.message,code:e.code==='player-session-missing'?e.code:undefined});}
