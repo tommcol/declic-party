@@ -1,4 +1,4 @@
-import {returnToLobby} from './engine.js';
+import {returnToLobby,canCancelRound} from './engine.js';
 import {normalizeLobbyPreview,playlistShowTheme,showRoundSummary,roundHighlights,vinylVoteCounts,showScene,showVenue,stageReaction,playTVVerdict,updateTVRound,updateLobbyArrivals,updateShow,reactAvatars} from './show.js';
 import {teamCards,teamGather,teamHost} from './team-ui.js';
 import {changeRoulette,rouletteView,rouletteAdvanceAt,wheelChoices,wheelSector,wheelTurn} from './roulette.js';
@@ -943,7 +943,7 @@ function roundExitControls(phase, question){
  const active=!['lobby','finished'].includes(phase);
  if(!active)return '';
  const line=game.settings?.bingo&&game.bingoMilestones?.some(goal=>goal.rows===1);
- const canCancel=question&&game.musicGame==='blind'&&!game.mountain&&['ready','playing','paused','buzzed'].includes(phase);
+ const canCancel=canCancelRound(game,question);
  return `<details class="regie-exit"><summary>${canCancel?'Manche et fin de jeu':'Fin de jeu'}</summary>
  ${canCancel?'<button class="btn ghost full" data-action="cancel-round">Annuler cette manche</button>':''}
  ${line?'<button class="btn primary full" data-action="stop" data-value="bingo-line">Terminer sur le premier Bingo</button>':''}
