@@ -470,3 +470,22 @@ test('Une correction de score est motivée, archivée et réversible une seule f
  assert.equal(applyAction(game,{...undo,correctionId:'correction-3'},5100),game);
  assert.equal(snapshotGame(game).scoreCorrections.length,2);
 });
+
+test('Une manche annulée ne consomme pas le joker joué et refuse une réponse d’ancienne manche',()=>{
+ const questions=[{...audio,id:'incident',trackId:'123'},{...audio,id:'suivante'}];
+ let game=createGame(questions,teams,'phone','qcm',{jokers:true});
+ game.musicGame='blind';
+ game.teams[0].joker={held:'double',correct:0,fastest:0,earned:['double'],used:[]};
+ game=applyAction(game,{type:'play'},1000);
+ game=applyAction(game,{type:'joker',team:'a',questionId:'incident'},4100);
+ game=applyAction(game,{type:'answer',team:'a',answer:audio.answer,questionId:'incident'},4200);
+ const cancelled=applyAction(game,{type:'cancel-round',questionId:'incident'},4300);
+ assert.equal(cancelled.phase,'ready');
+ assert.equal(cancelled.teams[0].joker.held,'double');
+ assert.deepEqual(cancelled.teams[0].joker.used,[]);
+ assert.deepEqual(cancelled.interruptedRounds,[{index:0,status:'cancelled',trackId:'123'}]);
+ assert.deepEqual(cancelled.history,[]);
+ game=applyAction(cancelled,{type:'play',questionId:'suivante'},5000);
+ assert.equal(applyAction(game,{type:'answer',team:'a',answer:audio.answer,questionId:'incident'},8200),game);
+ assert.equal(applyAction(game,{type:'cancel-round',questionId:'incident'},8300),game);
+});
