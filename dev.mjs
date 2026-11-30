@@ -1,7 +1,5 @@
 import {fileURLToPath} from 'node:url';
-import {mkdtemp,rm} from 'node:fs/promises';
-import {tmpdir} from 'node:os';
-import {join} from 'node:path';
+import {resolve} from 'node:path';
 import {buildLocal} from './build.mjs';
 import {createLocalServer} from './local/server.mjs';
 
@@ -38,17 +36,16 @@ const {default:worker,PartyRoom,MusicLibrary}=await import('./dist/local-worker.
 const runtime={worker,PartyRoom,MusicLibrary};
 const directory=process.env.DECLIC_DATA_DIR||fileURLToPath(new URL('.declic-local/',import.meta.url));
 const servers=[];
-let rehearsalDirectory,stopping=false;
+let stopping=false;
 async function stop(){
  if(stopping)return;
  stopping=true;
  await Promise.allSettled(servers.map(app=>app.close()));
- if(rehearsalDirectory)await rm(rehearsalDirectory,{recursive:true,force:true});
 }
 for(const signal of ['SIGTERM','SIGINT'])process.on(signal,()=>void stop());
 try{
  if(rehearsalPort){
-  rehearsalDirectory=await mkdtemp(join(tmpdir(),'declic-rehearsal-'));
+  const rehearsalDirectory=resolve(directory)+'-repetition';
   const rehearsal=createLocalServer(runtime,rehearsalDirectory,{active:true,livePort:port});
   servers.push(rehearsal);
   await listen(rehearsal.server,rehearsalPort);
