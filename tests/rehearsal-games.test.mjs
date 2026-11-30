@@ -9,7 +9,7 @@ import {WebSocket} from 'ws';
 import {buildLocal} from '../build.mjs';
 import {createLocalServer} from '../local/server.mjs';
 
-test('Les figurants répondent dans les neuf jeux via les mêmes actions que les téléphones',{timeout:100000},async t=>{
+test('Les figurants répondent dans les neuf jeux via les mêmes actions que les téléphones',{timeout:170000},async t=>{
  await buildLocal();
  const {default:worker,PartyRoom,MusicLibrary}=await import('../dist/local-worker.mjs');
  const directory=await mkdtemp(join(tmpdir(),'declic-repetition-jeux-'));
@@ -55,7 +55,7 @@ test('Les figurants répondent dans les neuf jeux via les mêmes actions que les
  const anchor={id:'anchor',title:'Ancre',artist:'Studio',year:1960};
  const coverUrls=['a','b','c','d'].map(name=>'https://cover.dzcdn.net/'+name);
  const games=[
-  ['blind',{listening:'progressive'},{}],
+  ['blind',{listening:'progressive',jokers:true},{}],
   ['bingo',{bingo:true},{}],
   ['timeline',{timelineMode:'individual',timelineAnchor:anchor},{target:'timeline'}],
   ['covers',{},{target:'coverChoice',answer:'A',options:['A','B','C','D'],optionArtwork:coverUrls,artwork:coverUrls[0]}],
@@ -66,14 +66,14 @@ test('Les figurants répondent dans les neuf jeux via les mêmes actions que les
   ['tyrolien',{},{}]
  ];
  for(const [musicGame,settings,details] of games){
-  const count=settings.bingo?16:settings.timelineMode?5:settings.chain?4:1;
+  const count=settings.bingo?16:settings.timelineMode?5:settings.chain?4:musicGame==='blind'?4:1;
   const questions=Array.from({length:count},(_,index)=>{
    const title='Mélodie '+index;
    return {id:musicGame+'-'+index,kind:'audio',universe:'music',title,artist:'Studio',
     year:1970+index,target:'title',answer:title,prompt:'Quel titre ?',
     options:[title,'Autre titre','Troisième titre','Quatrième titre'],points:100,duration:10,...details};
   });
-  await post('/api/rooms',{room:code,token,musicGame,questions,settings,input:'qcm'});
+  await post('/api/rooms',{room:code,token,musicGame,questions,settings,input:musicGame==='blind'?'text':'qcm'});
   const inGame=message=>message.state?.musicGame===musicGame;
   await wait(message=>inGame(message)&&message.state.phase==='lobby',musicGame+' salon');
   if(musicGame==='tyrolien'){
@@ -115,18 +115,60 @@ test('Les figurants répondent dans les neuf jeux via les mêmes actions que les
    const retried=await wait(message=>Object.values(message.state?.answers||{}).filter(answer=>answer.correct).length===2,'Nouvelle réponse au second extrait');
    const initialWinner=Object.entries(answered.answers).find(([,answer])=>answer.correct)[0];
    assert.deepEqual(retried.answers[initialWinner].breakdown,answered.answers[initialWinner].breakdown);
+   send({type:'reveal'});
+   await wait(message=>message.state?.phase==='reveal'&&message.state.index===0,'Premier verdict Blind test');
+   for(const index of [1,2,3]){
+    send({type:'next'});
+    await wait(message=>message.state?.musicGame==='blind'&&message.state?.phase==='ready'&&message.state.index===index,'Blind test prêt');
+    const questionId=questions[index].id;
+    send({type:'play',questionId});
+    const playing=await wait(message=>message.state?.musicGame==='blind'&&message.state?.phase==='playing'&&message.state.index===index,'Blind test ouvert');
+    await sleep(Math.max(0,playing.startAt-Date.now())+40);
+    const held=playing.teams.find(team=>team.id===initialWinner).joker?.held;
+    if(index===3){
+     assert.equal(held,'double');
+     await rehearse({type:'joker',questionId});
+     await wait(message=>message.state?.musicGame==='blind'&&message.state?.index===index&&message.state?.teams.find(team=>team.id===initialWinner)?.joker?.armed==='double','Joker double armé');
+    }
+    await rehearse({type:'answer',questionId,scenario:'mixed'});
+    await wait(message=>message.state?.musicGame==='blind'&&message.state?.index===index&&message.state?.answers?.[initialWinner]?.correct&&Object.keys(message.state.answers).length===2,'Réponses Blind test');
+    send({type:'reveal'});
+    const verdict=await wait(message=>message.state?.musicGame==='blind'&&message.state?.phase==='reveal'&&message.state.index===index,'Verdict Blind test');
+    if(index===2)assert.equal(verdict.teams.find(team=>team.id===initialWinner).joker.held,'double');
+    if(index===3){
+     assert.ok(verdict.teams.find(team=>team.id===initialWinner).joker.used.includes('double'));
+     assert.ok(verdict.history.at(-1).results.find(row=>row.id===initialWinner).result.breakdown.joker>0);
+    }
+   }
+  }
+  if(musicGame==='bingo'){
+   let firstLine=false;
+   for(const [index,question] of questions.entries()){
+    if(index){
+     send({type:'next'});
+     await wait(message=>message.state?.musicGame==='bingo'&&message.state?.phase==='ready'&&message.state.index===index,'Bingo prêt');
+     send({type:'play',questionId:question.id});
+     const playing=await wait(message=>message.state?.musicGame==='bingo'&&message.state?.phase==='playing'&&message.state.index===index,'Bingo ouvert');
+     await sleep(Math.max(0,playing.startAt-Date.now())+40);
+    }
+    send({type:'reveal'});
+    const verdict=await wait(message=>message.state?.musicGame==='bingo'&&message.state?.phase==='reveal'&&message.state.index===index,'Verdict Bingo');
+    firstLine ||= verdict.bingoMilestones.some(milestone=>milestone.rows===1);
+    if(index===15)assert.deepEqual(verdict.teams.map(team=>team.bingo.marked.length),[16,16,16]);
+   }
+   assert.ok(firstLine);
   }
   if(musicGame==='chain'){
    for(let index=0;index<3;index++){
     if(index){
      send({type:'next'});
-     await wait(message=>message.state?.phase==='ready'&&message.state.index===index,'Maillon faible prêt');
+     await wait(message=>inGame(message)&&message.state.phase==='ready'&&message.state.index===index,'Maillon faible prêt');
      send({type:'play',questionId:questions[index].id});
-     const playing=await wait(message=>message.state?.phase==='playing'&&message.state.index===index,'Maillon faible ouvert');
+     const playing=await wait(message=>inGame(message)&&message.state.phase==='playing'&&message.state.index===index,'Maillon faible ouvert');
      await sleep(Math.max(0,playing.startAt-Date.now())+40);
     }
     send({type:'reveal'});
-    await wait(message=>message.state?.phase==='reveal'&&message.state.index===index,'Verdict Maillon faible');
+    await wait(message=>inGame(message)&&message.state.phase==='reveal'&&message.state.index===index,'Verdict Maillon faible');
    }
    const questionId=questions[2].id;
    await rehearse({type:'game-vote',questionId});
