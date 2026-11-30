@@ -3563,14 +3563,15 @@ async function reconnectRehearsalBot(){
  }finally{rehearsalReconnecting=false;renderDeskSide();}
 }
 async function answerRehearsal(scenario){
- const question=currentQ();
- if(!rehearsal.active||!question?.id||rehearsalAnswered.has(question.id)||roundWindow()!=='open')return;
- rehearsalAnswered.add(question.id);
+ const question=currentQ(),listenStep=game?.listenStep||0;
+ const answerKey=question?.id+':'+listenStep;
+ if(!rehearsal.active||!question?.id||rehearsalAnswered.has(answerKey)||roundWindow()!=='open')return;
+ rehearsalAnswered.add(answerKey);
  renderDeskSide();
  try{
-  await rehearsalRequest({type:'answer',questionId:question.id,scenario});
+  await rehearsalRequest({type:'answer',questionId:question.id,scenario,listenStep});
  }catch(error){
-  rehearsalAnswered.delete(question.id);
+  rehearsalAnswered.delete(answerKey);
   renderDeskSide();
   throw error;
  }
@@ -3578,7 +3579,7 @@ async function answerRehearsal(scenario){
 function rehearsalControls(){
  if(!rehearsal.active||!rehearsalCount)return '';
  const questionId=currentQ()?.id;
- const canAnswer=questionId&&game?.mode==='phone'&&roundWindow()==='open'&&!rehearsalAnswered.has(questionId);
+ const canAnswer=questionId&&game?.mode==='phone'&&roundWindow()==='open'&&!rehearsalAnswered.has(questionId+':'+(game.listenStep||0));
  const buzzer=game?.input==='buzzer';
  const voting=game?.phase==='reveal'&&(game.chainVote||game.mountain?.phase==='vote');
  return `<div class="row">${voting?'<button class="btn ghost" data-action="rehearsal-game-vote">Faire voter les figurants</button>':''}<button class="btn ghost" data-action="rehearsal-answer" data-value="mixed" ${canAnswer?'':'disabled'}>${buzzer?'Simuler un buzz':'Simuler juste, faux et absent'}</button>
