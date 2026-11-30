@@ -8,7 +8,8 @@ import {openStorage} from '../local/storage.mjs';
 test('Les réponses locales survivent au redémarrage et rejoignent l’historique à la révélation',async()=>{
  const directory=await mkdtemp(join(tmpdir(),'declic-live-'));
  const history=[{index:0,results:[{id:'a',score:100}]}];
- const initial={gameId:'game',revision:5,phase:'playing',history,answers:{}};
+ const archivedRounds=[{index:0,results:[{id:'a',score:50}]}];
+ const initial={gameId:'game',revision:5,phase:'playing',history,archivedRounds,answers:{}};
  const answer={...initial,revision:6,answers:{a:{correct:true}}};
  let storage=openStorage(directory,()=>{});
  try{
