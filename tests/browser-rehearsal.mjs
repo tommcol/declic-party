@@ -134,6 +134,21 @@ try {
   await action({type:'wheel',id:spin.id,playerId:spin.player.id});
   assert.ok((await stopped).stopAt<spin.deadline);
  }
+ if(count===10){
+  await host.goto(origin);
+  await host.locator('#rehearsal-players').selectOption('3');
+  host.once('dialog',dialog=>dialog.accept());
+  await host.getByRole('button',{name:'Choisir un autre jeu à répéter'}).click();
+  const games=host.locator('.game-picker-card[data-action="music-game"]');
+  await games.first().waitFor();
+  assert.equal(await games.count(),9);
+  await games.filter({hasText:'Tyrolien'}).click();
+  const response=await fetch(origin+'/api/rehearsal/players',{
+   method:'POST',headers:{origin,authorization,'Content-Type':'application/json'},
+   body:JSON.stringify({type:'status'})
+  });
+  assert.equal((await response.json()).players,3);
+ }
  const liveEvening=await fetch('http://127.0.0.1:'+livePort+'/api/evening',{headers:{authorization}});
  assert.deepEqual(await liveEvening.json(),{active:null});
  console.log(`Chromium : répétition avec ${count} figurants, reconnexion, résultats et séparation des soirées.`);
