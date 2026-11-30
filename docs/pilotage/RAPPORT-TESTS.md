@@ -37,3 +37,7 @@ Node 22.23.5 sous Linux. La suite compte 141 réussites. Le test WebSocket met l
 ## Votes en répétition
 
 Les 141 tests Node.js 22 ont réussi. Le scénario WebSocket fait jouer les figurants lors de trois manches du Maillon faible puis valide l’élimination après trois bulletins. Au Tyrolien, il obtient un vote d’attaque après quatre premières places, vérifie le seul bulletin de l’équipe bénéficiaire et la montée d’un palier de la cible après fermeture du vote. Un deuxième déclenchement durant le même vote ne rajoute aucun bulletin. Interface du bouton et essai Batocera à vérifier sur écran réel.
+
+## Blind test en écoute progressive
+
+141 tests réussis sous Node 22. Après pause, redémarrage et reprise, un figurant répond correctement au deuxième palier après une erreur au premier. Les points acquis par le premier figurant sont inchangés. Contrôle WebSocket, avec les écrans et l’audio physique encore à vérifier.
