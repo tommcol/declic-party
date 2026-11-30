@@ -10,15 +10,17 @@ Pour un buzz, la régie garde la main sur le jugement. En saisie titre et artist
 la simulation mixte inclut des réponses partielles lorsque le groupe est assez
 grand.
 
-Les figurants ouvrent de vraies connexions au serveur de répétition. Une première implémentation dans la page animateur atteignait la limite de 255 connexions de Chromium. La régie utilise désormais une seule connexion et demande au serveur de répétition de gérer les figurants. L’API des figurants vérifie la clé animateur et la soirée de répétition active. Cette API est absente du serveur de la vraie soirée. Le serveur de répétition dispose de son propre répertoire de données temporaire.
+Les figurants ouvrent de vraies connexions au serveur de répétition. Une première implémentation dans la page animateur atteignait la limite de 255 connexions de Chromium. La régie utilise désormais une seule connexion et demande au serveur de répétition de gérer les figurants. L’API des figurants vérifie la clé animateur et la soirée de répétition active. Cette API est absente du serveur de la vraie soirée. Le serveur de répétition dispose de son propre répertoire de données persistant, à côté de celui de la vraie soirée (suffixe `-repetition`).
 
 Le modèle reprend le principe de [Quizz](https://github.com/Lawndlwd/quizz/blob/main/server/scripts/load-test.mjs), licence MIT, avec les connexions et la mesure de charge existantes de Déclic Party. Aucun code tiers incorporé. Le navigateur permet de répéter avec les vrais écrans. Pour les mesures chiffrées de charge, `node scripts/check-local-load.mjs` couvre les huit paliers et relève les confirmations, la synchronisation de la régie et de la TV, la mémoire, le CPU, les erreurs et les déconnexions. Les mesures incluent le serveur et les clients dans le même processus.
 
 ## Vérifications
 
+- Après redémarrage du serveur, « Reprendre la soirée active » reconnecte les figurants avec leur identité et leurs réponses déjà enregistrées.
+
 - Les tests Node couvrent une manche et l’arrêt volontaire pour chacun des neuf jeux, avec une réponse juste, une fausse et une absence.
 - Les tests Chromium (`node tests/browser-rehearsal.mjs`) couvrent les figurants, les réponses, une reconnexion et la séparation des données. Le scénario à 10 figurants vérifie aussi les trois manches, le vote à égalité et le STOP. Utiliser `DECLIC_REHEARSAL_TEST_PLAYERS=300` pour rejouer le scénario à 300 figurants.
-- La recette complète de chaque scénario reste ouverte, notamment les votes d’élimination, la réinscription automatique des figurants après redémarrage et les pannes audio sur extraits réels. Les commandes de pause, reprise et arrêt de la régie restent accessibles en répétition.
+- La recette complète de chaque scénario reste ouverte, notamment les votes d’élimination et les pannes audio sur extraits réels. Les commandes de pause, reprise et arrêt de la régie restent accessibles en répétition.
 
 ## Répétition générale
 
