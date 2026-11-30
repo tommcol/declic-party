@@ -5,7 +5,7 @@ import {changeRoulette,rouletteView,rouletteAdvanceAt,wheelChoices,wheelSector,w
 import {tyrolienScreen,mountainPanel,mountainMoment,mountainExplanation} from './tyrolien-ui.js';
 import {openMusicLibrary} from './music-library.js';
 import {THEMES,CHALLENGES,musicQuestions,shuffle,SPECIAL_TRACKS,matchSpecialTrack,specialQuestions,screenTitle} from './catalog.js';
-import {randomUUID,createGame,applyAction,publicGame,DEMO,targets,gameSettings,isBuzzer,isProgressive,LISTEN_STEPS,audioRemaining,listeningLimit,roundOutcome,responseElapsed,roundStatistics,bingoProgress,bingoGrandWinners,BINGO_CARD_SIZE,competitionRanking,eveningGameResult,eveningTotals,roundProgress,musicPerformance,eveningDistinctions,saveGameSnapshot} from './engine.js';
+import {randomUUID,createGame,applyAction,publicGame,DEMO,targets,gameSettings,isBuzzer,isProgressive,LISTEN_STEPS,audioRemaining,listeningLimit,roundOutcome,responseElapsed,roundStatistics,roundSuccessRates,bingoProgress,bingoGrandWinners,BINGO_CARD_SIZE,competitionRanking,eveningGameResult,eveningTotals,roundProgress,musicPerformance,eveningDistinctions,saveGameSnapshot} from './engine.js';
 import qrcode from './qrcode.js';
 import {SoundDesk,storeBlob,getBlob} from './audio.js';
 import {normalizeShowCue,SHOW_EFFECTS} from './spectacle.js';
@@ -883,13 +883,14 @@ function hostRoundStatistics(){
  const stats=new Map(roundStatistics(game.history,game.teams,game.archivedStats).map(row=>[row.id,row]));
  if(!game.teams.length)return '';
  return `<details class="settings-details show-regie-stats"><summary>Suivi des participants</summary>
- <div class="bingo-table" tabindex="0"><table><thead><tr><th>Participant</th><th>Points</th><th>Bonnes</th><th>Fausses</th><th>Réussite</th><th>Dernier temps</th><th>Série</th></tr></thead>
+ <div class="bingo-table" tabindex="0"><table><thead><tr><th>Participant</th><th>Points</th><th>Complètes</th><th>Partielles</th><th>Fausses</th><th>Sans réponse</th><th>Complètes ou partielles</th><th>Dernier temps</th><th>Série</th></tr></thead>
  <tbody>${sorted().map(team=>{
   const row=stats.get(team.id);
-  const played=row.correct+row.wrong+row.absent;
+  const rates=roundSuccessRates(row);
+  const percent=value=>value===null?'—':value+' %';
   const live=game.phase==='playing'?game.answers?.[team.id]:null;
-  return `<tr><th scope="row">${avatarBadge(team)} ${esc(team.name)}${live?.attempts?' · répondu':''}</th><td>${team.score}</td><td>${row.correct}</td><td>${row.wrong}</td>
-  <td>${played?Math.round(100*row.correct/played)+' %':'—'}</td><td>${seconds(live?.elapsed??row.last)}</td><td>${row.streak} / ${row.bestStreak}</td></tr>`;
+  return `<tr><th scope="row">${avatarBadge(team)} ${esc(team.name)}${live?.attempts?' · répondu':''}</th><td>${team.score}</td><td>${row.correct} · ${percent(rates.complete)}</td><td>${row.partial} · ${percent(rates.partial)}</td><td>${row.wrong}</td><td>${row.absent}</td>
+  <td>${percent(rates.atLeastPartial)}</td><td>${seconds(live?.elapsed??row.last)}</td><td>${row.streak} / ${row.bestStreak}</td></tr>`;
  }).join('')}</tbody></table></div></details>`;
 }
 function vinylAudioStatus(q){
