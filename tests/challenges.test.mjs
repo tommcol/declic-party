@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createGame,applyAction,publicGame,bingoGrandWinners,audioRemaining,DEMO,roundStatistics,roundSuccessRates,eveningGamePoints,competitionRanking} from '../public/engine.js';
+import {createGame,applyAction,publicGame,bingoGrandWinners,audioRemaining,DEMO,roundStatistics,roundSuccessRates,snapshotGame,eveningGamePoints,competitionRanking} from '../public/engine.js';
 const teams=[{id:'a',name:'Alpha'},{id:'b',name:'Beta'}];
 const audio={id:'audio',kind:'audio',prompt:'Le titre ?',answer:'Titre',title:'Titre',artist:'Artiste',target:'title',options:['Titre','Faux','Non','Autre'],duration:30,points:100};
 const start=(input='buzzer',settings={},q=audio)=>applyAction(createGame([q],teams,'phone',input,{speed:false,streak:false,...settings}),{type:'play'},1000);
@@ -444,4 +444,29 @@ test('La Frise donne le même rang aux joueurs à égalité stricte',()=>{
  assert.equal(publicGame(game,'b').timelineResult.rank,1);
  game.teams.find(team=>team.id==='b').timelineElapsed=600;
  assert.equal(publicGame(game,'b').timelineResult.rank,2);
+});
+
+test('Une correction de score est motivée, archivée et réversible une seule fois',()=>{
+ let game=start('qcm');
+ game=applyAction(game,{type:'answer',team:'a',answer:'Titre'},4500);
+ game=applyAction(game,{type:'reveal'},4600);
+ game=applyAction(game,{type:'next'},4700);
+ const original=game.teams[0].score;
+ const points=eveningGamePoints(game).a;
+ const correction={type:'adjust',team:'a',points:20,correctionId:'correction-1'};
+ assert.equal(applyAction(game,correction,4800),game);
+ game=applyAction(game,{...correction,reason:'Correction du jury'},4800);
+ assert.equal(applyAction(game,{...correction,reason:'Retentative'},4900),game);
+ const archive=snapshotGame(game);
+ assert.equal(archive.result.rows.find(row=>row.id==='a').score,original+20);
+ assert.deepEqual(archive.scoreCorrections[0],{
+  id:'correction-1',team:'a',gameId:game.gameId,at:4800,reason:'Correction du jury',
+  before:original,after:original+20,reverses:undefined
+ });
+ const undo={type:'adjust',correctionId:'correction-2',reverses:'correction-1',reason:'Retour au score initial'};
+ game=applyAction(game,undo,5000);
+ assert.equal(game.teams[0].score,original);
+ assert.equal(eveningGamePoints(game).a,points);
+ assert.equal(applyAction(game,{...undo,correctionId:'correction-3'},5100),game);
+ assert.equal(snapshotGame(game).scoreCorrections.length,2);
 });
