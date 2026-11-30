@@ -489,3 +489,44 @@ test('Une manche annulée ne consomme pas le joker joué et refuse une réponse 
  assert.equal(applyAction(game,{type:'answer',team:'a',answer:audio.answer,questionId:'incident'},8200),game);
  assert.equal(applyAction(game,{type:'cancel-round',questionId:'incident'},8300),game);
 });
+
+
+test('Pochettes, Reprises et Cinéma : une manche annulée rend le 50/50 et conserve les résultats précédents',()=>{
+ for(const [musicGame,target] of [['covers','coverChoice'],['coversQuiz','coversQuiz'],['soundtrack','soundtrack']]){
+  const questions=['validée','annulée','suivante'].map(id=>({...audio,id,target}));
+  let game={...createGame(questions,teams,'phone','qcm',{jokers:true}),musicGame};
+  game=applyAction(game,{type:'play'},1000);
+  game=applyAction(game,{type:'answer',team:'a',questionId:'validée',answer:audio.answer},4100);
+  game=applyAction(game,{type:'reveal'},4300);
+  const previous=game.history;
+  game=applyAction(game,{type:'next'},4400);
+  game=applyAction(game,{type:'play'},4500);
+  game.teams[0].joker.held='half';
+  game=applyAction(game,{type:'joker',team:'a',questionId:'annulée'},7600);
+  assert.ok(game.teams[0].joker.hidden.length,musicGame);
+  game=applyAction(game,{type:'cancel-round',questionId:'annulée'},7700);
+  assert.equal(game.phase,'ready',musicGame);
+  assert.equal(game.questions[game.index].id,'suivante');
+  assert.deepEqual(game.history,previous);
+  assert.equal(game.teams[0].joker.held,'half');
+  assert.equal(game.teams[0].joker.hidden,undefined);
+ }
+});
+
+
+test('Une manche de Frise annulée préserve la frise et restitue l’indice de décennie',()=>{
+ const anchor={...audio,id:'ancre',year:1975};
+ const questions=[{...audio,id:'incident',year:1985,target:'timeline'},{...audio,id:'suivante',year:1995,target:'timeline'}];
+ let game={...createGame(questions,teams,'phone','qcm',{jokers:true,timelineMode:'collective',timelineAnchor:anchor}),musicGame:'timeline'};
+ game.teams[0].joker={held:'decade',correct:0,fastest:0,earned:['decade'],used:[]};
+ game=applyAction(game,{type:'play'},1000);
+ game=applyAction(game,{type:'joker',team:'a',questionId:'incident'},4100);
+ game=applyAction(game,{type:'answer',team:'a',questionId:'incident',answer:'1'},4200);
+ assert.deepEqual(game.timelinePlacements.counts,{1:1});
+ const cancelled=applyAction(game,{type:'cancel-round',questionId:'incident'},4300);
+ assert.equal(cancelled.phase,'ready');
+ assert.equal(cancelled.timelinePlacements,undefined);
+ assert.deepEqual(cancelled.timelineCards.map(card=>card.id),['ancre']);
+ assert.equal(cancelled.teams[0].joker.held,'decade');
+ assert.equal(cancelled.teams[0].joker.decade,undefined);
+});
