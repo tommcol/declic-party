@@ -941,11 +941,14 @@ function showControlStatus(){
 }
 function roundExitControls(phase, question){
  const active=!['lobby','finished'].includes(phase);
- const line=game.settings?.bingo&&game.bingoMilestones?.some(goal=>goal.rows===1);
  if(!active)return '';
- return `<details class="regie-exit"><summary>Fin de jeu</summary>
- ${active?`<button class="btn ghost full" data-action="stop"${line?' data-value="bingo-line"':''}>${line?'Terminer sur le premier Bingo':'Terminer le jeu et afficher les résultats'}</button>`:''}
- <button class="btn bad full" data-action="leave-game">${active?'Abandonner la partie et revenir au salon':'Retour au salon'}</button></details>`;
+ const line=game.settings?.bingo&&game.bingoMilestones?.some(goal=>goal.rows===1);
+ const canCancel=question&&game.musicGame==='blind'&&!game.mountain&&['ready','playing','paused','buzzed'].includes(phase);
+ return `<details class="regie-exit"><summary>${canCancel?'Manche et fin de jeu':'Fin de jeu'}</summary>
+ ${canCancel?'<button class="btn ghost full" data-action="cancel-round">Annuler cette manche</button>':''}
+ ${line?'<button class="btn primary full" data-action="stop" data-value="bingo-line">Terminer sur le premier Bingo</button>':''}
+ <button class="btn ghost full" data-action="stop">Terminer le jeu et afficher les résultats</button>
+ <button class="btn bad full" data-action="leave-game">Abandonner la partie et revenir au salon</button></details>`;
 }
 function monitorLink(){
  const monitorCode=game?.mode==='usb'||activeEvening?.usb?.state?null:room||activeEvening?.code;
@@ -2664,6 +2667,12 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
   return;
  }
  if(act==='mountain-vote'){send({type:'ty-vote',value:v});return;}
+ if(act==='cancel-round'){
+  const questionId=currentQ()?.id;
+  if(questionId&&window.confirm('Annuler la manche et écarter ses réponses ? Les points déjà validés restent acquis.'))
+   send({type:'cancel-round',questionId});
+  return;
+ }
  if(act==='skip'||act==='stop'){
   if(act==='stop'&&!window.confirm(v==='bingo-line'?'Terminer sur le premier Bingo validé et afficher le résultat ?':'Terminer ce jeu et afficher les résultats ? Un arrêt avant la fin du jeu ne rapporte aucun point de soirée.'))return;
   send({type:act,bingoLine:v==='bingo-line',questionId:currentQ()?.id});return;
@@ -3031,9 +3040,11 @@ function gameResultMarkup(result){
 }
 function roundSummary(state){
  const completed=state.roundsPlayed??state.mountain?.roundsPlayed??state.rounds?.length??state.history?.length??0;
- const interrupted=state.interruptedRounds?.length||0;
+ const incidents=state.interruptedRounds||[];
+ const cancelled=incidents.filter(round=>round.status==='cancelled').length;
+ const interrupted=incidents.length-cancelled;
  const status=state.result?.status??state.finishReason;
- return `${completed} manche(s) terminée(s)${interrupted?` · ${interrupted} interrompue(s)`:''}${status==='interrupted'?' · Jeu interrompu':''}`;
+ return `${completed} manche(s) terminée(s)${cancelled?` · ${cancelled} annulée(s)`:''}${interrupted?` · ${interrupted} interrompue(s)`:''}${status==='interrupted'?' · Jeu interrompu':''}`;
 }
 function archiveScreen(){
  const saved=selectedArchive;
