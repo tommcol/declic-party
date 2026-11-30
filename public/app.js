@@ -2709,6 +2709,12 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
  if(act==='sound'){desk.muted=!desk.muted;write('declic.muted',desk.muted);render();return;}
  if(act==='rehearsal-start'){await startRehearsal(Number($('#rehearsal-players')?.value),v!=='choose');return;}
  if(act==='rehearsal-answer'){await answerRehearsal(v);return;}
+ if(act==='rehearsal-game-vote'){
+  b.disabled=true;
+  try{await rehearsalRequest({type:'game-vote',questionId:currentQ()?.id});}
+  catch(error){b.disabled=false;throw error;}
+  return;
+ }
  if(act==='rehearsal-reconnect'){await reconnectRehearsalBot();return;}
  if(act==='rehearsal-wheel'&&rehearsal.active&&rehearsalCount&&wheel?.stopAt===null){
   b.disabled=true;
@@ -3574,7 +3580,8 @@ function rehearsalControls(){
  const questionId=currentQ()?.id;
  const canAnswer=questionId&&game?.mode==='phone'&&roundWindow()==='open'&&!rehearsalAnswered.has(questionId);
  const buzzer=game?.input==='buzzer';
- return `<div class="row"><button class="btn ghost" data-action="rehearsal-answer" data-value="mixed" ${canAnswer?'':'disabled'}>${buzzer?'Simuler un buzz':'Simuler juste, faux et absent'}</button>
+ const voting=game?.phase==='reveal'&&(game.chainVote||game.mountain?.phase==='vote');
+ return `<div class="row">${voting?'<button class="btn ghost" data-action="rehearsal-game-vote">Faire voter les figurants</button>':''}<button class="btn ghost" data-action="rehearsal-answer" data-value="mixed" ${canAnswer?'':'disabled'}>${buzzer?'Simuler un buzz':'Simuler juste, faux et absent'}</button>
  ${buzzer?'':`<button class="btn ghost" data-action="rehearsal-answer" data-value="tie" ${canAnswer?'':'disabled'}>Simuler une égalité</button>`}
  <button class="btn ghost" data-action="rehearsal-reconnect" ${rehearsalReconnecting?'disabled':''}>Reconnexion d’un figurant</button></div>`;
 }
