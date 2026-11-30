@@ -5,7 +5,7 @@ import {changeRoulette,rouletteView,rouletteAdvanceAt,wheelChoices,wheelSector,w
 import {tyrolienScreen,mountainPanel,mountainMoment,mountainExplanation} from './tyrolien-ui.js';
 import {openMusicLibrary} from './music-library.js';
 import {THEMES,CHALLENGES,musicQuestions,shuffle,SPECIAL_TRACKS,matchSpecialTrack,specialQuestions,screenTitle} from './catalog.js';
-import {randomUUID,createGame,applyAction,publicGame,DEMO,targets,gameSettings,isBuzzer,isProgressive,LISTEN_STEPS,audioRemaining,listeningLimit,roundOutcome,responseElapsed,roundStatistics,roundSuccessRates,bingoProgress,bingoGrandWinners,BINGO_CARD_SIZE,competitionRanking,eveningGameResult,eveningTotals,roundProgress,musicPerformance,eveningDistinctions,saveGameSnapshot} from './engine.js';
+import {randomUUID,createGame,applyAction,publicGame,DEMO,targets,gameSettings,isBuzzer,isProgressive,LISTEN_STEPS,audioRemaining,listeningLimit,roundOutcome,responseElapsed,roundStatistics,roundSuccessRates,bingoProgress,bingoGrandWinners,BINGO_CARD_SIZE,competitionRanking,compareTimeline,eveningGameResult,eveningTotals,roundProgress,musicPerformance,eveningDistinctions,saveGameSnapshot} from './engine.js';
 import qrcode from './qrcode.js';
 import {SoundDesk,storeBlob,getBlob} from './audio.js';
 import {normalizeShowCue,SHOW_EFFECTS} from './spectacle.js';
@@ -783,7 +783,16 @@ function scorebar(){
  ${gallery.length?`<div class="show-lobby-gallery" aria-label="Autres participants">${gallery.map((player,index)=>
   `<span title="${esc(player.name)}" aria-label="${esc(player.name)}">${avatar(player,index)}</span>`).join('')}</div>`:''}`;
 }
-function leaderboard(){return sorted().map((t,i)=>`<div class="leaderrow"><span class="rank">${i+1}</span>${avatarBadge(t)||`<span class="avatar">${icons[i%10]}</span>`}<span>${esc(t.name)}${t.eliminated?' <small>Éliminé</small>':''}${t.streak>1?` <small class="streak">🔥${t.streak}</small>`:''}</span><span class="pts">${t.score}</span></div>`).join('');}
+function leaderboard(){
+ const timeline=game.phase==='finished'&&(game.timelineMode||game.settings?.timelineMode);
+ const teams=sorted();
+ if(timeline)teams.sort(compareTimeline);
+ let rank=0;
+ return teams.map((t,i)=>{
+  if(!timeline||!i||compareTimeline(t,teams[i-1])!==0)rank=i+1;
+  return `<div class="leaderrow"><span class="rank">${rank}</span>${avatarBadge(t)||`<span class="avatar">${icons[i%10]}</span>`}<span>${esc(t.name)}${t.eliminated?' <small>Éliminé</small>':''}${t.streak>1?` <small class="streak">🔥${t.streak}</small>`:''}</span><span class="pts">${t.score}</span></div>`;
+ }).join('');
+}
 const seconds=ms=>Number.isFinite(ms)?(ms/1000).toFixed(2)+' s':'—';
 let bingoSort={column:0,direction:1};
 let bingoSearch='';
@@ -880,7 +889,7 @@ function nextGameActions(){
  <button class="btn ghost" data-action="end-evening">Clôturer et archiver</button></div></section>`;
 }
 function hostRoundStatistics(){
- const stats=new Map(roundStatistics(game.history,game.teams,game.archivedStats).map(row=>[row.id,row]));
+ const stats=new Map((game.gameStatistics||roundStatistics(game.history,game.teams,game.archivedStats)).map(row=>[row.id,row]));
  if(!game.teams.length)return '';
  return `<details class="settings-details show-regie-stats"><summary>Suivi des participants</summary>
  <div class="bingo-table" tabindex="0"><table><thead><tr><th>Participant</th><th>Points</th><th>Complètes</th><th>Partielles</th><th>Fausses</th><th>Sans réponse</th><th>Complètes ou partielles</th><th>Dernier temps</th><th>Série</th></tr></thead>
@@ -1088,7 +1097,7 @@ function assistantCards(){
   const singleResult=!game.randomTeams?.length&&!game.mountain&&!game.tyrolien&&!game.settings?.bingo&&!game.settings?.survival&&!game.settings?.chain&&!game.settings?.timelineMode;
   const scoreSummary=singleResult&&leaders.length?` ${leaders.slice(0,3).map(row=>row.name).join(', ')}${leaders.length>3?` et ${leaders.length-3} autres`:''} · ${leaders[0].score} points de jeu${leaders.length>1?' chacun':''}.`:'';
   cards.push(['game-summary',{title:'Bilan de la partie',detail:`${rounds} ${rounds===1?'manche':'manches'} terminée${rounds===1?'':'s'}.${scoreSummary}`}]);
-  const music=musicPerformance(history);
+  const music=game.gameMusicPerformance||musicPerformance(history);
   for(const [dimension,title] of [['artist','Artistes'],['genre','Genres'],['decade','Décennies']]){
    const best=music[dimension].filter(row=>row.rounds>=2&&row.total>=6&&row.correct>0)
     .sort((a,b)=>b.rate-a.rate||b.total-a.total)[0];
@@ -1106,7 +1115,7 @@ function deskAssistant(){
 }
 function deskStatistics(){
  const progress=roundProgress(game?.history||[]).filter(row=>row.gain>0).sort((left,right)=>right.gain-left.gain).slice(0,5);
- const music=musicPerformance(game?.history||[]);
+ const music=game?.gameMusicPerformance||musicPerformance(game?.history||[]);
  const cards=deskBroadcastCards();
  return `<h2>Statistiques</h2>${progress.length?`<p>${progress.map(row=>`${esc(row.name)} · +${row.gain} place(s)`).join(' · ')}</p>`:''}${musicOverview(music)}${deskScoreGap()}${deskPrivateTiming()}${cards.length?cards.map(([id,card])=>`<section class="desk-stat">
   <h3>${esc(card.title)}</h3><p>${esc(card.detail)}</p>
@@ -1416,7 +1425,7 @@ function studio(){if(game?.settings?.autoHost)return automaticStudio();if(!game)
  <div class="desk-group-title"><h2>Jeu</h2>${showControlStatus()}</div>
  ${audioIntroNotice()}
  <div data-desk-detail="round">${regieGameStats(q)}${rehearsalControls()}</div>
- <h3>${ph==='lobby'?'Tout le monde est là ?':ph==='finished'?'Quelle soirée !':'À vous les commandes'}</h3>${game.mode==='phone'&&ph==='lobby'?`<p class="help">Partagez le code avec les joueurs.</p>${invitationMarkup()}<button class="btn ghost full" data-action="copy-link">Copier le lien d’invitation</button>`:''}${!['lobby','finished'].includes(ph)?`<div class="answerbox"><small>RÉPONSE · ANIMATEUR</small><strong>${esc(targets(q)[0]==='answer'&&q.target!=='coverChoice'&&q.target!=='timeline'?q.answer:q.title||q.answer)}</strong>${q.artist?`<br>${esc(q.artist)}`:''}</div>`:''}${timelineControls(ph)}${q&&['lobby','ready'].includes(ph)?`<button class="btn primary full" data-action="play" ${busy||Boolean(startConditions())?'disabled':''}>${busy?'Chargement de l’extrait…':'▶ '+(ph==='lobby'?'Démarrer la première manche':(q?.kind==='question'?'Afficher la question':'Lancer l’extrait'))}</button>`:''}${ph==='buzzed'?`${wanted.length===2?`<div class="judge-grid"><button class="btn good" data-action="v2-judge" data-value="title" ${claimed.title?'disabled':''}>✓ Titre</button><button class="btn good" data-action="v2-judge" data-value="artist" ${claimed.artist?'disabled':''}>✓ Artiste</button></div><button class="btn good full" data-action="good">✓ Les deux</button>`:'<button class="btn good full" data-action="good">✓ Bonne réponse</button>'}<button class="btn bad full" data-action="bad">✕ Mauvaise réponse</button>`:''}${isProgressive(game,q)&&['playing','paused'].includes(ph)&&(game.listenStep||0)<3?`<button class="btn lime full" data-action="listen-more">Écouter ${LISTEN_STEPS[(game.listenStep||0)+1]} secondes →</button>`:''}${pauseControl(ph)}${ph==='paused'?'<button class="btn lime full" data-action="resume">▶ Reprendre</button>':''}${!game.settings?.timelineMode&&game.mountain?.pausedReveal===undefined&&['playing','buzzed','paused'].includes(ph)?`<button class="btn ghost full" data-action="reveal" ${(game.musicGame==='blind'||game.settings?.bingo||game.settings?.survival||game.settings?.chain||game.mountain||['coverChoice','coversQuiz','soundtrack'].includes(q?.target))&&ph==='playing'&&roundNow()<game.startAt?'disabled':''}>Révéler et terminer la manche</button>`:''}${ph==='reveal'&&game.mountain?.phase!=='vote'?`<button class="btn primary full" data-action="${game.chainVote?'chain-close-vote':'next'}">${game.chainVote?'Clore le vote':game.mountain?(game.mountain.winner?'Le podium 🏆':game.mountain.beneficiary&&game.mountain.phase==='result'?'Lancer l’attaque':'Question suivante →'):game.survivalWinner||game.index+1>=(game.questions?.length||game.total)?'Le podium 🏆':game.settings?.timelineMode?'Extrait suivant →':'Question suivante →'}</button>${game.nextAt?`<p class="mini">La suite arrive automatiquement après ${Math.max(q?.target==='soundtrack'?6:0,game.settings?.autoNextSeconds||8)} secondes.</p>`:''}`:''}${ph==='lobby'?'<button class="btn lime full" data-action="new-game">'+(q?'Choisir le jeu suivant':'Choisir le premier jeu')+'</button>':''}${game.mountain&&game.mountain.pausedReveal===undefined&&['playing','paused'].includes(ph)?'<button class="btn ghost full" data-action="skip">Passer l’extrait</button>':''}${roundExitControls(ph,q)}${Object.keys(claimed).length?`<p class="mini">${claimed.title?'✓ Titre trouvé ':''}${claimed.artist?'✓ Artiste trouvé':''}</p>`:''}<section data-desk-detail="scores"><h2>Classement de la partie</h2><div data-desk-score-list="game">${leaderboard()}</div>${eveningRanking()}${game.teams.length?'<button class="textbtn" data-action="adjust">Ajuster un score</button>':''}${game.history?.length?'<button class="textbtn full" data-action="v2-history">Voir le détail des manches →</button>':''}</section></section><details data-desk-detail="round" class="regie-round-details" open><summary>Détail de la manche</summary>${game.settings?.bingo?bingoDesk():hostRound(q,ph)}</details>${game.mode==='usb'?`<div data-desk-detail="round" class="keytips">${game.teams.map(t=>`<strong>[${esc(t.key)}]</strong> ${esc(t.name)}${game.blocked?.includes(t.id)?' · bloqué':''}`).join(' · ')}<br>Gardez la fenêtre du PC active pour recevoir les buzzers.</div>`:''}${audioError?`<div class="catalog-message">${esc(audioError)}</div>`:''}${q?.provider?'<p data-desk-detail="round" class="media-notice">Extrait Deezer diffusé par le PC animateur. Le titre complet est accessible après la révélation.</p>':''}${ph==='finished'?nextGameActions():''}</main>`;}
+ <h3>${ph==='lobby'?'Tout le monde est là ?':ph==='finished'?'Quelle soirée !':'À vous les commandes'}</h3>${game.mode==='phone'&&ph==='lobby'?`<p class="help">Partagez le code avec les joueurs.</p>${invitationMarkup()}<button class="btn ghost full" data-action="copy-link">Copier le lien d’invitation</button>`:''}${!['lobby','finished'].includes(ph)?`<div class="answerbox"><small>RÉPONSE · ANIMATEUR</small><strong>${esc(targets(q)[0]==='answer'&&q.target!=='coverChoice'&&q.target!=='timeline'?q.answer:q.title||q.answer)}</strong>${q.artist?`<br>${esc(q.artist)}`:''}</div>`:''}${timelineControls(ph)}${q&&['lobby','ready'].includes(ph)?`<button class="btn primary full" data-action="play" ${busy||Boolean(startConditions())?'disabled':''}>${busy?'Chargement de l’extrait…':'▶ '+(ph==='lobby'?'Démarrer la première manche':(q?.kind==='question'?'Afficher la question':'Lancer l’extrait'))}</button>`:''}${ph==='buzzed'?`${wanted.length===2?`<div class="judge-grid"><button class="btn good" data-action="v2-judge" data-value="title" ${claimed.title?'disabled':''}>✓ Titre</button><button class="btn good" data-action="v2-judge" data-value="artist" ${claimed.artist?'disabled':''}>✓ Artiste</button></div><button class="btn good full" data-action="good">✓ Les deux</button>`:'<button class="btn good full" data-action="good">✓ Bonne réponse</button>'}<button class="btn bad full" data-action="bad">✕ Mauvaise réponse</button>`:''}${isProgressive(game,q)&&['playing','paused'].includes(ph)&&(game.listenStep||0)<3?`<button class="btn lime full" data-action="listen-more">Écouter ${LISTEN_STEPS[(game.listenStep||0)+1]} secondes →</button>`:''}${pauseControl(ph)}${ph==='paused'?'<button class="btn lime full" data-action="resume">▶ Reprendre</button>':''}${!game.settings?.timelineMode&&game.mountain?.pausedReveal===undefined&&['playing','buzzed','paused'].includes(ph)?`<button class="btn ghost full" data-action="reveal" ${(game.musicGame==='blind'||game.settings?.bingo||game.settings?.survival||game.settings?.chain||game.mountain||['coverChoice','coversQuiz','soundtrack'].includes(q?.target))&&ph==='playing'&&roundNow()<game.startAt?'disabled':''}>Révéler et terminer la manche</button>`:''}${ph==='reveal'&&game.mountain?.phase!=='vote'?`<button class="btn primary full" data-action="${game.chainVote?'chain-close-vote':'next'}">${game.chainVote?'Clore le vote':game.mountain?(game.mountain.winner?'Le podium 🏆':game.mountain.beneficiary&&game.mountain.phase==='result'?'Lancer l’attaque':'Question suivante →'):game.survivalWinner||game.index+1>=(game.questions?.length||game.total)?'Le podium 🏆':game.settings?.timelineMode?'Extrait suivant →':'Question suivante →'}</button>${game.nextAt?`<p class="mini">La suite arrive automatiquement après ${Math.max(q?.target==='soundtrack'?6:0,game.settings?.autoNextSeconds||8)} secondes.</p>`:''}`:''}${ph==='lobby'?'<button class="btn lime full" data-action="new-game">'+(q?'Choisir le jeu suivant':'Choisir le premier jeu')+'</button>':''}${game.mountain&&game.mountain.pausedReveal===undefined&&['playing','paused','ready'].includes(ph)?'<button class="btn ghost full" data-action="skip">Passer l’extrait</button>':''}${roundExitControls(ph,q)}${Object.keys(claimed).length?`<p class="mini">${claimed.title?'✓ Titre trouvé ':''}${claimed.artist?'✓ Artiste trouvé':''}</p>`:''}<section data-desk-detail="scores"><h2>Classement de la partie</h2><div data-desk-score-list="game">${leaderboard()}</div>${eveningRanking()}${game.teams.length?'<button class="textbtn" data-action="adjust">Ajuster un score</button>':''}${game.history?.length?'<button class="textbtn full" data-action="v2-history">Voir le détail des manches →</button>':''}</section></section><details data-desk-detail="round" class="regie-round-details" open><summary>Détail de la manche</summary>${game.settings?.bingo?bingoDesk():hostRound(q,ph)}</details>${game.mode==='usb'?`<div data-desk-detail="round" class="keytips">${game.teams.map(t=>`<strong>[${esc(t.key)}]</strong> ${esc(t.name)}${game.blocked?.includes(t.id)?' · bloqué':''}`).join(' · ')}<br>Gardez la fenêtre du PC active pour recevoir les buzzers.</div>`:''}${audioError?`<div class="catalog-message">${esc(audioError)}</div>`:''}${q?.provider?'<p data-desk-detail="round" class="media-notice">Extrait Deezer diffusé par le PC animateur. Le titre complet est accessible après la révélation.</p>':''}${ph==='finished'?nextGameActions():''}</main>`;}
 function avatarMotions(reaction){
  const round=game.history?.at(-1);
  const revealed=game.phase==='reveal'&&round?.index===game.index;
@@ -1839,7 +1848,7 @@ async function startStudioRound(automatic=false){
  const question=currentQ(), code=room, phase=game?.phase;
  if(busy||!question||!['lobby','ready'].includes(phase)||startConditions())return;
  if(automatic){
-  if(!game.settings.autoHost||phase!=='ready'||!connected||desk.ctx?.state!=='running'||autoAttempt===question.id)return;
+  if((!game.mountain&&!game.settings.autoHost)||phase!=='ready'||!connected||desk.ctx?.state!=='running'||autoAttempt===question.id)return;
   autoAttempt=question.id;
  }
  busy=true;render();
@@ -1850,7 +1859,7 @@ async function startStudioRound(automatic=false){
   if(automatic&&!connected){autoAttempt=null;return;}
   send({type:'play',questionId:question.id,...(game.settings?.bingo?{sourceDuration:desk.buffer?.duration}:{})});
  }catch(error){
-  audioError=game?.settings?.autoHost?'Extrait indisponible. Utilise le bouton de lancement pour réessayer.':error.message;
+  audioError=automatic?'Extrait indisponible. Utilise le bouton de lancement pour réessayer.':error.message;
   toast(audioError);
  }finally{busy=false;render();}
 }
@@ -2455,8 +2464,8 @@ function connect(){
    }
    applyWheelResult(wheel);
    if(game.tyrolien){void receive();return;}
-   game.teams=game.teams.map(({id,name,score,key,streak,eliminated,lives,bingo,avatar})=>
-    ({id,name,score,key,streak,eliminated,lives,bingo,avatar}));
+   game.teams=game.teams.map(({id,name,score,key,streak,eliminated,lives,bingo,avatar,timelineElapsed})=>
+    ({id,name,score,key,streak,eliminated,lives,bingo,avatar,timelineElapsed}));
    if(role==='host'){
     if(!game.questions.length&&game.event?.type==='salon'){desk.stop();desk.id=null;}
     const saved=read('declic.host',{});
@@ -2534,7 +2543,7 @@ setInterval(()=>{
  if(voteClock&&wheel)voteClock.textContent=Math.max(0,Math.ceil((wheel.deadline-now)/1000))+' s';
  if(!game)return;const ph=game.phase;
  if(role==='tv'&&!wheel&&!ceremony)updateTVRound($('#app'),game,now);
- if(role==='host'&&ph==='ready'&&game.settings?.autoHost)void startStudioRound(true);
+ if(role==='host'&&ph==='ready'&&(game.mountain||game.settings?.autoHost))void startStudioRound(true);
  if(game.tyrolien){
   const clock=$('[data-ty-clock]');
   if(clock)clock.textContent=Math.max(0,Math.ceil((game.tyrolien.nextAt-now)/1000))+' s';
@@ -2878,7 +2887,18 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
  if(act==='delete-question'){const q=custom.find(q=>q.id===v);modal(`<h2>Retirer cette question ?</h2><p class="help">${esc(q?.prompt)}</p><p class="mini">Vous pourrez la recréer ou la réimporter depuis votre export.</p><div class="row" style="margin-top:22px"><button class="btn ghost" data-action="close-modal">Garder</button><button class="btn primary" data-action="confirm-delete" data-value="${esc(v)}">Retirer</button></div>`);return;}
  if(act==='confirm-delete'){custom=custom.filter(q=>q.id!==v);write('declic.library',custom);closeModal();render();toast('Question retirée.');return;}
  if(act==='export'){const blob=new Blob([JSON.stringify({version:1,questions:custom.filter(q=>q.universe==='music')},null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='declic-questions.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);return;}
- if(act==='adjust'){modal(`<div class="top"><h2>Ajuster un score</h2><button class="iconbtn" data-action="close-modal" aria-label="Fermer">×</button></div><form id="adjust-form"><label class="field-label" for="adjustteam">Équipe</label><select name="team" id="adjustteam">${game.teams.map(t=>`<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('')}</select><label class="field-label" for="adjustpoints">Points à ajouter ou retirer</label><input id="adjustpoints" name="points" type="number" min="-1000" max="1000" value="100" required><button class="btn primary full" type="submit" style="margin-top:20px">Appliquer</button></form>`);return;}
+ if(act==='reverse-adjust'){
+  const reason=window.prompt('Motif de l’annulation de la correction');
+  if(!reason?.trim())return;
+  send({type:'adjust',correctionId:randomUUID(),reverses:v,reason});
+  closeModal();return;
+ }
+ if(act==='adjust'){
+  const corrections=game.scoreCorrections||[];
+  const reversed=new Set(corrections.map(row=>row.reverses));
+  const journal=corrections.map(row=>`<p>${esc(game.teams.find(team=>team.id===row.team)?.name||row.team)} · ${row.before} → ${row.after} · ${esc(row.reason)}
+   ${row.reverses||reversed.has(row.id)?'':`<button class="textbtn" type="button" data-action="reverse-adjust" data-value="${esc(row.id)}">Annuler cette correction</button>`}</p>`).join('');
+  modal(`<div class="top"><h2>Ajuster un score</h2><button class="iconbtn" data-action="close-modal" aria-label="Fermer">×</button></div><form id="adjust-form"><label class="field-label" for="adjustteam">Équipe</label><select name="team" id="adjustteam">${game.teams.map(t=>`<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('')}</select><label class="field-label" for="adjustpoints">Points à ajouter ou retirer</label><input id="adjustpoints" name="points" type="number" min="-1000" max="1000" value="100" required><label class="field-label" for="adjust-reason">Motif</label><input id="adjust-reason" name="reason" maxlength="240" required><button class="btn primary full" type="submit" style="margin-top:20px">Appliquer</button></form>${journal}`);return;}
  if(act==='chain-close-vote'&&game?.chainVote){
   const missing=game.teams.filter(player=>!player.eliminated).length-Object.keys(game.chainVote).length;
   if(missing>0&&!window.confirm('Il reste '+missing+' vote(s) attendu(s). Clore le vote ?'))return;
@@ -2955,7 +2975,11 @@ document.addEventListener('submit',async e=>{const f=e.target;if(f.method==='dia
   connect();
  }
  if(f.id==='answer-form'){send({type:'answer',answer:String(data.get('answer')||'').trim(),title:String(data.get('title')||'').trim(),artist:String(data.get('artist')||'').trim()});}
- if(f.id==='adjust-form'){send({type:'adjust',team:data.get('team'),points:Number(data.get('points'))});closeModal();}
+ if(f.id==='adjust-form'){
+  const reason=String(data.get('reason')||'').trim();
+  if(!reason){toast('Indiquez le motif de la correction.');return;}
+  send({type:'adjust',team:data.get('team'),points:Number(data.get('points')),reason,correctionId:randomUUID()});closeModal();
+ }
 });
 document.addEventListener('keydown',e=>{
  if(role==='host'&&localWheel?.stopAt===null&&!e.repeat&&!e.target.closest('input,textarea,select')){
