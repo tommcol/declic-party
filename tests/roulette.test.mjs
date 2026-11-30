@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {changeRoulette,rouletteIndex,rouletteView} from '../public/roulette.js';
+import {changeRoulette,rouletteIndex,rouletteView,wheelChoices,wheelSector,wheelCenter,wheelTurn} from '../public/roulette.js';
 
 const host={role:'host'};
 const players=[{id:'a',name:'Alice'},{id:'b',name:'Bastien'}];
@@ -18,7 +18,8 @@ test('Le serveur réserve le STOP au joueur désigné et masque le résultat jus
  const slowed=changeRoulette(wheel,stop,{role:'player',team:'b'},players,[],2000);
  assert.equal(changeRoulette(slowed,stop,host,players,[],2200),slowed);
  assert.equal(rouletteView(slowed,4399).result,null);
- assert.deepEqual(rouletteView(slowed,4400).result,wheel.selected);
+ assert.equal(wheel.selected,null);
+ assert.deepEqual(rouletteView(slowed,4400).result,choices[wheelSector(wheelTurn(wheel,2000),choices.length)]);
 });
 
 test('Une roulette sans animation révèle immédiatement et déduplique les choix',()=>{
@@ -28,7 +29,7 @@ test('Une roulette sans animation révèle immédiatement et déduplique les cho
  assert.deepEqual(rouletteView(wheel,100).result,choices[0]);
  assert.equal(changeRoulette(wheel,{type:'roulette-dismiss',id:wheel.id},{role:'tv'},players,[],100),wheel);
  assert.equal(changeRoulette(wheel,{type:'roulette-dismiss',id:wheel.id},host,players,[],100),null);
- for(let roll=0;roll<100;roll++)assert.ok(rouletteIndex(7)<7);
+ assert.throws(()=>rouletteIndex(0),RangeError);
 });
 
 test('Une roulette réservée à l’animateur ne désigne aucun joueur',()=>{
@@ -119,4 +120,60 @@ test('Le vote musical sans voix tire une catégorie puis enchaîne automatiqueme
  assert.equal(stage.originMode,'vote');
  assert.equal(stage.category.id,stopped.selected.id);
  assert.equal(stage.deadline,23400);
+});
+
+test('Le même départ participatif peut désigner tous les choix selon le moment du STOP',()=>{
+ const options=Array.from({length:24},(_,index)=>({id:'option-'+index,name:'Option '+index}));
+ const wheel=changeRoulette(null,{...start,options},host,players,[],1000);
+ const stop={type:'roulette-stop',id:wheel.id};
+ const player={role:'player',team:wheel.player.id};
+ const outcomes=new Set();
+ for(let time=1650;time<2470;time++){
+  const stopped=changeRoulette(wheel,stop,player,players,[],time);
+  outcomes.add(stopped.selected.id);
+ }
+ assert.equal(outcomes.size,options.length);
+ assert.equal(changeRoulette(wheel,stop,player,players,[],wheel.deadline),wheel);
+ const fallback=changeRoulette(wheel,stop,{role:'server'},players,[],wheel.deadline+250);
+ assert.equal(fallback.stopAt,wheel.deadline);
+ assert.equal(fallback.selected.id,options[wheelSector(wheelTurn(wheel,wheel.deadline),options.length)].id);
+ assert.equal(changeRoulette(fallback,{type:'roulette-dismiss',id:wheel.id},host,players,[],wheel.deadline+500),null);
+});
+
+test('12 000 tirages de production freinent sans recul jusqu’au centre du choix révélé',()=>{
+ const lengths=[2,3,4,7,10,11,32,221,512];
+ const pools=lengths.map(count=>Array.from({length:count},(_,index)=>({
+  id:'playlist-'+index,name:'Écouter · Années 1980 / 1990 — Artistes français '+index
+ })));
+ for(let draw=0;draw<12_000;draw++){
+  const mode=['automatic','participatory','vote'][draw%3];
+  const options=pools[Math.floor(draw/3)%pools.length];
+  const wheel=changeRoulette(null,{...start,options,mode},host,players,[],1000);
+  const stopAt=mode==='automatic'?wheel.deadline:1000+draw%12000;
+  const stopped=changeRoulette(wheel,{type:'roulette-stop',id:wheel.id},{role:'server'},players,[],stopAt);
+  assert.ok(stopped.selected);
+  const publicWheel=rouletteView(stopped,stopAt);
+  assert.equal(publicWheel.result,null);
+  const sectors=wheelChoices(publicWheel);
+  const winner=sectors.findIndex(choice=>choice.id===stopped.selected.id);
+  const finalTurn=wheelTurn(publicWheel,stopped.revealAt);
+  assert.equal(wheelSector(finalTurn,sectors.length),winner);
+  assert.ok(Math.abs(finalTurn-wheelCenter(winner,sectors.length)-Math.round(finalTurn-wheelCenter(winner,sectors.length)))<1e-10);
+  let previous=wheelTurn(publicWheel,stopAt);
+  if(mode!=='vote')assert.ok(Math.abs(previous-wheelTurn(wheel,stopAt))<1e-10);
+  for(let time=stopAt+40;time<=stopped.revealAt;time+=40){
+   const turn=wheelTurn(publicWheel,time);
+   assert.ok(turn>=previous);
+   previous=turn;
+  }
+  assert.equal(rouletteView(stopped,stopped.revealAt).result.id,stopped.selected.id);
+ }
+});
+
+test('Une roulette en cours créée avant la mise à jour reste lisible',()=>{
+ const state=changeRoulette(null,{...start,mode:'automatic'},host,players,[],100);
+ delete state.initialTurn;
+ const stopped={...state,stopAt:200,revealAt:2600};
+ const view=rouletteView(stopped,2600);
+ assert.equal(wheelChoices(view)[wheelSector(wheelTurn(view,2600),choices.length)].id,view.result.id);
 });

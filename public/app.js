@@ -1,7 +1,7 @@
 import {returnToLobby} from './engine.js';
 import {normalizeLobbyPreview,playlistShowTheme,showRoundSummary,vinylVoteCounts,showScene,showVenue,stageReaction,updateLobbyArrivals,updateShow,reactAvatars} from './show.js';
 import {teamCards,teamGather,teamHost} from './team-ui.js';
-import {changeRoulette,rouletteView,rouletteAdvanceAt} from './roulette.js';
+import {changeRoulette,rouletteView,rouletteAdvanceAt,wheelChoices,wheelSector,wheelTurn} from './roulette.js';
 import {tyrolienScreen,mountainPanel,mountainMoment,mountainExplanation} from './tyrolien-ui.js';
 import {openMusicLibrary} from './music-library.js';
 import {THEMES,CHALLENGES,musicQuestions,shuffle,SPECIAL_TRACKS,matchSpecialTrack,specialQuestions,screenTitle} from './catalog.js';
@@ -310,6 +310,7 @@ function render(){
  if(wheel&&((role!=='host'&&view!=='join')||view==='setup')){
   if(role==='host')renderDesk(a,setupScreen());
   else a.innerHTML=role==='tv'?`<main class="tv-choice">${rouletteMarkup()}${game?.phase==='lobby'?tvInvitation():''}</main>`:rouletteMarkup();
+  animateWheel(a);
   return;
  }
  if(role==='host'&&view==='home'){a.innerHTML=home();return;}
@@ -2726,9 +2727,9 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
  }
  if(act==='roulette-vote'){await wheelAction({type:act,id:wheel?.id,choice:v});return;}
  if(act==='usb-vote-choice'){usbVoteChoice=v;publishLocalWheel();return;}
- if(act==='roulette-stop'){await wheelAction({type:act,id:wheel?.id});return;}
+ if(act==='roulette-stop'){b.disabled=true;try{await wheelAction({type:act,id:wheel?.id});}catch(error){b.disabled=false;throw error;}return;}
  if(act==='roulette-dismiss'){surprisePending=false;await wheelAction({type:act,id:wheel?.id});return;}
- if(act==='roulette-retry'){await startWheel(wheel.kind,wheel.originMode||wheel.mode,playlistShortlist);return;}
+ if(act==='roulette-retry'){await startWheel(wheel.kind,wheel.originMode||wheel.mode,playlistShortlist||(wheel.category?[]:wheel.choices.map(choice=>choice.id)));return;}
  if(act==='roulette-confirm'){await confirmWheel();return;}
  if(act==='playlist-open'||act==='playlist-filters'){
   libraryLaunch=act==='playlist-open'?{playlist:v}:{dynamic:true};
@@ -3137,7 +3138,13 @@ function compatiblePlaylistGroups(settings=config, shortlist=selectedPlaylists){
   item.references>=required&&(!shortlist.length||shortlist.includes(item.id)))}))
   .filter(group=>group.playlists.length);
 }
+let startingWheel=false;
 async function startWheel(kind,mode='participatory',shortlist=selectedPlaylists){
+ if(startingWheel)return;
+ startingWheel=true;
+ try{await sendWheelStart(kind,mode,shortlist);}finally{startingWheel=false;}
+}
+async function sendWheelStart(kind,mode,shortlist){
  if(!activeEvening)throw Error('Créez d’abord une soirée.');
  if(ceremony)publishCeremony(false);
  if(!playlistGroups?.length&&(kind==='playlist'||surprisePending&&preferredModes.playlist!=='manual')){
@@ -3219,7 +3226,6 @@ function wheelResultLabel(){
 }
 function showWheel(state){
  if(role==='host'&&config.mode==='phone')channel.postMessage({type:'roulette',wheel:state});
- const previous=wheel;
  wheel=state;
  if(applyWheelResult(state)){
   if(state.optionsCount===1&&!state.category&&!state.animation){
@@ -3227,8 +3233,6 @@ function showWheel(state){
   }
  }
  render();
- if(role==='host'&&state?.animation&&state.stopAt===null&&previous?.id!==state.id)desk.jingle('tick');
- if(role==='host'&&state?.animation&&state.stopAt!==null&&previous?.stopAt===null)desk.jingle('tick');
  if(state?.result&&state.animation&&wheelCelebration!==state.id){
   wheelCelebration=state.id;
   celebrate();
@@ -3237,25 +3241,27 @@ function showWheel(state){
 }
 function voteMarkup(){
  const voting=wheel.stopAt===null;
- const remaining=Math.max(0,Math.ceil((wheel.deadline-Date.now())/1000));
+ const remaining=Math.max(0,Math.ceil((wheel.deadline-roundNow())/1000));
  const highest=Math.max(0,...Object.values(wheel.tally));
  const maximum=Math.max(1,highest);
+ const visibleChoices=role==='tv'?[...wheel.choices].sort((a,b)=>Number(b.id===wheel.result?.id)-Number(a.id===wheel.result?.id)||
+  (Object.hasOwn(wheel.tally,b.id)?wheel.tally[b.id]:0)-(Object.hasOwn(wheel.tally,a.id)?wheel.tally[a.id]:0)).slice(0,8):wheel.choices;
  const question=wheel.kind==='game'?'Quel sera notre prochain jeu ?':wheel.stage==='category'?'Quelle ambiance musicale ?':'Quelle sera notre prochaine playlist ?';
  return `<section class="roulette-surfaces vote-surfaces ${role==='tv'?'roulette-tv':''}" aria-label="Vote">
  <h2>${question}</h2>
  ${voting?`<strong class="vote-clock" data-vote-clock>${remaining} s</strong>`:''}
  ${role!=='player'?`<p>${wheel.voteCount} / ${wheel.eligibleCount} votes · ${wheel.eligibleCount-wheel.voteCount} en attente</p>`:''}
  ${role==='player'&&voting&&wheel.hasVoted?'<p role="status">Vote enregistré ✓</p>':''}
- ${wheel.tiebreak&&!wheel.result?`<p>${wheel.voteCount?'Égalité · départage à la roulette':'Aucun vote · tirage au sort'}</p>${wheelVisual('slowing',wheel.choices.filter(item=>(wheel.tally[item.id]||0)===highest))}`:''}
- <div class="vote-options">${wheel.choices.map(item=>{
-  const tally=wheel.tally[item.id]||0;
+ ${wheel.tiebreak&&wheel.animation?`<p>${wheel.voteCount?'Égalité · départage à la roulette':'Aucun vote · tirage au sort'}</p>${wheelVisual()}`:''}
+ ${role==='tv'&&wheel.tiebreak&&wheel.animation?'':`<div class="vote-options">${visibleChoices.map(item=>{
+  const tally=Object.hasOwn(wheel.tally,item.id)?wheel.tally[item.id]:0;
   const winner=wheel.result?.id===item.id;
   if(role==='player'&&voting&&wheel.canVote)return `<button class="btn ghost vote-option" data-action="roulette-vote" data-value="${esc(item.id)}">${esc(item.name)}</button>`;
   if(role==='player'&&voting)return '';
   if(role==='host'&&config.mode==='usb'&&voting)return `<button class="btn ghost" data-action="usb-vote-choice" data-value="${esc(item.id)}" aria-pressed="${usbVoteChoice===item.id}">${esc(item.name)} · ${tally}</button>`;
   const highlighted=role==='tv'&&wheel.promptedChoice===item.id;
   return `<div class="vote-result ${winner||highlighted?'vote-winner':''}"><strong>${esc(item.name)}</strong><span>${tally}</span><div class="vote-progress" style="--vote-share:${100*tally/maximum}%"></div></div>`;
- }).join('')}</div>
+ }).join('')}</div>${visibleChoices.length<wheel.choices.length?`<p>${wheel.choices.length-visibleChoices.length} autres choix</p>`:''}`}
  ${wheel.result?`<p class="roulette-result" role="status">${esc(wheelResultLabel())}</p>`:''}
  ${role==='host'? `${config.mode==='usb'&&voting?'<p>Choisis l’option ouverte, puis les équipes votent avec leur buzzer.</p>':''}
  <div class="row">${voting?'<button class="btn primary" data-action="roulette-stop">Clôturer le vote</button>':''}
@@ -3267,27 +3273,49 @@ const categoryStyle={
  decades:['#a63d85','📀'],genres:['#5043ab','🎧'],screen:['#195a9a','🎬'],
  party:['#984514','🎉'],themes:['#166b65','🎛️'],hits:['#79521b','⭐'],artists:['#94364e','🎤']
 };
-function wheelVisual(state,choices=wheel.choices||[]){
- if(role==='player'||!choices.length||choices.length===1)return '';
- const index=choices.findIndex(item=>item.id===wheel.result?.id);
- if(choices.length>(wheel.kind==='game'?10:9)){
-  const step=Math.floor(choices.length/8);
-  const offset=wheel.startAt%choices.length;
-  const display=Array.from({length:9},(_,i)=>choices[(offset+(i%8)*step)%choices.length]);
-  return `<div class="wheel-reel ${state}" aria-hidden="true">${index>=0?`<strong>${esc(wheel.result.name)}</strong>`:
-   `<div>${display.map(item=>`<strong>${esc(item.name)}</strong>`).join('')}</div>`}</div>`;
- }
+const wheelPalette=['#74192e','#254768','#8b4b26','#245950','#54386a','#853351','#34504a'];
+const reducedWheelMotion=matchMedia('(prefers-reduced-motion: reduce)');
+function wheelVisual(){
+ const choices=wheelChoices(wheel);
+ if(choices.length<2||(!wheel.animation&&wheel.mode!=='participatory'))return '';
+ const compact=choices.length>10||role==='player'||choices.some(({name})=>name.length>34);
+ const resolved=wheel.result?choices.findIndex(item=>item.id===wheel.result.id):-1;
  const step=360/choices.length;
- const rotation=index<0?0:-(index+.5)*step;
- const colors=Object.values(categoryStyle);
- const stageColors=['#771e2c','#192943','#754331','#234040','#373052'];
- const stops=choices.map((item,i)=>{
-  const color=role==='tv'?stageColors[i%stageColors.length]:(categoryStyle[item.id]||colors[i%colors.length])[0];
-  return `${color} ${i*step}deg ${(i+1)*step}deg`;
+ const stops=choices.map((item,index)=>{
+  const color=index===resolved?'#b16e18':wheelPalette[index%wheelPalette.length];
+  return `${color} ${index*step}deg ${(index+1)*step}deg`;
  });
- return `<div class="wheel-frame" aria-hidden="true"><div class="wheel-face ${state}" style="--turn:${rotation}deg;--segments:conic-gradient(${stops.join(',')})">
-  ${choices.map((item,i)=>`<div class="wheel-label" style="--angle:${(i+.5)*step}deg;--counter:${-(i+.5)*step-rotation}deg"><span>${categoryStyle[item.id]?.[1]||''} ${esc(item.name)}</span></div>`).join('')}
-  <b class="wheel-hub">ϟ</b></div></div>`;
+ return `<div class="wheel-visual" aria-hidden="true">
+  <div class="wheel-frame"><div class="wheel-face" data-wheel-face style="--segments:conic-gradient(${stops.join(',')})">
+  ${compact?'':choices.map((item,index)=>`<div class="wheel-label" style="--angle:${(index+.5)*step}deg;--counter:${-(index+.5)*step}deg"><span>${categoryStyle[item.id]?.[1]||''} ${esc(item.name)}</span></div>`).join('')}
+  <b class="wheel-hub">ϟ</b></div></div>
+  ${compact||reducedWheelMotion.matches||!wheel.animation?`<p class="wheel-pointer-label" data-wheel-pointer-label></p>`:''}
+ </div>`;
+}
+function animateWheel(root){
+ const face=root.querySelector('[data-wheel-face]');
+ if(!face)return;
+ const caption=root.querySelector('[data-wheel-pointer-label]');
+ const state=wheel;
+ const choices=wheelChoices(state);
+ let previousIndex=-1,lastTick=0;
+ function frame(){
+  if(!face.isConnected||state!==wheel)return;
+  const now=state.result?state.revealAt:roundNow();
+  const turn=wheelTurn(state,now);
+  const index=wheelSector(turn,choices.length);
+  // The reduced-motion view moves only at the end and still names the sector in play.
+  if(state.animation&&!reducedWheelMotion.matches||state.result)face.style.setProperty('--turn',turn+'turn');
+  if(index!==previousIndex){
+   if(caption)caption.textContent=choices[index].name;
+   if(role==='host'&&state.animation&&!state.result&&previousIndex!==-1&&now-lastTick>=42){
+    desk.jingle('wheel-tick');lastTick=now;
+   }
+   previousIndex=index;
+  }
+  if(!state.result&&(state.revealAt===null||now<state.revealAt))requestAnimationFrame(frame);
+ }
+ frame();
 }
 function rouletteMarkup(){
  if(wheel.mode==='vote')return voteMarkup();
@@ -3297,7 +3325,7 @@ function rouletteMarkup(){
  <h2>${wheel.stage==='category'?'Roulette des catégories':role==='tv'?(wheel.kind==='game'?'Quel sera notre prochain jeu ?':'Quelle sera notre prochaine ambiance musicale ?'):(wheel.kind==='game'?'Roulette des jeux':'Roulette musicale')}</h2>
  ${wheel.player?`<p>${esc(wheel.player.name)}, c’est à toi de jouer ! Appuie sur STOP quand tu veux.</p>`:''}
  ${wheel.category?`<p class="wheel-category">${esc(wheel.category.name)}</p>`:''}
- ${wheelVisual(wheel.animation?state:'still')}
+ ${wheelVisual()}
  <p class="roulette-result" role="status">${wheel.result?esc(wheelResultLabel()):state==='slowing'?'Résultat imminent…':`${wheel.optionsCount} choix en jeu`}</p>
  ${canStop?`<button class="btn primary roulette-stop" data-action="roulette-stop">${role==='host'?'Arrêter la roulette':'STOP'}</button>`:''}
  ${role==='host'?`<div class="row">${wheel.result&&wheel.stage!=='category'?'<button class="btn primary" data-action="roulette-confirm">Continuer</button><button class="btn ghost" data-action="roulette-retry">Relancer</button>':''}<button class="btn ghost" data-action="roulette-dismiss">Fermer</button></div>`:''}</section>`;

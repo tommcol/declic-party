@@ -1045,7 +1045,6 @@
   box-shadow: 0 0 0 2px #7e5432, 0 0 2.5vw #efaf5866, inset 0 0 2.1vw #060b17;
 }
 .tv-choice .wheel-hub { color: #3a2510; background: radial-gradient(circle, #fff0ba, #c18443); }
-.tv-choice .wheel-reel { border-color: #d7ac70; background: #15233b; box-shadow: 0 0 2.3vw #fdc16c55; }
 .show-backdrop[data-show-scene="plateau"] .show-arrival {
   bottom: 27%;
   left: calc(17% + var(--arrival-lane) * 16%);
