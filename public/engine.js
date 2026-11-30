@@ -638,6 +638,24 @@ export function applyAction(game, action, now=Date.now()) {
      now<s.endAt&&(!s.teams.length||!s.teams.every(team=>s.answers[team.id]?.attempts))))return game;
   reveal();
  }
+ else if(action.type==='cancel-round'){
+  if(s.musicGame!=='blind'||s.mountain||bingo||chain||timeline||survival||action.questionId!==q?.id||!['ready','playing','paused','buzzed'].includes(s.phase))return game;
+  const interrupted=interruptedRound(s,now);
+  (s.interruptedRounds??=[]).push({...interrupted,index:s.index,status:'cancelled'});
+  for(const {joker} of s.teams){
+   const refunded=joker?.extraAttempt?'retry':joker?.armed==='double'?'double':null;
+   if(!refunded)continue;
+   joker.held=refunded;
+   joker.armed=undefined;
+   joker.extraAttempt=false;
+   if(joker.used?.at(-1)===refunded)joker.used.pop();
+  }
+  s.index++;
+  s.phase=s.index<s.questions.length?'ready':'finished';
+  if(s.phase==='finished')s.finishReason=s.history.length?'completed':'interrupted';
+  Object.assign(s,{answers:{},pending:{},claimed:{},blocked:[],cooldowns:{},buzz:null,startAt:0,endAt:0,nextAt:0,remaining:0,audioElapsed:0,listenStep:0});
+  emit(s.phase==='finished'?'podium':'next');
+ }
  else if(action.type==='stop'&&['ready','playing','buzzed','paused','reveal'].includes(s.phase)){
   if(action.bingoLine){
    if(!bingo||!s.bingoMilestones?.some(goal=>goal.rows===1))return game;
