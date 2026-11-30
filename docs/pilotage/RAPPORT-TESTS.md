@@ -33,3 +33,7 @@ Les deux cibles de délai sont atteintes sur cet essai simulé. Les 4 500 répon
 ## Reprise de la répétition après arrêt
 
 Node 22.23.5 sous Linux. La suite compte 141 réussites. Le test WebSocket met le Blind test en pause après deux réponses, ferme puis recrée le serveur sur la même base SQLite, restaure les trois figurants, vérifie les identifiants et les réponses à l’identique, reconnecte un figurant et reprend la manche. Le test des neuf jeux a ensuite réussi à nouveau avec la vérification stricte des jetons de reconnexion. Essai physique Batocera ouvert.
+
+## Votes en répétition
+
+Les 141 tests Node.js 22 ont réussi. Le scénario WebSocket fait jouer les figurants lors de trois manches du Maillon faible puis valide l’élimination après trois bulletins. Au Tyrolien, il obtient un vote d’attaque après quatre premières places, vérifie le seul bulletin de l’équipe bénéficiaire et la montée d’un palier de la cible après fermeture du vote. Un deuxième déclenchement durant le même vote ne rajoute aucun bulletin. Interface du bouton et essai Batocera à vérifier sur écran réel.
