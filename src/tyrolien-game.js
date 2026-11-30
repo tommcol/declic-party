@@ -88,7 +88,7 @@ export function applyMountain(game, action, now) {
     const room = structuredClone(game);
     const mountain = room.mountain;
     if (type === 'stop' || type === 'skip') {
-      const interrupted = interruptedRound(room);
+      const interrupted = interruptedRound(room,now);
       if (interrupted) (room.interruptedRounds ??= []).push(interrupted);
     }
     if (type === 'stop' || mountain.winner) {
