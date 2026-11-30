@@ -1348,6 +1348,7 @@ function automaticStudio(){
  ${phase==='lobby'?`<div class="automatic-invite">${invitationMarkup()}<button class="btn ghost" data-action="copy-link">Copier le lien d’invitation</button><p>${game.teams.length} participant(s) · Rejoins la soirée sur ton téléphone.</p></div>${teamAdmin()}`:''}
  <p class="help">Les réponses restent masquées ici. Garde cet onglet ouvert pour diffuser les extraits.</p>
  ${audioError?`<p role="alert">${esc(audioError)}</p>`:''}
+ ${audioReady&&desk.id===q?.id&&desk.excerptAnalysis?.leadingSilence>=.75?`<p class="help">Début très calme sur ${desk.excerptAnalysis.leadingSilence.toFixed(1).replace('.',',')} s. Introduction conservée.</p>`:''}
  ${['lobby','ready'].includes(phase)?`<button class="btn primary" data-action="play" ${busy||Boolean(startConditions())?'disabled':''}>${busy?'Chargement de l’extrait…':phase==='lobby'?'Démarrer la première manche':'Lancer la manche'}</button>`:''}
  ${pauseControl(phase)}
  ${phase==='paused'?'<button class="btn primary" data-action="resume">Reprendre</button>':''}
@@ -2142,7 +2143,11 @@ async function verifyGameAudio(questions,reserves=[]){
  const names=question=>question.title||question.prompt;
  async function available(q){
   const preview=questionPreview(q);
-  if(preview){await checkPreview(preview);return;}
+  if(preview){
+   const {duration}=await desk.checkExcerpt(preview);
+   if(q.kind==='lyrics'&&q.cutAt>=duration)throw Error('La coupure dépasse la durée de l’extrait.');
+   return;
+  }
   if(q.mediaKey){if(await getBlob(q.mediaKey))return;throw Error('Fichier introuvable');}
   if(['audio','lyrics'].includes(q.kind)&&!q.notes?.length)throw Error('Extrait introuvable');
  }
@@ -2157,7 +2162,7 @@ async function verifyGameAudio(questions,reserves=[]){
     try{await available(candidate);replacement=candidate;}catch{}
    }
    if(replacement){chosen.push(replacement);substitutions.push(names(q)+' → '+names(replacement));}
-   else unavailable.push(names(q));
+   else unavailable.push(names(q)+' ('+checks[index].reason.message+')');
   }
  }
  if(unavailable.length)throw Error('Extraits indisponibles : '+unavailable.slice(0,5).join(' · ')+

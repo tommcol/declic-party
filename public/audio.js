@@ -42,15 +42,41 @@ async function fetchExcerpt(url){
  return bytes.buffer;
 }
 
+function analyseExcerpt(buffer) {
+ const blockSize=Math.max(1,Math.round(buffer.sampleRate*.025));
+ let peak=0,totalPower=0,activeSamples=0,firstAudible=Infinity;
+ for(let channel=0;channel<buffer.numberOfChannels;channel++){
+  const samples=buffer.getChannelData(channel);
+  for(let start=0;start<samples.length;start+=blockSize){
+   const end=Math.min(samples.length,start+blockSize);
+   let power=0;
+   for(let index=start;index<end;index++){
+    const sample=samples[index];
+    peak=Math.max(peak,Math.abs(sample));
+    power+=sample*sample;
+   }
+   const count=end-start;
+   if(power/count<.003**2)continue;
+   firstAudible=Math.min(firstAudible,start);
+   totalPower+=power;
+   activeSamples+=count;
+  }
+ }
+ if(!activeSamples||!Number.isFinite(peak))throw Error('Cet extrait ne contient pas de son audible.');
+ const rms=Math.sqrt(totalPower/activeSamples);
+ return {duration:buffer.duration,leadingSilence:firstAudible/buffer.sampleRate,
+  gain:Math.min(.95/peak,Math.max(.5,Math.min(1.6,.13/rms)))};
+}
+
 export class SoundDesk {
- constructor(){this.ctx=null;this.source=null;this.buffer=null;this.offset=0;this.started=0;this.rate=1;this.muted=false;this.master=.75;this.ambience=.5;this.effects=.7;this.id=null;this.generation=0;}
+ constructor(){this.ctx=null;this.source=null;this.buffer=null;this.offset=0;this.started=0;this.rate=1;this.muted=false;this.master=.75;this.ambience=.5;this.effects=.7;this.id=null;this.generation=0;this.excerptAnalysis=null;}
  async unlock(){if(!this.ctx)this.ctx=new AudioContext();if(this.ctx.state==='suspended')await this.ctx.resume();}
  setLevel(channel,value){
   if(!Number.isFinite(value))return;
   const level=Math.max(0,Math.min(1,value));
   if(channel==='excerpt'){
    this.master=level;
-   if(this.excerptGain)this.excerptGain.gain.value=level;
+   if(this.excerptGain)this.excerptGain.gain.value=level*(this.excerptAnalysis?.gain??1);
   }else if(channel==='ambience'){
    this.ambience=level;
    const gain=this.lobbyVoice?.gain.gain;
@@ -88,21 +114,30 @@ export class SoundDesk {
   if(!url||this.nextExcerpt?.url===url)return;
   this.nextExcerpt={url,bytes:fetchExcerpt(url).catch(()=>null)};
  }
- async load(q,blob,effect){const generation=++this.generation;await this.unlock();if(generation!==this.generation)return;this.stop();this.buffer=null;this.id=q.id;this.offset=0;this.rate=effect==='fast'?1.35:effect==='slow'?.7:effect==='chipmunk'?1.8:1;
+ async decodeExcerpt(bytes){
+  this.ctx??=new AudioContext();
+  let buffer;
+  try{buffer=await this.ctx.decodeAudioData(bytes);}
+  catch{throw Error('Le fichier de cet extrait est illisible.');}
+  return {buffer,analysis:analyseExcerpt(buffer)};
+ }
+ async checkExcerpt(url){return (await this.decodeExcerpt(await fetchExcerpt(url))).analysis;}
+ async load(q,blob,effect){const generation=++this.generation;await this.unlock();if(generation!==this.generation)return;this.stop();this.buffer=null;this.excerptAnalysis=null;this.id=q.id;this.offset=0;this.rate=effect==='fast'?1.35:effect==='slow'?.7:effect==='chipmunk'?1.8:1;
   if(q.audioUrl){
    const prepared=this.nextExcerpt;
    if(prepared?.url===q.audioUrl)this.nextExcerpt=null;
    const bytes=await (prepared?.url===q.audioUrl?prepared.bytes:null)||await fetchExcerpt(q.audioUrl);
-   const decoded=await this.ctx.decodeAudioData(bytes);
+   const {buffer,analysis}=await this.decodeExcerpt(bytes);
    if(generation!==this.generation)return;
-   this.buffer=decoded;
+   this.buffer=buffer;
+   this.excerptAnalysis=analysis;
   }
   else if(blob){const decoded=await this.ctx.decodeAudioData(await blob.arrayBuffer());if(generation!==this.generation)return;this.buffer=decoded;}
   else if(q.notes){const sr=this.ctx.sampleRate,duration=q.notes.reduce((a,n)=>a+n[1],0)+.3;const b=this.ctx.createBuffer(1,Math.ceil(sr*duration),sr),d=b.getChannelData(0);let at=0;for(const [note,len] of q.notes){const hz=440*2**((note-69)/12);for(let i=0;i<len*sr;i++){const t=i/sr,e=Math.min(1,t/.012)*Math.exp(-t*3)*Math.min(1,(len-t)/.04);d[Math.floor(at*sr)+i]=Math.sin(2*Math.PI*hz*t)*e*.5+Math.sin(4*Math.PI*hz*t)*e*.1;}at+=len;}this.buffer=b;}
   else{this.buffer=null;return;}
   if(effect==='reverse'){const b=this.ctx.createBuffer(this.buffer.numberOfChannels,this.buffer.length,this.buffer.sampleRate);for(let c=0;c<b.numberOfChannels;c++)b.copyToChannel(this.buffer.getChannelData(c).slice().reverse(),c);this.buffer=b;}
  }
- play(limit=Infinity){if(!this.buffer||this.source||limit<=0)return;this.setLobbyAmbience(false);const s=this.ctx.createBufferSource(),g=this.ctx.createGain();s.buffer=this.buffer;s.loop=true;s.playbackRate.value=this.rate;g.gain.value=this.master;s.connect(g);g.connect(this.ctx.destination);s.start(0,this.offset%this.buffer.duration);if(Number.isFinite(limit))s.stop(this.ctx.currentTime+limit);this.started=this.ctx.currentTime;this.source=s;this.excerptGain=g;}
+ play(limit=Infinity){if(!this.buffer||this.source||limit<=0)return;this.setLobbyAmbience(false);const s=this.ctx.createBufferSource(),g=this.ctx.createGain();s.buffer=this.buffer;s.loop=true;s.playbackRate.value=this.rate;g.gain.value=this.master*(this.excerptAnalysis?.gain??1);s.connect(g);g.connect(this.ctx.destination);s.start(0,this.offset%this.buffer.duration);if(Number.isFinite(limit))s.stop(this.ctx.currentTime+limit);this.started=this.ctx.currentTime;this.source=s;this.excerptGain=g;}
  pause(){if(this.source){this.offset+=(this.ctx.currentTime-this.started)*this.rate;this.source.stop();this.source.disconnect();this.excerptGain?.disconnect?.();this.source=null;this.excerptGain=null;}}
  stop(){this.pause();this.offset=0;}
  jingle(type,{preview=false}={}){
