@@ -88,7 +88,7 @@ export function rehearsalPlayers(storage){
   }
   if(room.input==='buzzer')return {type:'buzz',questionId};
   const incorrect=question.options.find(option=>option!==question.answer)||'Réponse de test incorrecte';
-  if(room.input==='text'&&question.target==='both'){
+  if(room.input==='text'&&question.title&&question.artist&&['title','artist','both','artistTitle'].includes(question.target)){
    return {type:'answer',questionId,title:correct||partial?question.title:incorrect,artist:correct?question.artist:'Artiste incorrect'};
   }
   return {type:'answer',questionId,answer:correct?question.answer:incorrect};
@@ -131,6 +131,20 @@ export function rehearsalPlayers(storage){
    if(message.type==='status')return session?{players:session.players.length,answered:[...session.pending]}:{players:0};
    if(!session)throw Error('Aucun figurant n’est connecté à cette soirée.');
    if(message.type==='answer'){answer(session,message,room);return {};}
+   if(message.type==='joker'){
+    const questionId=room?.questions?.[room.index]?.id;
+    if(!questionId||questionId!==message.questionId||room.phase!=='playing'||Date.now()<room.startAt||Date.now()>=room.endAt)
+     throw Error('Le joker ne peut être joué que pendant la manche.');
+    const teams=new Map(room.teams.map(team=>[team.id,team]));
+    const player=session.players.find(bot=>{
+     const team=teams.get(bot.id),prior=room.answers[bot.id],held=team?.joker?.held;
+     return bot.socket.readyState===WebSocket.OPEN&&!team?.eliminated&&
+      (held==='retry'?prior?.attempts&&!prior.correct:held==='double'&&!prior?.attempts);
+    });
+    if(!player)throw Error('Aucun figurant ne peut utiliser son joker à cet instant.');
+    player.socket.send(JSON.stringify({type:'joker',questionId}));
+    return {};
+   }
    if(message.type==='game-vote'){
     const questionId=room?.questions?.[room.index]?.id;
     if(!questionId||questionId!==message.questionId||room.phase!=='reveal')throw Error('Ce vote n’est plus ouvert.');
