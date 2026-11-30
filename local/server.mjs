@@ -45,7 +45,10 @@ export function createLocalServer({worker, PartyRoom, MusicLibrary}, directory, 
             client.on('message',(payload,binary)=>{
               const message=binary?payload:payload.toString();
               if(message===heartbeat?.request)ws.send(heartbeat.response);
-              else runRoom(name,room=>room.webSocketMessage(ws,message)).catch(reportError);
+              else {
+                const receivedAt=Date.now();
+                runRoom(name,room=>room.webSocketMessage(ws,message,receivedAt)).catch(reportError);
+              }
             });
             client.on('error',()=>runRoom(name,room=>room.webSocketError(ws)).catch(reportError));
             client.on('close',()=>{

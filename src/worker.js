@@ -4,7 +4,7 @@ import {changeRoulette,rouletteView,rouletteIndex,rouletteAdvanceAt} from '../pu
 import {normalizeShowCue} from '../public/spectacle.js';
 import {applyTyrolien,tyrolienView} from './tyrolien-room.js';
 import { DurableObject } from 'cloudflare:workers';
-import {returnToLobby,createGame,applyAction,publicGame,normalizeQuizCredit,roundStatistics,BINGO_CARD_SIZE,competitionRanking,eveningTotals,eveningGameResult,saveGameSnapshot,eveningDistinctions,musicPerformance} from '../public/engine.js';
+import {returnToLobby,createGame,applyAction,publicGame,publicRoundAnswer,normalizeQuizCredit,roundStatistics,BINGO_CARD_SIZE,competitionRanking,eveningTotals,eveningGameResult,saveGameSnapshot,eveningDistinctions,musicPerformance} from '../public/engine.js';
 import {MusicLibrary,libraryRouteParams} from './library.js';
 export {MusicLibrary};
 import {musicRoute,libraryPreviews} from './catalog.js';
@@ -448,7 +448,13 @@ export class PartyRoom extends DurableObject {
  broadcastClassicAnswer(room,player){
   for(const socket of this.ctx.getWebSockets()){
    const identity=socket.deserializeAttachment();
-   if(identity?.role==='player'&&identity.team===player)this.sendState(socket,room,identity);
+   if(identity?.role!=='player'||identity.team!==player)continue;
+   if(identity.compactAnswer&&room.musicGame==='blind'&&room.input==='qcm'){
+    const answer=room.answers[player];
+    const joker=room.teams.find(team=>team.id===player)?.joker;
+    this.send(socket,{type:'round-answer',questionId:this.displayQuestionId(room),revision:room.revision,
+     me:publicRoundAnswer(room,player),canRetry:joker?.held==='retry'&&!!answer?.attempts&&!answer.correct});
+   }else this.sendState(socket,room,identity);
   }
   this.pendingAnswerState=room;
   if(this.answerObserverTimer)return;
@@ -615,11 +621,19 @@ export class PartyRoom extends DurableObject {
   });
   if(room)this.broadcast(room);
  }
- async webSocketMessage(ws,msg){
+ async webSocketMessage(ws,msg,receivedAt=Date.now()){
   try{
    if(typeof msg!=='string'||msg.length>80000)throw Error('Message invalide');
-   const a=ws.deserializeAttachment()||{role:'guest',last:0,count:0};const now=Date.now();a.count=now-a.last<1000?a.count+1:1;a.last=now;ws.serializeAttachment(a);if(a.count>12)throw Error('Trop de demandes');
+   const a=ws.deserializeAttachment()||{role:'guest'};
+   if(!Number.isFinite(a.windowStart)||receivedAt-a.windowStart>=1000){
+    a.windowStart=receivedAt;
+    a.count=0;
+   }
+   a.count++;
+   ws.serializeAttachment(a);
+   if(a.count>12)throw Error('Trop de demandes');
    const m=JSON.parse(msg);
+   const now=a.role==='player'?receivedAt:Date.now();
    if(['teams-config','teams-open','teams-mode','teams-shuffle','teams-style','teams-choose','teams-gather'].includes(m.type)){
     await this.updateTeamPlan(m,a,now);
     return;
@@ -637,7 +651,7 @@ export class PartyRoom extends DurableObject {
    if(m.type==='join'){
     if(a.role==='player'){this.sendState(ws,s,a);return;}
     const {room,player,joined}=await this.joinParticipant(m,now);
-    a.role='player';a.team=player.id;ws.serializeAttachment(a);
+    a.role='player';a.team=player.id;a.compactAnswer=m.compactAnswer===true;ws.serializeAttachment(a);
     this.send(ws,{type:'session',id:player.id,token:player.token});
     if(joined){
      this.broadcast(room,player.id);
@@ -844,6 +858,7 @@ export class PartyRoom extends DurableObject {
   }
   if(wheel?.stopAt===null&&wheel.player?.id===ws.deserializeAttachment().team&&!this.rouletteParticipants(s).some(person=>person.id===wheel.player.id)){
    await this.updateRoulette({type:'roulette-stop',id:wheel.id},{role:'server'},Date.now());
+   return;
   }
   if(!s.settings?.bingo&&!['lobby','finished'].includes(s.phase))return;
   for(const host of this.ctx.getWebSockets()){

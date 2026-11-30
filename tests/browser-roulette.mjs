@@ -118,7 +118,33 @@ try {
   }
   await tv.locator('.roulette-surfaces').waitFor({state:'detached'});
  }
- console.log('Chromium : roue automatique, STOP téléphone, catégories et 221 playlists, départage et reconnexion TV.');
+ const spin=waitFor(message=>message.wheel?.player&&message.wheel.stopAt===null);
+ send({type:'roulette-start',kind:'game',mode:'participatory',options:games});
+ const {wheel:disconnected}=await spin;
+ await phone.getByRole('button',{name:'STOP',exact:true}).waitFor();
+ const resolved=waitFor(message=>message.wheel?.id===disconnected.id&&message.wheel.result);
+ await phone.goto('about:blank');
+ const {wheel:afterDisconnect}=await resolved;
+ assert.ok(afterDisconnect.stopAt<disconnected.deadline);
+ await checkPointer(tv,games,afterDisconnect.result);
+ await phone.goto(origin+'/join?code='+code);
+ await phone.getByRole('status').filter({hasText:afterDisconnect.result.name}).waitFor();
+ await host.getByRole('button',{name:'Continuer'}).click();
+
+ const question={id:'browser-blind',universe:'music',kind:'question',prompt:'Quel instrument ?',answer:'Piano',options:['Piano','Guitare'],points:100,duration:10};
+ const prepared=await fetch(origin+'/api/rooms',{
+  method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},
+  body:JSON.stringify({room:code,token,questions:[question],input:'qcm',musicGame:'blind'})
+ });
+ assert.equal(prepared.status,200,await prepared.text());
+ send({type:'play',questionId:question.id});
+ await phone.getByRole('button',{name:/Piano/}).click();
+ await phone.getByRole('status').filter({hasText:'Réponse reçue · Piano'}).waitFor();
+ await phone.reload();
+ await phone.getByRole('status').filter({hasText:'Réponse reçue · Piano'}).waitFor();
+ send({type:'reveal',questionId:question.id});
+ await phone.getByRole('heading',{name:'Piano',exact:true}).waitFor();
+ console.log('Chromium : roue automatique, STOP téléphone, catégories et 221 playlists, départage, reconnexions TV et téléphone, confirmation du Blind test.');
 } finally {
  socket?.close();
  await browser?.close();

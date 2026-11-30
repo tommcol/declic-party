@@ -2283,7 +2283,7 @@ function connect(){
   opened=true;
   connected=!playerConnection;
   requestedAt=performance.now();
-  socket.send(JSON.stringify(auth));
+  socket.send(JSON.stringify(playerConnection?{...auth,compactAnswer:true}:auth));
  };
  socket.onmessage=event=>{
   if(event.data==='pong')return;
@@ -2309,6 +2309,15 @@ function connect(){
    if(message.type==='roulette'){showWheel(message.wheel);return;}
    if(message.type==='mountain-answer'){receiveMountainAnswer(message);return;}
    if(message.type==='bingo-answer'){receiveBingoAnswer(message);return;}
+   if(message.type==='round-answer'){
+    if(role==='player'&&game?.phase==='playing'&&message.questionId===currentQ()?.id&&message.revision>game.revision){
+     game.me=message.me;
+     game.revision=message.revision;
+     if(game.joker)game.joker.canRetry=message.canRetry;
+     void receive();
+    }
+    return;
+   }
    if(message.type==='error'){
     busy=false;
     if(playerConnection&&!connected){

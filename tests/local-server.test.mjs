@@ -81,7 +81,7 @@ test('Le serveur Node synchronise une manche et reprend ses données et alarmes 
  const players=await Promise.all([connect(code),connect(code)]);
  host.send({type:'host',token});
  tv.send({type:'tv'});
- players.forEach((player,index)=>player.send({type:'join',name:'Équipe '+index,avatar:index===0?39:40}));
+ players.forEach((player,index)=>player.send({type:'join',name:'Équipe '+index,avatar:index===0?39:40,compactAnswer:index===0}));
  const sessions=await Promise.all(players.map(p=>p.waitFor(m=>m.type==='session')));
  const {state:lobby}=await tv.waitFor(m=>m.state?.teams.length===2);
  assert.equal(lobby.teams.find(team=>team.id===sessions[0].id).avatar,39);
@@ -124,7 +124,7 @@ test('Le serveur Node synchronise une manche et reprend ses données et alarmes 
  assert.equal(new Set(full.tracks.map(track=>track.id)).size,full.tracks.length);
 
  const question={id:'piano',universe:'music',kind:'question',prompt:'Quel instrument ?',answer:'Piano',options:['Piano','Guitare'],points:100,duration:5};
- await request('/api/rooms','POST',{room:code,token,questions:[question],input:'qcm',randomTeamCount:2,playlist:[selection.result.name]});
+ await request('/api/rooms','POST',{room:code,token,questions:[question],input:'qcm',musicGame:'blind',randomTeamCount:2,playlist:[selection.result.name]});
  assert.equal((await tv.waitFor(m=>m.state?.question?.id===question.id)).state.showPreview,undefined);
  const prepared=await host.waitFor(m=>m.state?.questions?.[0]?.id===question.id);
  assert.deepEqual(prepared.state.playlist,[selection.result.name]);
@@ -148,7 +148,13 @@ test('Le serveur Node synchronise une manche et reprend ses données et alarmes 
  await sleep(Math.max(0,playing.startAt-Date.now())+40);
  players[0].send({type:'answer',questionId:question.id,answer:'Piano'});
  players[1].send({type:'answer',questionId:question.id,answer:'Guitare'});
- await Promise.all(players.map(p=>p.waitFor(m=>m.type==='received')));
+ await Promise.all(players.map(p=>p.waitFor(m=>m.type==='received'&&m.accepted)));
+ const receipt=await players[0].waitFor(m=>m.type==='round-answer');
+ assert.equal(receipt.questionId,question.id);
+ assert.deepEqual(receipt.me,{attempts:1,selectedChoice:'Piano'});
+ assert.equal((await players[1].waitFor(m=>m.state?.me?.attempts===1)).state.me.selectedChoice,'Guitare');
+ players[0].send({type:'answer',questionId:question.id,answer:'Guitare'});
+ assert.equal((await players[0].waitFor(m=>m.type==='received')).accepted,false);
  const live=await tv.waitFor(m=>m.state?.phase==='playing'&&m.state.answered?.length===2);
  assert.equal(live.state.question.answer,undefined);
  players[0].send({type:'spectacle',effect:'spotlight'});

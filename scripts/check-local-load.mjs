@@ -25,6 +25,7 @@ const rounded=n=>Math.round(n*10)/10;
 const song={id:'charge',kind:'question',universe:'music',prompt:'Quel instrument ?',answer:'Piano',options:['Piano','Guitare'],points:100,duration:30};
 
 for(const n of requested.length?requested:levels){
+ const compactAnswer=process.env.DECLIC_LOAD_LEGACY!=='1';
  const rounds=roundOverride===undefined?(n===300?15:3):Number(roundOverride);
  const questions=Array.from({length:rounds},(_,index)=>({...song,id:'charge-'+index}));
  const data=await mkdtemp(join(tmpdir(),'declic-charge-'));
@@ -79,7 +80,7 @@ for(const n of requested.length?requested:levels){
      if(message.type==='error')errors.push(message.message);
      const watcher=[...watchers].find(item=>item.test(message));
      if(watcher)watcher.resolve(message);
-     else if(message.type==='session'||message.type==='received'||message.state){
+     else if(message.type==='session'||message.type==='received'||message.type==='round-answer'||message.state){
       if(queue.length>=16)queue.shift();
       queue.push(message);
      }
@@ -94,7 +95,7 @@ for(const n of requested.length?requested:levels){
   let started=performance.now();
   clients.push(...await Promise.all(Array.from({length:n},()=>connect(code))));
   const joins=await Promise.all(clients.map(async(client,index)=>{
-   client.send({type:'join',name:'Joueur '+(index+1),avatar:index%40});
+   client.send({type:'join',name:'Joueur '+(index+1),avatar:index%40,compactAnswer});
    const {id,token}=await client.take(m=>m.type==='session');
    return {id,token,ms:performance.now()-started};
   }));
@@ -128,7 +129,7 @@ for(const n of requested.length?requested:levels){
      await clients[0].disconnect();
      const client=await connect(code);
      clients[0]=client;
-     client.send({type:'join',token:joins[0].token});
+     client.send({type:'join',token:joins[0].token,compactAnswer});
      const session=await client.take(m=>m.type==='session');
      assert.equal(session.id,joins[0].id);
      assert.equal((await client.take(isRound('playing'))).state.endAt,state.endAt);
@@ -142,6 +143,12 @@ for(const n of requested.length?requested:levels){
       const reply=await client.take(m=>m.type==='received');
       assert.equal(reply.accepted,true);
       acknowledgements.push(performance.now()-started);
+      if(compactAnswer){
+       const {me}=await client.take(m=>m.type==='round-answer'&&m.questionId===question.id);
+       assert.equal(me.attempts,1);
+       assert.equal(me.selectedChoice,playerIndex%2?'Guitare':'Piano');
+       assert.equal(me.correct,undefined);
+      }
      }),
      ...[host,tv].map(async observer=>{
       const {state:live}=await observer.take(m=>isRound('playing')(m)&&(m.state.answered?.length??Object.keys(m.state.answers||{}).length)===n);
