@@ -1,4 +1,5 @@
 import {WebSocket} from 'ws';
+import {publicGame} from '../public/engine.js';
 
 export const rehearsalSizes=[3,10,20,30,50,100,200,300];
 
@@ -40,12 +41,11 @@ export function rehearsalPlayers(){
   });
  }
 
- async function start(origin,code,count,questions){
+ async function start(origin,code,count){
   if(!rehearsalSizes.includes(count))throw Error('Nombre de figurants invalide.');
-  if(!Array.isArray(questions)||questions.length!==3||questions.some(id=>typeof id!=='string'||id.length>80))throw Error('Manches de répétition invalides.');
   if(sessions.has(code))throw Error('Les figurants de cette soirée existent déjà.');
   const players=Array.from({length:count},(_,index)=>({name:`Figurant ${index+1}`,avatar:index%40}));
-  const session={players,questions,timers:new Set(),pending:new Set(),wheels:new Set(),reconnecting:false};
+  const session={players,timers:new Set(),pending:new Set(),wheels:new Set(),reconnecting:false};
   sessions.set(code,session);
   try{
    for(let offset=0;offset<count;offset+=20){
@@ -62,34 +62,63 @@ export function rehearsalPlayers(){
   }
  }
 
- function answer(session,message){
-  const {questionId,answer,incorrect,scenario}=message;
-  if(typeof questionId!=='string'||typeof answer!=='string'||typeof incorrect!=='string'
-   ||!['mixed','tie'].includes(scenario))throw Error('Réponses de répétition invalides.');
-  if(!session.questions.includes(questionId))throw Error('Cette manche ne fait pas partie de la répétition.');
+
+ function answerAction(room,question,team,correct,partial){
+  const questionId=question.id;
+  if(room.settings?.bingo){
+   const card=team.bingo;
+   const song=card?.card.find(row=>!card.marked.includes(row.id)&&(row.id===questionId)===correct);
+   return song?{type:'bingo-mark',questionId:'bingo-round-'+room.index,song:song.id}:null;
+  }
+  if(room.settings?.timelineMode){
+   const {timelineSlots,timelineCards}=publicGame(room,team.id);
+   const slot=timelineSlots.find(index=>{
+    const previous=timelineCards[index-1]?.year??-Infinity;
+    const next=timelineCards[index]?.year??Infinity;
+    return (previous<=question.year&&question.year<=next)===correct;
+   });
+   return slot===undefined?null:{type:'answer',questionId,answer:String(slot)};
+  }
+  if(room.input==='buzzer')return {type:'buzz',questionId};
+  const incorrect=question.options.find(option=>option!==question.answer)||'Réponse de test incorrecte';
+  if(room.input==='text'&&question.target==='both'){
+   return {type:'answer',questionId,title:correct||partial?question.title:incorrect,artist:correct?question.artist:'Artiste incorrect'};
+  }
+  return {type:'answer',questionId,answer:correct?question.answer:incorrect};
+ }
+
+ function answer(session,message,room){
+  const {questionId,scenario}=message;
+  const question=room?.questions?.[room.index];
+  if(!question||questionId!==question.id||room.phase!=='playing'||Date.now()<room.startAt||Date.now()>=room.endAt||
+   !['mixed','tie'].includes(scenario))throw Error('Cette manche n’est pas ouverte à la répétition.');
   if(session.pending.has(questionId))return;
   session.pending.add(questionId);
+  const teams=new Map(room.teams.map(team=>[team.id,team]));
   for(const [index,player] of session.players.entries()){
-   if(index%3===2)continue;
-   const choice=scenario==='tie'||index%3===0?answer:incorrect;
+   const team=teams.get(player.id);
+   if(!team||team.eliminated||index%3===2)continue;
+   const correct=scenario==='tie'||index%3===0;
+   const action=answerAction(room,question,team,correct,scenario==='mixed'&&index%6===4);
+   if(!action)continue;
    const wait=scenario==='tie'?0:90+index*173%1800;
    const timer=setTimeout(()=>{
     session.timers.delete(timer);
-    if(player.socket.readyState===WebSocket.OPEN)player.socket.send(JSON.stringify({type:'answer',questionId,answer:choice}));
+    if(player.socket.readyState===WebSocket.OPEN)player.socket.send(JSON.stringify(action));
    },wait);
    session.timers.add(timer);
   }
  }
 
  return {
-  async run(origin,code,message){
+  async run(origin,code,message,room){
    if(!message||typeof message!=='object')throw Error('Action de répétition invalide.');
-   if(message.type==='start')return start(origin,code,message.count,message.questions);
+   if(message.type==='start')return start(origin,code,message.count);
    if(message.type==='close'){clear(code);return {};}
    const session=sessions.get(code);
-   if(message.type==='status')return session?{players:session.players.length,questions:session.questions,answered:[...session.pending]}:{players:0};
+   if(message.type==='status')return session?{players:session.players.length,answered:[...session.pending]}:{players:0};
    if(!session)throw Error('Aucun figurant n’est connecté à cette soirée.');
-   if(message.type==='answer'){answer(session,message);return {};}
+   if(message.type==='answer'){answer(session,message,room);return {};}
    if(message.type==='wheel'){
     const {id,choices,playerId}=message;
     if(typeof id!=='string'||id.length>80)throw Error('Tirage invalide.');
