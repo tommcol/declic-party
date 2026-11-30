@@ -252,7 +252,7 @@ test('Le serveur Node synchronise une manche et reprend ses données et alarmes 
  leader.send({type:'teams-gather',active:false});
  await teamMessage(third,plan=>!plan.gather&&plan.groups[1].name==='Les Comètes');
 
- await request('/api/rooms','POST',{room:code,token,questions:[question],input:'qcm',musicGame:'blind',teamPlay:true,randomTeamCount:2});
+ await request('/api/rooms','POST',{room:code,token,questions:[question,{...question,id:'annulation',trackId:'99'}],input:'qcm',musicGame:'blind',teamPlay:true,randomTeamCount:2});
  await leader.waitFor(m=>m.state?.teamPlay&&m.state.phase==='lobby');
  leader.send({type:'teams-gather',active:true});
  await teamMessage(leader,plan=>plan.gather&&plan.total===3);
@@ -288,7 +288,21 @@ test('Le serveur Node synchronise une manche et reprend ses données et alarmes 
  assert.deepEqual(groupedVerdict.history.at(-1).results.filter(row=>row.result.correct).map(row=>row.id).sort(),
   [thirdSession.id,loserId].sort());
  leader.send({type:'next'});
- await phase(leader,'finished');
+ await leader.waitFor(m=>m.state?.phase==='ready'&&m.state.index===1);
+ leader.send({type:'play',questionId:'annulation'});
+ const cancelledRound=await leader.waitFor(m=>m.state?.phase==='playing'&&m.state.index===1);
+ await sleep(Math.max(0,cancelledRound.state.startAt-Date.now())+25);
+ third.send({type:'answer',questionId:'annulation',answer:'Piano'});
+ await third.waitFor(m=>m.type==='received'&&m.accepted);
+ third.send({type:'cancel-round',questionId:'annulation'});
+ assert.match((await third.waitFor(m=>m.type==='error')).message,/non autorisée/);
+ leader.send({type:'cancel-round',questionId:'annulation'});
+ const {state:cancelled}=await leader.waitFor(m=>m.state?.phase==='finished'&&m.state.gameId===cancelledRound.state.gameId);
+ assert.equal(cancelled.finishReason,'completed');
+ assert.equal(cancelled.history.length,1);
+ assert.deepEqual(cancelled.interruptedRounds,[{index:1,status:'cancelled',trackId:'99'}]);
+ assert.deepEqual(cancelled.teams.map(team=>team.score),groupedVerdict.teams.map(team=>team.score));
+ assert.equal(Object.keys(cancelled.answers).length,0);
  await request('/api/rooms','POST',{room:code,token,questions:[question],input:'qcm',musicGame:'blind'});
  const individual=await leader.waitFor(m=>m.state?.phase==='lobby'&&m.state.teamPlay===false&&m.state.teamPlan?.total===3);
  assert.equal(individual.state.randomTeams,undefined);
@@ -362,6 +376,7 @@ test('Le serveur Node synchronise une manche et reprend ses données et alarmes 
  const {history}=await request('/api/evening?history=1');
  assert.equal(history.filter(row=>row.code===code).length,1);
  const {archive}=await request('/api/evening?archive='+code);
+ assert.deepEqual(archive.games.find(game=>game.id===cancelled.gameId).interruptedRounds,cancelled.interruptedRounds);
  const archivedTyrolien=archive.games.find(game=>game.game==='tyrolien'&&game.rounds.length);
  assert.deepEqual(archivedTyrolien.result,hostResult.eveningGameResult);
  assert.equal(archivedTyrolien.roundsPlayed,1);
