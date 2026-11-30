@@ -381,10 +381,12 @@ export class PartyRoom extends DurableObject {
   const state=s.tyrolien?tyrolienView(s,a.role,a.team):a.role==='host'
    ?{...s,hostHash:undefined}:publicGame(s,a.role==='player'?a.team:undefined);
   delete state.completedGames;
+  delete state.archivedRounds;
   if(a.role==='host'&&s.phase==='finished')state.eveningGameResult=eveningGameResult(s);
   if(a.role==='host'&&s.phase==='finished')state.eveningAwards=awards||this.distinctions(s,eveningRanking||this.eveningRanking(s));
   if(s.mountain){
    state.mountain=mountainView(s,a.role,a.team);
+   if(a.role==='host'&&s.phase==='finished')state.gameMusicPerformance=musicPerformance([...(s.archivedRounds||[]),...s.history]);
    state.gameStatistics=s.phase==='finished'?roundStatistics(s.history,s.teams,s.archivedStats)
     .filter(row=>a.role!=='player'||row.id===a.team):undefined;
    delete state.archivedStats;
