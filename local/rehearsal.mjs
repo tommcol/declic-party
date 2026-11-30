@@ -3,7 +3,7 @@ import {publicGame} from '../public/engine.js';
 
 export const rehearsalSizes=[3,10,20,30,50,100,200,300];
 
-export function rehearsalPlayers(){
+export function rehearsalPlayers(storage){
  const sessions=new Map();
 
  function clear(code){
@@ -25,7 +25,7 @@ export function rehearsalPlayers(){
    }
    socket.on('error',fail);
    socket.once('open',()=>socket.send(JSON.stringify({
-    type:'join',name:player.name,avatar:player.avatar,token:player.token,compactAnswer:true
+    type:'join',name:player.token?undefined:player.name,avatar:player.avatar,token:player.token,compactAnswer:true
    })));
    function receive(raw){
     const message=JSON.parse(raw.toString());
@@ -41,10 +41,10 @@ export function rehearsalPlayers(){
   });
  }
 
- async function start(origin,code,count){
+ async function start(origin,code,count,saved){
   if(!rehearsalSizes.includes(count))throw Error('Nombre de figurants invalide.');
   if(sessions.has(code))throw Error('Les figurants de cette soirée existent déjà.');
-  const players=Array.from({length:count},(_,index)=>({name:`Figurant ${index+1}`,avatar:index%40}));
+  const players=saved?.players||Array.from({length:count},(_,index)=>({name:`Figurant ${index+1}`,avatar:index%40}));
   const session={players,timers:new Set(),pending:new Set(),wheels:new Set(),reconnecting:false};
   sessions.set(code,session);
   try{
@@ -55,6 +55,8 @@ export function rehearsalPlayers(){
    for(const player of players)player.socket.once('close',()=>{
     if(!session.reconnecting&&players.every(bot=>bot.socket.readyState===WebSocket.CLOSED))clear(code);
    });
+   if(sessions.get(code)!==session)throw Error('La répétition a été interrompue.');
+   persist(code,session);
    return {players:players.length};
   }catch(error){
    clear(code);
@@ -62,6 +64,11 @@ export function rehearsalPlayers(){
   }
  }
 
+
+ function persist(code,session){
+  const players=session.players.map(({id,name,avatar,token})=>({id,name,avatar,token}));
+  storage.put('active',{code,players});
+ }
 
  function answerAction(room,question,team,correct,partial){
   const questionId=question.id;
@@ -97,7 +104,7 @@ export function rehearsalPlayers(){
   const teams=new Map(room.teams.map(team=>[team.id,team]));
   for(const [index,player] of session.players.entries()){
    const team=teams.get(player.id);
-   if(!team||team.eliminated||index%3===2)continue;
+   if(!team||team.eliminated||room.answers?.[player.id]?.attempts||index%3===2)continue;
    const correct=scenario==='tie'||index%3===0;
    const action=answerAction(room,question,team,correct,scenario==='mixed'&&index%6===4);
    if(!action)continue;
@@ -114,7 +121,11 @@ export function rehearsalPlayers(){
   async run(origin,code,message,room){
    if(!message||typeof message!=='object')throw Error('Action de répétition invalide.');
    if(message.type==='start')return start(origin,code,message.count);
-   if(message.type==='close'){clear(code);return {};}
+   if(message.type==='close'){clear(code);storage.delete('active');return {};}
+   if(message.type==='status'&&!sessions.has(code)){
+    const saved=storage.get('active');
+    if(saved?.code===code)await start(origin,code,saved.players.length,saved);
+   }
    const session=sessions.get(code);
    if(message.type==='status')return session?{players:session.players.length,answered:[...session.pending]}:{players:0};
    if(!session)throw Error('Aucun figurant n’est connecté à cette soirée.');
