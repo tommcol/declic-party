@@ -111,6 +111,10 @@ test('Bingo : colonne, ligne et double étape simultanée avec ex æquo',()=>{
    assert.equal(publicGame(state,'a').me.correct,undefined);
    assert.equal(publicGame(state,'b').me,undefined);
   }
+  if(i===6){
+   assert.deepEqual(publicGame(state).audienceRound,{nearFirstLine:2});
+   assert.equal(publicGame(state,'a').audienceRound,undefined);
+  }
   act('reveal');
   if(i===0)assert.equal(publicGame(state,'a').me.correct,false);
   if(i<6){
@@ -145,6 +149,8 @@ test('Maillon faible : points sécurisés, points perdus et vote privé',()=>{
  action('next',5100);
  action('play',5200);
  action('chain-bank',8500,{team:'a'});
+ assert.deepEqual(publicGame(s).audienceRound,{atRisk:50,secured:50});
+ assert.equal(publicGame(s,'a').audienceRound,undefined);
  action('answer',9000,{team:'b',answer:'Faux'});
  action('reveal',9100);
  assert.equal(s.teams[0].score,50);

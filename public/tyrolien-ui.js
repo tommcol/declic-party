@@ -16,7 +16,7 @@ export function tyrolienMountain(g,esc,animate=true,puppet=false) {
     const climbing=g.phase==='result'&&team.id===g.loser||g.phase==='attack'&&team.id===g.target;
     const lane=index-(g.teams.length-1)/2;
     const label=`${team.name} · ${falling?'Éliminée':`Palier ${team.position}/${g.levels}`}`;
-    return `<div class="ty-climber ${falling?'falling':climbing?'climbing':''} ${g.winner===team.id?'ty-winner':''}" aria-label="${esc(label)}" style="--x:${x}%;--y:${y}%;--lane:${lane};--from-x:${previous.x}%;--from-y:${previous.y}%;--team:${team.color}">${puppet?`<span class="ty-puppet" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>`:'<span aria-hidden="true">🧗</span>'}<b>${esc(team.icon||'')} ${esc(team.name)}</b></div>`;
+    return `<div class="ty-climber ${falling?'falling':climbing?'climbing':''} ${g.winner===team.id?'ty-winner':''}" aria-label="${esc(label)}"${puppet&&team.position===g.levels&&!team.eliminated?' data-at-precipice':''} style="--x:${x}%;--y:${y}%;--lane:${lane};--from-x:${previous.x}%;--from-y:${previous.y}%;--team:${team.color}">${puppet?`<span class="ty-puppet" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>`:'<span aria-hidden="true">🧗</span>'}<b>${esc(team.icon||'')} ${esc(team.name)}</b></div>`;
   }).join('');
   const steps=Array.from({length:g.levels+1},(_,i)=>{
     const {x,y}=trackPoint(i,g.levels);

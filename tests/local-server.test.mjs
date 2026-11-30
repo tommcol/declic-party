@@ -303,6 +303,10 @@ test('Le serveur Node synchronise une manche et reprend ses données et alarmes 
  extraPlayers.forEach(client=>client.send({type:'answer',questionId:ty.question.id,answer:'Piano'}));
  const replies=await Promise.all(extraPlayers.map(client=>client.waitFor(m=>m.type==='received'&&m.accepted)));
  assert.equal(replies.length,3);
+ const audience=await restoredTv.waitFor(m=>m.type==='mountain-answer'&&m.count===3);
+ assert.equal(audience.questionId,ty.question.id);
+ assert.equal(audience.result,undefined);
+ assert.equal(audience.player,undefined);
  leader.send({type:'reveal',questionId:ty.question.id});
  const {state:reveal}=await restoredTv.waitFor(m=>m.state?.mountain&&m.state.phase==='reveal');
  assert.equal(reveal.question.artist,'Déclic Party');

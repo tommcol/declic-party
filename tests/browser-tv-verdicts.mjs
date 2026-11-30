@@ -31,7 +31,7 @@ try{
  const socket=await connected;
 
  const teams=[{id:'a',name:'Ambre',score:100,lives:2},{id:'b',name:'Bleu',score:30,lives:1}];
- const base={kind:'audio',title:'Mélodie du soir',artist:'Artiste test',answer:'Mélodie du soir',duration:20,target:'title',year:1982};
+ const base={kind:'audio',prompt:'Quel titre entendez-vous ?',title:'Mélodie du soir',artist:'Artiste test',answer:'Mélodie du soir',duration:20,target:'title',year:1982};
  const scenes=[
   ['blind',{}, {},'.blind-reveal > div:nth-child(2)'],
   ['bingo',{}, {settings:{bingo:true},bingoProgressions:[
@@ -54,9 +54,36 @@ try{
   const question={...base,...details,id:musicGame};
   const state={musicGame,gameId:'tv-test-'+musicGame,phase,showAnimations:!reduced,version:2,mode:'phone',input:'qcm',
    index:0,total:4,revision:++revision,teams,question,settings:{},answered:['a'],
-   history:[{index:0,question,results:[{id:'a',name:'Ambre',score:100,result:{correct:true,attempts:1,total:100,elapsed:700}}]}],
+   startAt:Date.now()-1000,endAt:Date.now()+24000,
+   history:phase==='playing'?[]:[{index:0,question,results:[{id:'a',name:'Ambre',score:100,result:{correct:true,attempts:1,total:100,elapsed:700}}]}],
    event:{type:phase==='reveal'?'reveal':'start',id:'test-'+revision},...extra};
   socket.send(JSON.stringify({type:'state',state,serverTime:Date.now()}));
+ }
+ const liveDetails=[
+  '', 'Un carton à une case du premier Bingo','Frise · 1982','','','Pochettes A · B · C · D',
+  '1 joueur n’a plus qu’une vie','80 pts à risque · 120 sécurisés sur la manche','1 équipe au bord du précipice'
+ ];
+ for(const [index,fixture] of scenes.entries()){
+  const [id,question,context]=fixture;
+  const extra={...context};
+  if(id==='bingo')extra.audienceRound={nearFirstLine:1};
+  if(id==='chain')extra.audienceRound={atRisk:80,secured:120};
+  if(id==='tyrolien')extra.mountain={...context.mountain,teams:context.mountain.teams.map(row=>
+   row.id==='b'?{...row,position:context.mountain.levels}:row)};
+  display([id,question,extra],'playing');
+  const band=scene.locator(`[data-tv-live-round][data-game="${id}"]`);
+  await band.waitFor();
+  assert.equal(await band.locator('[data-tv-live-status]').textContent(),'Réponses ouvertes');
+  const panel=await band.boundingBox();
+  const stage=await scene.locator('.tv-shell .stage').boundingBox();
+  assert.ok(panel.y+panel.height<=stage.y+1,id+' : le suivi garde sa place au-dessus de la scène');
+  assert.equal(await band.locator('[data-tv-live-detail]').textContent(),liveDetails[index]);
+  assert.equal(await band.locator('[data-tv-live-count]').textContent(),id==='timeline'?'1 / 2 placements':'1 / 2 réponses');
+  if(id==='bingo')assert.equal(await scene.locator('[data-lamp="live"]').count(),1);
+  if(id==='soundtrack')assert.equal(await scene.locator('.cinema-live-screen').count(),1);
+  if(id==='coversQuiz')assert.equal(await scene.locator('.battle-live-decks [data-heard="true"]').count(),1);
+  if(id==='chain')assert.equal(await scene.locator('.chain-live-links i').count(),5);
+  if(id==='tyrolien')assert.equal(await scene.locator('.ty-climber[data-at-precipice]').count(),1);
  }
  for(const fixture of scenes){
   const [id,,,target]=fixture;
@@ -93,7 +120,7 @@ try{
  await scene.locator('#app.no-show-animation .blind-reveal').waitFor();
  assert.equal(await scene.locator('.blind-reveal > div').first().evaluate(node=>node.getAnimations().length),0);
  assert.deepEqual(errors,[]);
- console.log('Chromium : les neuf verdicts TV, deux grilles Bingo ex æquo et mouvement réduit.');
+ console.log('Chromium : suivi en direct et verdicts des neuf jeux, Bingo ex æquo, mouvement réduit.');
 }finally{
  await browser?.close();
  await app.close();

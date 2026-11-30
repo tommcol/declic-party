@@ -483,3 +483,94 @@ export function playTVVerdict(root, game) {
    break;
  }
 }
+
+const liveRoundLabels={
+ blind:'Le Grand Studio',
+ bingo:'Studio 54',
+ timeline:'Chronoscope',
+ coversQuiz:'Battle Stage',
+ soundtrack:'Ciné Palace',
+ covers:'Vinyl Factory',
+ survival:'Dernier survivant',
+ chain:'Maillon faible',
+ tyrolien:'Le Tyrolien'
+};
+
+function liveRoundDetail(game,active){
+ switch(game.musicGame){
+  case 'bingo':{
+   const near=game.audienceRound?.nearFirstLine;
+   return Number.isInteger(near)&&near>0
+    ? near===1?'Un carton à une case du premier Bingo':near+' cartons à une case du premier Bingo'
+    : 'Objectif · première ligne';
+  }
+  case 'timeline':{
+   const years=(game.timelineCards||[]).map(card=>card.year).filter(Number.isInteger);
+   if(!years.length)return game.timelineMode==='individual'?'Placement individuel':'Placement collectif';
+   const first=Math.min(...years),last=Math.max(...years);
+   return first===last?'Frise · '+first:'Frise · '+first+' à '+last;
+  }
+  case 'covers':
+   return 'Pochettes A · B · C · D';
+  case 'survival':{
+   const danger=active.filter(team=>team.lives===1).length;
+   return danger===1?'1 joueur n’a plus qu’une vie':danger>1?danger+' joueurs n’ont plus qu’une vie':
+    active.length===1?'1 joueur en lice':active.length+' joueurs en lice';
+  }
+  case 'chain':{
+   const {atRisk,secured}=game.audienceRound||{};
+   if(!Number.isFinite(atRisk)||!Number.isFinite(secured))return 'Chaîne de points';
+   return atRisk+' pts à risque · '+secured+' sécurisés sur la manche';
+  }
+  case 'tyrolien':{
+   const mountain=game.mountain;
+   const danger=mountain?.teams.filter(team=>!team.eliminated&&team.position===mountain.levels).length??0;
+   return danger===1?'1 équipe au bord du précipice':danger>1?danger+' équipes au bord du précipice':'Course aux paliers';
+  }
+  default:
+   return '';
+ }
+}
+
+export function updateTVRound(root,game,now){
+ const band=root.querySelector('[data-tv-live-round]');
+ if(!band||!game?.teams||game.phase!=='playing')return;
+ const {musicGame,startAt,endAt}=game;
+ if(!band.firstElementChild||band.dataset.game!==musicGame){
+  band.dataset.game=musicGame||'';
+  band.innerHTML=`<div class="tv-live-round-title"><span>${liveRoundLabels[musicGame]||'Le Grand Soir'}</span><strong data-tv-live-status></strong></div>
+   <div class="tv-live-round-body"><div class="tv-live-round-copy"><span data-tv-live-detail></span><strong data-tv-live-count></strong></div>
+   <div class="tv-live-round-meter" aria-hidden="true"><i></i></div></div>`;
+ }
+ const before=now<startAt;
+ const closed=endAt>0&&now>=endAt;
+ const lastSeconds=!before&&!closed&&endAt>0&&endAt-now<=5000;
+ const status=before?'Départ dans '+Math.ceil((startAt-now)/1000)+' s':closed?'Réponses closes':
+  lastSeconds?'Dernières secondes':'Réponses ouvertes';
+ const phase=before?'countdown':closed?'closed':'open';
+ if(band.dataset.roundStatus!==phase)band.dataset.roundStatus=phase;
+ band.toggleAttribute('data-last-seconds',lastSeconds);
+ const statusNode=band.querySelector('[data-tv-live-status]');
+ if(statusNode.textContent!==status)statusNode.textContent=status;
+
+ const countOverride=game.bingoAnswered??game.audienceAnswered;
+ if(band.roundState===game&&band.roundCount===countOverride&&band.roundBefore===before)return;
+ band.roundState=game;
+ band.roundCount=countOverride;
+ band.roundBefore=before;
+ const buzzer=game.input==='buzzer';
+ const active=game.teams.filter(team=>!team.eliminated);
+ const eligible=new Set(active.map(({id})=>id));
+ const answered=game.bingoAnswered??game.audienceAnswered??(game.answered||Object.keys(game.answers||{})).filter(id=>eligible.has(id)).length;
+ const total=active.length;
+ const responseLabel=musicGame==='timeline'?'placements':'réponses';
+ const detail=liveRoundDetail(game,active);
+ const key=JSON.stringify([detail,buzzer,before,answered,total]);
+ if(band.roundCopy===key)return;
+ band.roundCopy=key;
+ band.querySelector('[data-tv-live-detail]').textContent=detail;
+ band.querySelector('[data-tv-live-count]').textContent=buzzer?'Buzzers':before||!total?'':Math.min(total,answered)+' / '+total+' '+responseLabel;
+ const meter=band.querySelector('.tv-live-round-meter');
+ meter.hidden=buzzer||before||!total;
+ meter.style.setProperty('--tv-round-share',Math.max(0,Math.min(1,answered/(total||1))));
+}

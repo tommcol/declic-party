@@ -474,9 +474,11 @@ export class PartyRoom extends DurableObject {
  }
  broadcastMountainAnswer(room,player){
   const message={type:'mountain-answer',questionId:room.questions[room.index].id,revision:room.revision};
+  const count=Object.keys(room.answers).length;
   for(const socket of this.ctx.getWebSockets()){
    const identity=socket.deserializeAttachment();
    if(identity?.role==='host')this.send(socket,{...message,player,result:room.answers[player]});
+   else if(identity?.role==='tv')this.send(socket,{...message,count});
    else if(identity?.role==='player'&&identity.team===player)this.sendState(socket,room,identity);
   }
  }

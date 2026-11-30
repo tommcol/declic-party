@@ -678,6 +678,23 @@ export function publicRoundAnswer(game,teamId){
   ...(['coversQuiz','soundtrack'].includes(target)?{selectedArtist:answer.selectedArtist}:{})
  };
 }
+function audienceRoundStats(game){
+ if(game.phase!=='playing')return undefined;
+ if(game.settings?.bingo){
+  const near=game.teams.filter(({bingo})=>{
+   if(!bingo)return false;
+   const progress=bingoProgress(bingo);
+   return progress.total===0&&progress.remaining===1;
+  }).length;
+  return {nearFirstLine:near};
+ }
+ if(game.settings?.chain){
+  const active=game.teams.filter(team=>!team.eliminated);
+  return {atRisk:active.reduce((sum,team)=>sum+(team.unbanked||0),0),
+   secured:Object.values(game.chainBanked||{}).reduce((sum,points)=>sum+points,0)};
+ }
+ return undefined;
+}
 export function publicGame(s,teamId){
  const q=s.questions[s.index],revealed=s.phase==='reveal';
  const timeMode=s.settings?.timelineMode;
@@ -693,7 +710,7 @@ export function publicGame(s,teamId){
   s.teams.reduce((counts,team)=>(counts[team.score]=(counts[team.score]||0)+1,counts),{})
  ).map(([correct,players])=>({correct:Number(correct),players})).reverse():undefined;
  const question=q?{id:s.settings?.bingo&&!revealed?`bingo-round-${s.index}`:q.id,universe:q.universe,kind:q.kind,prompt:timeMode?'Où placer cette chanson sur la frise ?':q.prompt,timeline:timeMode?undefined:q.timeline,options:timeMode?[]:s.input==='qcm'&&!s.settings?.bingo?(q.options||[]).filter(option=>(revealed&&q.target==='coverChoice')||!myJoker?.hidden?.includes(option)):[],optionArtwork:s.input==='qcm'&&q.optionArtwork?q.optionArtwork.filter((_,index)=>(revealed&&q.target==='coverChoice')||!myJoker?.hidden?.includes(q.options[index])):undefined,emoji:q.emoji,duration:q.duration,cutAt:q.kind==='lyrics'?q.cutAt:undefined,points:q.points,target:q.target,musical:targets(q)[0]!=='answer',displayArtist:q.target==='artistTitle'?q.artist:undefined,artwork:q.target==='cover'||q.target!=='coverChoice'&&s.effect==='image'||revealed?q.artwork:undefined,...(revealed?{answer:q.answer,title:q.title,artist:q.artist,provider:q.provider,link:q.link,explanation:q.explanation,credit:q.credit,theme:q.theme,year:q.year}: {})}:null;
- return {joker:teamId&&q&&!(s.settings?.survival&&timelineTeam?.eliminated)&&compatibleJokers(s,q).length&&s.phase!=='finished'?
+ return {audienceRound:teamId?undefined:audienceRoundStats(s),joker:teamId&&q&&!(s.settings?.survival&&timelineTeam?.eliminated)&&compatibleJokers(s,q).length&&s.phase!=='finished'?
  {held:myJoker?.held,correct:myJoker?.correct||0,fastest:myJoker?.fastest||0,
   decade:myJoker?.decade,shield:s.settings?.survival&&myJoker?.armed==='shield'||undefined,retry:myJoker?.extraAttempt===true,
   canRetry:myJoker?.held==='retry'&&!!s.answers[teamId]?.attempts&&!s.answers[teamId]?.correct}:undefined,
