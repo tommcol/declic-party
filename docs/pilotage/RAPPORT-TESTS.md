@@ -59,3 +59,7 @@ Les 30 tests ciblés du moteur et du serveur ont réussi sous Node.js 22. Une r�
 ## Annulation étendue à quatre jeux
 
 32 tests ciblés moteur et serveur local réussis sous Node 22. Les tests ajoutés couvrent la conservation de l’historique, la restitution du 50/50 aux Pochettes, Reprises et Cinéma musical ainsi que la conservation de la frise et la restitution de l’indice décennie. Trois tests d’annulation ont également réussi après le contrôle de classement final de la Frise. Essai navigateur de ces nouvelles commandes et Batocera ouverts.
+
+## Relance après incident
+
+32 tests ciblés réussis. Le scénario WebSocket relance un Blind test après une réponse reçue, conserve la référence de l’extrait, refuse une réponse destinée à l’essai précédent et accepte une réponse pour l’essai relancé. Les deux incidents successifs, relance puis annulation, restent dans l’archive. La commande concerne les jeux compatibles sans buzzer, avant révélation.
