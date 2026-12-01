@@ -45,6 +45,17 @@ try{
  await host.go('/');await host.run('localStorage.setItem("declic.hostKey",'+JSON.stringify(JSON.stringify(key))+')');await host.go('/');
  await Promise.all([tv.go('/tv?code='+code),mobile.go('/join?code='+code),tablet.go('/join')]);
  await mobile.has('Rejoindre la soirée');await tablet.has('Rejoindre la soirée');
+ async function auditContrast(tab,label){
+  if(!process.env.DECLIC_AXE_PATH)return;
+  await tab.run(await readFile(process.env.DECLIC_AXE_PATH,'utf8')+'\n;true');
+  const results=await tab.run(`axe.run({runOnly:['color-contrast']}).then(results=>({
+   violations:results.violations.flatMap(rule=>rule.nodes.map(node=>({target:node.target,summary:node.failureSummary}))),
+   manualReview:results.incomplete.flatMap(rule=>rule.nodes.map(node=>node.target))
+  }))`);
+  console.log(JSON.stringify({contrast:label,...results}));
+  assert.deepEqual(results.violations,[],label);
+ }
+ await auditContrast(mobile,'inscription smartphone');
  await mobile.run(`document.querySelector("#join-name").value="Joueur mobile";document.querySelectorAll("[name=avatar]")[4].checked=true;document.querySelector("#join-form").requestSubmit();true`);
  await mobile.has('Vous êtes dans la place');await tv.has('Joueur mobile');
  await tablet.run('document.querySelector("#join-code").value='+JSON.stringify(code)+';document.querySelector("#join-name").value="Joueur tablette";document.querySelector("#join-form").requestSubmit();true');await tablet.has('Vous êtes dans la place');
@@ -56,6 +67,8 @@ try{
  await mobile.click('[data-action=answer][data-value="Titre test"]');
  await mobile.has('Réponse reçue');
  await host.has('Laissez les joueurs répondre.');
+ await auditContrast(mobile,'confirmation smartphone');
+ await auditContrast(host,'régie pendant la manche');
  for(const [width,height] of [[1440,900],[1280,720]]){
   await host.call('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
   const visible=await host.run(`['[data-action=pause]','[data-action=reveal]','[data-regie-next]'].map(selector=>{
@@ -79,7 +92,29 @@ try{
  await host.click('[data-action=next]');
  await host.has('Bilan de la partie');await tv.has('Podium du Grand Studio');
  assert.equal(await tv.run('(()=>{const frame=document.querySelector("iframe");const podium=frame?.contentDocument?.querySelector(".podium > div:first-child");return podium?frame.contentWindow.getComputedStyle(podium).color:null})()'),'rgb(255, 244, 219)');
- await host.click('[data-action=assistant-preview][data-value=game-summary]');await host.has('Diffuser à la TV');
+ const preview='[data-action=assistant-preview][data-value=game-summary]';
+ await host.call('Page.bringToFront');
+ await until(()=>host.run(`!!document.querySelector('${preview}')`),'aperçu assistant');
+ await host.run(`document.querySelector('${preview}').focus()`);
+ const keypress=async (key,modifiers=0)=>{
+  for(const type of ['rawKeyDown','keyUp'])await host.call('Input.dispatchKeyEvent',{type,key,code:key,modifiers,
+   windowsVirtualKeyCode:{Tab:9,Escape:27}[key]});
+ };
+ await host.click(preview);
+ await host.has('Diffuser à la TV');
+ await auditContrast(host,'aperçu de diffusion');
+ assert.equal(await host.run("document.querySelector('[role=dialog],dialog').getAttribute('aria-labelledby')!==null"),true);
+ for(let i=0;i<6;i++){
+  await keypress('Tab');
+  assert.equal(await host.run("!!document.activeElement.closest('dialog,[role=dialog]')"),true);
+ }
+ await keypress('Tab',8);
+ assert.equal(await host.run("!!document.activeElement.closest('dialog')"),true);
+ assert.equal(await host.run('getComputedStyle(document.activeElement).outlineColor'),'rgb(83, 37, 130)');
+ await keypress('Escape');
+ assert.equal(await host.run(`document.activeElement.matches('${preview}')`),true);
+ await host.click(preview);
+ await host.has('Diffuser à la TV');
  await host.click('[data-action=assistant-air]');await tv.has('Bilan de la partie');
  const frames=[];
  for(const [width,height] of [[1920,1080],[3840,2160]]){

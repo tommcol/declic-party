@@ -135,3 +135,18 @@ La recette vérifie aussi l’absence de débordement horizontal après reconnex
 ### Visibilité des commandes de régie
 
 Parcours connecté du Blind test sous Chromium et Node.js 22 réussi. À 1440 × 900 et 1280 × 720, les commandes Pause et Révéler ainsi que la consigne de prochaine action sont visibles sans défilement pendant la fenêtre de réponse. Le test vérifie les limites de la fenêtre et du panneau de régie.
+
+### Accessibilité de la régie et du smartphone
+
+Recette Chromium sous Node.js 22, sur une soirée Blind test connectée. L’aperçu « Diffuser à la TV » dispose d’un nom accessible relié au titre, garde le focus lors de six pressions sur Tab et d’un retour avec Maj + Tab, puis rend le focus au bouton d’origine sur Échap. La diffusion vers la TV et l’archive ont été revérifiées. Avant correction, le même scénario échouait sur l’absence de nom accessible.
+
+| Écran contrôlé avec axe-core | Violations de contraste détectées | Éléments à vérifier visuellement |
+|---|---:|---:|
+| Inscription smartphone | 0 | 4 |
+| Confirmation smartphone | 0 | 7 |
+| Régie pendant la manche | 0 | 1 |
+| Aperçu de diffusion | 0 | 10 |
+
+Le script multi-écrans exécute ces quatre contrôles avec le fichier axe-core fourni via `DECLIC_AXE_PATH`. Aucun essai de restitution avec un lecteur d’écran physique, ni test complet de motricité, n’a été réalisé.
+
+Le repère visuel de focus violet foncé a été vérifié dans la fenêtre. La recette TV des neuf jeux et la recette smartphone connectée des huit jeux hors Blind test ont également réussi.
