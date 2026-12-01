@@ -102,6 +102,7 @@ Chromium, parcours multi-écrans du Blind test réussi. Après réponse du smart
 
 | Recette | Conditions | Résultat |
 |---|---|---|
+| Non-régression serveur et moteur | Suite complète sous Node.js 22 | 146 tests réussis, 0 échec |
 | Consignes de régie | Test unitaire des neuf jeux et du libellé buzzer | Réussi |
 | Mise en scène TV | Chromium et états injectés. Entrée et résultat pour neuf univers, décompte, suivi des réponses, dernières secondes, animations de révélation, huit entractes, chute du Tyrolien et Bingo ex æquo | Réussi |
 | Cadre TV et mouvement réduit | Chromium en 1280 × 1024, 1920 × 1080, 3840 × 2160 et 768 × 1024. Vérification du centrage, de l’absence de défilement, de la stabilité des coordonnées internes et de la désactivation de l’animation du verdict du Blind test | Réussi |

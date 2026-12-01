@@ -1,8 +1,8 @@
 # Reprise de la mission
 
 - Dépôt `tommcol/declic-party`, branche `show-experience`.
-- Dernier commit de réalisation `24c9f353c1e3753185126e6280a4b22eb10c09e7`. Les commits de pilotage suivants sont visibles dans le journal Git.
-- Dernières exigences traitées F44, F33 et F47. Les écarts E01 à E07 ont des corrections et recettes automatisées. E08 reste soumis à validation utilisateur. Lot 2 : campagne automatisée terminée sur l’environnement de test. Validation physique et mesures par jeu sur Batocera ouvertes, avec protocole publié.
+- Dernier commit de réalisation `f3dd9a0c20465a8310a3ca941e0dc0de2b2ee2b0`. Les commits de pilotage suivants sont visibles dans le journal Git.
+- Dernières exigences traitées F30, F31, F33, F34 et F35. Les écarts E01 à E07 ont des corrections et recettes automatisées. E08 reste soumis à validation utilisateur. Lot 2 : campagne automatisée terminée sur l’environnement de test. Validation physique et mesures par jeu sur Batocera ouvertes, avec protocole publié.
 - Arrêt du Bingo à la première ligne vérifié dans Chromium. La régie propose deux actions distinctes, victoire à la première ligne ou fin générale du jeu.
 - F19. L’annulation est disponible au Blind test, aux Pochettes, aux Reprises, au Cinéma musical et à la Frise, garde les scores des manches validées et archive l’incident. La relance avant révélation est testée côté serveur pour les manches sans buzzer. La relance du Blind test est également validée depuis la régie sous Chromium (6c1bc058). Le remplacement par un autre extrait et l’essai sur Batocera restent ouverts.
 - La reprise de répétition restaure les figurants et les réponses au redémarrage, validée via WebSocket sur un Blind test mis en pause.
@@ -16,3 +16,4 @@
 - Lot 3. La régie adapte sa consigne à la phase et au jeu. Les neuf univers passent les contrôles Chromium sur états injectés. Le parcours connecté régie, joueur et TV est réussi au Blind test. Les recettes humaines, d’accessibilité et sur matériel restent ouvertes. Voir RAPPORT-TESTS.md.
 - Lot 4. Examiner les innovations facultatives après les critères réalisables des lots précédents. Garder l’activation des changements P2 pour la validation utilisateur.
 - La branche historique contient toujours la tâche de synchronisation issue de main. Aucune fusion n’a été effectuée par cette mission.
+- Prochaine action logicielle pour le lot 3. Étendre le parcours connecté du smartphone aux jeux autres que le Blind test, en vérifiant que le verdict et le retour après rechargement correspondent aux points réellement enregistrés. La recette humaine figure dans RAPPORT-TESTS.md. Reporter Batocera comme demandé.
