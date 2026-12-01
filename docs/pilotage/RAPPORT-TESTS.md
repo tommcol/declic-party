@@ -63,3 +63,7 @@ Les 30 tests ciblés du moteur et du serveur ont réussi sous Node.js 22. Une r�
 ## Relance après incident
 
 32 tests ciblés réussis. Le scénario WebSocket relance un Blind test après une réponse reçue, conserve la référence de l’extrait, refuse une réponse destinée à l’essai précédent et accepte une réponse pour l’essai relancé. Les deux incidents successifs, relance puis annulation, restent dans l’archive. La commande concerne les jeux compatibles sans buzzer, avant révélation.
+
+## Relance validée depuis la régie
+
+Le scénario Chromium passe par les boutons de la régie. Il refuse d’abord la confirmation et conserve les deux réponses déjà reçues. Au second clic confirmé, la manche revient en préparation avec le même index, un nouvel identifiant et aucune réponse. Après nouveau départ, deux nouvelles réponses sont prises en compte et le verdict contient une seule manche. Serveur local Node.js 24 et questions de test sans extrait audio. Essai Batocera distinct.
