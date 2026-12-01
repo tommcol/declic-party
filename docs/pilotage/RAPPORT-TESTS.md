@@ -67,3 +67,29 @@ Les 30 tests ciblés du moteur et du serveur ont réussi sous Node.js 22. Une r�
 ## Relance validée depuis la régie
 
 Le scénario Chromium passe par les boutons de la régie. Il refuse d’abord la confirmation et conserve les deux réponses déjà reçues. Au second clic confirmé, la manche revient en préparation avec le même index, un nouvel identifiant et aucune réponse. Après nouveau départ, deux nouvelles réponses sont prises en compte et le verdict contient une seule manche. Serveur local Node.js 24 et questions de test sans extrait audio. Essai Batocera distinct.
+
+
+## Bilan du lot 2 en environnement de test
+
+Révision de départ `217df09`. Suite Node.js 22.23.5, 145 tests réussis. Huit recettes Chromium réussies avec serveur local Node.js 24 : audio, verdicts des neuf jeux, répétition, roulette, Tyrolien avec extrait illisible, arrêt du Bingo à la première ligne, relance du Blind test et recette multi-écrans. La dernière couvre une régie de 1440 × 900, une fenêtre mobile de 390 × 844, une tablette de 768 × 1024 et des formats TV 1080p et 4K. Les tailles sont émulées.
+
+Campagne de charge Blind test sous Node.js 24, serveur et figurants WebSocket dans le même processus, réseau en boucle locale. Les chiffres ci-dessous mesurent les confirmations et la dernière mise à jour des réponses côté TV.
+
+| Figurants | Manches | Confirmations | p50 ms | p95 ms | p99 ms | TV max ms | Erreurs | Déconnexions inattendues |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 3 | 3 | 9 | 2.5 | 3.1 | 3.1 | 78.5 | 0 | 0 |
+| 10 | 3 | 30 | 3.6 | 5.7 | 5.8 | 79.2 | 0 | 0 |
+| 20 | 3 | 60 | 6.6 | 8.6 | 8.8 | 79.2 | 0 | 0 |
+| 30 | 3 | 90 | 22 | 54.1 | 54.3 | 78.9 | 0 | 0 |
+| 50 | 3 | 150 | 16.3 | 19.2 | 19.3 | 79 | 0 | 0 |
+| 100 | 3 | 300 | 32.8 | 45.9 | 46.1 | 80.2 | 0 | 0 |
+| 200 | 3 | 600 | 89.7 | 104 | 104.4 | 105.9 | 0 | 0 |
+| 300 | 15 | 4500 | 195 | 233 | 236.6 | 243.5 | 0 | 0 |
+
+À 300 figurants, le test a reçu les 4 500 confirmations attendues et a vérifié le nombre de réponses et de réussites à chaque verdict. Les deux objectifs de délai sont atteints sur la simulation locale.
+
+Essai fournisseur réel sur deux identifiants. Le titre précédemment disponible a dépassé le délai de 10 s et le serveur a renvoyé 502. Un identifiant inexistant a renvoyé 404 en 978 ms. L’essai Chromium du Tyrolien avec extrait de test lent et illisible a confirmé que le chrono attendait, puis qu’un autre extrait pouvait être lancé sans pénalité. La durée réelle de préparation par jeu et une coupure Internet sur Batocera restent à mesurer.
+
+La recette automatisée est documentée. La validation physique du lot 2 reste ouverte : Wi-Fi et endurance sur Batocera, téléphones Android et iOS, TV réelle, mesures par jeu et conditions fournisseur locales. Le [protocole sur matériel](../LABORATOIRE-REPETITION.md#validation-sur-linstallation-batocera) précise les scénarios et les seuils.
+
+Contrôle supplémentaire avec le script enrichi : 300 figurants, 3 manches, 900 confirmations et une entrée de verdict par joueur inscrit à chaque manche. En TV, p50/p95/p99 en ms : départ 48,9/50,6/50,6, réponses 203,7/206,6/206,6, verdict 70,6/79/79. Cette mesure concerne le Blind test en boucle locale.
