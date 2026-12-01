@@ -109,6 +109,7 @@ for(const n of requested.length?requested:levels){
   const memorySamples=[];
   const acknowledgements=[];
   const sync=[];
+  const tvStarts=[], tvReveals=[];
   const reconnects=[];
   const sampler=setInterval(()=>{memory=Math.max(memory,process.memoryUsage().rss);},50);
   sampler.unref();
@@ -116,9 +117,11 @@ for(const n of requested.length?requested:levels){
   try{
    for(const [index,question] of questions.entries()){
     for(const client of [host,tv,...clients])client.clear();
+    const startCommand=performance.now();
     host.send({type:'play'});
     const isRound=phase=>m=>m.state?.phase===phase&&m.state.index===index;
     const {state}=await tv.take(isRound('playing'));
+    tvStarts.push(performance.now()-startCommand);
     assert.equal(state.question.answer,undefined);
     await Promise.all(clients.map(client=>client.take(isRound('playing'))));
     assert.ok(Date.now()<state.endAt);
@@ -158,10 +161,13 @@ for(const n of requested.length?requested:levels){
     const [regie,television]=results.slice(-2);
     assert.equal(regie.revision,television.revision);
     sync.push({regie:regie.elapsed,tv:television.elapsed});
+    const revealCommand=performance.now();
     host.send({type:'reveal'});
     const {state:result}=await tv.take(isRound('reveal'));
+    tvReveals.push(performance.now()-revealCommand);
     assert.equal(result.history.at(-1).index,index);
     assert.equal(result.history.at(-1).results.length,n);
+    assert.deepEqual(new Set(result.history.at(-1).results.map(row=>row.id)),new Set(joins.map(row=>row.id)));
     assert.equal(result.history.at(-1).results.filter(row=>row.result.correct).length,Math.ceil(n/2));
     host.send({type:'next'});
     await tv.take(m=>m.state?.phase===(index+1===rounds?'finished':'ready'));
@@ -174,9 +180,11 @@ for(const n of requested.length?requested:levels){
   memory=Math.max(memory,rssEnd);
   assert.equal(unexpectedDisconnects,0);
   assert.deepEqual(errors,[]);
-  console.log(JSON.stringify({joueurs:n,manches:rounds,dureeS:rounded((performance.now()-eveningStart)/1000),inscrits:joins.length,confirmations:acknowledgements.length,
+  const percentiles=samples=>Object.fromEntries([50,95,99].map(p=>['p'+p,rounded(quantile(samples,p/100))]));
+  console.log(JSON.stringify({jeu:'blind',joueurs:n,manches:rounds,dureeS:rounded((performance.now()-eveningStart)/1000),inscrits:joins.length,confirmations:acknowledgements.length,
    inscriptionP95Ms:rounded(quantile(joins.map(j=>j.ms),.95)),reponseP50Ms:rounded(quantile(acknowledgements,.5)),
    reponseP95Ms:rounded(quantile(acknowledgements,.95)),reponseP99Ms:rounded(quantile(acknowledgements,.99)),reponseMaxMs:rounded(Math.max(...acknowledgements)),
+   tvPhaseMs:{depart:percentiles(tvStarts),reponses:percentiles(sync.map(sample=>sample.tv)),verdict:percentiles(tvReveals)},
    regieSyncMaxMs:rounded(Math.max(...sync.map(sample=>sample.regie))),tvSyncMaxMs:rounded(Math.max(...sync.map(sample=>sample.tv))),
    reconnexions:reconnects.length,reconnexionMaxMs:rounded(Math.max(...reconnects)),erreurs:errors.length,deconnexionsInattendues:unexpectedDisconnects,
    cpuMs:rounded((cpu.user+cpu.system)/1000),rssDebutMio:rounded(rssStart/2**20),rssPicMio:rounded(memory/2**20),rssFinMio:rounded(rssEnd/2**20),
