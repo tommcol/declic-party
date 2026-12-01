@@ -93,3 +93,7 @@ Essai fournisseur réel sur deux identifiants. Le titre précédemment disponibl
 La recette automatisée est documentée. La validation physique du lot 2 reste ouverte : Wi-Fi et endurance sur Batocera, téléphones Android et iOS, TV réelle, mesures par jeu et conditions fournisseur locales. Le [protocole sur matériel](../LABORATOIRE-REPETITION.md#validation-sur-linstallation-batocera) précise les scénarios et les seuils.
 
 Contrôle supplémentaire avec le script enrichi : 300 figurants, 3 manches, 900 confirmations et une entrée de verdict par joueur inscrit à chaque manche. En TV, p50/p95/p99 en ms : départ 48,9/50,6/50,6, réponses 203,7/206,6/206,6, verdict 70,6/79/79. Cette mesure concerne le Blind test en boucle locale.
+
+## Lot 3 — conduite de la manche en régie
+
+Chromium, parcours multi-écrans du Blind test réussi. Après réponse du smartphone, la régie indique de laisser répondre, puis propose la reprise pendant la pause. La TV affiche l’entracte et l’onglet Assistant de la régie propose une annonce sans indice. À la reprise, la régie revient à l’indication de réponse et le parcours va jusqu’au podium et à l’archive. Essai sur matériel réel ouvert.
