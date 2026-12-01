@@ -1344,6 +1344,15 @@ function regieRoundStatus(){
   paused:'En pause', buzzed:'Buzz reçu · validez la réponse',
   reveal:'Révélation', finished:'Résultats'
  }[phase];
+ const nextAction=busy?'Attendez la fin de la vérification audio.':{
+  lobby:issue?'Terminez l’inscription ou la répartition des équipes.':q?'Démarrer la première manche.':'Choisir et préparer un jeu.',
+  ready:game.settings?.autoHost?'Lancement automatique dès que l’extrait est prêt.':'Lancer la manche quand le son est prêt.',
+  playing:countingDown?'Attendez la fin du décompte.':windowNow==='closed'?'Attendez la révélation.':'Laissez les joueurs répondre.',
+  paused:'Reprendre la manche quand les joueurs sont prêts.',
+  buzzed:'Valider la réponse entendue.',
+  reveal:game.chainVote?'Clore le vote après réception des bulletins.':game.mountain?.phase==='vote'?'Attendez la fin du vote d’attaque.':game.nextAt?'La suite est programmée.':'Choisir la suite après le verdict.',
+  finished:'Choisir le prochain jeu ou clôturer la soirée.'
+ }[phase];
  const live=['playing','paused','buzzed'].includes(phase);
  const available=game.mode==='phone'&&game.input!=='buzzer'&&live;
  const pending=available?game.teams.filter(player=>!player.eliminated&&!game.answers?.[player.id]?.attempts):[];
@@ -1357,6 +1366,7 @@ function regieRoundStatus(){
  ${live?timerMarkup():''}
  <p>${participants.length} ${game.mode==='phone'?`inscrit(s) · ${connectedCount} connecté(s)`:'équipe(s)'}</p>
  ${available?`<p><strong>${received} / ${total} réponses</strong> · ${pending.length} en attente</p>`:''}
+ ${nextAction?`<p class="mini" data-regie-next><strong>Prochaine action</strong> · ${esc(nextAction)}</p>`:''}
  ${displayWaiting?`<p class="mini">Affichage non confirmé · ${displayWaiting} joueur(s)</p>`:''}
  </section>`;
 }
@@ -1366,6 +1376,7 @@ function pauseControl(phase){
  return '<button class="btn ghost full" data-action="pause">Mettre en pause</button>';
 }
 function regieMic(){
+ if(game.phase==='paused')return '<section class="regie-mic"><h3>À dire au micro</h3><p>On fait une courte pause. Je vous annonce la reprise.</p></section>';
  if(game.phase!=='reveal'||game.history?.at(-1)?.question.id!==currentQ()?.id)return '';
  const broadcast=new Map(deskBroadcastCards());
  const assistant=new Map(assistantCards());
