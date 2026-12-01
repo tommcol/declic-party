@@ -1,0 +1,139 @@
+import assert from 'node:assert/strict';
+import {once} from 'node:events';
+import {mkdtemp,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {pathToFileURL} from 'node:url';
+import {setTimeout as sleep} from 'node:timers/promises';
+import {WebSocket} from 'ws';
+import {buildLocal} from '../build.mjs';
+import {createLocalServer} from '../local/server.mjs';
+
+const path=process.env.DECLIC_PLAYWRIGHT_PATH;
+const {chromium}=await import(path?pathToFileURL(path).href:'playwright');
+await buildLocal();
+const {default:worker,PartyRoom,MusicLibrary}=await import('../dist/local-worker.mjs');
+const directory=await mkdtemp(join(tmpdir(),'declic-player-reconnect-'));
+const app=createLocalServer({worker,PartyRoom,MusicLibrary},directory,{active:true});
+let browser,control;
+try{
+ app.server.listen(0,'127.0.0.1');
+ await once(app.server,'listening');
+ const origin='http://127.0.0.1:'+app.server.address().port;
+ const credential='a'.repeat(64);
+ async function post(path,data){
+  const response=await fetch(origin+path,{method:'POST',
+   headers:{origin,authorization:'Bearer '+credential,'content-type':'application/json'},body:JSON.stringify(data)});
+  assert.equal(response.status,200,await response.clone().text());
+  return response.json();
+ }
+ const {active:{code,token}}=await post('/api/evening',{expected:null,id:crypto.randomUUID()});
+ control=new WebSocket(origin.replace('http:','ws:')+'/api/rooms/'+code,{origin});
+ let latest,teamPlan;
+ control.on('message',raw=>{
+  const message=JSON.parse(raw.toString());
+  if(message.state)latest=message.state;
+  if(message.teamPlan)teamPlan=message.teamPlan;
+ });
+ await once(control,'open');
+ const send=(type,details={})=>control.send(JSON.stringify({type,...details}));
+ send('host',{token});
+ async function state(predicate,label,timeout=7000){
+  const deadline=Date.now()+timeout;
+  while(Date.now()<deadline){
+   if(latest&&predicate(latest))return latest;
+   await sleep(20);
+  }
+  assert.fail('État manquant : '+label);
+ }
+ browser=await chromium.launch({executablePath:process.env.DECLIC_CHROMIUM_PATH,args:['--disable-gpu']});
+ const mobile=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+ mobile.setDefaultTimeout(7500);
+ const errors=[];
+ mobile.on('pageerror',error=>errors.push(error.message));
+ const playerName='Camille mobile';
+ await mobile.goto(origin+'/join?code='+code);
+ await mobile.locator('#join-name').fill(playerName);
+ await mobile.locator('#join-form button[type=submit]').click();
+ const joined=await state(s=>s.teams.some(player=>player.name===playerName),'inscription');
+ const playerId=joined.teams.find(player=>player.name===playerName).id;
+ await post('/api/rehearsal/players',{type:'start',count:3});
+
+ const anchor={id:'anchor',title:'Ancre',artist:'Studio',year:1960};
+ const art=['a','b','c','d'].map(name=>'https://cover.dzcdn.net/'+name);
+ await mobile.route('https://cover.dzcdn.net/**',route=>route.fulfill({status:200,contentType:'image/svg+xml',
+  body:'<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160"><rect width="160" height="160" fill="gold"/></svg>'}));
+ const games=[
+  ['bingo',{bingo:true},{},'bingo-mark','bingo-0',/Réponse enregistrée/,/Bonne réponse.*case révélée/],
+  ['timeline',{timelineMode:'individual',timelineAnchor:anchor},{target:'timeline'},'answer','1',/Réponse enregistrée/,/Placement enregistré/],
+  ['covers',{},{target:'coverChoice',answer:'A',options:['A','B','C','D'],optionArtwork:art,artwork:art[0]},
+   'answer','A',/Réponse reçue/,/Bonne réponse/],
+  ['soundtrack',{},{target:'soundtrack',universe:'film'},'answer','Mélodie 0',/Réponse reçue/,/Bonne réponse/],
+  ['coversQuiz',{},{target:'coversQuiz'},'answer','Mélodie 0',/Réponse reçue/,/Bonne réponse/],
+  ['survival',{survival:true},{},'answer','Mélodie 0',/Réponse enregistrée/,/Vie conservée/],
+  ['chain',{chain:true},{},'answer','Mélodie 0',/Réponse enregistrée/,/points/],
+  ['tyrolien',{},{},'answer','Mélodie 0',/Réponse enregistrée/,/Bonne réponse/]
+ ];
+ for(const [musicGame,settings,details,action,value,receipt,verdict] of games){
+  const count=settings.bingo?16:settings.timelineMode?5:settings.chain?4:1;
+  const questions=Array.from({length:count},(_,index)=>{
+   const title='Mélodie '+index;
+   return {id:musicGame+'-'+index,kind:'audio',universe:'music',title,artist:'Studio',
+    year:1970+index,target:'title',answer:title,prompt:'Quel titre ?',
+    options:[title,'Autre titre','Troisième titre','Quatrième titre'],points:100,duration:settings.timelineMode?10:25,...details};
+  });
+  const questionId=questions[0].id;
+  await post('/api/rooms',{room:code,token,musicGame,questions,settings,input:'qcm'});
+  const inGame=s=>s.musicGame===musicGame;
+  await state(s=>inGame(s)&&s.phase==='lobby',musicGame+' salon');
+  if(musicGame==='tyrolien'){
+   send('teams-config',{count:2});
+   send('teams-mode',{mode:'auto'});
+   send('teams-shuffle');
+   await state(()=>teamPlan?.groups.length===2&&teamPlan.groups.every(group=>group.members.length),musicGame+' équipes');
+  }
+  send('play',{questionId});
+  await state(s=>inGame(s)&&s.phase==='playing',musicGame+' départ');
+  const choice=mobile.locator(`[data-action="${action}"][data-value="${value}"]:enabled`);
+  if(musicGame==='covers'){
+   await choice.focus();
+   await mobile.keyboard.press('Enter');
+  }else await choice.click();
+  const stage=mobile.locator('.phone-shell .stage');
+  await stage.getByRole('status').filter({hasText:receipt}).first().waitFor();
+  send('sync-state');
+  const live=await state(s=>inGame(s)&&s.answers?.[playerId]?.attempts===1,musicGame+' réponse acceptée');
+  assert.equal(live.answers[playerId].correct,true,musicGame);
+  await mobile.reload();
+  await stage.getByRole('status').filter({hasText:receipt}).first().waitFor();
+  assert.equal(await choice.count(),0,musicGame+' réponse verrouillée après rechargement');
+  assert.ok(await mobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),
+   musicGame+' ne déborde pas horizontalement');
+  if(!settings.timelineMode)send('reveal',{questionId});
+  const revealed=await state(s=>inGame(s)&&s.phase==='reveal',musicGame+' verdict',16000);
+  const row=revealed.history.at(-1).results.find(row=>row.id===playerId);
+  assert.equal(row.result.attempts,1,musicGame);
+  assert.equal(row.result.correct,true,musicGame);
+  if(musicGame==='chain'){
+   const player=revealed.teams.find(player=>player.id===playerId);
+   assert.equal(player.unbanked,row.result.total);
+   assert.equal(player.score,0);
+  }
+  await stage.getByText(verdict).first().waitFor();
+  await mobile.reload();
+  await stage.getByText(verdict).first().waitFor();
+  if(!['timeline','bingo'].includes(musicGame)){
+   const suffix=musicGame==='chain'?' points à risque':' points';
+   await stage.getByText('+'+row.result.total+suffix,{exact:true}).waitFor();
+  }
+  send('stop');
+  await state(s=>inGame(s)&&s.phase==='finished',musicGame+' fin');
+  console.log(musicGame+' : inscription conservée, confirmation et verdict après rechargement');
+ }
+ assert.deepEqual(errors,[]);
+}finally{
+ control?.close();
+ await browser?.close();
+ await app.close();
+ await rm(directory,{recursive:true,force:true});
+}

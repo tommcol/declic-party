@@ -118,3 +118,20 @@ Restent ouverts la conduite d’une soirée complète par plusieurs profils d’
 - Observer depuis le fond de la pièce le numéro de manche, le chrono, la progression, le verdict et le classement. Vérifier que le cadre TV, la zone de jeu et le suivi de manche gardent leur place au changement de résolution.
 - Sur smartphone, vérifier l’attente, l’ouverture des commandes, la confirmation individuelle, le verdict et le retour après rechargement. Comparer les messages lus par le joueur et l’état indiqué en régie.
 - Au micro, noter chaque suggestion utilisée, écartée, répétée ou prématurée. Inclure une panne d’extrait, une pause, une égalité et le podium de soirée.
+
+### Parcours smartphone connecté, huit jeux supplémentaires
+
+Suite de non-régression sous Node.js 22 réussie, 146 tests et aucun échec.
+
+Exécuté sous Node.js 22 avec Chromium en 390 × 844 et un serveur local avec SQLite temporaire. Un joueur inscrit depuis le navigateur reste inscrit au changement de jeu. Des figurants complètent la soirée et le banc déclenche les manches via la connexion animateur. Les morceaux et les pochettes sont des données de test.
+
+| Jeux | Contrôles |
+|---|---|
+| Bingo musical, Frise individuelle | Confirmation après envoi puis rechargement, choix verrouillé, verdict après révélation puis rechargement. Contrôle du résultat et de l’unique essai côté serveur. |
+| Pochettes, Cinéma musical, Reprises, Dernier survivant, Maillon faible, Tyrolien | Mêmes contrôles, avec rapprochement des points affichés après rechargement et des points de la manche enregistrés côté serveur. Au Maillon faible, ces points correspondent au capital à risque tandis que le score acquis reste à zéro. |
+
+La recette vérifie aussi l’absence de débordement horizontal après reconnexion, le statut de confirmation dans le DOM et la sélection clavier d’une pochette. Avec le Blind test déjà testé, les neuf jeux ont un parcours smartphone connecté sous Chromium. Veille, perte de Wi-Fi physique, différences Android/iOS, lecteur d’écran et soirée complète restent à valider.
+
+### Visibilité des commandes de régie
+
+Parcours connecté du Blind test sous Chromium et Node.js 22 réussi. À 1440 × 900 et 1280 × 720, les commandes Pause et Révéler ainsi que la consigne de prochaine action sont visibles sans défilement pendant la fenêtre de réponse. Le test vérifie les limites de la fenêtre et du panneau de régie.
