@@ -55,6 +55,14 @@ try{
  await tv.has('Reconnaissez ce titre');await mobile.has('Reconnaissez ce titre');
  await mobile.click('[data-action=answer][data-value="Titre test"]');
  await mobile.has('Réponse reçue');
+ await host.has('Laissez les joueurs répondre.');
+ await host.click('[data-action=pause]');
+ await tv.has('Entracte');
+ await host.has('Reprendre la manche quand les joueurs sont prêts.');
+ await host.click('[data-action=desk-tab][data-value=assistant]');
+ await host.has('On fait une courte pause. Je vous annonce la reprise.');
+ await host.click('[data-action=resume]');
+ await host.has('Laissez les joueurs répondre.');
  await host.click('[data-action=reveal]');await tv.has('Artiste test');await mobile.has('Votre choix');
  await host.click('[data-action=desk-tab][data-value=assistant]');await host.has('Assistant local');
  await host.click('[data-action=next]');
