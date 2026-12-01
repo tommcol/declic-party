@@ -1,0 +1,100 @@
+import assert from 'node:assert/strict';
+import {once} from 'node:events';
+import {mkdtemp,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {pathToFileURL} from 'node:url';
+import {setTimeout as sleep} from 'node:timers/promises';
+import {WebSocket} from 'ws';
+import {buildLocal} from '../build.mjs';
+import {createLocalServer} from '../local/server.mjs';
+
+const path=process.env.DECLIC_PLAYWRIGHT_PATH;
+const {chromium}=await import(path?pathToFileURL(path).href:'playwright');
+await buildLocal();
+const {default:worker,PartyRoom,MusicLibrary}=await import('../dist/local-worker.mjs');
+const directory=await mkdtemp(join(tmpdir(),'declic-relance-'));
+const app=createLocalServer({worker,PartyRoom,MusicLibrary},directory,{active:true});
+let browser,control;
+try{
+ app.server.listen(0,'127.0.0.1');
+ await once(app.server,'listening');
+ const origin='http://127.0.0.1:'+app.server.address().port;
+ const credential='a'.repeat(64);
+ async function request(path,data){
+  const response=await fetch(origin+path,{method:'POST',
+   headers:{origin,authorization:'Bearer '+credential,'content-type':'application/json'},body:JSON.stringify(data)});
+  assert.equal(response.status,200,await response.clone().text());
+  return response.json();
+ }
+ const {active:{code,token}}=await request('/api/evening',{expected:null,id:crypto.randomUUID()});
+ const questions=Array.from({length:2},(_,i)=>({
+  id:'essai-'+i,title:'Mélodie '+i,artist:'Studio',universe:'music',kind:'question',target:'title',
+  prompt:'Quel titre ?',answer:'Mélodie '+i,options:['Mélodie '+i,'Autre titre'],duration:10,points:100
+ }));
+ await request('/api/rooms',{room:code,token,musicGame:'blind',input:'qcm',questions});
+ await request('/api/rehearsal/players',{type:'start',count:3});
+ control=new WebSocket(origin.replace('http:','ws:')+'/api/rooms/'+code,{origin});
+ const states=[];
+ control.on('message',raw=>{
+  const message=JSON.parse(raw.toString());
+  if(message.state)states.push(message.state);
+ });
+ await once(control,'open');
+ const send=message=>control.send(JSON.stringify(message));
+ async function state(predicate,label){
+  const deadline=Date.now()+5000;
+  while(Date.now()<deadline){
+   const index=states.findIndex(predicate);
+   if(index!==-1)return states.splice(index,1)[0];
+   await sleep(15);
+  }
+  assert.fail('État manquant : '+label);
+ }
+ send({type:'host',token});
+ await state(value=>value.phase==='lobby','salon');
+ browser=await chromium.launch({executablePath:process.env.DECLIC_CHROMIUM_PATH,args:['--disable-gpu']});
+ const host=await browser.newPage({viewport:{width:1440,height:900}});
+ await host.addInitScript(key=>localStorage.setItem('declic.hostKey',JSON.stringify(key)),credential);
+ await host.goto(origin);
+ await host.locator('[data-action="resume-evening"]').click();
+ await host.locator('[data-action="play"]').waitFor();
+
+ const questionId=questions[0].id;
+ await host.locator('[data-action="play"]').click();
+ const first=await state(value=>value.phase==='playing'&&value.questions[0].id===questionId,'premier essai');
+ await sleep(Math.max(0,first.startAt-Date.now())+40);
+ await request('/api/rehearsal/players',{type:'answer',questionId,scenario:'tie'});
+ const answered=await state(value=>value.phase==='playing'&&Object.keys(value.answers).length===2,'réponses du premier essai');
+ await host.locator('.regie-exit summary').first().click();
+ host.once('dialog',dialog=>dialog.dismiss());
+ await host.getByRole('button',{name:'Relancer cette manche',exact:true}).click();
+ send({type:'sync-state'});
+ const unchanged=await state(value=>value.revision>=answered.revision,'relance refusée');
+ assert.equal(unchanged.phase,'playing');
+ assert.equal(Object.keys(unchanged.answers).length,2);
+ host.once('dialog',dialog=>dialog.accept());
+ await host.getByRole('button',{name:'Relancer cette manche',exact:true}).click();
+ const ready=await state(value=>value.phase==='ready'&&value.questions[0].sourceId===questionId,'relance confirmée');
+ assert.equal(ready.index,0);
+ assert.deepEqual(ready.answers,{});
+ assert.equal(ready.interruptedRounds.at(-1).status,'restarted');
+ const nextId=ready.questions[0].id;
+ assert.notEqual(nextId,questionId);
+ await host.locator('[data-action="play"]').click();
+ const restarted=await state(value=>value.phase==='playing'&&value.questions[0].id===nextId,'nouveau départ');
+ await sleep(Math.max(0,restarted.startAt-Date.now())+40);
+ await request('/api/rehearsal/players',{type:'answer',questionId:nextId,scenario:'tie'});
+ await state(value=>value.phase==='playing'&&value.questions[0].id===nextId&&Object.keys(value.answers).length===2,'nouvelles réponses');
+ await host.locator('[data-action="reveal"]').click();
+ const revealed=await state(value=>value.phase==='reveal','verdict après relance');
+ assert.equal(revealed.history.length,1);
+ assert.equal(revealed.history[0].question.id,nextId);
+ assert.equal(revealed.history[0].results.filter(row=>row.result.correct).length,2);
+ console.log('Chromium : confirmation de relance, nouveau départ et verdict unique vérifiés.');
+}finally{
+ control?.close();
+ await browser?.close();
+ await app.close();
+ await rm(directory,{recursive:true,force:true});
+}
