@@ -1,5 +1,5 @@
 import {returnToLobby,canCancelRound,canRestartRound} from './engine.js';
-import {normalizeLobbyPreview,playlistShowTheme,showRoundSummary,roundHighlights,vinylVoteCounts,showScene,showVenue,stageReaction,playTVVerdict,updateTVRound,updateLobbyArrivals,updateShow,reactAvatars} from './show.js';
+import {normalizeLobbyPreview,playlistShowTheme,showRoundSummary,roundHighlights,vinylVoteCounts,showScene,showVenue,stageReaction,playTVVerdict,updateTVRound,updateLobbyArrivals,updateShow,reactAvatars,regieLiveInstruction} from './show.js';
 import {teamCards,teamGather,teamHost} from './team-ui.js';
 import {changeRoulette,rouletteView,rouletteAdvanceAt,wheelChoices,wheelSector,wheelTurn} from './roulette.js';
 import {tyrolienScreen,mountainPanel,mountainMoment,mountainExplanation} from './tyrolien-ui.js';
@@ -1347,7 +1347,7 @@ function regieRoundStatus(){
  const nextAction=busy?'Attendez la fin de la vérification audio.':{
   lobby:issue?'Terminez l’inscription ou la répartition des équipes.':q?'Démarrer la première manche.':'Choisir et préparer un jeu.',
   ready:game.settings?.autoHost?'Lancement automatique dès que l’extrait est prêt.':'Lancer la manche quand le son est prêt.',
-  playing:countingDown?'Attendez la fin du décompte.':windowNow==='closed'?'Attendez la révélation.':'Laissez les joueurs répondre.',
+  playing:countingDown?'Attendez la fin du décompte.':windowNow==='closed'?'Attendez la révélation.':regieLiveInstruction(game),
   paused:'Reprendre la manche quand les joueurs sont prêts.',
   buzzed:'Valider la réponse entendue.',
   reveal:game.chainVote?'Clore le vote après réception des bulletins.':game.mountain?.phase==='vote'?'Attendez la fin du vote d’attaque.':game.nextAt?'La suite est programmée.':'Choisir la suite après le verdict.',

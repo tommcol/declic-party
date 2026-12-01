@@ -70,10 +70,14 @@ try{
   if(id==='chain')extra.audienceRound={atRisk:80,secured:120};
   if(id==='tyrolien')extra.mountain={...context.mountain,teams:context.mountain.teams.map(row=>
    row.id==='b'?{...row,position:context.mountain.levels}:row)};
-  display([id,question,extra],'playing');
   const band=scene.locator(`[data-tv-live-round][data-game="${id}"]`);
-  await band.waitFor();
-  assert.equal(await band.locator('[data-tv-live-status]').textContent(),'Réponses ouvertes');
+  display([id,question,{...extra,startAt:Date.now()+10000}],'playing');
+  await band.getByText(/^Départ dans /).waitFor();
+  assert.equal(await band.locator('[data-tv-live-count]').textContent(),'');
+  display([id,question,{...extra,endAt:Date.now()+4500}],'playing');
+  await band.getByText('Dernières secondes',{exact:true}).waitFor();
+  display([id,question,extra],'playing');
+  await band.getByText('Réponses ouvertes',{exact:true}).waitFor();
   const panel=await band.boundingBox();
   const stage=await scene.locator('.tv-shell .stage').boundingBox();
   assert.ok(panel.y+panel.height<=stage.y+1,id+' : le suivi garde sa place au-dessus de la scène');
@@ -102,6 +106,22 @@ try{
    assert.ok(reveal>800);
   }
   if(id==='tyrolien')assert.equal(await scene.locator('.ty-climber.climbing').count(),1);
+ }
+
+ const openings=['Blind test','Bingo musical','Frise musicale','Les reprises','Cinéma musical',
+  'La bonne pochette','Dernier survivant','Maillon faible','Le Tyrolien'];
+ const endings=['Podium du Grand Studio','Résultats du Bingo','Les champions du déclic !',
+  'Le podium des Reprises','Le podium du Ciné Palace','Les champions du déclic !','Ambre',
+  '🏆 Ambre','Les champions du déclic !'];
+ for(const [index,[id,question,context]] of scenes.entries()){
+  display([id,question,{...context,showPreview:{stage:'world',game:id}}],'lobby');
+  await scene.locator('[data-lobby-moment="world"] h1').getByText(openings[index],{exact:true}).waitFor();
+  if(id!=='tyrolien'){
+   display([id,question,context],'paused');
+   await scene.getByRole('heading',{name:'Entracte',exact:true}).waitFor();
+  }
+  display([id,question,{...context,survivalWinner:'a'}],'finished');
+  await scene.locator('.tv-shell .stage').getByRole('heading',{name:endings[index],exact:true}).waitFor();
  }
 
  const [chain,chainQuestion,chainContext]=scenes[7];
@@ -142,7 +162,7 @@ try{
   assert.deepEqual(await television.evaluate(()=>[document.documentElement.scrollWidth,document.documentElement.scrollHeight]),[width,height]);
  }
  assert.deepEqual(errors,[]);
- console.log('Chromium : suivi en direct et verdicts des neuf jeux, Bingo ex æquo, mouvement réduit et cadre fixe sur quatre résolutions.');
+ console.log('Chromium : entrée, suivi en direct, verdicts et résultats des neuf jeux, entractes hors Tyrolien, Bingo ex æquo, mouvement réduit et cadre fixe sur quatre résolutions.');
 }finally{
  await browser?.close();
  await app.close();

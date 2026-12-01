@@ -1,7 +1,7 @@
 import {normalizeShowCue} from '../public/spectacle.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {showRoundSummary,roundHighlights,vinylVoteCounts,showScene,showVenue,stageReaction} from '../public/show.js';
+import {showRoundSummary,roundHighlights,vinylVoteCounts,showScene,showVenue,stageReaction,regieLiveInstruction} from '../public/show.js';
 
 test('Grand Soir ouvre un décor par jeu et revient en salle aux entractes', () => {
   const expected={blind:'studio',progressive:'laboratory',bingo:'disco',timeline:'chronology',coversQuiz:'duel',
@@ -93,4 +93,22 @@ test('Une interruption et une réponse partielle ont un libellé fidèle à la m
   index:0,question:{target:'both',title:'Titre',artist:'Artiste'},results:[row]
  }],teams:[row]};
  assert.equal(stageReaction(partial,null).label,'Réponse partielle');
+});
+
+test('La régie adapte la consigne aux neuf jeux et au buzzer', () => {
+  const mechanics={
+    blind:/répondre/,
+    bingo:/grille/,
+    timeline:/frise/,
+    covers:/pochette/,
+    coversQuiz:/reprise/,
+    soundtrack:/œuvre/,
+    survival:/encore en lice/,
+    chain:/sécuriser/,
+    tyrolien:/équipes/
+  };
+  for(const [musicGame,mechanic] of Object.entries(mechanics)){
+    assert.match(regieLiveInstruction({musicGame,input:'qcm'}),mechanic);
+  }
+  assert.match(regieLiveInstruction({musicGame:'blind',input:'buzzer'}),/buzzer/);
 });

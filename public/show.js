@@ -574,3 +574,17 @@ export function updateTVRound(root,game,now){
  meter.hidden=buzzer||before||!total;
  meter.style.setProperty('--tv-round-share',Math.max(0,Math.min(1,answered/(total||1))));
 }
+
+export function regieLiveInstruction(game){
+ if(game.input==='buzzer')return 'Laissez les joueurs buzzer.';
+ return ({
+  bingo:'Invitez les joueurs à vérifier leur grille.',
+  timeline:'Laissez les joueurs placer le titre dans la frise.',
+  covers:'Laissez les joueurs choisir une pochette.',
+  coversQuiz:'Laissez les joueurs identifier la reprise.',
+  soundtrack:'Laissez les joueurs identifier l’œuvre.',
+  survival:'Laissez les joueurs encore en lice répondre.',
+  chain:'Rappelez que les joueurs peuvent sécuriser leurs points.',
+  tyrolien:'Laissez les équipes répondre.'
+ })[game.musicGame]||'Laissez les joueurs répondre.';
+}

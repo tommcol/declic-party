@@ -97,3 +97,23 @@ Contrôle supplémentaire avec le script enrichi : 300 figurants, 3 manches, 900
 ## Lot 3 — conduite de la manche en régie
 
 Chromium, parcours multi-écrans du Blind test réussi. Après réponse du smartphone, la régie indique de laisser répondre, puis propose la reprise pendant la pause. La TV affiche l’entracte et l’onglet Assistant de la régie propose une annonce sans indice. À la reprise, la régie revient à l’indication de réponse et le parcours va jusqu’au podium et à l’archive. Essai sur matériel réel ouvert.
+
+## Lot 3 — vérifications du 1er décembre 2026
+
+| Recette | Conditions | Résultat |
+|---|---|---|
+| Consignes de régie | Test unitaire des neuf jeux et du libellé buzzer | Réussi |
+| Mise en scène TV | Chromium et états injectés. Entrée et résultat pour neuf univers, décompte, suivi des réponses, dernières secondes, animations de révélation, huit entractes, chute du Tyrolien et Bingo ex æquo | Réussi |
+| Cadre TV et mouvement réduit | Chromium en 1280 × 1024, 1920 × 1080, 3840 × 2160 et 768 × 1024. Vérification du centrage, de l’absence de défilement, de la stabilité des coordonnées internes et de la désactivation de l’animation du verdict du Blind test | Réussi |
+| Soirée Blind test | Serveur et SQLite sous Node.js 22, régie 1440 × 900, smartphone 390 × 844, TV, contrôle tablette. Réponse, révélation, pause et reprise, assistant, podium, archive | Réussi |
+
+Vérifications Chromium complémentaires sous Node.js 22 réussies. Bingo arrêté à la première ligne depuis la régie avec vainqueurs confirmés, remplacement audio du Tyrolien sans pénalité, et répétition avec dix figurants incluant reconnexion et séparation des soirées.
+
+Restent ouverts la conduite d’une soirée complète par plusieurs profils d’animateurs, le comptage des manipulations et des temps morts, la lisibilité à distance, la recette d’accessibilité avec technologies d’assistance et le parcours connecté smartphone sur les huit autres jeux. Les essais Batocera et appareils physiques sont reportés.
+
+### Recette humaine à reprendre
+
+- Faire jouer une manche de chaque jeu avec un animateur novice puis un animateur habitué. Relever les clics nécessaires entre la sélection du jeu et la première manche, puis entre la dernière réponse et le lancement suivant. Chronométrer séparément l’attente du son et les hésitations à la régie.
+- Observer depuis le fond de la pièce le numéro de manche, le chrono, la progression, le verdict et le classement. Vérifier que le cadre TV, la zone de jeu et le suivi de manche gardent leur place au changement de résolution.
+- Sur smartphone, vérifier l’attente, l’ouverture des commandes, la confirmation individuelle, le verdict et le retour après rechargement. Comparer les messages lus par le joueur et l’état indiqué en régie.
+- Au micro, noter chaque suggestion utilisée, écartée, répétée ou prématurée. Inclure une panne d’extrait, une pause, une égalité et le podium de soirée.
