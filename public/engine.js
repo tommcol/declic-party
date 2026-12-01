@@ -157,6 +157,9 @@ export function canCancelRound(state,question){
   !state.mountain&&!settings.bingo&&!settings.chain&&!settings.survival&&(!settings.timelineMode||state.musicGame==='timeline')&&
   ['ready','playing','paused','buzzed'].includes(state.phase));
 }
+export function canRestartRound(state,question){
+ return canCancelRound(state,question)&&state.input!=='buzzer'&&['playing','paused'].includes(state.phase);
+}
 export function interruptedRound(state,now=Date.now()){
  if(!['playing','paused','buzzed'].includes(state.phase)||state.mountain?.pausedReveal!==undefined)return null;
  const trackId=(state.phase!=='playing'||now>=state.startAt)?state.questions?.[state.index]?.trackId:undefined;
@@ -644,10 +647,11 @@ export function applyAction(game, action, now=Date.now()) {
      now<s.endAt&&(!s.teams.length||!s.teams.every(team=>s.answers[team.id]?.attempts))))return game;
   reveal();
  }
- else if(action.type==='cancel-round'){
-  if(!canCancelRound(s,q)||action.questionId!==q.id)return game;
+ else if(action.type==='cancel-round'||action.type==='restart-round'){
+  const restarting=action.type==='restart-round';
+  if(!(restarting?canRestartRound(s,q):canCancelRound(s,q))||action.questionId!==q.id)return game;
   const interrupted=interruptedRound(s,now);
-  (s.interruptedRounds??=[]).push({...interrupted,index:s.index,status:'cancelled'});
+  (s.interruptedRounds??=[]).push({...interrupted,index:s.index,status:restarting?'restarted':'cancelled'});
   for(const {joker} of s.teams){
    const refunded=joker?.extraAttempt?'retry':joker?.armed==='double'?'double':joker?.hidden?.length?'half':joker?.decade!=null?'decade':null;
    if(!refunded)continue;
@@ -658,7 +662,8 @@ export function applyAction(game, action, now=Date.now()) {
    joker.decade=undefined;
    if(joker.used?.at(-1)===refunded)joker.used.pop();
   }
-  s.index++;
+  if(restarting)s.questions[s.index]={...q,sourceId:q.sourceId||q.id,id:randomUUID()};
+  else s.index++;
   s.phase=s.index<s.questions.length?'ready':'finished';
   if(s.phase==='finished'){
    s.finishReason=s.history.length?'completed':'interrupted';
