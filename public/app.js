@@ -1,4 +1,4 @@
-import {returnToLobby,canCancelRound} from './engine.js';
+import {returnToLobby,canCancelRound,canRestartRound} from './engine.js';
 import {normalizeLobbyPreview,playlistShowTheme,showRoundSummary,roundHighlights,vinylVoteCounts,showScene,showVenue,stageReaction,playTVVerdict,updateTVRound,updateLobbyArrivals,updateShow,reactAvatars} from './show.js';
 import {teamCards,teamGather,teamHost} from './team-ui.js';
 import {changeRoulette,rouletteView,rouletteAdvanceAt,wheelChoices,wheelSector,wheelTurn} from './roulette.js';
@@ -945,6 +945,7 @@ function roundExitControls(phase, question){
  const line=game.settings?.bingo&&game.bingoMilestones?.some(goal=>goal.rows===1);
  const canCancel=canCancelRound(game,question);
  return `<details class="regie-exit"><summary>${canCancel?'Manche et fin de jeu':'Fin de jeu'}</summary>
+ ${canRestartRound(game,question)?'<button class="btn ghost full" data-action="restart-round">Relancer cette manche</button>':''}
  ${canCancel?'<button class="btn ghost full" data-action="cancel-round">Annuler cette manche</button>':''}
  ${line?'<button class="btn primary full" data-action="stop" data-value="bingo-line">Terminer sur le premier Bingo</button>':''}
  <button class="btn ghost full" data-action="stop">Terminer le jeu et afficher les résultats</button>
@@ -2667,10 +2668,10 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
   return;
  }
  if(act==='mountain-vote'){send({type:'ty-vote',value:v});return;}
- if(act==='cancel-round'){
+ if(act==='cancel-round'||act==='restart-round'){
   const questionId=currentQ()?.id;
-  if(questionId&&window.confirm('Annuler la manche et écarter ses réponses ? Les points déjà validés restent acquis.'))
-   send({type:'cancel-round',questionId});
+  if(questionId&&window.confirm(act==='restart-round'?'Relancer cet extrait et effacer les réponses de la manche en cours ?':'Annuler la manche et écarter ses réponses ? Les points déjà validés restent acquis.'))
+   send({type:act,questionId});
   return;
  }
  if(act==='skip'||act==='stop'){
@@ -3042,9 +3043,10 @@ function roundSummary(state){
  const completed=state.roundsPlayed??state.mountain?.roundsPlayed??state.rounds?.length??state.history?.length??0;
  const incidents=state.interruptedRounds||[];
  const cancelled=incidents.filter(round=>round.status==='cancelled').length;
- const interrupted=incidents.length-cancelled;
+ const restarted=incidents.filter(round=>round.status==='restarted').length;
+ const interrupted=incidents.length-cancelled-restarted;
  const status=state.result?.status??state.finishReason;
- return `${completed} manche(s) terminée(s)${cancelled?` · ${cancelled} annulée(s)`:''}${interrupted?` · ${interrupted} interrompue(s)`:''}${status==='interrupted'?' · Jeu interrompu':''}`;
+ return `${completed} manche(s) terminée(s)${cancelled?` · ${cancelled} annulée(s)`:''}${restarted?` · ${restarted} relancée(s)`:''}${interrupted?` · ${interrupted} interrompue(s)`:''}${status==='interrupted'?' · Jeu interrompu':''}`;
 }
 function archiveScreen(){
  const saved=selectedArchive;
