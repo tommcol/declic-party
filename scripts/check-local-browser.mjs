@@ -33,7 +33,8 @@ async function tab(port,name,width,height,mobile=false){
  async function run(expression){const result=await call('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true,userGesture:true});if(result.exceptionDetails)throw Error(result.exceptionDetails.exception?.description);return result.result.value;}
  await call('Runtime.enable');await call('Page.enable');await call('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile});
  const go=async path=>{await call('Page.navigate',{url:origin+path});await until(()=>run('document.readyState==="complete"'),'navigation '+name);};
- const has=text=>until(()=>run('document.body?.innerText.includes('+JSON.stringify(text)+')'),name+': '+text);
+ const bodyText=name==='TV'?'document.querySelector("iframe")?.contentDocument?.body?.innerText':'document.body?.innerText';
+ const has=text=>until(()=>run('('+bodyText+')?.includes('+JSON.stringify(text)+')'),name+': '+text);
  const click=async s=>{await until(()=>run('(()=>{const b=document.querySelector('+JSON.stringify(s)+');if(!b||b.disabled)return false;b.click();return true})()'),name+': '+s);};
  return {run,go,has,click,call};
 }
@@ -47,9 +48,9 @@ try{
  await mobile.run(`document.querySelector("#join-name").value="Joueur mobile";document.querySelectorAll("[name=avatar]")[4].checked=true;document.querySelector("#join-form").requestSubmit();true`);
  await mobile.has('Vous êtes dans la place');await tv.has('Joueur mobile');
  await tablet.run('document.querySelector("#join-code").value='+JSON.stringify(code)+';document.querySelector("#join-name").value="Joueur tablette";document.querySelector("#join-form").requestSubmit();true');await tablet.has('Vous êtes dans la place');
- await host.click('[data-action=resume-evening]');
  const question={id:'qa-browser',kind:'question',target:'title',universe:'music',prompt:'Reconnaissez ce titre',title:'Titre test',artist:'Artiste test',answer:'Titre test',options:['Titre test','Faux'],points:100,duration:15};
  await api('/api/rooms','POST',{room:code,token,questions:[question],input:'qcm',musicGame:'blind'});
+ await host.click('[data-action=resume-evening]');
  await host.click('[data-action=play]');
  await tv.has('Reconnaissez ce titre');await mobile.has('Reconnaissez ce titre');
  await mobile.click('[data-action=answer][data-value="Titre test"]');
@@ -57,14 +58,14 @@ try{
  await host.click('[data-action=reveal]');await tv.has('Artiste test');await mobile.has('Votre choix');
  await host.click('[data-action=desk-tab][data-value=assistant]');await host.has('Assistant local');
  await host.click('[data-action=next]');
- await host.has('Bilan de la partie');
- assert.equal(await tv.run('getComputedStyle(document.querySelector(".podium > div:first-child")).color'),'rgb(255, 244, 219)');
- await host.click('[data-action=assistant-preview]');await host.has('Diffuser à la TV');
+ await host.has('Bilan de la partie');await tv.has('Podium du Grand Studio');
+ assert.equal(await tv.run('(()=>{const frame=document.querySelector("iframe");const podium=frame?.contentDocument?.querySelector(".podium > div:first-child");return podium?frame.contentWindow.getComputedStyle(podium).color:null})()'),'rgb(255, 244, 219)');
+ await host.click('[data-action=assistant-preview][data-value=game-summary]');await host.has('Diffuser à la TV');
  await host.click('[data-action=assistant-air]');await tv.has('Bilan de la partie');
  const frames=[];
  for(const [width,height] of [[1920,1080],[3840,2160]]){
   await tv.call('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
-  const m=await tv.run('({width:innerWidth,scroll:document.documentElement.scrollWidth,stage:!!document.querySelector(".tv-shell .stage")})');
+  const m=await tv.run('({width:innerWidth,scroll:document.documentElement.scrollWidth,stage:!!document.querySelector("iframe")?.contentDocument?.querySelector(".tv-shell .stage")})');
   assert.equal(m.width,width);assert.ok(m.scroll<=width+2&&m.stage,JSON.stringify(m));
   await tv.call('Page.bringToFront');
   const samples=await tv.run(`new Promise(resolve=>{const deltas=[];let prev;function frame(now){if(prev!=null)deltas.push(now-prev);prev=now;if(deltas.length===60)resolve(deltas);else requestAnimationFrame(frame);} requestAnimationFrame(frame);})`);
@@ -81,5 +82,5 @@ try{
  await host.click('[data-action=evening-archives]');await host.has('Historique des soirées');
  await host.click('[data-action=archive-open]');await host.has('Jeux et playlists');
  assert.deepEqual(pauses,[]);
- console.log(JSON.stringify({pass:true,chrome:158,devices:['1440x900','390x844','768x1024','1920x1080','3840x2160'],reveal:true,assistant:true,archive:true,frames}));
+ console.log(JSON.stringify({pass:true,devices:['1440x900','390x844','768x1024','1920x1080','3840x2160'],reveal:true,assistant:true,archive:true,frames}));
 }finally{for(const ws of links)ws.close();browser.kill('SIGTERM');await app.close();await wait(250);await rm(temp,{recursive:true,force:true});}
