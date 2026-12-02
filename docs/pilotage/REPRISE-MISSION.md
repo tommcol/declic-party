@@ -17,4 +17,4 @@
 - Lot 4. Examiner les innovations facultatives après les critères réalisables des lots précédents. Garder l’activation des changements P2 pour la validation utilisateur.
 - La branche historique contient toujours la tâche de synchronisation issue de main. Aucune fusion n’a été effectuée par cette mission.
 - Dernière exigence traitée F35. Aperçu de diffusion nommé, navigation clavier et retour du focus vérifiés en navigateur. Quatre vues vérifiées par axe-core, avec éléments à contrôler visuellement. La recette humaine figure dans RAPPORT-TESTS.md. Reporter Batocera comme demandé.
-- Prochaine action logicielle. Vérifier les éléments de contraste marqués pour contrôle manuel, puis l’accès au clavier à la préparation et aux incidents de manche.
+- Pause et reprise au clavier vérifiées au Blind test. Prochaine action logicielle. Vérifier les contrastes non conclusifs et étendre la recette clavier à la préparation et aux autres incidents de manche.

@@ -71,22 +71,31 @@ try{
  await auditContrast(host,'régie pendant la manche');
  for(const [width,height] of [[1440,900],[1280,720]]){
   await host.call('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
-  const visible=await host.run(`['[data-action=pause]','[data-action=reveal]','[data-regie-next]'].map(selector=>{
+  await until(()=>host.run(`['[data-action=pause]','[data-action=reveal]','[data-regie-next]'].map(selector=>{
    const node=document.querySelector(selector);
    const rect=node?.getBoundingClientRect();
    const panel=node?.closest('.desk-under')?.getBoundingClientRect();
    return Boolean(rect?.height&&rect.x>=0&&rect.y>=0&&rect.right<=innerWidth&&
     rect.bottom<=innerHeight&&(!panel||rect.bottom<=panel.bottom));
-  })`);
-  assert.deepEqual(visible,[true,true,true],width+' × '+height+' : pause, révélation et prochaine action visibles');
+  }).every(Boolean)`),width+" × "+height+" : commandes visibles");
  }
- await host.click('[data-action=pause]');
+ await host.call('Page.bringToFront');
+ await host.run("document.querySelector('[data-action=pause]').focus()");
+ async function pressSpace(){
+  for(const type of ['keyDown','keyUp'])await host.call('Input.dispatchKeyEvent',{
+   type,key:' ',code:'Space',windowsVirtualKeyCode:32,...(type==='keyDown'?{text:' '}:{}),
+  });
+ }
+ await pressSpace();
  await tv.has('Entracte');
  await host.has('Reprendre la manche quand les joueurs sont prêts.');
+ assert.equal(await host.run('document.activeElement.dataset.action'),'resume');
  await host.click('[data-action=desk-tab][data-value=assistant]');
  await host.has('On fait une courte pause. Je vous annonce la reprise.');
- await host.click('[data-action=resume]');
+ await host.run("document.querySelector('[data-action=resume]').focus()");
+ await pressSpace();
  await host.has('Laissez les joueurs répondre.');
+ assert.equal(await host.run('document.activeElement.dataset.action'),'pause');
  await host.click('[data-action=reveal]');await tv.has('Artiste test');await mobile.has('Votre choix');
  await host.click('[data-action=desk-tab][data-value=assistant]');await host.has('Assistant local');
  await host.click('[data-action=next]');

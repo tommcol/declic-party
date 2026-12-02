@@ -150,3 +150,7 @@ Recette Chromium sous Node.js 22, sur une soirée Blind test connectée. L’ape
 Le script multi-écrans exécute ces quatre contrôles avec le fichier axe-core fourni via `DECLIC_AXE_PATH`. Aucun essai de restitution avec un lecteur d’écran physique, ni test complet de motricité, n’a été réalisé.
 
 Le repère visuel de focus violet foncé a été vérifié dans la fenêtre. La recette TV des neuf jeux et la recette smartphone connectée des huit jeux hors Blind test ont également réussi.
+
+### Pause et reprise au clavier
+
+Le test connecté du Blind test sous Chromium et Node.js 22 active la pause et la reprise avec Espace. Avant correction, l’activation de Pause faisait perdre le focus. La recette vérifie le transfert sur Reprendre puis sur Pause, et poursuit jusqu’au verdict, au podium et à l’archive. La suite Node.js du chantier précédent avait réussi ses 146 tests.

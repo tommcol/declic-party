@@ -1007,6 +1007,8 @@ function renderDesk(root,markup){
  if(content.dataset.view!==view||content.deskMarkup!==markup){
   const openPanels=['.regie-exit','.regie-round-details','.regie-game-stats','#setup-invitations','details:has([data-desk-score-list="evening"])']
    .filter(selector=>content.querySelector(selector)?.open||supplement.querySelector(selector)?.open);
+  const focusedCommand=content.querySelector('button:is([data-action="pause"],[data-action="resume"]):focus');
+  const action=focusedCommand?.dataset.action;
   content.dataset.view=view;
   content.deskMarkup=markup;
   content.innerHTML=markup;
@@ -1022,6 +1024,12 @@ function renderDesk(root,markup){
    }
   }
   for(const selector of openPanels)(content.querySelector(selector)||supplement.querySelector(selector))?.setAttribute('open','');
+  if(action){
+   const same=content.querySelector(`button[data-action="${action}"]:enabled`);
+   const alternate={pause:'resume',resume:'pause'}[action];
+   const replacement=same||content.querySelector(`button[data-action="${alternate}"]:enabled`);
+   replacement?.focus({preventScroll:true});
+  }
  }
  const auto=root.querySelector('[data-action="show-auto"]');
  auto.textContent=showAuto?'Diffusion automatique':'Diffusion manuelle';
