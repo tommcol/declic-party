@@ -166,3 +166,7 @@ Chromium, 390 × 844. Contrôle du format mobile, des deux issues du mini-défi,
 ### Participation après élimination
 
 Les tests du moteur vérifient le Dernier survivant et le Maillon faible. Une bonne réponse après élimination ajoute 50 points personnels avec la configuration de test. Elle reste hors des résultats officiels et le joueur ne peut pas répondre deux fois. Chromium et Node.js 22 ont vérifié le Dernier survivant avec un joueur éliminé, un rechargement après sa réponse et un second rechargement au bilan. Le bilan affiche 50 points après élimination et le serveur conserve son score officiel à zéro.
+
+### Prototype complet du lot 4
+
+Chromium en 390 × 844. Les neuf maquettes ont été vérifiées. Le scénario valide les points hors classement, l’affichage du profil, les deux avis, les quatre suggestions de difficulté, les deux choix de playlist, les indices et la révélation du mystère, le blocage du chant sur extrait limité, le lancement et l’arrêt de la mélodie de démonstration, le téléchargement PNG et la remise à zéro après rechargement. Aucun débordement horizontal ni erreur JavaScript détecté. L’expérience avec des participants et le son sur matériel réel restent à vérifier.

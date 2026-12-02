@@ -17,3 +17,21 @@ Ouvrir [lot-4.html](../prototypes/lot-4.html) dans un navigateur pour essayer le
 | Chant collectif | Lecteur et extraits existants. | Évaluer une prolongation après la manche, uniquement si la source permet l’écoute et si cela ne retarde pas le jeu suivant. |
 
 Les maquettes sont isolées du produit. La participation après élimination a été validée par le créateur et intégrée au Dernier survivant et au Maillon faible. Les autres nouveautés attendent une validation.
+
+## Recette et choix à valider
+
+Le prototype fournit désormais un parcours pour les neuf idées. Les valeurs sont fictives et les interactions sont remises à zéro au rechargement.
+
+| Maquette | Comportement à examiner | Critère avant intégration |
+|---|---|---|
+| Points après élimination | Répondre à la question commune et voir le cumul personnel. | Déjà intégré au Dernier survivant et au Maillon faible. Essai sur matériel réel reporté. |
+| Profil musical | Lire une réussite accompagnée du nombre de titres et un exemple d’échantillon insuffisant. | Choisir le seuil et confirmer que les dimensions retenues sont compréhensibles. |
+| Avis joueur | Choisir un jeu à rejouer en une question facultative. | Prévoir une réponse par participant et une synthèse locale pour l’animateur. |
+| Avis animateur | Saisir une note courte à la fin de la soirée. | Confirmer l’intérêt de la conserver dans l’archive. |
+| Carte souvenir | Télécharger une image PNG à la demande. | Approuver le contenu et l’apparence de l’image. |
+| Difficulté | Simuler quatre bilans, dont un échantillon insuffisant. | Conserver la décision en régie entre les jeux. Valider les seuils sur des soirées réelles. |
+| Playlists | Changer de jeu et obtenir une proposition compatible dans le jeu de données de démonstration. | Calculer la compatibilité et la disponibilité sur le catalogue réel. |
+| Mystère | Consulter deux indices successifs et déclencher la révélation finale. | Vérifier que la curiosité des joueurs justifie l’ajout aux entractes. |
+| Chant collectif | Comparer un extrait limité avec une mélodie générée par le navigateur. Essayer de lancer et d’arrêter cette mélodie. | Conserver la commande seulement après la manche et quand la source réelle permet la prolongation. |
+
+La préparation du lot 4 est terminée. Huit nouveautés restent en attente d’une décision de mise en service. Les validations des lots précédents à faire avec des participants et sur Batocera restent ouvertes.

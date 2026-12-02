@@ -16,6 +16,8 @@ a,button{display:inline-block;padding:.65rem .85rem;color:#21170b;background:#ff
 section{padding:1.35rem;margin:1rem 0;background:#251d14;border:1px solid #83613b;border-radius:.85rem}
 fieldset{border:0;padding:0;margin:0 0 1rem}
 label{display:block;padding:.4rem}
+select, textarea{display:block;width:100%;margin:.4rem 0 1rem;padding:.65rem;background:#fff4de;color:#21170b;font:inherit;border-radius:.4rem}
+button:disabled{opacity:.65;cursor:default}
 output{display:block;margin-top:.7rem}
 dd{margin:0 0 .65rem}
 </style>
@@ -27,6 +29,7 @@ dd{margin:0 0 .65rem}
 </header>
 <nav aria-label="Maquettes">
 <a href="#entracte">Activité des éliminés</a><a href="#profil">Profil musical</a><a href="#avis">Avis de fin</a><a href="#souvenir">Carte souvenir</a>
+<a href="#avis-regie">Avis animateur</a><a href="#suggestions">Difficulté et playlists</a><a href="#mystere">Mystère</a><a href="#chant">Chant collectif</a>
 </nav>
 <section id="entracte">
 <h2>Continuer après élimination</h2>
@@ -73,6 +76,47 @@ dd{margin:0 0 .65rem}
 <p>Blind test · Bingo musical · Tyrolien</p>
 <button type="button" id="download">Télécharger la carte de démonstration</button>
 </section>
+<section id="avis-regie">
+<h2>La note de l’animateur</h2>
+<p>À la clôture, garder une idée pour la prochaine soirée.</p>
+<form>
+<label for="host-note">Ma note de préparation</label>
+<textarea id="host-note" maxlength="240" rows="3" required></textarea>
+<button>Garder ma note</button>
+<output></output>
+</form>
+</section>
+<section id="suggestions">
+<h2>Préparer le jeu suivant</h2>
+<label for="performance">Résultat du dernier jeu</label>
+<select id="performance">
+<option value="few">3 réponses correctes sur 5</option>
+<option value="low">18 réponses correctes sur 60</option>
+<option value="mid" selected>34 réponses correctes sur 60</option>
+<option value="high">52 réponses correctes sur 60</option>
+</select>
+<button type="button" id="difficulty">Voir la suggestion de difficulté</button>
+<output id="difficulty-result"></output>
+<label for="next-game">Jeu suivant</label>
+<select id="next-game"><option value="blind">Blind test</option><option value="cinema">Cinéma musical</option></select>
+<button type="button" id="playlist">Voir une playlist compatible</button>
+<output id="playlist-result"></output>
+<p class="note">La régie garde la décision. Les chiffres et les playlists sont fictifs.</p>
+</section>
+<section id="mystere">
+<h2>Le mystère musical</h2>
+<p>Un indice à chaque entracte. Réponse révélée après le dernier jeu.</p>
+<button type="button" id="clue">Simuler le premier entracte</button>
+<ol id="clues" aria-live="polite"></ol>
+</section>
+<section id="chant">
+<h2>Un refrain ensemble</h2>
+<label for="source">Source de la manche de démonstration</label>
+<select id="source"><option value="clip">Extrait limité</option><option value="local">Mélodie locale de démonstration</option></select>
+<button id="sing" type="button" disabled>Lancer le moment de chant</button>
+<button id="stop-singing" type="button" disabled>Arrêter</button>
+<output id="sing-status">La source est limitée à l’extrait déjà joué.</output>
+</section>
 </main>
 <script>
 document.querySelector('#entracte form').addEventListener('submit',event=>{
@@ -88,6 +132,72 @@ document.querySelector('#avis form').addEventListener('submit',event=>{
  event.preventDefault();
  const form=event.currentTarget;
  form.querySelector('output').textContent='Merci ! Ton choix a été pris en compte dans cette démonstration.';
+});
+document.querySelector('#avis-regie form').addEventListener('submit',event=>{
+ event.preventDefault();
+ const note=document.querySelector('#host-note').value.trim();
+ event.currentTarget.querySelector('output').textContent=note?'Note de démonstration · '+note:'Écris une note avant de la garder.';
+});
+const difficultyMessages={
+ few:'Trop peu de réponses. Gardez le réglage de la prochaine partie.',
+ low:'Suggestion · choisir un niveau plus accessible.',
+ mid:'Suggestion · conserver le niveau actuel.',
+ high:'Suggestion · essayer un niveau plus difficile.'
+};
+document.querySelector('#difficulty').addEventListener('click',()=>{
+ document.querySelector('#difficulty-result').textContent=difficultyMessages[document.querySelector('#performance').value];
+});
+const demoPlaylists={
+ blind:'Les années 80 · 15 titres disponibles et compatibles.',
+ cinema:'Bandes originales · 12 titres disponibles et compatibles.'
+};
+document.querySelector('#playlist').addEventListener('click',()=>{
+ document.querySelector('#playlist-result').textContent=demoPlaylists[document.querySelector('#next-game').value];
+});
+const clues=['Le groupe s’est formé à Liverpool.','Le groupe comptait quatre membres.','Révélation · The Beatles.'];
+let clueIndex=0;
+document.querySelector('#clue').addEventListener('click',event=>{
+ const row=document.createElement('li');
+ row.textContent=clues[clueIndex++];
+ document.querySelector('#clues').append(row);
+ event.currentTarget.disabled=clueIndex===clues.length;
+ event.currentTarget.textContent=['Simuler le premier entracte','Simuler le deuxième entracte','Révéler le mystère','Mystère révélé'][clueIndex];
+});
+const source=document.querySelector('#source');
+const sing=document.querySelector('#sing');
+const stopSinging=document.querySelector('#stop-singing');
+const singStatus=document.querySelector('#sing-status');
+let audio;
+function endSinging(message){
+ if(audio){void audio.close();audio=null;}
+ stopSinging.disabled=true;
+ sing.disabled=source.value!=='local';
+ singStatus.textContent=message;
+}
+source.addEventListener('change',()=>endSinging(source.value==='local'?'Mélodie disponible pour une démonstration après la manche.':'La source est limitée à l’extrait déjà joué.'));
+stopSinging.addEventListener('click',()=>endSinging('Moment de chant arrêté.'));
+sing.addEventListener('click',async ()=>{
+ if(source.value!=='local'||audio)return;
+ const context=new AudioContext();
+ audio=context;
+ sing.disabled=true;
+ stopSinging.disabled=false;
+ singStatus.textContent='Chantez les notes · la, la, la, la.';
+ try{await context.resume();}
+ catch{if(audio===context)endSinging('La lecture audio a échoué.');return;}
+ if(audio!==context)return;
+ const start=context.currentTime+.05;
+ for(const [index,frequency] of [262,330,392,330].entries()){
+  const tone=context.createOscillator(),gain=context.createGain();
+  const at=start+index*.5;
+  tone.frequency.value=frequency;
+  gain.gain.setValueAtTime(.08,at);
+  gain.gain.exponentialRampToValueAtTime(.001,at+.45);
+  tone.connect(gain).connect(context.destination);
+  tone.start(at);
+  tone.stop(at+.5);
+  if(index===3)tone.onended=()=>{if(audio===context)endSinging('Moment de chant terminé.');};
+ }
 });
 document.querySelector('#download').addEventListener('click',()=>{
  const canvas=document.createElement('canvas');
