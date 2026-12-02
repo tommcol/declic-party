@@ -154,3 +154,7 @@ Le repère visuel de focus violet foncé a été vérifié dans la fenêtre. La 
 ### Pause et reprise au clavier
 
 Le test connecté du Blind test sous Chromium et Node.js 22 active la pause et la reprise avec Espace. Avant correction, l’activation de Pause faisait perdre le focus. La recette vérifie le transfert sur Reprendre puis sur Pause, et poursuit jusqu’au verdict, au podium et à l’archive. La suite Node.js du chantier précédent avait réussi ses 146 tests.
+
+### Relance de manche au clavier
+
+Le scénario Blind test sous Chromium et Node.js 22 ouvre « Manche et fin de jeu » avec Entrée, sélectionne « Relancer cette manche » avec Tab et l’active avec Espace. Le refus conserve les deux réponses déjà reçues et le focus. Après confirmation, le focus rejoint le bouton de lancement de la nouvelle tentative. Le nouveau départ au clavier aboutit à un seul verdict avec les deux nouvelles réponses. L’ancienne tentative reste tracée comme relancée.
