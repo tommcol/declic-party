@@ -6,7 +6,7 @@ Ouvrir [lot-4.html](../prototypes/lot-4.html) dans un navigateur pour essayer le
 
 | Idée | Existant examiné | Proposition pour validation |
 |---|---|---|
-| Activité des éliminés | Dernier survivant et Maillon faible savent déjà passer en mode spectateur et afficher l’issue du jeu. | Mini-défi musical facultatif ouvert depuis le téléphone, sans point, chrono de manche ou commande régie. Vérifier qu’il ne détourne pas de la TV. |
+| Participation après élimination | Dernier survivant et Maillon faible affichaient un mode spectateur. | Décision validée. Les joueurs répondent au même QCM. Le barème de base alimente le bilan personnel à la révélation, sans bonus. Ces réponses sont isolées des scores, des résultats de manche et des statistiques de compétition. |
 | Profil musical | Les statistiques musicales et distinctions existent. | Bilan personnel par genre et décennie, avec nombre de titres et seuil minimal à définir. Respecter les métadonnées manquantes. |
 | Avis joueur | Aucun flux dédié identifié. | Une question facultative à la clôture. Si intégrée, une réponse par participant et résultats locaux. |
 | Avis animateur | Les archives et l’export existent. | Tester une note facultative liée à l’archive, utile seulement si elle aide à préparer la soirée suivante. |
@@ -16,4 +16,4 @@ Ouvrir [lot-4.html](../prototypes/lot-4.html) dans un navigateur pour essayer le
 | Mystère musical | Aucun mécanisme dédié identifié. | Garder à l’étude. Il faut vérifier que le fil rouge ne détourne pas des neuf jeux et ne rajoute pas de temps mort. |
 | Chant collectif | Lecteur et extraits existants. | Évaluer une prolongation après la manche, uniquement si la source permet l’écoute et si cela ne retarde pas le jeu suivant. |
 
-Les quatre maquettes sont isolées du produit. L’intégration et l’activation des nouveautés qui changent l’expérience attendent une validation du créateur.
+Les maquettes sont isolées du produit. La participation après élimination a été validée par le créateur et intégrée au Dernier survivant et au Maillon faible. Les autres nouveautés attendent une validation.

@@ -162,3 +162,7 @@ Le scénario Blind test sous Chromium et Node.js 22 ouvre « Manche et fin de je
 ### Maquettes du lot 4
 
 Chromium, 390 × 844. Contrôle du format mobile, des deux issues du mini-défi, de la confirmation du sondage, du téléchargement PNG et de la remise à zéro après rechargement. Aucun débordement horizontal ni erreur JavaScript détectés pendant ces essais.
+
+### Participation après élimination
+
+Les tests du moteur vérifient le Dernier survivant et le Maillon faible. Une bonne réponse après élimination ajoute 50 points personnels avec la configuration de test. Elle reste hors des résultats officiels et le joueur ne peut pas répondre deux fois. Chromium et Node.js 22 ont vérifié le Dernier survivant avec un joueur éliminé, un rechargement après sa réponse et un second rechargement au bilan. Le bilan affiche 50 points après élimination et le serveur conserve son score officiel à zéro.

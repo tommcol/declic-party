@@ -382,6 +382,8 @@ export class PartyRoom extends DurableObject {
    ?{...s,hostHash:undefined}:publicGame(s,a.role==='player'?a.team:undefined);
   delete state.completedGames;
   delete state.archivedRounds;
+  delete state.spectatorAnswers;
+  if(a.role!=='player')delete state.spectatorPoints;
   if(a.role==='host'&&s.phase==='finished')state.eveningGameResult=eveningGameResult(s);
   if(a.role==='host'&&s.phase==='finished')state.eveningAwards=awards||this.distinctions(s,eveningRanking||this.eveningRanking(s));
   if(s.mountain){
@@ -783,12 +785,13 @@ export class PartyRoom extends DurableObject {
     return {room:s,changed:true};
    });
    s=result.room;
-   if(m.type==='answer')this.send(ws,{type:'received',accepted:result.changed&&!!s.answers[a.team]});
+   if(m.type==='answer')this.send(ws,{type:'received',accepted:result.changed&&!!(s.answers[a.team]||s.spectatorAnswers?.[a.team])});
    if(!result.changed){
     if(m.type==='bingo-mark'||m.type==='ty-vote')this.sendState(ws,s,a);
     return;
    }
-   if(m.type==='answer'&&s.mountain)this.broadcastMountainAnswer(s,a.team);
+   if(m.type==='answer'&&s.spectatorAnswers?.[a.team])this.sendState(ws,s,a);
+   else if(m.type==='answer'&&s.mountain)this.broadcastMountainAnswer(s,a.team);
    else if(m.type==='bingo-mark')this.broadcastBingoAnswer(s,a.team);
    else if(m.type==='answer'&&s.phase==='playing'){
     this.broadcastClassicAnswer(s,ws,a);

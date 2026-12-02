@@ -25,13 +25,20 @@ test('Dernier survivant : vies, départage et réponses des éliminés',()=>{
  assert.equal(publicGame(s,'c').teams.find(t=>t.id==='c').lives,0);
  act('next',7000);
  act('play',8000);
- const beforeSpectatorAnswer=s;
  act('answer',12000,{team:'c',answer:'Titre'});
- assert.equal(s,beforeSpectatorAnswer);
+ assert.deepEqual(publicGame(s,'c').me,{attempts:1});
+ assert.deepEqual(publicGame(s).answered,[]);
+ assert.equal(publicGame(s,'c').spectatorPoints,0);
+ const accepted=s;
+ act('answer',12001,{team:'c',answer:'Faux'});
+ assert.equal(s,accepted);
  act('reveal',13000);
  assert.equal(s.teams.find(t=>t.id==='c').eliminated,true);
  assert.equal(s.teams.find(t=>t.id==='c').score,0);
  assert.ok(!s.history.at(-1).results.some(row=>row.id==='c'));
+ assert.equal(publicGame(s,'c').spectatorPoints,50);
+ assert.equal(publicGame(s,'a').spectatorPoints,undefined);
+ assert.equal(publicGame(s).spectatorPoints,undefined);
  assert.equal(publicGame(s).survivalRound.replay,true);
  assert.deepEqual(publicGame(s).survivalRound.outcomes,[
   {id:'a',status:'eliminated',answered:false},{id:'b',status:'eliminated',answered:false}
@@ -176,11 +183,14 @@ test('Maillon faible : points sécurisés, points perdus et vote privé',()=>{
  assert.equal(s.phase,'reveal');
  action('next',14050);
  action('play',14100);
- const before=s;
  action('answer',18000,{team:'c',answer:'Titre'});
- assert.equal(s,before);
+ assert.deepEqual(s.answers,{});
+ assert.deepEqual(s.pending,{});
+ assert.deepEqual(publicGame(s,'c').me,{attempts:1});
  action('answer',18100,{team:'a',answer:'Titre'});
  action('reveal',18200);
+ assert.equal(publicGame(s,'c').spectatorPoints,50);
+ assert.ok(!s.history.at(-1).results.some(row=>row.id==='c'));
  action('next',18300);
  action('play',18400);
  action('answer',21500,{team:'a',answer:'Titre'});

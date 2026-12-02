@@ -29,8 +29,8 @@ dd{margin:0 0 .65rem}
 <a href="#entracte">Activité des éliminés</a><a href="#profil">Profil musical</a><a href="#avis">Avis de fin</a><a href="#souvenir">Carte souvenir</a>
 </nav>
 <section id="entracte">
-<h2>Une question en coulisses</h2>
-<p>Vous suivez la partie en spectateur. Ce mini-défi facultatif ne compte dans aucun classement.</p>
+<h2>Continuer après élimination</h2>
+<p>Vous pouvez répondre à la question en cours. Vos points apparaissent uniquement dans votre bilan personnel.</p>
 <form>
 <fieldset>
 <legend>Quel groupe interprète « Dancing Queen » ?</legend>
@@ -38,7 +38,8 @@ dd{margin:0 0 .65rem}
 <label><input type="radio" name="answer" value="queen"> Queen</label>
 <label><input type="radio" name="answer" value="beegees"> Bee Gees</label>
 </fieldset>
-<button>Vérifier</button>
+<button>Répondre</button>
+<p>Points marqués après élimination · <strong id="extra-points">0</strong></p>
 <output></output>
 </form>
 </section>
@@ -78,7 +79,10 @@ document.querySelector('#entracte form').addEventListener('submit',event=>{
  event.preventDefault();
  const form=event.currentTarget;
  const correct=new FormData(form).get('answer')==='abba';
- form.querySelector('output').textContent=correct?'Bonne réponse !':'La réponse était ABBA.';
+ form.querySelector('output').textContent=correct?'Bonne réponse hors classement !':'La réponse était ABBA.';
+ document.querySelector('#extra-points').textContent=correct?'50':'0';
+ form.querySelector('fieldset').disabled=true;
+ form.querySelector('button').disabled=true;
 });
 document.querySelector('#avis form').addEventListener('submit',event=>{
  event.preventDefault();
