@@ -158,3 +158,7 @@ Le test connecté du Blind test sous Chromium et Node.js 22 active la pause et l
 ### Relance de manche au clavier
 
 Le scénario Blind test sous Chromium et Node.js 22 ouvre « Manche et fin de jeu » avec Entrée, sélectionne « Relancer cette manche » avec Tab et l’active avec Espace. Le refus conserve les deux réponses déjà reçues et le focus. Après confirmation, le focus rejoint le bouton de lancement de la nouvelle tentative. Le nouveau départ au clavier aboutit à un seul verdict avec les deux nouvelles réponses. L’ancienne tentative reste tracée comme relancée.
+
+### Maquettes du lot 4
+
+Chromium, 390 × 844. Contrôle du format mobile, des deux issues du mini-défi, de la confirmation du sondage, du téléchargement PNG et de la remise à zéro après rechargement. Aucun débordement horizontal ni erreur JavaScript détectés pendant ces essais.

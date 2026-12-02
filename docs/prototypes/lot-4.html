@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Déclic Party · Atelier du lot 4</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#171410;color:#fff4de;font:1rem/1.55 system-ui}
+main{width:min(100% - 2rem,46rem);margin:2rem auto 4rem}
+h1,h2{font-family:Georgia,serif;line-height:1.15}
+h1{font-size:clamp(2rem,7vw,3.8rem);margin:.35em 0}
+header p,.note{color:#ead2a8}
+nav{display:flex;flex-wrap:wrap;gap:.55rem;margin:1.5rem 0}
+a,button{display:inline-block;padding:.65rem .85rem;color:#21170b;background:#ffdc91;border:0;border-radius:.5rem;font:inherit;font-weight:650;cursor:pointer}
+:focus-visible{outline:3px solid #fff4de;outline-offset:3px}
+section{padding:1.35rem;margin:1rem 0;background:#251d14;border:1px solid #83613b;border-radius:.85rem}
+fieldset{border:0;padding:0;margin:0 0 1rem}
+label{display:block;padding:.4rem}
+output{display:block;margin-top:.7rem}
+dd{margin:0 0 .65rem}
+</style>
+<main>
+<header>
+<p>Déclic Party · Le Grand Soir</p>
+<h1>Et après la manche ?</h1>
+<p>Maquettes interactives avec des exemples fictifs. Les réponses de cet essai disparaissent au rechargement.</p>
+</header>
+<nav aria-label="Maquettes">
+<a href="#entracte">Activité des éliminés</a><a href="#profil">Profil musical</a><a href="#avis">Avis de fin</a><a href="#souvenir">Carte souvenir</a>
+</nav>
+<section id="entracte">
+<h2>Une question en coulisses</h2>
+<p>Vous suivez la partie en spectateur. Ce mini-défi facultatif ne compte dans aucun classement.</p>
+<form>
+<fieldset>
+<legend>Quel groupe interprète « Dancing Queen » ?</legend>
+<label><input required type="radio" name="answer" value="abba"> ABBA</label>
+<label><input type="radio" name="answer" value="queen"> Queen</label>
+<label><input type="radio" name="answer" value="beegees"> Bee Gees</label>
+</fieldset>
+<button>Vérifier</button>
+<output></output>
+</form>
+</section>
+<section id="profil">
+<h2>Mon profil musical</h2>
+<p>Camille · exemple de bilan personnel</p>
+<dl>
+<dt>Années 1980</dt><dd><strong>7 bonnes réponses sur 9</strong></dd>
+<dt>Bandes originales</dt><dd><strong>4 bonnes réponses sur 6</strong></dd>
+<dt>Années 2000</dt><dd>2 titres joués · encore trop peu pour dégager une tendance</dd>
+</dl>
+<p class="note">Les résultats apparaissent avec le nombre de titres joués. Les catégories inconnues restent hors du profil.</p>
+</section>
+<section id="avis">
+<h2>Un avis sur la soirée</h2>
+<p>Une question facultative, proposée à la fin de la soirée.</p>
+<form>
+<fieldset>
+<legend>Quel moment aimeriez-vous rejouer ?</legend>
+<label><input required type="radio" name="answer"> Bingo musical</label>
+<label><input type="radio" name="answer"> Blind test</label>
+<label><input type="radio" name="answer"> Tyrolien</label>
+</fieldset>
+<button>Valider mon choix</button>
+<output></output>
+</form>
+</section>
+<section id="souvenir">
+<h2>La carte du Grand Soir</h2>
+<p>12 participants · 3 jeux · 24 manches</p>
+<p>Blind test · Bingo musical · Tyrolien</p>
+<button type="button" id="download">Télécharger la carte de démonstration</button>
+</section>
+</main>
+<script>
+document.querySelector('#entracte form').addEventListener('submit',event=>{
+ event.preventDefault();
+ const form=event.currentTarget;
+ const correct=new FormData(form).get('answer')==='abba';
+ form.querySelector('output').textContent=correct?'Bonne réponse !':'La réponse était ABBA.';
+});
+document.querySelector('#avis form').addEventListener('submit',event=>{
+ event.preventDefault();
+ const form=event.currentTarget;
+ form.querySelector('output').textContent='Merci ! Ton choix a été pris en compte dans cette démonstration.';
+});
+document.querySelector('#download').addEventListener('click',()=>{
+ const canvas=document.createElement('canvas');
+ canvas.width=1000;
+ canvas.height=560;
+ const ctx=canvas.getContext('2d');
+ ctx.fillStyle='#171410';
+ ctx.fillRect(0,0,1000,560);
+ ctx.strokeStyle='#ffdc91';
+ ctx.lineWidth=3;
+ ctx.strokeRect(32,32,936,496);
+ ctx.fillStyle='#ffdc91';
+ ctx.font='26px system-ui';
+ ctx.fillText('DÉCLIC PARTY · CARTE DE DÉMONSTRATION',70,115);
+ ctx.fillStyle='#fff4de';
+ ctx.font='72px Georgia';
+ ctx.fillText('Le Grand Soir',70,230);
+ ctx.font='30px system-ui';
+ ctx.fillText('12 participants · 3 jeux · 24 manches',70,325);
+ ctx.fillText('Blind test · Bingo musical · Tyrolien',70,395);
+ const link=document.createElement('a');
+ link.href=canvas.toDataURL('image/png');
+ link.download='carte-declic-party.png';
+ link.click();
+});
+</script>
+</html>
