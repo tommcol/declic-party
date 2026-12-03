@@ -359,13 +359,21 @@ function render(){
  const openRegieDetails=['.regie-extra','.show-regie-stats','.regie-exit','.regie-round-details']
   .filter(selector=>a.querySelector(selector)?.open);
  const focusedSetupButton=a.querySelector('.game-setup button[data-action]:focus-visible');
+ const priorSetupStep=a.querySelector('.game-setup')?.dataset.step;
+ const focusedSetupHeading=a.querySelector('[data-setup-heading]:focus');
  if(role==='host'&&['setup','studio','history'].includes(view)){
   renderDesk(a,view==='setup'?setupScreen():view==='history'?historyScreen():view==='archives'?archiveScreen():studio());
  }else{
   a.innerHTML=`<div class="shell">${header()}${view==='catalog'?catalogScreen():view==='history'?historyScreen():view==='archives'?archiveScreen():view==='library'?library():view==='help'?help():view==='settings'?settingsScreen():studio()}${footer()}</div>`;
  }
  for(const selector of openRegieDetails){const details=a.querySelector(selector);if(details)details.open=true;}
- if(view==='setup'&&focusedSetupButton){
+ const setupHeading=$('[data-setup-heading]');
+ const setupStepChanged=priorSetupStep!==setupHeading?.closest('.game-setup').dataset.step;
+ if(view==='setup'&&focusedSetupHeading){
+  setupHeading?.focus({preventScroll:!setupStepChanged});
+ }else if(view==='setup'&&focusedSetupButton&&setupStepChanged){
+  setupHeading?.focus();
+ }else if(view==='setup'&&focusedSetupButton){
   const {action,value,kind,key}=focusedSetupButton.dataset;
   const wasChip=focusedSetupButton.classList.contains('playlist-chip');
   const replacement=Array.from(a.querySelectorAll('.game-setup button[data-action]')).find(button=>
@@ -2825,7 +2833,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
  if(act==='setup-step'){
   setupStep=v;
   publishSetupPreview();
-  render();$('.game-setup h2')?.scrollIntoView({block:'nearest'});
+  render();$('[data-setup-heading]')?.scrollIntoView({block:'nearest'});
   if(v==='music'&&surprisePending&&preferredModes.playlist!=='manual')await startWheel('playlist',preferredModes.playlist);
   return;
  }
@@ -3544,7 +3552,7 @@ function availableGame(id){
  return id!=='progressive'&&(config.mode==='phone'||id==='blind');
 }
 function musicGames(){
- return `<section id="music-games"><h1>On joue à quoi ?</h1><div class="game-picker-grid">${MUSIC_GAMES.filter(([id])=>availableGame(id)).map(([id,name,description])=>
+ return `<section id="music-games"><h1 data-setup-heading tabindex="-1">On joue à quoi ?</h1><div class="game-picker-grid">${MUSIC_GAMES.filter(([id])=>availableGame(id)).map(([id,name,description])=>
  `<button class="game-picker-card" data-action="music-game" data-value="${id}" aria-pressed="${config.musicGame===id}">
  <span class="game-picker-icon">${homeIcon(id)}</span><strong>${name}</strong><small>${description}</small></button>`).join('')}<button class="game-picker-card" data-action="selection-panel" data-value="game" aria-expanded="${selectionPanel==='game'}"><span class="game-picker-icon">🎲</span><strong>Roulette / Vote</strong></button><button class="game-picker-card" data-action="surprise-total"><span class="game-picker-icon">✨</span><strong>Surprise totale</strong></button></div>${selectionPanel==='game'?selectionControls('game'):''}</section>`;
 }
@@ -3746,7 +3754,7 @@ function setupGameRules(){
 function setupScreen(){
  const invite=room&&auth?.type==='host'&&config.mode==='phone';
  const fixedMusic=fixedGameMusic();
- return `<main class="game-setup" id="multiplayer">
+ return `<main class="game-setup" id="multiplayer" data-step="${setupStep}">
  <div class="row setup-top-actions"><button class="btn ghost" data-action="${setupStep==='game'?'home':'setup-step'}" data-value="${{rules:'game',music:'rules',cast:'music'}[setupStep]||''}">← ${setupStep==='game'?'Retour à l’accueil':'Retour'}</button></div>
  <ol class="desk-steps" aria-label="Préparation du jeu">
   ${[['game','Jeu'],['rules','Mode et règles'],['music','Playlist'],['cast','Participants']].map(([step,label])=>
@@ -3757,7 +3765,7 @@ function setupScreen(){
  ${eveningSettings()}${generalSelectionSettings()}${invite?`<div class="divider"></div>${invitationMarkup()}<div class="row"><button class="btn ghost" data-action="copy-link">Copier le lien</button><button class="btn ghost" data-action="screen">Écran public</button></div><p class="mini">${game?.teams?.length||game?.tyrolien?.participants?.length||0} participant(s)</p>`:''}
  </details>
  ${setupStep==='game'?musicGames():''}
- ${setupStep==='rules'?`<section class="qcard show-rules"><div class="show-setup-preview" data-venue="${showScene({musicGame:config.musicGame,phase:'ready'})||'tyrolien'}"><h2>${showVenue({musicGame:config.musicGame,phase:'ready'})}</h2></div><h2>Mode et règles · ${esc(MUSIC_GAMES.find(([id])=>id===config.musicGame)?.[1]||'Blind test')}</h2>
+ ${setupStep==='rules'?`<section class="qcard show-rules"><div class="show-setup-preview" data-venue="${showScene({musicGame:config.musicGame,phase:'ready'})||'tyrolien'}"><h2>${showVenue({musicGame:config.musicGame,phase:'ready'})}</h2></div><h2 data-setup-heading tabindex="-1">Mode et règles · ${esc(MUSIC_GAMES.find(([id])=>id===config.musicGame)?.[1]||'Blind test')}</h2>
  ${setupGameRules()}
  ${fixedMusic?musicGameSettings():''}
  ${config.musicGame==='blind'?`<p>${blindModeLabel(config.mode,config.input)}</p>${config.mode==='phone'?inputSettings():''}`:''}
@@ -3773,12 +3781,12 @@ function setupScreen(){
  <button class="btn primary" data-action="setup-step" data-value="music">Choisir la musique →</button></section>`:''}
  ${setupStep==='music'?`<section class="setup-music">
  <div class="show-setup-preview" data-venue="${showScene({musicGame:config.musicGame,phase:'ready'})||'tyrolien'}"><h2>${showVenue({musicGame:config.musicGame,phase:'ready'})}</h2></div>
- <h2>On écoute quoi ?</h2>
+ <h2 data-setup-heading tabindex="-1">On écoute quoi ?</h2>
  ${config.musicGame==='tyrolien'?choiceButtons('Source musicale','source',[['catalog','Playlists'],['demo','Découverte musicale']],config.source):''}
  ${config.musicGame==='tyrolien'&&config.source==='demo'?'<p>Mélodies de découverte de Déclic Party.</p>':playlistSetup()}
  <button class="btn primary" data-action="setup-step" data-value="cast">Voir les participants →</button></section>`:''}
  ${setupStep==='cast'?`<section class="qcard setup-launch">
- <h2>Participants</h2>
+ <h2 data-setup-heading tabindex="-1">Participants</h2>
  <div class="row show-cast">${(config.mode==='phone'?game?.teams||[]:config.teams).map(team=>`<span>${avatarBadge(team)} ${esc(team.name)}</span>`).join('')||'<p>En attente des joueurs.</p>'}</div>
  ${config.mode==='phone'&&(sharedTeamsSelected()||config.musicGame==='tyrolien'||game?.teamPlan)?teamAdmin()+previousTeamGames():''}
  ${game?.phase==='finished'?`<button class="textbtn" data-action="ceremony">${ceremony?'Fermer le podium de la soirée':'Afficher le podium de la soirée'}</button>`:''}

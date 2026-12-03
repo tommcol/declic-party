@@ -146,7 +146,34 @@ try {
   await tyrolien.focus();
   await host.keyboard.press('Enter');
   await games.first().waitFor({state:'hidden'});
-  console.log('Chromium : choix du Tyrolien avec Entrée dans la préparation.');
+  const currentHeading=text=>host.locator('.game-setup').getByRole('heading',{name:text}).evaluate(node=>node===document.activeElement);
+  assert.equal(await currentHeading(/Mode et règles · .*Tyrolien/),true);
+  async function tabTo(selector){
+   for(let index=0;index<100;index++){
+    if(await host.evaluate(target=>document.activeElement.matches(target),selector))return;
+    await host.keyboard.press('Tab');
+   }
+   assert.fail('Commande inaccessible par Tab : '+selector);
+  }
+  await tabTo('.show-rules [data-action="setup-step"][data-value="music"]');
+  await host.keyboard.press('Enter');
+  assert.equal(await currentHeading('On écoute quoi ?'),true);
+  const search=host.getByRole('searchbox',{name:'Rechercher une playlist'});
+  await tabTo('#setup-playlist-search');
+  const firstTile=host.locator('.playlist-tile strong').first();
+  const searchText=await firstTile.textContent();
+  await host.keyboard.type(searchText.trim());
+  assert.equal(await search.evaluate(node=>node===document.activeElement),true);
+  const add=host.locator('.playlist-add[aria-pressed="false"]').first();
+  await add.waitFor();
+  const playlist=await add.getAttribute('data-value');
+  await tabTo(`.playlist-add[data-value="${playlist}"]`);
+  await host.keyboard.press('Space');
+  await host.locator(`.playlist-chip[data-value="${playlist}"]`).waitFor();
+  await tabTo('.setup-music [data-action="setup-step"][data-value="cast"]');
+  await host.keyboard.press('Enter');
+  assert.equal(await currentHeading('Participants'),true);
+  console.log('Chromium : jeu, règles, recherche et sélection de playlist, puis participants au clavier.');
   const response=await fetch(origin+'/api/rehearsal/players',{
    method:'POST',headers:{origin,authorization,'Content-Type':'application/json'},
    body:JSON.stringify({type:'status'})

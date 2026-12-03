@@ -180,3 +180,7 @@ Chromium en 390 × 844. Les neuf maquettes ont été vérifiées. Le scénario v
 - **Préparation au clavier.** La répétition avec dix figurants a réussi, puis le choix du Tyrolien avec Entrée a bien ouvert l’étape suivante. Le parcours de préparation complet reste à vérifier.
 - **Contrastes.** Le contrôle axe-core a été rejoué sur l’inscription, la confirmation smartphone, la régie et l’aperçu de diffusion, sans violation détectée. Quelques éléments restent à mesurer manuellement.
 - **Non-régression.** La suite complète corrigée a réussi sous Node.js 22. 146 tests, aucun échec.
+
+### Préparation du jeu au clavier
+
+Dans Chromium sous Node.js 22, la recette du laboratoire sélectionne le Tyrolien avec Entrée, atteint les boutons de navigation avec Tab, saisit une recherche de playlist, ajoute un résultat avec Espace et ouvre l’étape Participants. Elle vérifie que le focus rejoint le titre de chaque nouvelle étape. Avant correction, le focus se perdait dès le passage du choix du jeu à ses règles. Le scénario s’arrête à la préparation des participants.
