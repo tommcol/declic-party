@@ -177,3 +177,6 @@ Chromium en 390 × 844. Les neuf maquettes ont été vérifiées. Le scénario v
 - **Pannes audio.** Chromium a refusé un extrait silencieux et un extrait corrompu. Au Tyrolien, un extrait lent et illisible a laissé le chrono arrêté. Le passage au titre suivant a fonctionné sans point ni pénalité de manche.
 - **Annulation au clavier.** Au Blind test, l’annulation de la deuxième manche a préservé le seul résultat officiel et ramené le focus sur le bouton de lancement de la troisième. Le scénario vérifie aussi la relance au clavier.
 - **Parcours connecté.** La recette régie, smartphone et TV du Blind test est passée jusqu’à l’archive. La [capture du podium](captures/tv-podium-chromium.jpg) a été obtenue dans Chromium en 1920 × 1080 pendant la diffusion du bilan de partie.
+- **Préparation au clavier.** La répétition avec dix figurants a réussi, puis le choix du Tyrolien avec Entrée a bien ouvert l’étape suivante. Le parcours de préparation complet reste à vérifier.
+- **Contrastes.** Le contrôle axe-core a été rejoué sur l’inscription, la confirmation smartphone, la régie et l’aperçu de diffusion, sans violation détectée. Quelques éléments restent à mesurer manuellement.
+- **Non-régression.** La suite complète corrigée a réussi sous Node.js 22. 146 tests, aucun échec.

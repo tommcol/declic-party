@@ -142,7 +142,11 @@ try {
   const games=host.locator('.game-picker-card[data-action="music-game"]');
   await games.first().waitFor();
   assert.equal(await games.count(),9);
-  await games.filter({hasText:'Tyrolien'}).click();
+  const tyrolien=games.filter({hasText:'Tyrolien'});
+  await tyrolien.focus();
+  await host.keyboard.press('Enter');
+  await games.first().waitFor({state:'hidden'});
+  console.log('Chromium : choix du Tyrolien avec Entrée dans la préparation.');
   const response=await fetch(origin+'/api/rehearsal/players',{
    method:'POST',headers:{origin,authorization,'Content-Type':'application/json'},
    body:JSON.stringify({type:'status'})

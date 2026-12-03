@@ -1,7 +1,7 @@
 # Reprise de la mission
 
 - Dépôt `tommcol/declic-party`, branche `show-experience`.
-- Dernier commit de réalisation `f3dd9a0c20465a8310a3ca941e0dc0de2b2ee2b0`. Les commits de pilotage suivants sont visibles dans le journal Git.
+- Dernier commit de réalisation `0dbd5d8b16f0d38f7cc01ede4cdfac0f43920638`. Les commits de recette suivants sont visibles dans le journal Git.
 - Dernières exigences traitées F03, F21, F35 et F48. Les écarts E01 à E07 ont des corrections et recettes automatisées. E08 reste soumis à validation utilisateur. Lot 2 : campagne automatisée terminée sur l’environnement de test. Validation physique et mesures par jeu sur Batocera ouvertes, avec protocole publié.
 - Arrêt du Bingo à la première ligne vérifié dans Chromium. La régie propose deux actions distinctes, victoire à la première ligne ou fin générale du jeu.
 - F19. L’annulation est disponible au Blind test, aux Pochettes, aux Reprises, au Cinéma musical et à la Frise, garde les scores des manches validées et archive l’incident. La relance avant révélation est testée côté serveur pour les manches sans buzzer. La relance du Blind test est également validée depuis la régie sous Chromium (6c1bc058). Le remplacement par un autre extrait et l’essai sur Batocera restent ouverts.
