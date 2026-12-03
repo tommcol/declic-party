@@ -70,7 +70,42 @@ function analyseExcerpt(buffer) {
 
 export class SoundDesk {
  constructor(){this.ctx=null;this.source=null;this.buffer=null;this.offset=0;this.started=0;this.rate=1;this.muted=false;this.master=.75;this.ambience=.5;this.effects=.7;this.id=null;this.generation=0;this.excerptAnalysis=null;}
- async unlock(){if(!this.ctx)this.ctx=new AudioContext();if(this.ctx.state==='suspended')await this.ctx.resume();}
+ // A single Web Audio destination carries excerpts, ambience and jingles.
+ configureOutput(preference){this.outputPreference=typeof preference?.id==='string'?preference:null;this.outputApplied=false;this.outputError='';}
+ async unlock(){
+  if(!this.ctx)this.ctx=new AudioContext();
+  if(this.ctx.state==='suspended')await this.ctx.resume();
+  if(this.outputPreference&&!this.outputApplied){
+   this.outputApplied=true;
+   try{await this.applyOutput(this.outputPreference.id);}
+   catch(error){this.outputError=error.message;}
+  }
+ }
+ async applyOutput(id){
+  if(typeof this.ctx?.setSinkId!=='function'){
+   if(id==='')return;
+   throw Error('Choisissez la sortie audio dans les paramètres de son de votre appareil.');
+  }
+  await this.ctx.setSinkId(id);
+ }
+ async selectOutput(id,label){
+  if(!this.ctx)this.ctx=new AudioContext();
+  if(this.ctx.state==='suspended')await this.ctx.resume();
+  await this.applyOutput(id);
+  this.outputPreference={id,label};
+  this.outputApplied=true;
+  this.outputError='';
+ }
+ async testOutput(){
+  await this.unlock();
+  const ctx=this.ctx,osc=ctx.createOscillator(),gain=ctx.createGain(),now=ctx.currentTime;
+  osc.frequency.value=660;gain.gain.setValueAtTime(0,now);
+  gain.gain.linearRampToValueAtTime(.12,now+.03);
+  gain.gain.linearRampToValueAtTime(0,now+.45);
+  osc.connect(gain);gain.connect(ctx.destination);
+  osc.onended=()=>{osc.disconnect();gain.disconnect();};
+  osc.start(now);osc.stop(now+.46);
+ }
  setLevel(channel,value){
   if(!Number.isFinite(value))return;
   const level=Math.max(0,Math.min(1,value));
