@@ -102,6 +102,31 @@ if(config.musicGame==='progressive'){
  write('declic.config',config);
 }
 const desk=new SoundDesk();
+desk.configureOutput(read('declic.audioOutput',null));
+let outputDevices=[];
+function audioOutputButton(){
+ const preference=desk.outputPreference;
+ const label=desk.outputError?'À vérifier':preference?.id?(preference.label||'Appareil choisi'):'Sortie système';
+ return `<button class="btn ghost" data-action="audio-output">Sortie audio · ${esc(label)}</button>`;
+}
+async function audioOutputDialog(){
+ const supported=typeof AudioContext!=='undefined'&&typeof AudioContext.prototype.setSinkId==='function';
+ try{outputDevices=(await navigator.mediaDevices?.enumerateDevices?.()||[]).filter(d=>d.kind==='audiooutput'&&d.deviceId&&d.deviceId!=='default');}catch{outputDevices=[];}
+ const options=outputDevices.map((d,i)=>`<button class="btn ghost full" data-action="audio-device" data-value="${i}">${esc(d.label||'Sortie '+(i+1))}</button>`).join('');
+ modal(`<h2>Sortie audio</h2><p class="help">Une seule sortie diffuse les extraits, l’ambiance et les jingles. Les téléphones et l’aperçu TV restent silencieux.</p>
+ <p>À la maison : sélectionnez votre TV HDMI. Pour une salle : choisissez une enceinte ou la sortie de votre sonorisation.</p>
+ <p class="help">Actuellement : ${esc(desk.outputError||(!desk.outputApplied&&desk.outputPreference?.id?'Sortie mémorisée, à vérifier':desk.outputPreference?.label||'Sortie système'))}</p>
+ <div class="row"><button class="btn ghost" data-action="audio-system">Sortie système (PC / TV HDMI)</button>
+ ${supported&&navigator.mediaDevices?.selectAudioOutput?'<button class="btn primary" data-action="audio-picker">Choisir un appareil audio</button>':''}</div>
+ ${supported?options:''}
+ <p class="mini">${supported?'Si la TV ou l’enceinte n’est pas proposée, sélectionnez-la dans les paramètres de son du PC, puis utilisez la sortie système.':'Ce navigateur ou cette connexion locale ne permet pas de choisir directement la sortie. Dans les paramètres de son du PC, choisissez TV HDMI, enceinte Bluetooth/USB ou haut-parleurs.'} La TV doit être reliée à l’appareil animateur ; une TV ouvrant seule le lien public ne reçoit pas le son.</p>
+ <div class="row"><button class="btn primary" data-action="audio-test">Tester le son</button><button class="btn ghost" data-action="close-modal">Fermer</button></div>`);
+}
+async function changeAudioOutput(id,label){
+ await desk.selectOutput(id,label);
+ write('declic.audioOutput',desk.outputPreference);
+ render();await audioOutputDialog();
+}
 const mixLevels=read('declic.mixLevels',{});
 for(const [channel,level] of Object.entries(mixLevels))desk.setLevel(channel,level);
 let showAuto=read('declic.showAuto',false);
@@ -1046,7 +1071,7 @@ function renderDesk(root,markup){
  auto.textContent=showAuto?'Diffusion automatique':'Diffusion manuelle';
  auto.setAttribute('aria-pressed',String(showAuto));
  const audioToggles=root.querySelector('.desk-audio-toggles');
- const audioMarkup=arrivalSoundButton()+lobbyAmbienceButton()+`<button class="btn ghost" data-action="sound" aria-pressed="${!desk.muted}">${desk.muted?'Jingles coupés':'Jingles actifs'}</button>`;
+ const audioMarkup=audioOutputButton()+arrivalSoundButton()+lobbyAmbienceButton()+`<button class="btn ghost" data-action="sound" aria-pressed="${!desk.muted}">${desk.muted?'Jingles coupés':'Jingles actifs'}</button>`;
  if(audioToggles.deskMarkup!==audioMarkup){audioToggles.deskMarkup=audioMarkup;audioToggles.innerHTML=audioMarkup;}
  renderDeskSide();
 }
@@ -2643,6 +2668,23 @@ setInterval(()=>{
 },150);
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(!b||b.disabled)return;const act=b.dataset.action,v=b.dataset.value;
  try{
+ if(role==='host'&&['audio-output','audio-system','audio-device','audio-picker','audio-test'].includes(act)){
+  if(act==='audio-output'){await audioOutputDialog();return;}
+  if(game?.phase==='playing'||game?.tyrolien?.phase==='listen'||game?.tyrolien?.phase==='answer'){
+   toast('Modifiez ou testez la sortie audio entre deux manches.');return;
+  }
+  if(act==='audio-system'){await changeAudioOutput('','Sortie système');return;}
+  if(act==='audio-device'){
+   const device=outputDevices[Number(v)];
+   if(device)await changeAudioOutput(device.deviceId,device.label||'Appareil audio');
+   return;
+  }
+  if(act==='audio-picker'){
+   const device=await navigator.mediaDevices.selectAudioOutput();
+   await changeAudioOutput(device.deviceId,device.label||'Appareil audio');return;
+  }
+  if(act==='audio-test'){await desk.testOutput();toast(desk.outputError?'Sortie mémorisée indisponible : vérifiez la sortie système.':'Test envoyé sur la sortie audio active.');return;}
+ }
  if(act==='desk-score-page'&&role==='host'){
   const key=b.dataset.key;
   if(!Object.hasOwn(deskScorePages,key))return;
@@ -3726,7 +3768,7 @@ function home(){
 }
 function settingsScreen(){
  return `<main class="library"><h1>Paramètres</h1>
-  ${arrivalSoundButton()}<button class="btn ghost" data-action="sound" aria-pressed="${!desk.muted}">${desk.muted?'♪ Jingles coupés':'♫ Jingles actifs'}</button>
+  ${audioOutputButton()}${arrivalSoundButton()}<button class="btn ghost" data-action="sound" aria-pressed="${!desk.muted}">${desk.muted?'♪ Jingles coupés':'♫ Jingles actifs'}</button>
  </main>`;
 }
 function automaticChoicesAvailable(){
