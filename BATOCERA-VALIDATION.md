@@ -107,3 +107,16 @@ Le retour arrière démarre avec une copie des données sauvegardées.
 Les données de la version d’essai restent dans `.declic-local`. Une fois
 l’ancienne version relancée, conservez le chemin « Données de la version
 reprise » pour les prochains redémarrages de cette version.
+
+## 4. Vérifier la copie restaurée
+
+Avant de reprendre une vraie soirée, vérifiez dans la régie que le code de la
+soirée active et l’historique correspondent à la date de la sauvegarde. Ouvrez
+une soirée archivée pour contrôler le classement et le détail des manches.
+Conservez la sauvegarde et le répertoire de reprise séparément.
+
+Si vous avez continué une soirée depuis le répertoire de reprise, celui-ci
+contient les nouvelles données. Sauvegardez ce répertoire avant une autre mise
+à jour. La procédure de la section 1 vise le répertoire standard
+`.declic-local`. Le dossier de répétition voisin, suffixé `-repetition`, est
+séparé et se sauvegarde à part si vous souhaitez conserver les essais.

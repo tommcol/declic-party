@@ -170,3 +170,10 @@ Les tests du moteur vérifient le Dernier survivant et le Maillon faible. Une bo
 ### Prototype complet du lot 4
 
 Chromium en 390 × 844. Les neuf maquettes ont été vérifiées. Le scénario valide les points hors classement, l’affichage du profil, les deux avis, les quatre suggestions de difficulté, les deux choix de playlist, les indices et la révélation du mystère, le blocage du chant sur extrait limité, le lancement et l’arrêt de la mélodie de démonstration, le téléchargement PNG et la remise à zéro après rechargement. Aucun débordement horizontal ni erreur JavaScript détecté. L’expérience avec des participants et le son sur matériel réel restent à vérifier.
+
+### Vérifications de livraison du 3 décembre 2026
+
+- **Sauvegarde et restauration.** Sous Node.js 22, le test local ferme le serveur et copie sa base. Après suppression de l’archive dans le dossier original de test, une copie de la sauvegarde restitue intégralement l’archive et le code de soirée active. Le dossier original conserve son historique modifié. Le premier lancement de la suite a signalé un double arrêt du serveur dans le nettoyage du test. La recette ciblée corrigée a réussi.
+- **Pannes audio.** Chromium a refusé un extrait silencieux et un extrait corrompu. Au Tyrolien, un extrait lent et illisible a laissé le chrono arrêté. Le passage au titre suivant a fonctionné sans point ni pénalité de manche.
+- **Annulation au clavier.** Au Blind test, l’annulation de la deuxième manche a préservé le seul résultat officiel et ramené le focus sur le bouton de lancement de la troisième. Le scénario vérifie aussi la relance au clavier.
+- **Parcours connecté.** La recette régie, smartphone et TV du Blind test est passée jusqu’à l’archive. La [capture du podium](captures/tv-podium-chromium.jpg) a été obtenue dans Chromium en 1920 × 1080 pendant la diffusion du bilan de partie.

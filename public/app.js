@@ -1007,8 +1007,10 @@ function renderDesk(root,markup){
  if(content.dataset.view!==view||content.deskMarkup!==markup){
   const openPanels=['.regie-exit','.regie-round-details','.regie-game-stats','#setup-invitations','details:has([data-desk-score-list="evening"])']
    .filter(selector=>content.querySelector(selector)?.open||supplement.querySelector(selector)?.open);
-  const focusedCommand=content.querySelector('button:is([data-action="pause"],[data-action="resume"],[data-action="restart-round"]):focus');
+  const focusedCommand=content.querySelector('button:is([data-action="pause"],[data-action="resume"],[data-action="restart-round"],[data-action="cancel-round"]):focus');
   const action=focusedCommand?.dataset.action;
+  const cancelled=action==='cancel-round'&&content.deskRoundIndex!==game?.index;
+  content.deskRoundIndex=game?.index;
   content.dataset.view=view;
   content.deskMarkup=markup;
   content.innerHTML=markup;
@@ -1026,8 +1028,9 @@ function renderDesk(root,markup){
   for(const selector of openPanels)(content.querySelector(selector)||supplement.querySelector(selector))?.setAttribute('open','');
   if(action){
    const same=content.querySelector(`button[data-action="${action}"]:enabled`);
-   const alternate={pause:'resume',resume:'pause','restart-round':'play'}[action];
-   const replacement=same||content.querySelector(`button[data-action="${alternate}"]:enabled`);
+   const alternate={pause:'resume',resume:'pause','restart-round':'play','cancel-round':'play'}[action];
+   const next=content.querySelector(`button[data-action="${alternate}"]:enabled`);
+   const replacement=cancelled?(next||content.querySelector('button[data-action="new-game"]:enabled')):same||next;
    replacement?.focus({preventScroll:true});
   }
  }

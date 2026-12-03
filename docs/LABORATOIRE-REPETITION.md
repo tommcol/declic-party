@@ -48,4 +48,4 @@ Utiliser le port de répétition et la procédure de [mise à jour et sauvegarde
 
 La commande `node scripts/check-local-load.mjs` exécutée sur Batocera mesure le serveur avec des clients locaux simulés. Pour la validation Wi-Fi, noter séparément les mesures des appareils physiques. Consigner, pour chaque jeu et chaque phase, le résultat, les délais disponibles et les problèmes observés dans le [rapport de tests](pilotage/RAPPORT-TESTS.md).
 
-Retour arrière. Revenir au commit précédent avec `git revert`, après avoir quitté la répétition. La vraie soirée et ses archives ne nécessitent aucune migration.
+Pour un retour arrière de l’installation, suivre la procédure de [restauration sur une copie](../BATOCERA-VALIDATION.md#3-revenir-à-la-version-précédente).

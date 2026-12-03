@@ -18,3 +18,4 @@
 - La branche historique contient toujours la tâche de synchronisation issue de main. Aucune fusion n’a été effectuée par cette mission.
 - Dernière exigence traitée F35. Aperçu de diffusion nommé, navigation clavier et retour du focus vérifiés en navigateur. Quatre vues vérifiées par axe-core, avec éléments à contrôler visuellement. La recette humaine figure dans RAPPORT-TESTS.md. Reporter Batocera comme demandé.
 - Pause, reprise et relance au clavier vérifiées au Blind test. Prochaine action logicielle. Vérifier les contrastes non conclusifs et étendre la recette clavier à la préparation et aux autres incidents de manche.
+- Livraison. Voir BILAN-LIVRAISON.md pour les résultats, la capture TV, la répétition générale et le guide de mise à jour. La restauration SQLite sur une copie, le remplacement audio au Tyrolien et l’annulation au clavier ont été vérifiés en local. Batocera reste à tester.

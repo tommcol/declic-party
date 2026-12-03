@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
-import {mkdtemp, rm} from 'node:fs/promises';
+import {cp, mkdtemp, rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import test from 'node:test';
@@ -16,11 +16,12 @@ test('Le serveur Node synchronise une manche et reprend ses données et alarmes 
  let app, origin;
  t.after(async()=>{
   await app?.close();
+  app=null;
   await rm(directory,{recursive:true,force:true});
  });
 
- async function boot(){
-  app=createLocalServer({worker,PartyRoom,MusicLibrary},directory);
+ async function boot(dataDirectory=directory){
+  app=createLocalServer({worker,PartyRoom,MusicLibrary},dataDirectory);
   app.server.listen(0,'127.0.0.1');
   await once(app.server,'listening');
   origin='http://127.0.0.1:'+app.server.address().port;
@@ -405,8 +406,29 @@ test('Le serveur Node synchronise une manche et reprend ses données et alarmes 
  await boot();
  assert.deepEqual((await request('/api/evening?archive='+code)).archive,archive);
  const activeAfterArchive=(await request('/api/evening','POST',{expected:null,id:crypto.randomUUID()})).active;
+ await app.close();
+ app=null;
+ const backup=await mkdtemp(join(tmpdir(),'declic-backup-'));
+ const restored=await mkdtemp(join(tmpdir(),'declic-restore-'));
+ t.after(async()=>{
+  await app?.close();
+  app=null;
+  await Promise.all([backup,restored].map(path=>rm(path,{recursive:true,force:true})));
+ });
+ await cp(directory,backup,{recursive:true});
+ await boot();
  assert.deepEqual(await request('/api/evening','DELETE',{archive:code}),{removed:true});
  assert.ok((await request('/api/evening?history=1')).history.every(row=>row.code!==code));
  assert.equal((await request('/api/evening')).active.code,activeAfterArchive.code);
+ await app.close();
+ app=null;
+ await cp(backup,restored,{recursive:true});
+ await boot(restored);
+ assert.deepEqual((await request('/api/evening?archive='+code)).archive,archive);
+ assert.equal((await request('/api/evening')).active.code,activeAfterArchive.code);
+ await app.close();
+ app=null;
+ await boot();
+ assert.ok((await request('/api/evening?history=1')).history.every(row=>row.code!==code));
 
 });
