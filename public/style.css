@@ -480,10 +480,9 @@
 .playlist-quick {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(158px, 100%), 1fr));
-  grid-auto-rows: 1fr;
   gap: 8px;
 }
-.playlist-choice { position: relative; min-width: 0; }
+.playlist-choice { display:grid; grid-template-rows:minmax(60px,1fr) auto; align-content:start; gap:4px; position:relative; min-width:0; }
 .game-setup .playlist-tile {
   display: grid;
   grid-template-columns: 26px minmax(0, 1fr);
@@ -491,7 +490,7 @@
   align-items: center;
   gap: 7px;
   width: 100%;
-  height: 100%;
+  height: auto;
   min-height: 60px;
   padding: 8px 38px 8px 8px;
   border-radius: 12px;

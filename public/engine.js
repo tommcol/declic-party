@@ -26,6 +26,7 @@ export const listeningLimit=(s,q=s.question||s.questions?.[s.index])=>q?.kind===
 export function audioRemaining(s,now=Date.now()){if(s.phase!=='playing'||now<s.startAt)return 0;return Math.max(0,listeningLimit(s)-((s.audioElapsed||0)+now-s.startAt)/1000);}
 export function targets(q){if(q.kind==='lyrics'||['coverChoice','timeline','coversQuiz','soundtrack'].includes(q.target))return ['answer'];return (q.title&&q.artist)||q.musical?(q.target==='both'?['title','artist']:[q.target==='artist'||q.target==='cover'?'artist':'title']):['answer'];}
 export const BINGO_CARD_SIZE=16;
+export const BINGO_LINE_BONUS=10;
 export function bingoProgress({card, marked}) {
  const size=Math.sqrt(card.length);
  const indices=Array.from({length:size},(_,index)=>index);
@@ -483,16 +484,24 @@ export function applyAction(game, action, now=Date.now()) {
     const progress=bingoProgress(team.bingo);
     const count=progress.total;
     if(count>previous){
+     const completed=count-previous;
      const cells=new Map(team.bingo.card.map(({id},index)=>[id,index]));
      const lines=progress.lines.filter(line=>line.includes(q.id)).map(line=>line.map(id=>cells.get(id)));
-     s.bingoProgressions.push({id:team.id,previous,count,spotlight:{size:progress.size,cell:cells.get(q.id),lines}});
+     s.bingoProgressions.push({id:team.id,previous,count,linesCompleted:completed,bonus:0,spotlight:{size:progress.size,cell:cells.get(q.id),lines}});
     }
    }
    s.bingoMilestones??=[];
    for(let goal=s.bingoMilestones.length+1;goal<=3;goal++){
-    const winners=s.bingoProgressions.filter(({count})=>count>=goal).map(({id})=>id);
+    const winners=s.bingoProgressions.filter(({count})=>count>=goal);
     if(!winners.length)break;
-    s.bingoMilestones.push({rows:goal,winners,index:s.index});
+    for(const progression of winners){
+     progression.bonus+=BINGO_LINE_BONUS;
+     const result=roundResult(progression.id);
+     result.breakdown.bingoLine=(result.breakdown.bingoLine||0)+BINGO_LINE_BONUS;
+     result.total+=BINGO_LINE_BONUS;
+     s.pending[progression.id]=(s.pending[progression.id]||0)+BINGO_LINE_BONUS;
+    }
+    s.bingoMilestones.push({rows:goal,winners:winners.map(({id})=>id),index:s.index});
    }
   }
   if(survival){
