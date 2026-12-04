@@ -4088,7 +4088,7 @@ function playlistTile(item){
  const short=item.references<minimum;
  return `<div class="playlist-choice" data-cover-theme="${playlistShowTheme([item.id])}"><button class="theme-card playlist-tile ${pressed?'active':''}" data-action="playlist-toggle" data-value="${esc(item.id)}" aria-pressed="${pressed}">
  <span class="playlist-icon" aria-hidden="true">${esc(item.icon)}</span><strong>${esc(item.name)}</strong>
- <small>${item.references} titres au catalogue${short?` · ${minimum} requis pour le tirage`:''}</small>${pressed?'<b aria-hidden="true">✓ Sélectionnée</b>':''}</button>
+ <small>${item.references} titres au catalogue${short?` · ${minimum} requis pour le tirage`:''}</small></button>
  <button class="btn ghost playlist-add" data-action="playlist-open" data-value="${esc(item.id)}" aria-label="Consulter ${esc(item.name)}">Consulter</button>
  ${verifiedPlaylists[item.id]?.tracks.length?`<small>${verifiedPlaylists[item.id].tracks.length} extraits vérifiés</small>`:''}
  <button class="iconbtn playlist-star" data-action="playlist-favorite" data-value="${esc(item.id)}" aria-label="Favori · ${esc(item.name)}" aria-pressed="${favorite}">${favorite?'★':'☆'}</button></div>`;
