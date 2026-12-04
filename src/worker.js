@@ -10,6 +10,23 @@ export {MusicLibrary};
 import {musicRoute,libraryPreviews} from './catalog.js';
 import {ASSETS} from './assets.generated.js';
 async function boundedText(req,max){const reader=req.body?.getReader();if(!reader)return '';const chunks=[];let size=0;try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>max){await reader.cancel();throw Error('Partie trop volumineuse');}chunks.push(value);}}finally{reader.releaseLock();}const bytes=new Uint8Array(size);let at=0;for(const c of chunks){bytes.set(c,at);at+=c.byteLength;}return new TextDecoder().decode(bytes);}
+async function boundedBytes(req,max){
+ const reader=req.body?.getReader();
+ if(!reader)return new Uint8Array();
+ const chunks=[];let size=0;
+ try{
+  while(true){
+   const {done,value}=await reader.read();
+   if(done)break;
+   size+=value.byteLength;
+   if(size>max){await reader.cancel();throw Error('Fichier trop volumineux');}
+   chunks.push(value);
+  }
+ }finally{reader.releaseLock();}
+ const bytes=new Uint8Array(size);let offset=0;
+ for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength;}
+ return bytes;
+}
 const json=(v,status=200)=>Response.json(v,{status,headers:{'Cache-Control':'no-store'}});
 const digest=async s=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)))).map(x=>x.toString(16).padStart(2,'0')).join('');
 const roomCode=()=>Array.from(crypto.getRandomValues(new Uint8Array(8)),n=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[n%32]).join('');
@@ -33,6 +50,62 @@ async function eveningRoute(req,env,url){
  if(method==='GET')data={history:url.searchParams.has('history'),archive:url.searchParams.get('archive')};
  const result=await env.ROOMS.getByName('host:'+await digest(credential)).evening(method,data);
  return json(result.body,result.status);
+}
+async function cartoucheurRoute(req,env,url){
+ const pathname=url.pathname;
+ const hostCredential=req.headers.get('Authorization')?.match(/^Bearer ([0-9a-f]{64})$/)?.[1];
+ if(pathname==='/api/cartoucheur/pair'&&req.method==='POST'){
+  if(req.headers.get('Origin')!==url.origin)return json({error:'Origine refusée.'},403);
+  if(!hostCredential)return json({error:'Accès animateur refusé.'},403);
+  let data;
+  try{data=JSON.parse(await boundedText(req,2048));}catch{return json({error:'Demande invalide.'},400);}
+  if(!validCode(data?.room))return json({error:'Soirée introuvable.'},400);
+  const token=Array.from(crypto.getRandomValues(new Uint8Array(32)),byte=>byte.toString(16).padStart(2,'0')).join('');
+  const owner=await digest(hostCredential),room=env.ROOMS.getByName(data.room);
+  if(!await room.pairCartoucheur(owner,await digest(token)))return json({error:'Ouvrez d’abord la soirée dans la régie.'},404);
+  return json({room:data.room,token},201);
+ }
+ const media=pathname.match(/^\/api\/cartoucheur\/media\/([0-9a-f]{64})\/([0-9a-f-]{36})$/i);
+ if(media&&req.method==='GET'){
+  const asset=await env.MUSIC_LIBRARY.getByName(media[1]).getCartoucheurAsset(media[2]);
+  if(!asset)return json({error:'Fichier introuvable.'},404);
+  return new Response(asset.data,{headers:{
+   'Content-Type':asset.mime,'Content-Length':String(asset.size),'Cache-Control':'no-store',
+   'X-Content-Type-Options':'nosniff','Content-Disposition':'inline'
+  }});
+ }
+ const collection=pathname==='/api/cartoucheur/assets';
+ const item=pathname.match(/^\/api\/cartoucheur\/assets\/([0-9a-f-]{36})$/i);
+ if(!collection&&!item)return json({error:'Route cartoucheur inconnue.'},404);
+ const controllerToken=req.headers.get('Authorization')?.match(/^Bearer ([0-9a-f]{64})$/)?.[1];
+ let owner=null;
+ if(hostCredential)owner=await digest(hostCredential);
+ else if(controllerToken&&validCode(url.searchParams.get('room'))){
+  owner=await env.ROOMS.getByName(url.searchParams.get('room')).cartoucheurOwner(await digest(controllerToken));
+ }
+ if(!owner)return json({error:'Accès cartoucheur refusé.'},403);
+ if(req.method!=='GET'&&req.headers.get('Origin')!==url.origin)return json({error:'Origine refusée.'},403);
+ const library=env.MUSIC_LIBRARY.getByName(owner);
+ if(collection&&req.method==='GET'){
+  const assets=await library.listCartoucheurAssets();
+  return json({assets:assets.map(asset=>({...asset,url:'/api/cartoucheur/media/'+owner+'/'+asset.id}))});
+ }
+ if(collection&&req.method==='POST'){
+  const kind=url.searchParams.get('kind'),name=url.searchParams.get('name')||'',mime=req.headers.get('Content-Type')?.split(';')[0].toLowerCase()||'';
+  if(name.length>160||!['sound','visual'].includes(kind))return json({error:'Nom ou type de fichier invalide.'},400);
+  let data;
+  try{data=await boundedBytes(req,10*1024*1024);}catch{return json({error:'Chaque fichier doit faire 10 Mo maximum.'},413);}
+  const id=crypto.randomUUID();
+  const saved=await library.saveCartoucheurAsset({id,name,kind,mime,data});
+  if(!saved)return json({error:'Format non pris en charge ou limite de stockage atteinte (50 Mo). Utilisez MP3, WAV, OGG, PNG, JPG, WebP ou GIF.'},400);
+  const asset=(await library.listCartoucheurAssets()).find(row=>row.id===id);
+  return json({asset:{...asset,url:'/api/cartoucheur/media/'+owner+'/'+id}},201);
+ }
+ if(item&&req.method==='DELETE'){
+  return await library.deleteCartoucheurAsset(item[1])
+   ?json({ok:true}):json({error:'Fichier introuvable.'},404);
+ }
+ return json({error:'Méthode non autorisée.'},405);
 }
 async function libraryRoute(req,env,url){
  const credential=req.headers.get('Authorization')?.match(/^Bearer ([0-9a-f]{64})$/)?.[1];
@@ -93,6 +166,7 @@ export default {
  async fetch(req,env){
   try{
    const url=new URL(req.url);
+   if(url.pathname.startsWith('/api/cartoucheur/'))return await cartoucheurRoute(req,env,url);
    if(url.pathname==='/api/library'||url.pathname.startsWith('/api/library/'))return await libraryRoute(req,env,url);
    if(url.pathname==='/api/evening')return await eveningRoute(req,env,url);
    if(req.method==='GET'&&url.pathname.startsWith('/api/music/'))return musicRoute(req);
