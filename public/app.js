@@ -3938,7 +3938,7 @@ function setupScreen(){
  <h2 data-setup-heading tabindex="-1">On écoute quoi ?</h2>
  ${config.musicGame==='tyrolien'?choiceButtons('Source musicale','source',[['catalog','Playlists'],['demo','Découverte musicale']],config.source):''}
  ${config.musicGame==='tyrolien'&&config.source==='demo'?'<p>Mélodies de découverte de Déclic Party.</p>':playlistSetup()}
- <div class="row setup-launch-actions"><button class="btn primary" data-action="launch" ${busy?'disabled':''}>${busy?'Préparation du jeu…':'Démarrer le jeu →'}</button><button class="btn ghost" data-action="setup-step" data-value="cast">Vérifier les participants</button></div>${launchError?`<p role="alert">${esc(launchError)}</p>`:''}</section>`:''}</section></section>`:''}
+ <div class="row setup-launch-actions"><button class="btn primary" data-action="launch" ${busy?'disabled':''}>${busy?'Préparation du jeu…':'Démarrer le jeu →'}</button><button class="btn ghost" data-action="setup-step" data-value="cast">Vérifier les participants</button></div>${launchError?`<p role="alert">${esc(launchError)}</p>`:''}</section>`:''}
  ${setupStep==='cast'?`<section class="qcard setup-launch">
  <h2 data-setup-heading tabindex="-1">Participants</h2>
  <div class="row show-cast">${(config.mode==='phone'?game?.teams||[]:config.teams).map(team=>`<span>${avatarBadge(team)} ${esc(team.name)}</span>`).join('')||'<p>En attente des joueurs.</p>'}</div>
