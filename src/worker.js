@@ -842,6 +842,7 @@ export class PartyRoom extends DurableObject {
    if(m.type==='spectacle'){
     if(a.role!=='host')throw Error('Action non autorisée');
     const cue=normalizeShowCue(m);
+    if(cue&&m.visualOnly===true)cue.visualOnly=true;
     if(!cue)throw Error('Effet de spectacle indisponible.');
     if(cue.distribution&&!['reveal','finished'].includes(s.phase))throw Error('La répartition sera disponible après la révélation.');
     for(const socket of this.ctx.getWebSockets()){
