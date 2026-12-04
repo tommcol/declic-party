@@ -59,10 +59,10 @@ async function cartoucheurRoute(req,env,url){
   if(!hostCredential)return json({error:'Accès animateur refusé.'},403);
   let data;
   try{data=JSON.parse(await boundedText(req,2048));}catch{return json({error:'Demande invalide.'},400);}
-  if(!validCode(data?.room))return json({error:'Soirée introuvable.'},400);
+  if(!validCode(data?.room)||!hostToken(data?.roomToken))return json({error:'Soirée introuvable.'},400);
   const token=Array.from(crypto.getRandomValues(new Uint8Array(32)),byte=>byte.toString(16).padStart(2,'0')).join('');
   const owner=await digest(hostCredential),room=env.ROOMS.getByName(data.room);
-  if(!await room.pairCartoucheur(owner,await digest(token)))return json({error:'Ouvrez d’abord la soirée dans la régie.'},404);
+  if(!await room.pairCartoucheur(await digest(data.roomToken),owner,await digest(token)))return json({error:'Ouvrez d’abord la soirée dans la régie.'},404);
   return json({room:data.room,token},201);
  }
  const media=pathname.match(/^\/api\/cartoucheur\/media\/([0-9a-f]{64})\/([0-9a-f-]{36})$/i);
@@ -79,10 +79,9 @@ async function cartoucheurRoute(req,env,url){
  if(!collection&&!item)return json({error:'Route cartoucheur inconnue.'},404);
  const controllerToken=req.headers.get('Authorization')?.match(/^Bearer ([0-9a-f]{64})$/)?.[1];
  let owner=null;
- if(hostCredential)owner=await digest(hostCredential);
- else if(controllerToken&&validCode(url.searchParams.get('room'))){
+ if(url.searchParams.has('room')&&controllerToken&&validCode(url.searchParams.get('room'))){
   owner=await env.ROOMS.getByName(url.searchParams.get('room')).cartoucheurOwner(await digest(controllerToken));
- }
+ }else if(!url.searchParams.has('room')&&hostCredential)owner=await digest(hostCredential);
  if(!owner)return json({error:'Accès cartoucheur refusé.'},403);
  if(req.method!=='GET'&&req.headers.get('Origin')!==url.origin)return json({error:'Origine refusée.'},403);
  const library=env.MUSIC_LIBRARY.getByName(owner);
