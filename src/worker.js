@@ -448,11 +448,11 @@ export class PartyRoom extends DurableObject {
  }
  async cartoucheurOwner(tokenHash){
   const session=await this.ctx.storage.get('cartoucheur');
-  return session&&session.expires>Date.now()&&session.tokenHash===tokenHash?session.libraryHash:null;
+  return session&&(!session.expires||session.expires>Date.now())&&session.tokenHash===tokenHash?session.libraryHash:null;
  }
  async roomAvailable(){
   const now=Date.now(),room=await this.ctx.storage.get('room'),controller=await this.ctx.storage.get('cartoucheur');
-  return Boolean(room&&room.expires>now||controller&&controller.expires>now);
+  return Boolean(room&&(!room.expires||room.expires>now)||controller&&(!controller.expires||controller.expires>now));
  }
  async fetch(req){if(!await this.roomAvailable())return json({error:'Cette partie est introuvable ou a expiré.'},404);if(this.ctx.getWebSockets().length>=CONNECTION_LIMIT)return json({error:'Salon complet'},429);if(this.ctx.upgradeWebSocket)return this.ctx.upgradeWebSocket(req);const [client,server]=Object.values(new WebSocketPair());this.ctx.acceptWebSocket(server);server.serializeAttachment({role:'guest',last:0,count:0});return new Response(null,{status:101,webSocket:client});}
  send(ws,data){try{ws.send(JSON.stringify(data));}catch{}}
