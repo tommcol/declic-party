@@ -96,7 +96,7 @@ async function cartoucheurRoute(req,env,url){
   try{data=await boundedBytes(req,10*1024*1024);}catch{return json({error:'Chaque fichier doit faire 10 Mo maximum.'},413);}
   const id=crypto.randomUUID();
   const saved=await library.saveCartoucheurAsset({id,name,kind,mime,data});
-  if(!saved)return json({error:'Format non pris en charge ou limite de stockage atteinte (50 Mo). Utilisez MP3, WAV, OGG, PNG, JPG, WebP ou GIF.'},400);
+  if(!saved)return json({error:'Format non pris en charge, maximum de 8 fichiers par catégorie ou stockage total de 50 Mo. Utilisez MP3, WAV, OGG, PNG, JPG, WebP ou GIF.'},400);
   const asset=(await library.listCartoucheurAssets()).find(row=>row.id===id);
   return json({asset:{...asset,url:'/api/cartoucheur/media/'+owner+'/'+id}},201);
  }
