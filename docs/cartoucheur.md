@@ -2,12 +2,13 @@
 
 ## État
 
-Prototype intégré dans Déclic Party, proposé sur la branche `feat/cartoucheur-local-controller`. Il n’est pas fusionné ni déployé.
+Intégré à la branche `show-experience`. L’ouverture sur tablette se fait par une adresse fixe et un code unique affiché dans la régie.
 
 ## Utilisation
 
 - Dans la régie, ouvrir **Cartoucheur**.
-- Avec une soirée réseau active, la fenêtre de commande s’ouvre et un QR code permet de l’ouvrir sur un téléphone ou une tablette du même réseau.
+- Avec une soirée réseau active, la fenêtre de commande s’ouvre sur le PC. La régie affiche l’adresse fixe `/cartoucheur` et un code cartoucheur propre à cette soirée.
+- Sur la tablette, enregistrer l’adresse fixe dans les favoris, puis saisir le code. Celui-ci change à chaque soirée; le favori reste le même.
 - Sans soirée réseau active, la fenêtre fonctionne sur le même ordinateur que la régie. L’association à un autre appareil nécessite une soirée réseau active.
 - Les effets sonores sont joués par l’ordinateur de régie. Les effets visuels sont envoyés à l’écran TV connecté à la soirée.
 - Les fichiers personnalisés se chargent depuis le cartoucheur. Le bouton **Modifier** permet de supprimer les fichiers ajoutés.
@@ -20,14 +21,10 @@ Prototype intégré dans Déclic Party, proposé sur la branche `feat/cartoucheu
 - Formats audio : MP3, WAV, OGG. Formats visuels : PNG, JPG, WebP, GIF.
 - Les fichiers sont stockés dans la bibliothèque locale de l’application et suivent la durée de conservation de la soirée associée.
 
-## Vérifications réalisées
+## Vérifications
 
-- Syntaxe JavaScript du fichier principal et compilation locale.
-- Suite existante : 150 tests réussis.
-- Vérification d’intégration locale : association, téléversement, lecture du fichier, relayage d’un son et d’un effet visuel.
-
-## À vérifier ensuite
-
-- Faire essayer la fenêtre sur le matériel Batocera, une tablette et un téléphone.
-- Valider les dimensions visuelles et l’emplacement final du bouton en régie.
-- Vérifier le son depuis la sortie audio choisie par l’animateur.
+- Suite Node : 150 tests réussis, dont l’ouverture de `/cartoucheur`, la validation des codes, la lecture de la bibliothèque et l’authentification de la tablette.
+- Compilation locale réussie et syntaxe JavaScript vérifiée.
+- À valider après la mise à jour sur Batocera : ouvrir l’adresse fixe sur la tablette, saisir les codes, enregistrer le favori et lancer un effet.
+- Le test Chromium automatisé n’a pas pu démarrer ici car Playwright n’est pas installé.
+- Les effets sonores sortent par le PC animateur. Les effets visuels apparaissent sur la TV connectée à la soirée.

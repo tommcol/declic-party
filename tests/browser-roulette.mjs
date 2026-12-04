@@ -227,7 +227,7 @@ try {
  await host.locator('[data-action="music-game"][data-value="blind"]').click();
  await host.locator('[data-action="setup-step"][data-value="music"]').click();
  await host.locator('#setup-playlist-search').fill('Santa');
- const santa=host.locator('[data-action="playlist-open"][data-value="artist-curated-73-61-6e-74-61"]');
+ const santa=host.locator('.playlist-choice').filter({has:host.locator('[data-action="playlist-toggle"][data-value="artist-curated-73-61-6e-74-61"]')});
  await santa.waitFor();
  assert.match(await santa.textContent(),/5 titres au catalogue · 10 requis pour le tirage/);
  console.log('Chromium : roue automatique, STOP téléphone, catégories et 221 playlists, départage, reconnexions, confirmation du Blind test, huit décors, archivage et export.');

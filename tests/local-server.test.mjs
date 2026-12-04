@@ -61,7 +61,7 @@ test('Le serveur Node synchronise une manche et reprend ses données et alarmes 
  const phase=(client,value,timeout)=>client.waitFor(m=>m.state?.phase===value,timeout).then(m=>m.state);
 
  await boot();
- for(const path of ['/','/tv','/join']){
+ for(const path of ['/','/tv','/join','/cartoucheur']){
   const response=await fetch(origin+path);
   assert.equal(response.status,200);
   assert.equal(response.headers.get('cache-control'),'no-store');
@@ -77,6 +77,25 @@ test('Le serveur Node synchronise une manche et reprend ses données et alarmes 
  const available=await fetch(origin+roomPath);
  assert.equal(available.status,204);
  assert.equal(available.headers.get('cache-control'),'no-store');
+ const pairedResponse=await fetch(origin+'/api/cartoucheur/pair',{
+  method:'POST',headers:{origin,authorization,'content-type':'application/json'},
+  body:JSON.stringify({room:code,roomToken:token})
+ });
+ assert.equal(pairedResponse.status,201,await pairedResponse.clone().text());
+ const paired=await pairedResponse.json();
+ assert.match(paired.code,/^[A-Z2-9]{18}$/);
+ const connectResponse=await fetch(origin+'/api/cartoucheur/connect',{
+  method:'POST',headers:{origin,'content-type':'application/json'},
+  body:JSON.stringify({code:paired.code})
+ });
+ assert.equal(connectResponse.status,201,await connectResponse.clone().text());
+ const tablet=await connectResponse.json();
+ const assetsResponse=await fetch(origin+'/api/cartoucheur/assets?room='+code,{headers:{authorization:'Bearer '+tablet.token}});
+ assert.equal(assetsResponse.status,200,await assetsResponse.clone().text());
+ const tabletSocket=await connect(code);
+ tabletSocket.send({type:'cartoucheur',token:tablet.token});
+ await tabletSocket.waitFor(message=>message.type==='cartoucheur-ready');
+ tabletSocket.close();
  const host=await connect(code);
  const tv=await connect(code);
  const players=await Promise.all([connect(code),connect(code)]);

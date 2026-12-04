@@ -30,6 +30,7 @@ async function boundedBytes(req,max){
 const json=(v,status=200)=>Response.json(v,{status,headers:{'Cache-Control':'no-store'}});
 const digest=async s=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)))).map(x=>x.toString(16).padStart(2,'0')).join('');
 const roomCode=()=>Array.from(crypto.getRandomValues(new Uint8Array(8)),n=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[n%32]).join('');
+const cartoucheurCode=()=>Array.from(crypto.getRandomValues(new Uint8Array(10)),n=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[n%32]).join('');
 const PLAYER_LIMIT=300;
 const CONNECTION_LIMIT=PLAYER_LIMIT+32;
 const MUSIC_GAME_IDS=['blind','bingo','timeline','coversQuiz','soundtrack','covers','survival','progressive','chain','tyrolien'];
@@ -61,9 +62,21 @@ async function cartoucheurRoute(req,env,url){
   try{data=JSON.parse(await boundedText(req,2048));}catch{return json({error:'Demande invalide.'},400);}
   if(!validCode(data?.room)||!hostToken(data?.roomToken))return json({error:'Soirée introuvable.'},400);
   const token=Array.from(crypto.getRandomValues(new Uint8Array(32)),byte=>byte.toString(16).padStart(2,'0')).join('');
+  const code=cartoucheurCode();
   const owner=await digest(hostCredential),room=env.ROOMS.getByName(data.room);
-  if(!await room.pairCartoucheur(await digest(data.roomToken),owner,await digest(token)))return json({error:'Ouvrez d’abord la soirée dans la régie.'},404);
-  return json({room:data.room,token},201);
+  if(!await room.pairCartoucheur(await digest(data.roomToken),owner,await digest(token),await digest(code)))return json({error:'Ouvrez d’abord la soirée dans la régie.'},404);
+  return json({room:data.room,token,code:data.room+code},201);
+ }
+ if(pathname==='/api/cartoucheur/connect'&&req.method==='POST'){
+  if(req.headers.get('Origin')!==url.origin)return json({error:'Origine refusée.'},403);
+  let data;
+  try{data=JSON.parse(await boundedText(req,2048));}catch{return json({error:'Demande invalide.'},400);}
+  const combinedCode=typeof data?.code==='string'?data.code.toUpperCase().replace(/[\s-]/g,''):'';
+  const roomCodeValue=combinedCode.slice(0,8),code=combinedCode.slice(8);
+  if(combinedCode.length!==18||!validCode(roomCodeValue)||!/^[A-Z2-9]{10}$/.test(code))return json({error:'Vérifiez le code cartoucheur affiché dans la régie.'},400);
+  const token=Array.from(crypto.getRandomValues(new Uint8Array(32)),byte=>byte.toString(16).padStart(2,'0')).join('');
+  const paired=await env.ROOMS.getByName(roomCodeValue).connectCartoucheur(await digest(code),await digest(token));
+  return paired?json({room:roomCodeValue,token},201):json({error:'Code invalide ou soirée terminée.'},403);
  }
  const media=pathname.match(/^\/api\/cartoucheur\/media\/([0-9a-f]{64})\/([0-9a-f-]{36})$/i);
  if(media&&req.method==='GET'){
@@ -234,7 +247,7 @@ export default {
    }
    if(req.method!=='GET'&&req.method!=='HEAD')return new Response('Méthode non autorisée',{status:405});
    if(url.pathname==='/solo.html')return Response.redirect(new URL('/',url),302);
-   const path=['/','/join','/tv'].includes(url.pathname)?'/index.html':url.pathname;
+   const path=['/','/join','/tv','/cartoucheur'].includes(url.pathname)?'/index.html':url.pathname;
    const asset=ASSETS[path];if(!asset)return new Response('Introuvable',{status:404});
    const body=req.method==='HEAD'?null:asset.base64?Uint8Array.from(atob(asset.body), char=>char.charCodeAt(0)):asset.body;
    return new Response(body,{headers:{'Content-Type':asset.type,'Cache-Control':env.DECLIC_LOCAL==='true'?'no-store':'no-cache','X-Content-Type-Options':'nosniff','Referrer-Policy':'same-origin','Permissions-Policy':'camera=(), microphone=(), geolocation=()','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https://*.dzcdn.net https://*.deezer.com; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'self'; base-uri 'self'; form-action 'self'"}});
@@ -438,17 +451,27 @@ export class PartyRoom extends DurableObject {
   if(prepared.room){await this.schedule(prepared.room);this.broadcast(prepared.room);}
   return prepared.status;
  }
- async pairCartoucheur(hostHash,libraryHash,tokenHash){
+ async pairCartoucheur(hostHash,libraryHash,tokenHash,codeHash){
   const room=await this.ctx.storage.get('room');
   const now=Date.now();
   if(!room||room.expires<=now||room.hostHash!==hostHash)return false;
-  const session={hostHash,libraryHash,tokenHash,expires:room.expires};
+  const session={hostHash,libraryHash,controllerHashes:[tokenHash],codeHash,expires:room.expires};
   await this.ctx.storage.put('cartoucheur',session);
+  return true;
+ }
+ async connectCartoucheur(codeHash,tokenHash){
+  const session=await this.ctx.storage.get('cartoucheur');
+  if(!session||session.expires<=Date.now()||session.codeHash!==codeHash)return false;
+  const hashes=session.controllerHashes||[session.tokenHash].filter(Boolean);
+  if(hashes.length>=6&&!hashes.includes(tokenHash))return false;
+  if(!hashes.includes(tokenHash))hashes.push(tokenHash);
+  await this.ctx.storage.put('cartoucheur',{...session,controllerHashes:hashes});
   return true;
  }
  async cartoucheurOwner(tokenHash){
   const session=await this.ctx.storage.get('cartoucheur');
-  return session&&(!session.expires||session.expires>Date.now())&&session.tokenHash===tokenHash?session.libraryHash:null;
+  const hashes=session?.controllerHashes||[session?.tokenHash].filter(Boolean);
+  return session&&(!session.expires||session.expires>Date.now())&&hashes.includes(tokenHash)?session.libraryHash:null;
  }
  async roomAvailable(){
   const now=Date.now(),room=await this.ctx.storage.get('room'),controller=await this.ctx.storage.get('cartoucheur');
@@ -732,7 +755,7 @@ export class PartyRoom extends DurableObject {
     const supplied=typeof m.token==='string'?await digest(m.token):null;
     const valid=m.type==='cartoucheur-host'
      ?hostToken(m.token)&&supplied===session.hostHash
-     :/^[0-9a-f]{64}$/.test(m.token||'')&&supplied===session.tokenHash;
+     :/^[0-9a-f]{64}$/.test(m.token||'')&&(session.controllerHashes||[session.tokenHash]).includes(supplied);
     if(!valid)throw Error('Accès au cartoucheur refusé.');
     a.role=m.type==='cartoucheur-host'?'cartoucheur-host':'cartoucheur';
     ws.serializeAttachment(a);

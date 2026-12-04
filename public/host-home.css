@@ -83,6 +83,20 @@
 .host-tv { color: var(--studio-text); cursor: pointer; font-family: inherit; }
 .host-tv:hover { border-color: #bda7ff; background-color: #282044; }
 .host-tv svg { width: 18px; height: 18px; }
+.topbar-host-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; flex-shrink: 0; }
+.topbar-host-actions .btn { padding: 10px 12px; white-space: nowrap; }
+@media (max-width: 1150px) {
+  .topbar-host-actions { gap: 6px; }
+  .topbar-host-actions .btn { padding: 9px 10px; font-size: 11px; }
+}
+@media (max-width: 850px) {
+  .topbar { height: auto; min-height: 85px; padding-block: 12px; flex-wrap: wrap; }
+  .topbar-host-actions { margin-left: auto; }
+}
+@media (max-width: 540px) {
+  .topbar-host-actions { width: 100%; justify-content: space-between; }
+  .topbar-host-actions .btn { flex: 1; padding-inline: 5px; }
+}
 
 .host-main {
   width: min(100%, 900px);

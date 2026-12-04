@@ -164,12 +164,13 @@ try {
   const searchText=await firstTile.textContent();
   await host.keyboard.type(searchText.trim());
   assert.equal(await search.evaluate(node=>node===document.activeElement),true);
-  const add=host.locator('.playlist-add[aria-pressed="false"]').first();
-  await add.waitFor();
-  const playlist=await add.getAttribute('data-value');
-  await tabTo(`.playlist-add[data-value="${playlist}"]`);
+  const tile=host.locator('.playlist-tile[aria-pressed="false"]').first();
+  await tile.waitFor();
+  const playlist=await tile.getAttribute('data-value');
+  await tabTo(`.playlist-tile[data-value="${playlist}"]`);
   await host.keyboard.press('Space');
   await host.locator(`.playlist-chip[data-value="${playlist}"]`).waitFor();
+  assert.equal(await host.locator(`.playlist-add[data-value="${playlist}"]`).textContent(),'Consulter');
   await tabTo('.setup-music [data-action="setup-step"][data-value="cast"]');
   await host.keyboard.press('Enter');
   assert.equal(await currentHeading('Participants'),true);
