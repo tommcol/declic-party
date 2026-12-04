@@ -1616,13 +1616,13 @@ function lobbyScreen(presentation){
  const title=moment==='welcome'?'Le Grand Soir':moment==='break'?'Entracte':moment==='cast'?'Les participants':selected?.[1];
  const detail=moment==='break'?'La manche reprend au signal de la régie.':
   moment==='world'?showVenue({musicGame:gameId,phase:'ready',showPreview:presentation}):'';
- const rules=moment==='rules'?gameRuleSummary(gameId):'';
+ const rules=moment==='rules'?(selected?.[2]||gameRuleSummary(gameId)):'';
  const count=game?.teams?.length||0;
  return `<main class="lobby-tv" data-lobby-moment="${moment==='rules'?'world':moment}" data-lobby-arrivals="${moment==='welcome'&&count>0}" data-rules="${moment==='rules'}">
   <div class="lobby-tv-actions">${tvAudioButton()}<button class="btn lobby-tv-fullscreen" data-action="fullscreen">⛶ Plein écran</button></div>
   <div class="lobby-tv-title">${moment==='welcome'?'<span class="eyebrow">DÉCLIC PARTY</span>':''}
    <h1>${esc(title)}</h1>${detail?`<p>${esc(detail)}</p>`:''}
-   ${moment==='cast'?`<p>${count} participant${count===1?'':'s'}</p>`:''}</div>${rules?`<p class="lobby-rule-summary">${esc(rules)}</p>`:''}
+   ${moment==='cast'?`<p>${count} participant${count===1?'':'s'}</p>`:''}</div>${rules?`<div class="lobby-rule-block"><span class="lobby-rule-label">PRINCIPE DU JEU</span><p class="lobby-rule-summary">${esc(rules)}</p></div>`:''}
   ${!['world','rules'].includes(moment)?lobbyCast():''}
   ${moment==='welcome'&&game?.phase==='lobby'?tvInvitation():''}
  </main>`;
