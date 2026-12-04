@@ -398,6 +398,7 @@ export class PartyRoom extends DurableObject {
   state.roulette=rouletteView(s.roulette,Date.now(),a.team);
   state.musicGame=s.musicGame;
   if(a.role==='tv')state.showPreview=s.showPreview;
+  else delete state.showPreview;
   state.showAnimations=s.showAnimations;
   state.showTheme=s.showTheme;
   if(s.randomTeamAssignments){
