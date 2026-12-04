@@ -438,9 +438,21 @@ export class PartyRoom extends DurableObject {
   if(prepared.room){await this.schedule(prepared.room);this.broadcast(prepared.room);}
   return prepared.status;
  }
- async roomAvailable(){
+ async pairCartoucheur(hostHash,libraryHash,tokenHash){
   const room=await this.ctx.storage.get('room');
-  return Boolean(room&&(room.expires===undefined||room.expires>Date.now()));
+  const now=Date.now();
+  if(!room||room.expires<=now||room.hostHash!==hostHash)return false;
+  const session={hostHash,libraryHash,tokenHash,expires:room.expires};
+  await this.ctx.storage.put('cartoucheur',session);
+  return true;
+ }
+ async cartoucheurOwner(tokenHash){
+  const session=await this.ctx.storage.get('cartoucheur');
+  return session&&session.expires>Date.now()&&session.tokenHash===tokenHash?session.libraryHash:null;
+ }
+ async roomAvailable(){
+  const now=Date.now(),room=await this.ctx.storage.get('room'),controller=await this.ctx.storage.get('cartoucheur');
+  return Boolean(room&&room.expires>now||controller&&controller.expires>now);
  }
  async fetch(req){if(!await this.roomAvailable())return json({error:'Cette partie est introuvable ou a expiré.'},404);if(this.ctx.getWebSockets().length>=CONNECTION_LIMIT)return json({error:'Salon complet'},429);if(this.ctx.upgradeWebSocket)return this.ctx.upgradeWebSocket(req);const [client,server]=Object.values(new WebSocketPair());this.ctx.acceptWebSocket(server);server.serializeAttachment({role:'guest',last:0,count:0});return new Response(null,{status:101,webSocket:client});}
  send(ws,data){try{ws.send(JSON.stringify(data));}catch{}}
@@ -714,6 +726,62 @@ export class PartyRoom extends DurableObject {
    if(a.count>12)throw Error('Trop de demandes');
    const m=JSON.parse(msg);
    const now=a.role==='player'?receivedAt:Date.now();
+   if(m.type==='cartoucheur-host'||m.type==='cartoucheur'){
+    const session=await this.ctx.storage.get('cartoucheur');
+    if(!session||session.expires<=now)throw Error('Cartoucheur expiré. Rouvrez-le depuis la régie.');
+    const supplied=typeof m.token==='string'?await digest(m.token):null;
+    const valid=m.type==='cartoucheur-host'
+     ?hostToken(m.token)&&supplied===session.hostHash
+     :/^[0-9a-f]{64}$/.test(m.token||'')&&supplied===session.tokenHash;
+    if(!valid)throw Error('Accès au cartoucheur refusé.');
+    a.role=m.type==='cartoucheur-host'?'cartoucheur-host':'cartoucheur';
+    ws.serializeAttachment(a);
+    this.send(ws,{type:'cartoucheur-ready'});
+    return;
+   }
+   if(a.role==='cartoucheur'){
+    const session=await this.ctx.storage.get('cartoucheur');
+    if(!session||session.expires<=now)throw Error('Cartoucheur expiré.');
+    if(m.type!=='cartoucheur-fire')throw Error('Action cartoucheur invalide.');
+    const sounds=new Set(['applause','suspense','celebration','vinyl','arrival','streak','tie','leader','round','final','start','correct','wrong','reveal','podium']);
+    if(m.kind==='sound'&&typeof m.cue==='string'&&sounds.has(m.cue)){
+     let delivered=0;
+     for(const socket of this.ctx.getWebSockets()){
+      if(socket.deserializeAttachment()?.role==='cartoucheur-host'){
+       this.send(socket,{type:'cartoucheur-command',kind:'sound',cue:m.cue});delivered++;
+      }
+     }
+     this.send(ws,{type:'cartoucheur-fired',delivered:delivered>0});
+     return;
+    }
+    const library=this.env.MUSIC_LIBRARY.getByName(session.libraryHash);
+    if(m.kind==='sound'&&typeof m.assetId==='string'){
+     const asset=await library.getCartoucheurAsset(m.assetId);
+     if(asset?.kind!=='sound')throw Error('Ce son n’est pas disponible.');
+     for(const socket of this.ctx.getWebSockets())if(socket.deserializeAttachment()?.role==='cartoucheur-host')
+      this.send(socket,{type:'cartoucheur-command',kind:'sound-asset',assetId:asset.id});
+     this.send(ws,{type:'cartoucheur-fired',delivered:true});
+     return;
+    }
+    if(m.kind==='visual'&&typeof m.effect==='string'){
+     const cue=normalizeShowCue({effect:m.effect});
+     if(!cue||['card','podium'].includes(m.effect))throw Error('Effet visuel indisponible.');
+     for(const socket of this.ctx.getWebSockets())if(socket.deserializeAttachment()?.role==='tv')
+      this.send(socket,{...cue,visualOnly:true});
+     this.send(ws,{type:'cartoucheur-fired',delivered:true});
+     return;
+    }
+    if(m.kind==='visual'&&typeof m.assetId==='string'){
+     const asset=await library.getCartoucheurAsset(m.assetId);
+     if(asset?.kind!=='visual')throw Error('Ce visuel n’est pas disponible.');
+     const url='/api/cartoucheur/media/'+session.libraryHash+'/'+asset.id;
+     for(const socket of this.ctx.getWebSockets())if(socket.deserializeAttachment()?.role==='tv')
+      this.send(socket,{type:'cartoucheur-visual',name:asset.name,url});
+     this.send(ws,{type:'cartoucheur-fired',delivered:true});
+     return;
+    }
+    throw Error('Effet cartoucheur indisponible.');
+   }
    if(['teams-config','teams-open','teams-mode','teams-shuffle','teams-style','teams-choose','teams-gather'].includes(m.type)){
     await this.updateTeamPlan(m,a,now);
     return;
