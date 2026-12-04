@@ -2031,6 +2031,7 @@ button.vinyl-choice:focus-visible { outline: 3px solid #c9efb8; outline-offset: 
 
 /* Console: keep the organizer focused on controls, not a duplicated TV image. */
 .desk-tv-actions { display:flex; align-items:center; justify-content:space-between; gap:10px; margin:0 0 10px; }
+.desk-quick-actions { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
 .desk-tv-actions > span { color:#c9c5df; font-size:.82rem; }
 .desk-under { margin-top:0; }
 .desk-steps li { padding:0; overflow:hidden; }
@@ -2046,6 +2047,7 @@ button.vinyl-choice:focus-visible { outline: 3px solid #c9efb8; outline-offset: 
 .lobby-tv[data-rules="true"] .lobby-cast { display:none; }
 @media (max-width:860px) {
  .desk-tv-actions { flex-wrap:wrap; }
+ .desk-quick-actions { width:100%; }
  .lobby-tv-actions { position:fixed; }
 }
 

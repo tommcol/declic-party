@@ -45,6 +45,20 @@ try {
   console.error(await host.locator('body').innerText());
   throw error;
  }
+ const deskActions=host.locator('.desk-tv-actions');
+ await deskActions.locator('[data-action="app-back"]').waitFor();
+ await deskActions.locator('[data-action="screen"]').waitFor();
+ await deskActions.locator('[data-action="cartoucheur-open"]').waitFor();
+ assert.equal(await host.locator('.topbar-host-actions').count(),0);
+ const cartoucheurPopupPromise=host.waitForEvent('popup');
+ await deskActions.locator('[data-action="cartoucheur-open"]').click();
+ const cartoucheurPopup=await cartoucheurPopupPromise;
+ await cartoucheurPopup.waitForURL(/\/cartoucheur/);
+ const closePairing=host.locator('dialog.modal [data-action="close-modal"]');
+ await closePairing.waitFor();
+ await closePairing.click();
+ assert.equal(await host.locator('dialog.modal').count(),0);
+ await cartoucheurPopup.close();
  const credential=await host.evaluate(()=>JSON.parse(localStorage.getItem('declic.hostKey')));
  const authorization='Bearer '+credential;
  const fetched=await fetch(origin+'/api/evening',{headers:{authorization}});

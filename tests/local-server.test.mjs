@@ -95,7 +95,16 @@ test('Le serveur Node synchronise une manche et reprend ses données et alarmes 
  const tabletSocket=await connect(code);
  tabletSocket.send({type:'cartoucheur',token:tablet.token});
  await tabletSocket.waitFor(message=>message.type==='cartoucheur-ready');
+ const cartoucheurHost=await connect(code);
+ cartoucheurHost.send({type:'cartoucheur-host',token});
+ await cartoucheurHost.waitFor(message=>message.type==='cartoucheur-ready');
+ const hostCue=cartoucheurHost.waitFor(message=>message.type==='cartoucheur-command'&&message.cue==='suspense');
+ tabletSocket.send({type:'cartoucheur-fire',kind:'sound',cue:'suspense'});
+ const fired=await tabletSocket.waitFor(message=>message.type==='cartoucheur-fired');
+ assert.equal(fired.delivered,true);
+ await hostCue;
  tabletSocket.close();
+ cartoucheurHost.close();
  const host=await connect(code);
  const tv=await connect(code);
  const players=await Promise.all([connect(code),connect(code)]);
