@@ -2628,9 +2628,12 @@ function connect(){
    if(message.type==='error'){
     busy=false;
     if(role==='cartoucheur'){
-     socket.onclose=null;socket.close();connected=false;cartoucheurToken='';room=null;auth=null;
-     try{sessionStorage.removeItem('declic.cartoucheur');}catch{}
-     render();return;
+     if(/cartoucheur expir|accès au cartoucheur refusé/i.test(message.message||'')){
+      socket.onclose=null;socket.close();connected=false;cartoucheurToken='';room=null;auth=null;
+      try{sessionStorage.removeItem('declic.cartoucheur');}catch{}
+      render();return;
+     }
+     cartoucheurToast(message.message||'Cette commande n’a pas pu être envoyée.');return;
     }
     if(playerConnection&&!connected){
      socket.onclose=null;

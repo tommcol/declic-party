@@ -2,6 +2,7 @@ export const SHOW_EFFECTS = Object.freeze({
   applause: 'Applaudissements',
   suspense: 'Suspense',
   celebration: 'Célébration',
+  reveal: 'Révélation',
   spotlight: 'Projecteurs',
   opening: 'Générique',
   podium: 'Podium',

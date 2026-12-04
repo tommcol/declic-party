@@ -58,6 +58,11 @@ try {
  await closePairing.waitFor();
  await closePairing.click();
  assert.equal(await host.locator('dialog.modal').count(),0);
+ const revealButton=cartoucheurPopup.locator('[data-action="cartoucheur-fire"][data-kind="visual"][data-value="reveal"]');
+ await cartoucheurPopup.locator('.cartoucheur-status').getByText('Connecté à la soirée').waitFor();
+ await revealButton.click();
+ await revealButton.waitFor();
+ assert.equal(await cartoucheurPopup.locator('#cartoucheur-code').count(),0);
  await cartoucheurPopup.close();
  const credential=await host.evaluate(()=>JSON.parse(localStorage.getItem('declic.hostKey')));
  const authorization='Bearer '+credential;
