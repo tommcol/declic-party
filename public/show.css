@@ -976,7 +976,7 @@
   letter-spacing: .12em;
   box-shadow: none;
 }
-.lobby-tv .show-tv-invite svg,
+.lobby-tv .show-tv-invite svg { width: clamp(128px, 14vw, 320px); }
 .tv-choice .show-tv-invite svg { width: clamp(76px, 9vw, 280px); }
 .lobby-cast {
   display: flex;
@@ -2039,7 +2039,9 @@ button.vinyl-choice:focus-visible { outline: 3px solid #c9efb8; outline-offset: 
 .setup-launch-actions { flex-wrap:wrap; margin-top:12px; }
 .lobby-tv-actions { position:absolute; top:1rem; right:1rem; z-index:5; display:flex; gap:.6rem; align-items:center; }
 .tv-audio-toggle { color:#fff3da; }
-.lobby-rule-summary { width:min(86vw,64rem); margin:clamp(1rem,5vh,3rem) auto 0; padding:clamp(.8rem,2vw,1.5rem); border:1px solid #ffda9270; border-radius:1rem; background:#101c2ddd; color:#fff3da; font-size:clamp(1rem,2.1vw,1.6rem); line-height:1.45; text-align:center; }
+.lobby-rule-block { width:min(86vw,64rem); margin:clamp(1rem,5vh,3rem) auto 0; text-align:center; }
+.lobby-rule-label { color:#ffdfaa; font-size:clamp(.7rem,1.25vw,1.15rem); font-weight:800; letter-spacing:.18em; }
+.lobby-rule-summary { width:100%; margin:.5rem auto 0; padding:clamp(.8rem,2vw,1.5rem); border:1px solid #ffda9270; border-radius:1rem; background:#101c2ddd; color:#fff3da; font-size:clamp(1rem,2.1vw,1.6rem); line-height:1.45; text-align:center; }
 .lobby-tv[data-rules="true"] .lobby-tv-title { margin-top:clamp(2rem,8vh,6rem); }
 .lobby-tv[data-rules="true"] .lobby-cast { display:none; }
 @media (max-width:860px) {
