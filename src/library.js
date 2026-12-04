@@ -328,7 +328,8 @@ export class MusicLibrary extends DurableObject {
      !(data instanceof Uint8Array)||data.length<1||data.length>10*1024*1024)return false;
   this.db.exec('CREATE TABLE IF NOT EXISTS cartoucheur_asset (id TEXT PRIMARY KEY, name TEXT NOT NULL, kind TEXT NOT NULL, mime TEXT NOT NULL, size INTEGER NOT NULL, data BLOB NOT NULL, created INTEGER NOT NULL)');
   const usage=this.db.exec('SELECT COUNT(*) AS count,COALESCE(SUM(size),0) AS size FROM cartoucheur_asset').toArray()[0];
-  if(usage.count>=80||usage.size+data.length>50*1024*1024)return false;
+  const kindCount=this.db.exec('SELECT COUNT(*) AS count FROM cartoucheur_asset WHERE kind=?',kind).toArray()[0]?.count||0;
+  if(kindCount>=8||usage.size+data.length>50*1024*1024)return false;
   this.db.exec('INSERT INTO cartoucheur_asset (id,name,kind,mime,size,data,created) VALUES (?,?,?,?,?,?,?)',
    id,name.trim().slice(0,80),kind,mime,data.length,data,Date.now());
   return true;
