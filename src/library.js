@@ -330,7 +330,7 @@ export class MusicLibrary extends DurableObject {
   const usage=this.db.exec('SELECT COUNT(*) AS count,COALESCE(SUM(size),0) AS size FROM cartoucheur_asset').toArray()[0];
   if(usage.count>=80||usage.size+data.length>50*1024*1024)return false;
   this.db.exec('INSERT INTO cartoucheur_asset (id,name,kind,mime,size,data,created) VALUES (?,?,?,?,?,?,?)',
-   id,name.trim().replace(/[\\/\\x00-\\x1f]/g,' ').slice(0,80),kind,mime,data.length,data,Date.now());
+   id,name.trim().slice(0,80),kind,mime,data.length,data,Date.now());
   return true;
  }
 
