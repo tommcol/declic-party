@@ -303,6 +303,45 @@ export class MusicLibrary extends DurableObject {
   return {version:LIBRARY_REVISION,cursor:seedTracks.length,total:seedTracks.length,finished:true};
  }
 
+ listCartoucheurAssets(){
+  this.db.exec('CREATE TABLE IF NOT EXISTS cartoucheur_asset (id TEXT PRIMARY KEY, name TEXT NOT NULL, kind TEXT NOT NULL, mime TEXT NOT NULL, size INTEGER NOT NULL, data BLOB NOT NULL, created INTEGER NOT NULL)');
+  return this.db.exec('SELECT id,name,kind,mime,size,created FROM cartoucheur_asset ORDER BY created DESC,id').toArray();
+ }
+
+ getCartoucheurAsset(id){
+  if(typeof id!=='string'||!/^[0-9a-f-]{36}$/i.test(id))return null;
+  this.db.exec('CREATE TABLE IF NOT EXISTS cartoucheur_asset (id TEXT PRIMARY KEY, name TEXT NOT NULL, kind TEXT NOT NULL, mime TEXT NOT NULL, size INTEGER NOT NULL, data BLOB NOT NULL, created INTEGER NOT NULL)');
+  const rows=this.db.exec('SELECT id,name,kind,mime,size,created,data FROM cartoucheur_asset WHERE id=?',id).toArray();
+  if(!rows.length)return null;
+  const row=rows[0];
+  return {...row,data:new Uint8Array(row.data)};
+ }
+
+ saveCartoucheurAsset({id,name,kind,mime,data}){
+  const types={
+   sound:new Set(['audio/mpeg','audio/wav','audio/x-wav','audio/ogg']),
+   visual:new Set(['image/png','image/jpeg','image/webp','image/gif'])
+  };
+  if(typeof id!=='string'||!/^[0-9a-f-]{36}$/i.test(id)||
+     typeof name!=='string'||!name.trim()||name.trim().length>80||
+     !Object.hasOwn(types,kind)||!types[kind].has(mime)||
+     !(data instanceof Uint8Array)||data.length<1||data.length>10*1024*1024)return false;
+  this.db.exec('CREATE TABLE IF NOT EXISTS cartoucheur_asset (id TEXT PRIMARY KEY, name TEXT NOT NULL, kind TEXT NOT NULL, mime TEXT NOT NULL, size INTEGER NOT NULL, data BLOB NOT NULL, created INTEGER NOT NULL)');
+  const usage=this.db.exec('SELECT COUNT(*) AS count,COALESCE(SUM(size),0) AS size FROM cartoucheur_asset').toArray()[0];
+  if(usage.count>=80||usage.size+data.length>50*1024*1024)return false;
+  this.db.exec('INSERT INTO cartoucheur_asset (id,name,kind,mime,size,data,created) VALUES (?,?,?,?,?,?,?)',
+   id,name.trim().replace(/[\\/\\x00-\\x1f]/g,' ').slice(0,80),kind,mime,data.length,data,Date.now());
+  return true;
+ }
+
+ deleteCartoucheurAsset(id){
+  if(typeof id!=='string'||!/^[0-9a-f-]{36}$/i.test(id))return false;
+  this.db.exec('CREATE TABLE IF NOT EXISTS cartoucheur_asset (id TEXT PRIMARY KEY, name TEXT NOT NULL, kind TEXT NOT NULL, mime TEXT NOT NULL, size INTEGER NOT NULL, data BLOB NOT NULL, created INTEGER NOT NULL)');
+  const exists=this.db.exec('SELECT id FROM cartoucheur_asset WHERE id=?',id).toArray().length>0;
+  if(exists)this.db.exec('DELETE FROM cartoucheur_asset WHERE id=?',id);
+  return exists;
+ }
+
  // Alarms scheduled by the old importer can still be delivered after deployment.
  alarm() {}
 }
