@@ -2,6 +2,7 @@ const width = 1920;
 const height = 1080;
 const url = new URL(location.href);
 const television = url.pathname === '/tv';
+const cartoucheur = url.pathname === '/cartoucheur';
 const scene = television && window !== window.top && url.searchParams.has('canvas');
 const app = document.querySelector('#app');
 
@@ -41,6 +42,22 @@ if (television && !scene) {
   else window.addEventListener('resize', fitFrame);
   fitFrame();
 } else {
+  if (cartoucheur) {
+    document.documentElement.classList.add('cartoucheur-screen');
+    const fitCartoucheur = () => {
+      const portrait = window.innerHeight > window.innerWidth;
+      const canvasWidth = portrait ? 430 : 1920;
+      const canvasHeight = portrait ? 932 : 1080;
+      const scale = Math.min(window.innerWidth / canvasWidth, window.innerHeight / canvasHeight);
+      app.style.setProperty('--cart-canvas-width', canvasWidth + 'px');
+      app.style.setProperty('--cart-canvas-height', canvasHeight + 'px');
+      app.style.setProperty('--cart-scale', String(scale));
+      document.documentElement.classList.toggle('cartoucheur-portrait', portrait);
+    };
+    fitCartoucheur();
+    window.addEventListener('resize', fitCartoucheur);
+    window.addEventListener('orientationchange', fitCartoucheur);
+  }
   if (scene) {
     document.documentElement.classList.add('tv-canvas');
     // Fit unusually tall content inside the native canvas without changing its layout.

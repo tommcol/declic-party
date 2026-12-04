@@ -135,7 +135,7 @@ test('Bingo : colonne, ligne et double étape simultanée avec ex æquo',()=>{
  ]);
  const spotlight={size:4,cell:0,lines:[[0,1,2,3],[0,4,8,12]]};
  assert.deepEqual(state.bingoProgressions,[
-  {id:'a',previous:0,count:2,spotlight},{id:'b',previous:0,count:2,spotlight}
+  {id:'a',previous:0,count:2,linesCompleted:2,bonus:20,spotlight},{id:'b',previous:0,count:2,linesCompleted:2,bonus:20,spotlight}
  ]);
  assert.deepEqual(publicGame(state).bingoProgressions[0].spotlight,spotlight);
  act('next');

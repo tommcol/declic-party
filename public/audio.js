@@ -184,6 +184,27 @@ export class SoundDesk {
   }
   playShowCue(this.ctx,type,this.effectGain);
  }
+ async playAsset(url){
+  if(this.muted)return;
+  await this.unlock();
+  const response=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(15000)});
+  if(!response.ok)throw Error('Ce son personnalisé est indisponible.');
+  const bytes=await response.arrayBuffer();
+  const buffer=await this.ctx.decodeAudioData(bytes);
+  if(!this.effectGain){
+   this.effectGain=this.ctx.createGain();
+   this.effectGain.gain.value=this.effects;
+   this.effectGain.connect(this.ctx.destination);
+  }
+  this.cartoucheurSources??=new Set();
+  if(this.cartoucheurSources.size>=3)this.cartoucheurSources.values().next().value.stop();
+  const source=this.ctx.createBufferSource();
+  source.buffer=buffer;
+  source.connect(this.effectGain);
+  this.cartoucheurSources.add(source);
+  source.onended=()=>{this.cartoucheurSources.delete(source);source.disconnect();};
+  source.start();
+ }
 }
 export const mediaDB=()=>new Promise((resolve,reject)=>{const r=indexedDB.open('declic-media',1);r.onupgradeneeded=()=>r.result.createObjectStore('files');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
 export async function storeBlob(id,blob){const db=await mediaDB();await new Promise((resolve,reject)=>{const tx=db.transaction('files','readwrite');tx.objectStore('files').put(blob,id);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});db.close();}

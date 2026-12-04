@@ -10,6 +10,23 @@ export {MusicLibrary};
 import {musicRoute,libraryPreviews} from './catalog.js';
 import {ASSETS} from './assets.generated.js';
 async function boundedText(req,max){const reader=req.body?.getReader();if(!reader)return '';const chunks=[];let size=0;try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>max){await reader.cancel();throw Error('Partie trop volumineuse');}chunks.push(value);}}finally{reader.releaseLock();}const bytes=new Uint8Array(size);let at=0;for(const c of chunks){bytes.set(c,at);at+=c.byteLength;}return new TextDecoder().decode(bytes);}
+async function boundedBytes(req,max){
+ const reader=req.body?.getReader();
+ if(!reader)return new Uint8Array();
+ const chunks=[];let size=0;
+ try{
+  while(true){
+   const {done,value}=await reader.read();
+   if(done)break;
+   size+=value.byteLength;
+   if(size>max){await reader.cancel();throw Error('Fichier trop volumineux');}
+   chunks.push(value);
+  }
+ }finally{reader.releaseLock();}
+ const bytes=new Uint8Array(size);let offset=0;
+ for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength;}
+ return bytes;
+}
 const json=(v,status=200)=>Response.json(v,{status,headers:{'Cache-Control':'no-store'}});
 const digest=async s=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)))).map(x=>x.toString(16).padStart(2,'0')).join('');
 const roomCode=()=>Array.from(crypto.getRandomValues(new Uint8Array(8)),n=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[n%32]).join('');
@@ -33,6 +50,61 @@ async function eveningRoute(req,env,url){
  if(method==='GET')data={history:url.searchParams.has('history'),archive:url.searchParams.get('archive')};
  const result=await env.ROOMS.getByName('host:'+await digest(credential)).evening(method,data);
  return json(result.body,result.status);
+}
+async function cartoucheurRoute(req,env,url){
+ const pathname=url.pathname;
+ const hostCredential=req.headers.get('Authorization')?.match(/^Bearer ([0-9a-f]{64})$/)?.[1];
+ if(pathname==='/api/cartoucheur/pair'&&req.method==='POST'){
+  if(req.headers.get('Origin')!==url.origin)return json({error:'Origine refusée.'},403);
+  if(!hostCredential)return json({error:'Accès animateur refusé.'},403);
+  let data;
+  try{data=JSON.parse(await boundedText(req,2048));}catch{return json({error:'Demande invalide.'},400);}
+  if(!validCode(data?.room)||!hostToken(data?.roomToken))return json({error:'Soirée introuvable.'},400);
+  const token=Array.from(crypto.getRandomValues(new Uint8Array(32)),byte=>byte.toString(16).padStart(2,'0')).join('');
+  const owner=await digest(hostCredential),room=env.ROOMS.getByName(data.room);
+  if(!await room.pairCartoucheur(await digest(data.roomToken),owner,await digest(token)))return json({error:'Ouvrez d’abord la soirée dans la régie.'},404);
+  return json({room:data.room,token},201);
+ }
+ const media=pathname.match(/^\/api\/cartoucheur\/media\/([0-9a-f]{64})\/([0-9a-f-]{36})$/i);
+ if(media&&req.method==='GET'){
+  const asset=await env.MUSIC_LIBRARY.getByName(media[1]).getCartoucheurAsset(media[2]);
+  if(!asset)return json({error:'Fichier introuvable.'},404);
+  return new Response(asset.data,{headers:{
+   'Content-Type':asset.mime,'Content-Length':String(asset.size),'Cache-Control':'no-store',
+   'X-Content-Type-Options':'nosniff','Content-Disposition':'inline'
+  }});
+ }
+ const collection=pathname==='/api/cartoucheur/assets';
+ const item=pathname.match(/^\/api\/cartoucheur\/assets\/([0-9a-f-]{36})$/i);
+ if(!collection&&!item)return json({error:'Route cartoucheur inconnue.'},404);
+ const controllerToken=req.headers.get('Authorization')?.match(/^Bearer ([0-9a-f]{64})$/)?.[1];
+ let owner=null;
+ if(url.searchParams.has('room')&&controllerToken&&validCode(url.searchParams.get('room'))){
+  owner=await env.ROOMS.getByName(url.searchParams.get('room')).cartoucheurOwner(await digest(controllerToken));
+ }else if(!url.searchParams.has('room')&&hostCredential)owner=await digest(hostCredential);
+ if(!owner)return json({error:'Accès cartoucheur refusé.'},403);
+ if(req.method!=='GET'&&req.headers.get('Origin')!==url.origin)return json({error:'Origine refusée.'},403);
+ const library=env.MUSIC_LIBRARY.getByName(owner);
+ if(collection&&req.method==='GET'){
+  const assets=await library.listCartoucheurAssets();
+  return json({assets:assets.map(asset=>({...asset,url:'/api/cartoucheur/media/'+owner+'/'+asset.id}))});
+ }
+ if(collection&&req.method==='POST'){
+  const kind=url.searchParams.get('kind'),name=url.searchParams.get('name')||'',mime=req.headers.get('Content-Type')?.split(';')[0].toLowerCase()||'';
+  if(name.length>160||!['sound','visual'].includes(kind))return json({error:'Nom ou type de fichier invalide.'},400);
+  let data;
+  try{data=await boundedBytes(req,10*1024*1024);}catch{return json({error:'Chaque fichier doit faire 10 Mo maximum.'},413);}
+  const id=crypto.randomUUID();
+  const saved=await library.saveCartoucheurAsset({id,name,kind,mime,data});
+  if(!saved)return json({error:'Format non pris en charge, maximum de 8 fichiers par catégorie ou stockage total de 50 Mo. Utilisez MP3, WAV, OGG, PNG, JPG, WebP ou GIF.'},400);
+  const asset=(await library.listCartoucheurAssets()).find(row=>row.id===id);
+  return json({asset:{...asset,url:'/api/cartoucheur/media/'+owner+'/'+id}},201);
+ }
+ if(item&&req.method==='DELETE'){
+  return await library.deleteCartoucheurAsset(item[1])
+   ?json({ok:true}):json({error:'Fichier introuvable.'},404);
+ }
+ return json({error:'Méthode non autorisée.'},405);
 }
 async function libraryRoute(req,env,url){
  const credential=req.headers.get('Authorization')?.match(/^Bearer ([0-9a-f]{64})$/)?.[1];
@@ -93,6 +165,7 @@ export default {
  async fetch(req,env){
   try{
    const url=new URL(req.url);
+   if(url.pathname.startsWith('/api/cartoucheur/'))return await cartoucheurRoute(req,env,url);
    if(url.pathname==='/api/library'||url.pathname.startsWith('/api/library/'))return await libraryRoute(req,env,url);
    if(url.pathname==='/api/evening')return await eveningRoute(req,env,url);
    if(req.method==='GET'&&url.pathname.startsWith('/api/music/'))return musicRoute(req);
@@ -357,7 +430,7 @@ export class PartyRoom extends DurableObject {
     teams:current.teams.map(({id,name,key,token,avatar})=>({id,name,key,token,avatar,score:0,streak:0})),
     teamPlan:current.teamPlan||(data.mountain?{groups:[teamIdentity(0),teamIdentity(1)],assignments:{},mode:'free',open:false,gather:false}:undefined),
     mountain:data.mountain,teamPlay:data.teamPlay,teamResults:this.completedTeamGames(current),
-    musicGame:data.musicGame,showPreview:current.showPreview,playlist:data.playlist,showTheme:data.showTheme,showAnimations:data.showAnimations,randomTeamCount:data.randomTeamCount||undefined,roulettePlayers:current.roulettePlayers,completedGames:saveGameSnapshot(current),eveningTotals:eveningTotals(current),effect:data.effect,hostHash,code:current.code,expires:current.expires,revision:(current.revision||0)+1
+    musicGame:data.musicGame,playlist:data.playlist,showTheme:data.showTheme,showAnimations:data.showAnimations,randomTeamCount:data.randomTeamCount||undefined,roulettePlayers:current.roulettePlayers,completedGames:saveGameSnapshot(current),eveningTotals:eveningTotals(current),effect:data.effect,hostHash,code:current.code,expires:current.expires,revision:(current.revision||0)+1
    };
    await tx.put('room',next);
    return {status:200,room:next};
@@ -365,9 +438,21 @@ export class PartyRoom extends DurableObject {
   if(prepared.room){await this.schedule(prepared.room);this.broadcast(prepared.room);}
   return prepared.status;
  }
- async roomAvailable(){
+ async pairCartoucheur(hostHash,libraryHash,tokenHash){
   const room=await this.ctx.storage.get('room');
-  return Boolean(room&&(room.expires===undefined||room.expires>Date.now()));
+  const now=Date.now();
+  if(!room||room.expires<=now||room.hostHash!==hostHash)return false;
+  const session={hostHash,libraryHash,tokenHash,expires:room.expires};
+  await this.ctx.storage.put('cartoucheur',session);
+  return true;
+ }
+ async cartoucheurOwner(tokenHash){
+  const session=await this.ctx.storage.get('cartoucheur');
+  return session&&(!session.expires||session.expires>Date.now())&&session.tokenHash===tokenHash?session.libraryHash:null;
+ }
+ async roomAvailable(){
+  const now=Date.now(),room=await this.ctx.storage.get('room'),controller=await this.ctx.storage.get('cartoucheur');
+  return Boolean(room&&(!room.expires||room.expires>now)||controller&&(!controller.expires||controller.expires>now));
  }
  async fetch(req){if(!await this.roomAvailable())return json({error:'Cette partie est introuvable ou a expiré.'},404);if(this.ctx.getWebSockets().length>=CONNECTION_LIMIT)return json({error:'Salon complet'},429);if(this.ctx.upgradeWebSocket)return this.ctx.upgradeWebSocket(req);const [client,server]=Object.values(new WebSocketPair());this.ctx.acceptWebSocket(server);server.serializeAttachment({role:'guest',last:0,count:0});return new Response(null,{status:101,webSocket:client});}
  send(ws,data){try{ws.send(JSON.stringify(data));}catch{}}
@@ -397,7 +482,8 @@ export class PartyRoom extends DurableObject {
   state.teamPlay=s.teamPlay;
   state.roulette=rouletteView(s.roulette,Date.now(),a.team);
   state.musicGame=s.musicGame;
-  if(a.role==='tv'||a.role==='player')state.showPreview=s.showPreview;
+  if(a.role==='tv')state.showPreview=s.showPreview;
+  else delete state.showPreview;
   state.showAnimations=s.showAnimations;
   state.showTheme=s.showTheme;
   if(s.randomTeamAssignments){
@@ -640,6 +726,62 @@ export class PartyRoom extends DurableObject {
    if(a.count>12)throw Error('Trop de demandes');
    const m=JSON.parse(msg);
    const now=a.role==='player'?receivedAt:Date.now();
+   if(m.type==='cartoucheur-host'||m.type==='cartoucheur'){
+    const session=await this.ctx.storage.get('cartoucheur');
+    if(!session||session.expires<=now)throw Error('Cartoucheur expiré. Rouvrez-le depuis la régie.');
+    const supplied=typeof m.token==='string'?await digest(m.token):null;
+    const valid=m.type==='cartoucheur-host'
+     ?hostToken(m.token)&&supplied===session.hostHash
+     :/^[0-9a-f]{64}$/.test(m.token||'')&&supplied===session.tokenHash;
+    if(!valid)throw Error('Accès au cartoucheur refusé.');
+    a.role=m.type==='cartoucheur-host'?'cartoucheur-host':'cartoucheur';
+    ws.serializeAttachment(a);
+    this.send(ws,{type:'cartoucheur-ready'});
+    return;
+   }
+   if(a.role==='cartoucheur'){
+    const session=await this.ctx.storage.get('cartoucheur');
+    if(!session||session.expires<=now)throw Error('Cartoucheur expiré.');
+    if(m.type!=='cartoucheur-fire')throw Error('Action cartoucheur invalide.');
+    const sounds=new Set(['applause','suspense','celebration','vinyl','arrival','streak','tie','leader','round','final','start','correct','wrong','reveal','podium']);
+    if(m.kind==='sound'&&typeof m.cue==='string'&&sounds.has(m.cue)){
+     let delivered=0;
+     for(const socket of this.ctx.getWebSockets()){
+      if(socket.deserializeAttachment()?.role==='cartoucheur-host'){
+       this.send(socket,{type:'cartoucheur-command',kind:'sound',cue:m.cue});delivered++;
+      }
+     }
+     this.send(ws,{type:'cartoucheur-fired',delivered:delivered>0});
+     return;
+    }
+    const library=this.env.MUSIC_LIBRARY.getByName(session.libraryHash);
+    if(m.kind==='sound'&&typeof m.assetId==='string'){
+     const asset=await library.getCartoucheurAsset(m.assetId);
+     if(asset?.kind!=='sound')throw Error('Ce son n’est pas disponible.');
+     for(const socket of this.ctx.getWebSockets())if(socket.deserializeAttachment()?.role==='cartoucheur-host')
+      this.send(socket,{type:'cartoucheur-command',kind:'sound-asset',url:'/api/cartoucheur/media/'+session.libraryHash+'/'+asset.id});
+     this.send(ws,{type:'cartoucheur-fired',delivered:true});
+     return;
+    }
+    if(m.kind==='visual'&&typeof m.effect==='string'){
+     const cue=normalizeShowCue({effect:m.effect});
+     if(!cue||['card','podium'].includes(m.effect))throw Error('Effet visuel indisponible.');
+     for(const socket of this.ctx.getWebSockets())if(socket.deserializeAttachment()?.role==='tv')
+      this.send(socket,{...cue,visualOnly:true});
+     this.send(ws,{type:'cartoucheur-fired',delivered:true});
+     return;
+    }
+    if(m.kind==='visual'&&typeof m.assetId==='string'){
+     const asset=await library.getCartoucheurAsset(m.assetId);
+     if(asset?.kind!=='visual')throw Error('Ce visuel n’est pas disponible.');
+     const url='/api/cartoucheur/media/'+session.libraryHash+'/'+asset.id;
+     for(const socket of this.ctx.getWebSockets())if(socket.deserializeAttachment()?.role==='tv')
+      this.send(socket,{type:'cartoucheur-visual',name:asset.name,url});
+     this.send(ws,{type:'cartoucheur-fired',delivered:true});
+     return;
+    }
+    throw Error('Effet cartoucheur indisponible.');
+   }
    if(['teams-config','teams-open','teams-mode','teams-shuffle','teams-style','teams-choose','teams-gather'].includes(m.type)){
     await this.updateTeamPlan(m,a,now);
     return;
@@ -693,13 +835,14 @@ export class PartyRoom extends DurableObject {
     await this.ctx.storage.put('room',s);
     for(const socket of this.ctx.getWebSockets()){
      const identity=socket.deserializeAttachment();
-     if(['host','tv','player'].includes(identity?.role))this.sendState(socket,s,identity);
+     if(identity?.role==='host'||identity?.role==='tv')this.sendState(socket,s,identity);
     }
     return;
    }
    if(m.type==='spectacle'){
     if(a.role!=='host')throw Error('Action non autorisée');
     const cue=normalizeShowCue(m);
+    if(cue&&m.visualOnly===true)cue.visualOnly=true;
     if(!cue)throw Error('Effet de spectacle indisponible.');
     if(cue.distribution&&!['reveal','finished'].includes(s.phase))throw Error('La répartition sera disponible après la révélation.');
     for(const socket of this.ctx.getWebSockets()){

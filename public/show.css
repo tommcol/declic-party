@@ -2046,3 +2046,106 @@ button.vinyl-choice:focus-visible { outline: 3px solid #c9efb8; outline-offset: 
  .desk-tv-actions { flex-wrap:wrap; }
  .lobby-tv-actions { position:fixed; }
 }
+
+
+/* Cartoucheur : canvas fixe, sans défilement, avec composition selon l’orientation. */
+html.cartoucheur-screen,
+html.cartoucheur-screen body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden !important;
+  overscroll-behavior: none;
+  background: #101015;
+}
+html.cartoucheur-screen #app {
+  position: fixed;
+  inset: auto;
+  left: 50%;
+  top: 50%;
+  width: var(--cart-canvas-width, 1920px);
+  height: var(--cart-canvas-height, 1080px);
+  overflow: hidden;
+  transform: translate(-50%, -50%) scale(var(--cart-scale, 1));
+  transform-origin: center center;
+  background: radial-gradient(ellipse at 18% 0%, #382824 0, #18171a 42%, #101015 100%);
+}
+.cartoucheur-shell {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  padding: 34px 52px 28px;
+  color: #f7f1e7;
+  font-family: inherit;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+.cartoucheur-head,.cartoucheur-brand,.cartoucheur-tools,.cartoucheur-section-head {
+  display: flex;
+  align-items: center;
+}
+.cartoucheur-head { justify-content: space-between; min-height: 76px; }
+.cartoucheur-brand { gap: 18px; }
+.cartoucheur-mark {
+  width: 58px; height: 58px; display: grid; place-items: center;
+  border-radius: 50%; color: #151313; background: #e7bd72;
+  font-family: inherit; font-weight: 800; font-size: 17px; line-height: 1; letter-spacing: .08em;
+}
+.cartoucheur-brand small,.cartoucheur-section-head small {
+  color: #c9a96f; font-size: 13px; letter-spacing: .18em; font-weight: 700;
+}
+.cartoucheur-brand h1 { margin: 4px 0 0; font-size: 34px; line-height: 1; }
+.cartoucheur-tools { gap: 12px; }
+.cartoucheur-status { color: #c9c4bd; font-size: 15px; margin-right: 12px; }
+.cartoucheur-tool,.cartoucheur-add {
+  border: 1px solid #62574a; border-radius: 11px; background: #29262a; color: #f7f1e7;
+  padding: 12px 17px; font: inherit; font-size: 15px; cursor: pointer;
+}
+.cartoucheur-layout { display: flex; flex: 1; min-height: 0; gap: 32px; }
+.cartoucheur-section { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 20px; }
+.cartoucheur-section-head { justify-content: space-between; min-height: 68px; gap: 14px; }
+.cartoucheur-section-head h2 { margin: 6px 0 0; font-size: 27px; }
+.cartoucheur-add { white-space: nowrap; border-color: #9c7948; background: #47351f; }
+.cartoucheur-add input { display: none; }
+.cartoucheur-divider { width: 1px; align-self: stretch; background: linear-gradient(transparent,#9c7948 10%,#9c7948 90%,transparent); }
+.cartoucheur-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 14px; align-content: start; }
+.cartoucheur-button {
+  position: relative; min-width: 0; min-height: 132px; border: 1px solid #4d4644; border-radius: 15px;
+  background: linear-gradient(145deg,#292629,#1d1b1f); color: #f7f1e7; padding: 14px 10px;
+  display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 11px;
+  font: inherit; font-size: 17px; font-weight: 650; cursor: pointer; overflow: hidden;
+  box-shadow: 0 7px 18px #0004;
+}
+.cartoucheur-button:active { transform: scale(.97); border-color: #e4b768; background: #493923; }
+.cartoucheur-icon { font-size: 30px; color: #e6ba72; line-height: 1; }
+.cartoucheur-custom img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .43; }
+.cartoucheur-custom span { position: relative; text-shadow: 0 2px 6px #000; }
+.cartoucheur-custom i { position: absolute; top: 5px; right: 7px; z-index: 1; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: #8d2927; color: white; font-style: normal; }
+.cartoucheur-note { margin: auto 0 0; color: #aaa39b; font-size: 14px; }
+.cartoucheur-toast { position: absolute; left: 50%; bottom: 20px; transform: translate(-50%,20px); opacity: 0; pointer-events: none; transition: .2s; padding: 12px 20px; border-radius: 30px; background: #e7bd72; color: #171313; font-weight: 700; }
+.cartoucheur-toast.visible { opacity: 1; transform: translate(-50%,0); }
+.cartoucheur-visual-overlay { position: fixed; z-index: 1000; inset: 0; display: grid; place-items: center; background: #060609d9; animation: cartoucheur-appear .35s ease-out; }
+.cartoucheur-visual-overlay img { max-width: 92vw; max-height: 88vh; object-fit: contain; filter: drop-shadow(0 18px 50px #000); }
+.cartoucheur-pair-qr { width: 220px; height: 220px; margin: 16px auto; }
+.cartoucheur-pair-qr svg { display: block; width: 100%; height: 100%; }
+@keyframes cartoucheur-appear { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: scale(1); } }
+html.cartoucheur-portrait .cartoucheur-shell { padding: 22px 18px 18px; gap: 10px; }
+html.cartoucheur-portrait .cartoucheur-head { min-height: 55px; }
+html.cartoucheur-portrait .cartoucheur-mark { width: 40px; height: 40px; font-size: 12px; }
+html.cartoucheur-portrait .cartoucheur-brand { gap: 9px; }
+html.cartoucheur-portrait .cartoucheur-brand small { font-size: 8px; letter-spacing: .12em; }
+html.cartoucheur-portrait .cartoucheur-brand h1 { font-size: 21px; }
+html.cartoucheur-portrait .cartoucheur-status { display: none; }
+html.cartoucheur-portrait .cartoucheur-tool { padding: 8px 10px; font-size: 11px; }
+html.cartoucheur-portrait .cartoucheur-layout { flex-direction: column; gap: 7px; }
+html.cartoucheur-portrait .cartoucheur-section { gap: 6px; min-height: 0; }
+html.cartoucheur-portrait .cartoucheur-section-head { min-height: 40px; }
+html.cartoucheur-portrait .cartoucheur-section-head small { font-size: 8px; }
+html.cartoucheur-portrait .cartoucheur-section-head h2 { font-size: 16px; margin-top: 3px; }
+html.cartoucheur-portrait .cartoucheur-add { font-size: 10px; padding: 8px 9px; }
+html.cartoucheur-portrait .cartoucheur-grid { grid-template-columns: repeat(4,minmax(0,1fr)); gap: 5px; }
+html.cartoucheur-portrait .cartoucheur-button { min-height: 63px; border-radius: 8px; padding: 5px 3px; gap: 3px; font-size: 9px; }
+html.cartoucheur-portrait .cartoucheur-icon { font-size: 16px; }
+html.cartoucheur-portrait .cartoucheur-note { font-size: 8px; }
+html.cartoucheur-portrait .cartoucheur-divider { height: 1px; width: auto; flex: 0 0 1px; background: linear-gradient(90deg,transparent,#9c7948 10%,#9c7948 90%,transparent); }
