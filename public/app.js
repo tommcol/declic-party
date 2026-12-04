@@ -2581,7 +2581,7 @@ function connect(){
   try{
    const message=JSON.parse(event.data);
    if(message.type==='cartoucheur-visual'){showCartoucheurVisual(message);return;}
-   if(message.type==='cartoucheur-ready'){connected=true;return;}
+   if(message.type==='cartoucheur-ready'){connected=true;void cartoucheurLoadAssets();render();return;}
    if(message.type==='spectacle'){receiveShowCue(message);return;}
    if(message.type==='question-display'){
     if(role==='host'&&game&&message.questionId===(game.settings?.bingo?'bingo-round-'+game.index:currentQ()?.id)){
