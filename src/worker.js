@@ -357,7 +357,7 @@ export class PartyRoom extends DurableObject {
     teams:current.teams.map(({id,name,key,token,avatar})=>({id,name,key,token,avatar,score:0,streak:0})),
     teamPlan:current.teamPlan||(data.mountain?{groups:[teamIdentity(0),teamIdentity(1)],assignments:{},mode:'free',open:false,gather:false}:undefined),
     mountain:data.mountain,teamPlay:data.teamPlay,teamResults:this.completedTeamGames(current),
-    musicGame:data.musicGame,showPreview:current.showPreview,playlist:data.playlist,showTheme:data.showTheme,showAnimations:data.showAnimations,randomTeamCount:data.randomTeamCount||undefined,roulettePlayers:current.roulettePlayers,completedGames:saveGameSnapshot(current),eveningTotals:eveningTotals(current),effect:data.effect,hostHash,code:current.code,expires:current.expires,revision:(current.revision||0)+1
+    musicGame:data.musicGame,playlist:data.playlist,showTheme:data.showTheme,showAnimations:data.showAnimations,randomTeamCount:data.randomTeamCount||undefined,roulettePlayers:current.roulettePlayers,completedGames:saveGameSnapshot(current),eveningTotals:eveningTotals(current),effect:data.effect,hostHash,code:current.code,expires:current.expires,revision:(current.revision||0)+1
    };
    await tx.put('room',next);
    return {status:200,room:next};
