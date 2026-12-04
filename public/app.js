@@ -2770,7 +2770,7 @@ setInterval(()=>{
  document.querySelectorAll('[data-time]').forEach(el=>el.textContent=ph==='playing'?(now<game.startAt?Math.ceil((game.startAt-now)/1000)+' s':Math.ceil(remaining/1000)+' s'):ph==='paused'?Math.ceil((game.remaining||0)/1000)+' s restantes':ph==='buzzed'?'Buzz reçu':ph==='reveal'?'Réponse révélée':'À vous de jouer');document.querySelectorAll('[data-progress]').forEach(el=>el.style.width=pct+'%');
  document.querySelectorAll('[data-mystery]').forEach(el=>el.style.filter=((game.effect||config.effect)==='image'||q?.target==='cover')&&ph!=='reveal'?`blur(${ph==='playing'?Math.max(0,remaining/duration*22):22}px)`:'none');
 },150);
-document.document.addEventListener('change',event=>{const input=event.target.closest('[data-cart-upload]');if(!input)return;void cartoucheurUpload(input.files?.[0],input.dataset.cartUpload);input.value='';});
+document.addEventListener('change',event=>{const input=event.target.closest('[data-cart-upload]');if(!input)return;void cartoucheurUpload(input.files?.[0],input.dataset.cartUpload);input.value='';});
 addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(!b||b.disabled)return;const act=b.dataset.action,v=b.dataset.value;
  try{
  if(role==='cartoucheur'&&act==='cartoucheur-fire'){await desk.unlock();cartoucheurFire(b.dataset.kind,v,b.dataset.id);return;}
