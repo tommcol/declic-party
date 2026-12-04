@@ -759,7 +759,7 @@ export class PartyRoom extends DurableObject {
      const asset=await library.getCartoucheurAsset(m.assetId);
      if(asset?.kind!=='sound')throw Error('Ce son n’est pas disponible.');
      for(const socket of this.ctx.getWebSockets())if(socket.deserializeAttachment()?.role==='cartoucheur-host')
-      this.send(socket,{type:'cartoucheur-command',kind:'sound-asset',assetId:asset.id});
+      this.send(socket,{type:'cartoucheur-command',kind:'sound-asset',url:'/api/cartoucheur/media/'+session.libraryHash+'/'+asset.id});
      this.send(ws,{type:'cartoucheur-fired',delivered:true});
      return;
     }
