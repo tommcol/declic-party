@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="dark"><title>Grand Soir — Motion Studio</title><!--STYLE--></head>
+<body>
+<header id="masthead">
+  <div class="brand"><div class="monogram" aria-hidden="true">GS</div><div><span>LE GRAND SOIR</span><h1>Motion Studio</h1></div></div>
+  <div class="header-actions"><button id="tv" type="button">Ouvrir l’écran TV</button><button id="fullscreen" type="button">Plein écran</button></div>
+</header>
+<main id="console">
+  <section id="workspace" aria-label="Prévisualisation">
+    <div class="deck"><span><i></i> PRÉVISUALISATION TV</span><span id="cue">Générique d’ouverture</span><span>16:9</span></div>
+    <div id="viewports"><div class="preview"><div class="stage" id="stage"></div></div><div id="comparison" class="preview" hidden><div class="stage" id="second"></div></div></div>
+    <div id="comparison-label" hidden></div>
+    <div class="transport">
+      <button id="play" class="primary">Jouer</button><button id="pause">Pause</button><button id="replay">Rejouer</button><button id="reset">Réinitialiser</button>
+      <label class="check"><input id="loop" type="checkbox"> Boucle</label>
+      <button id="sound" aria-pressed="false">Son désactivé</button>
+    </div>
+    <div class="scrub"><label for="seek">Lecture</label><input id="seek" type="range" min="0" max="1000" value="0"><output id="time">0:00</output></div>
+    <div class="demos"><button id="demo" class="primary">Démo du jeu</button><button id="evening">Démo de la soirée</button><button id="compare" aria-pressed="false">Comparer</button><button id="slow">Ralentir ×0,5</button></div>
+    <details id="manual"><summary>Déclenchements directs</summary>
+      <div id="triggers"></div>
+    </details>
+    <details id="details"><summary>Diagnostic graphique</summary><output id="metrics"></output></details>
+  </section>
+  <aside id="controls" aria-label="Régie du laboratoire">
+    <h2>Mise en scène</h2>
+    <label>Univers<select id="world"></select></label>
+    <label>Décor<select id="scenery"></select></label>
+    <label>Animation<select id="event"></select></label>
+    <label>Animation du décor<select id="method"></select></label>
+    <label>Variante artistique<select id="variant"></select></label>
+    <div id="compare-options" hidden><label>Décor à comparer<select id="methodB"></select></label><label>Variante à comparer<select id="variantB"></select></label></div>
+    <div class="pair"><label>Qualité<select id="quality"><option value="light">Léger</option><option value="standard">Standard</option><option value="high">Spectaculaire</option></select></label>
+    <label>Vitesse<select id="speed"><option value="0.5">×0,5</option><option value="1">×1</option><option value="1.5">×1,5</option><option value="2">×2</option></select></label></div>
+    <label>Intensité <output id="intensity"></output><input id="power" type="range" min=".25" max="1.35" step=".05"></label>
+    <details id="simulation" open><summary>Simulation fictive</summary>
+      <div class="pair"><label>Joueurs<input id="players" type="number" min="1" max="300" step="1"></label><label>Équipes<input id="teams" type="number" min="1" max="10" step="1"></label></div>
+      <label>Scénario<select id="scenario"><option value="normal">Arrivées et réponses progressives</option><option value="burst">Réponses simultanées</option><option value="slow">Réponses tardives</option><option value="tie">Égalité en tête</option><option value="upset">Remontée au classement</option></select></label>
+      <label>Numéro de scénario reproductible<input id="seed" type="number" min="0" max="4294967295" step="1"></label>
+    </details>
+    <details id="review" open><summary>Validation des variantes</summary>
+      <label>Évaluation<select id="rating"><option value="">Sans évaluation</option><option>À tester</option><option>À revoir</option><option>Favorite</option><option>Validée</option><option>Refusée</option></select></label>
+      <button id="export">Exporter les évaluations</button><p id="status" role="status"></p>
+    </details>
+  </aside>
+</main>
+<div id="tv-tools" hidden><button id="tv-sound">Activer le son TV</button><button id="tv-full">Plein écran</button><span>Masquer les commandes avec Échap</span></div>
+<noscript>Activez JavaScript pour ouvrir Motion Studio.</noscript>
+<!--SCRIPT-->
+</body></html>
