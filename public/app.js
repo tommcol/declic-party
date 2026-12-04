@@ -212,6 +212,8 @@ let channel=new BroadcastChannel('declic-screen');
 const tvInstanceId=randomUUID();
 let tvAudioEnabled=false,tvAudioOwner=null;
 channel.addEventListener('message',({data})=>{
+ if(data.type==='cartoucheur-local-fire'&&role==='host'){handleCartoucheurCommand(data);return;}
+ if(data.type==='cartoucheur-visual'&&role==='tv'&&!room){showCartoucheurVisual(data);return;}
  if(data.type==='show-preview'&&role==='tv'&&!room){localLobbyPreview=data.preview;render();}
  if(data.type==='ended'&&role==='tv')localLobbyPreview=null;
  if(data.type==='request'&&role==='host')channel.postMessage({type:'show-preview',preview:localLobbyPreview});
@@ -283,6 +285,57 @@ function acknowledgeQuestion(){
 let lastTvMarkup;
 let lastTvReduced;
 let lastTvRoot;
+
+let cartoucheurAssets=[],cartoucheurEdit=false,cartoucheurLocal=false,cartoucheurToken='',cartoucheurSocket=null;
+const cartoucheurBuiltins={sound:[['applause','Applaudissements'],['suspense','Suspense'],['celebration','Célébration'],['vinyl','Vinyle'],['arrival','Entrée'],['streak','Série'],['tie','Égalité'],['final','Final']],visual:[['spotlight','Projecteur'],['opening','Ouverture'],['reveal','Révélation'],['suspense','Suspense'],['celebration','Célébration']]};
+function cartoucheurMarkup(){
+ const sounds=cartoucheurAssets.filter(x=>x.kind==='sound'),visuals=cartoucheurAssets.filter(x=>x.kind==='visual');
+ const assetButton=(asset,kind)=>`<button class="cartoucheur-button cartoucheur-custom" data-action="cartoucheur-fire" data-kind="${kind}" data-id="${esc(asset.id)}" title="${esc(asset.name)}">${kind==='visual'&&asset.url?`<img src="${esc(asset.url)}" alt="">`:''}<span>${esc(asset.name)}</span>${cartoucheurEdit?`<i data-action="cartoucheur-remove" data-value="${esc(asset.id)}" aria-label="Supprimer">×</i>`:''}</button>`;
+ const built=kind=>cartoucheurBuiltins[kind].map(([value,label])=>`<button class="cartoucheur-button" data-action="cartoucheur-fire" data-kind="${kind}" data-value="${value}"><span class="cartoucheur-icon">${kind==='sound'?'♪':'✦'}</span><span>${label}</span></button>`).join('');
+ return `<main class="cartoucheur-shell">
+  <header class="cartoucheur-head"><div class="cartoucheur-brand"><span class="cartoucheur-mark">DP</span><div><small>DÉCLIC PARTY · LE GRAND SOIR</small><h1>Cartoucheur</h1></div></div><div class="cartoucheur-tools"><span class="cartoucheur-status">${cartoucheurLocal?'Ordinateur de régie':connected?'Connecté à la soirée':'Connexion…'}</span><button class="cartoucheur-tool" data-action="cartoucheur-edit" aria-pressed="${cartoucheurEdit}">${cartoucheurEdit?'Terminer':'Modifier'}</button><button class="cartoucheur-tool" data-action="cartoucheur-fullscreen">⛶</button></div></header>
+  <div class="cartoucheur-layout">
+   <section class="cartoucheur-section sound"><div class="cartoucheur-section-head"><div><small>01 · À ENTENDRE</small><h2>Effets sonores</h2></div><label class="cartoucheur-add">＋ Ajouter un son<input type="file" accept="audio/mpeg,audio/wav,audio/ogg,.mp3,.wav,.ogg" data-cart-upload="sound"></label></div><div class="cartoucheur-grid">${built('sound')}${sounds.map(a=>assetButton(a,'sound')).join('')}</div><p class="cartoucheur-note">Le son sort par l’ordinateur de régie.</p></section>
+   <div class="cartoucheur-divider"></div>
+   <section class="cartoucheur-section visual"><div class="cartoucheur-section-head"><div><small>02 · À VOIR</small><h2>Effets visuels</h2></div><label class="cartoucheur-add">＋ Ajouter un visuel<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" data-cart-upload="visual"></label></div><div class="cartoucheur-grid">${built('visual')}${visuals.map(a=>assetButton(a,'visual')).join('')}</div><p class="cartoucheur-note">Les visuels apparaissent sur l’écran TV.</p></section>
+  </div><div class="cartoucheur-toast" aria-live="polite"></div></main>`;
+}
+function renderCartoucheur(root){root.innerHTML=cartoucheurMarkup();}
+function cartoucheurToast(message){const n=document.querySelector('.cartoucheur-toast');if(n){n.textContent=message;n.classList.add('visible');setTimeout(()=>n.classList.remove('visible'),2200);}}
+function cartoucheurHeaders(token){return {'Authorization':'Bearer '+token};}
+async function cartoucheurLoadAssets(){
+ try{const suffix=cartoucheurLocal?'':'?room='+encodeURIComponent(room),token=cartoucheurLocal?hostCredential():cartoucheurToken;
+  const response=await fetch('/api/cartoucheur/assets'+suffix,{headers:cartoucheurHeaders(token),cache:'no-store'}),data=await response.json();
+  if(!response.ok)throw Error(data.error||'Chargement impossible.');cartoucheurAssets=data.assets||[];if(role==='cartoucheur')render();
+ }catch(error){cartoucheurToast(error.message||'Impossible de charger les fichiers.');}
+}
+function cartoucheurFire(kind,value,id){
+ if(cartoucheurLocal){if(kind==='sound'){const asset=id?cartoucheurAssets.find(x=>x.id===id):null;channel.postMessage({type:'cartoucheur-local-fire',kind,cue:id?undefined:value,assetId:id||undefined,url:asset?.url});}else if(id){const a=cartoucheurAssets.find(x=>x.id===id);channel.postMessage({type:'cartoucheur-visual',name:a?.name||'Visuel',url:a?.url});}else channel.postMessage({type:'spectacle',effect:value,visualOnly:true});}
+ else if(cartoucheurSocket?.readyState===WebSocket.OPEN)cartoucheurSocket.send(JSON.stringify({type:'cartoucheur-fire',kind,...(id?{assetId:id}:kind==='sound'?{cue:value}:{effect:value})}));
+ else cartoucheurToast('La liaison avec la régie n’est pas disponible.');
+}
+async function cartoucheurUpload(file,kind){
+ if(!file)return;if(file.size>10*1024*1024){cartoucheurToast('Fichier limité à 10 Mo.');return;}
+ const token=cartoucheurLocal?hostCredential():cartoucheurToken,suffix='?kind='+kind+'&name='+encodeURIComponent(file.name)+(cartoucheurLocal?'':'&room='+encodeURIComponent(room));
+ try{const response=await fetch('/api/cartoucheur/assets'+suffix,{method:'POST',headers:{...cartoucheurHeaders(token),'Content-Type':file.type},body:file}),data=await response.json();
+  if(!response.ok)throw Error(data.error||'Envoi impossible.');cartoucheurAssets.push(data.asset);if(role==='cartoucheur')render();cartoucheurToast('Fichier ajouté.');
+ }catch(error){cartoucheurToast(error.message||'Envoi impossible.');}
+}
+async function cartoucheurDelete(id){
+ const token=cartoucheurLocal?hostCredential():cartoucheurToken,suffix=cartoucheurLocal?'':'?room='+encodeURIComponent(room);
+ try{const response=await fetch('/api/cartoucheur/assets/'+encodeURIComponent(id)+suffix,{method:'DELETE',headers:cartoucheurHeaders(token)}),data=await response.json();
+  if(!response.ok)throw Error(data.error||'Suppression impossible.');cartoucheurAssets=cartoucheurAssets.filter(a=>a.id!==id);render();
+ }catch(error){cartoucheurToast(error.message||'Suppression impossible.');}
+}
+function showCartoucheurVisual(data){if(role!=='tv'||!data.url)return;document.querySelector('.cartoucheur-visual-overlay')?.remove();const wrap=document.createElement('div');wrap.className='cartoucheur-visual-overlay';const img=document.createElement('img');img.src=data.url;img.alt=data.name||'Visuel';wrap.append(img);document.body.append(wrap);setTimeout(()=>wrap.remove(),7000);}
+function handleCartoucheurCommand(message){if(role==='host'&&['sound','sound-asset'].includes(message.kind))void desk.unlock().then(()=>message.assetId||message.kind==='sound-asset'?desk.playAsset(message.url):desk.jingle(message.cue)).catch(()=>toast('Son indisponible : vérifiez la sortie audio.'));}
+function openCartoucheurHostSocket(code,token){try{cartoucheurSocket?.close();const socket=cartoucheurSocket=new WebSocket(`${location.protocol==='https:'?'wss:':'ws:'}//${location.host}/api/rooms/${code}`);socket.onopen=()=>socket.send(JSON.stringify({type:'cartoucheur-host',token}));socket.onmessage=event=>{try{const m=JSON.parse(event.data);if(m.type==='cartoucheur-command')handleCartoucheurCommand(m);}catch{}};socket.onclose=()=>{if(cartoucheurSocket===socket)cartoucheurSocket=null;};}catch{}}
+async function launchCartoucheur(){
+ await desk.unlock();const popup=window.open('about:blank','declic-cartoucheur','popup,width=1200,height=760');if(!popup){toast('Autorisez l’ouverture de la fenêtre cartoucheur dans votre navigateur.');return;}
+ if(role==='host'&&room&&auth?.type==='host'){try{const paired=await hostRequest('/api/cartoucheur/pair','POST',{room,roomToken:auth.token});const target=new URL('/cartoucheur',location.origin);target.hash=new URLSearchParams({room,token:paired.token}).toString();popup.location=target.href;openCartoucheurHostSocket(room,auth.token);const qr=qrcode(0,'M');qr.addData(target.href);qr.make();modal(`<h2>Cartoucheur prêt</h2><p>Scannez ce code avec le téléphone ou la tablette connecté au même réseau.</p><div class="cartoucheur-pair-qr">${qr.createSvgTag(5,12,'Ouvrir le cartoucheur sur un autre appareil')}</div><p class="help">La fenêtre de commande reste ouverte sur cet ordinateur.</p>`);}catch(error){popup.close();toast(error.message||'Impossible d’associer le cartoucheur.');}}
+ else{cartoucheurLocal=true;popup.location=new URL('/cartoucheur#local=1',location.origin).href;}
+}
+
 function render(){
  renderedWindow=roundWindow();
  if(role==='host'){
@@ -296,6 +349,7 @@ function render(){
  if(view==='setup'&&playlistGroups?.length&&Date.now()-playlistLoadedAt>60000)playlistGroups=null;
  if(view==='setup'&&!playlistGroups)loadPlaylistGroups();
  const a=$('#app');
+ if(role==='cartoucheur'){renderCartoucheur(a);return;}
  if(publicMonitor)a.toggleAttribute('data-monitor-offline',Boolean(room&&!connected));
  a.classList.toggle('no-show-animation',role==='host'||ceremony?!showAnimations:game?.showAnimations===false);
  const reduced=a.classList.contains('no-show-animation');
@@ -1011,7 +1065,7 @@ function deskSpectacle(){
  const controls=Object.entries(SHOW_EFFECTS).filter(([effect])=>effect!=='card');
  const levels=[['excerpt','Extrait',desk.master],['ambience','Ambiance',desk.ambience],['effects','Effets',desk.effects]];
  return `<section class="desk-spectacle" aria-labelledby="show-heading"><div class="desk-group-title">
-  <h2 id="show-heading">Spectacle</h2><button class="btn ghost" data-action="show-auto" aria-pressed="false"></button></div>
+  <h2 id="show-heading">Spectacle</h2><button class="btn ghost" data-action="cartoucheur-open">Cartoucheur</button><button class="btn ghost" data-action="show-auto" aria-pressed="false"></button></div>
   <div class="desk-show-controls">${controls.map(([effect,label])=>`<button class="btn ghost" data-action="show-cue" data-value="${effect}">${label}</button>`).join('')}</div>
   <div class="desk-mix" aria-label="Mixage du son">${levels.map(([channel,label,value])=>`<label>${label}
    <input type="range" data-mix="${channel}" min="0" max="100" value="${Math.round(value*100)}">
@@ -1332,6 +1386,7 @@ function receiveShowCue(message){
  const cue=normalizeShowCue(message);
  if(!cue)return;
  if(role==='host'){
+  if(message.visualOnly)return;
   if(!['spotlight','card'].includes(cue.effect))desk.jingle(cue.effect==='opening'?'final':cue.effect);
   return;
  }
@@ -2525,6 +2580,8 @@ function connect(){
   if(event.data==='pong')return;
   try{
    const message=JSON.parse(event.data);
+   if(message.type==='cartoucheur-visual'){showCartoucheurVisual(message);return;}
+   if(message.type==='cartoucheur-ready'){connected=true;return;}
    if(message.type==='spectacle'){receiveShowCue(message);return;}
    if(message.type==='question-display'){
     if(role==='host'&&game&&message.questionId===(game.settings?.bingo?'bingo-round-'+game.index:currentQ()?.id)){
@@ -2713,8 +2770,14 @@ setInterval(()=>{
  document.querySelectorAll('[data-time]').forEach(el=>el.textContent=ph==='playing'?(now<game.startAt?Math.ceil((game.startAt-now)/1000)+' s':Math.ceil(remaining/1000)+' s'):ph==='paused'?Math.ceil((game.remaining||0)/1000)+' s restantes':ph==='buzzed'?'Buzz reçu':ph==='reveal'?'Réponse révélée':'À vous de jouer');document.querySelectorAll('[data-progress]').forEach(el=>el.style.width=pct+'%');
  document.querySelectorAll('[data-mystery]').forEach(el=>el.style.filter=((game.effect||config.effect)==='image'||q?.target==='cover')&&ph!=='reveal'?`blur(${ph==='playing'?Math.max(0,remaining/duration*22):22}px)`:'none');
 },150);
-document.addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(!b||b.disabled)return;const act=b.dataset.action,v=b.dataset.value;
+document.document.addEventListener('change',event=>{const input=event.target.closest('[data-cart-upload]');if(!input)return;void cartoucheurUpload(input.files?.[0],input.dataset.cartUpload);input.value='';});
+addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(!b||b.disabled)return;const act=b.dataset.action,v=b.dataset.value;
  try{
+ if(role==='cartoucheur'&&act==='cartoucheur-fire'){await desk.unlock();cartoucheurFire(b.dataset.kind,v,b.dataset.id);return;}
+ if(role==='cartoucheur'&&act==='cartoucheur-remove'){await cartoucheurDelete(v||b.dataset.id);return;}
+ if(role==='cartoucheur'&&act==='cartoucheur-edit'){cartoucheurEdit=!cartoucheurEdit;render();return;}
+ if(role==='cartoucheur'&&act==='cartoucheur-fullscreen'){if(!document.fullscreenElement)await document.documentElement.requestFullscreen();else await document.exitFullscreen();return;}
+ if(role==='host'&&act==='cartoucheur-open'){void launchCartoucheur();return;}
  if(role==='host'&&['audio-output','audio-system','audio-device','audio-picker','audio-test'].includes(act)){
   if(act==='audio-output'){await audioOutputDialog();return;}
   if(game?.phase==='playing'||game?.tyrolien?.phase==='listen'||game?.tyrolien?.phase==='answer'){
@@ -4078,7 +4141,11 @@ function inputSettings(){return `<label class="field-label" for="inputmode">Rép
 function gameRules(flexible,fixedMusic){return `${config.musicGame==='survival'?'<label class="field-label">Vies au départ<input type="number" min="1" max="5" data-setting="survivalLives" value="'+config.settings.survivalLives+'"></label>':''}${fixedMusic||['bingo','progressive','chain'].includes(config.musicGame)?'':`<label class="field-label">Écoute<select aria-label="Écoute" data-setting="listening"><option value="continuous" ${config.settings.listening!=='progressive'?'selected':''}>Extrait continu</option><option value="progressive" ${config.settings.listening==='progressive'?'selected':''}>Progressive · 1, 2, 5 puis 10 s</option></select></label><p class="mini">En progressif : 100 %, 80 %, 60 %, 40 % des points de réponse. Pas de bonus de rapidité. Seuls les défis audio utilisent ces paliers.</p>`}${['timeline','bingo'].includes(config.musicGame)?'':`<div class="two-fields"><label>Durée<select data-config="duration">${[10,15,20,30].map(n=>`<option value="${n}" ${config.duration===n?'selected':''}>${n} s</option>`).join('')}</select></label></div>`}<label class="field-label" for="difficulty">Sélection des titres</label><select id="difficulty" data-config="difficulty"><option value="easy" ${config.difficulty==='easy'?'selected':''}>Les plus populaires</option><option value="balanced" ${config.difficulty==='balanced'?'selected':''}>Un mélange équilibré</option><option value="hard" ${config.difficulty==='hard'?'selected':''}>Des titres moins connus</option></select><details class="settings-details"><summary>⚙ Points et déroulement</summary><label class="checkboxline"><input type="checkbox" data-setting="jokers" ${config.settings.jokers?'checked':''}> Activer les jokers de ce jeu</label><div class="two-fields"><label>Points titre<input type="number" min="1" max="1000" data-setting="titlePoints" value="${config.settings.titlePoints}"></label><label>Points artiste<input type="number" min="1" max="1000" data-setting="artistPoints" value="${config.settings.artistPoints}"></label></div><label class="checkboxline"><input type="checkbox" data-setting="speed" ${config.settings.speed?'checked':''}> Bonus de rapidité · jusqu’à 50 pts</label><label class="checkboxline"><input type="checkbox" data-setting="streak" ${config.settings.streak?'checked':''}> Bonus de série · jusqu’à 50 pts</label>${config.mode==='usb'||config.input==='buzzer'?`<label class="field-label">Après une mauvaise réponse<select data-setting="rebuzz">${[['round','Bloqué pour cette question'],['none','Rebuzz immédiat'],['3','Rebuzz après 3 secondes'],['5','Rebuzz après 5 secondes'],['10','Rebuzz après 10 secondes']].map(([id,name])=>`<option value="${id}" ${config.settings.rebuzz===id?'selected':''}>${name}</option>`).join('')}</select></label><label class="field-label">Reprise de la musique<select data-setting="resume"><option value="auto" ${config.settings.resume==='auto'?'selected':''}>Automatique après validation</option><option value="manual" ${config.settings.resume==='manual'?'selected':''}>Manuelle · je garde la main</option></select></label>`:''}<label class="checkboxline"><input type="checkbox" data-setting="autoNext" ${config.settings.autoNext?'checked':''}> Passer automatiquement à la question suivante</label>${config.settings.autoNext?`<label class="field-label">Délai avant la question suivante (secondes)<input type="number" min="3" max="60" data-setting="autoNextSeconds" value="${config.settings.autoNextSeconds}"></label>`:''}</details>`;}
 
 const params=new URLSearchParams(location.search);
-if(location.pathname==='/tv'){
+if(location.pathname==='/cartoucheur'){
+ role='cartoucheur';view='cartoucheur';const handoff=new URLSearchParams(location.hash.slice(1));room=(handoff.get('room')||'').toUpperCase();cartoucheurToken=handoff.get('token')||'';cartoucheurLocal=handoff.get('local')==='1';
+ if(!cartoucheurLocal&&/^[A-Z2-9]{8}$/.test(room)&&/^[0-9a-f]{64}$/.test(cartoucheurToken)){auth={type:'cartoucheur',token:cartoucheurToken};connect();}else if(cartoucheurLocal)cartoucheurLoadAssets();else joinMessage='Lien cartoucheur invalide. Rouvrez-le depuis la régie.';
+}
+else if(location.pathname==='/tv'){
  role='tv';view='tv';
  room=(params.get('code')||'').toUpperCase();
  if(/^[A-Z2-9]{8}$/.test(room)){auth={type:'tv'};connect();}
