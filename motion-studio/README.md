@@ -44,6 +44,26 @@ Pour revenir à une version antérieure du laboratoire, restaurer un déploiemen
 dans ce projet Pages ou utiliser un commit antérieur de la branche du laboratoire.
 Les animations restent à valider visuellement avant leur intégration à la production.
 
+## Vérifications réalisées
+
+- Suite Chromium avec WebGL désactivé : 59 scènes exercées sur trois variantes
+  et trois positions chacune (531 rendus). Vérification des dix séquences et
+  de la démonstration de soirée, des commandes, du son Web Audio et de son
+  arrêt, de la fenêtre TV cadrée en 16:9 sur un écran carré, des réglages et de
+  l’export JSON. Le fichier autonome a été ouvert sans requête HTTP.
+- Sur le décor Studio 54 côté Chromium automatisé, une mesure courte a donné
+  30 i/s en léger, 53 i/s en standard et 31 i/s en spectaculaire. La charge
+  et les résultats dépendent du navigateur, du décor et du matériel. Après
+  18 ouvertures/fermetures de la comparaison, un seul Canvas restait dans la
+  régie. Le tas JavaScript après collecte est passé de 2,06 à 2,26 Mo.
+  Ce contrôle court ne couvre pas toute la mémoire graphique sur une soirée.
+- En ligne, ouverture du studio, comparaison et lancement de la séquence
+  de soirée vérifiés dans Chrome. Cloudflare indique que le déploiement
+  n’utilise aucune fonction. Le plus gros fichier servi pèse environ 98 Kio.
+- Restent à vérifier sur l’installation Batocera réelle : fluidité sur
+  plusieurs jeux d’affilée, sortie sonore sur la TV et lisibilité à distance.
+  La validation artistique reste à faire.
+
 ## Architecture
 
 - `src/catalog.js` définit les univers, les événements publics, les variantes et les séquences.
