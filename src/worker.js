@@ -397,7 +397,7 @@ export class PartyRoom extends DurableObject {
   state.teamPlay=s.teamPlay;
   state.roulette=rouletteView(s.roulette,Date.now(),a.team);
   state.musicGame=s.musicGame;
-  if(a.role==='tv'||a.role==='player')state.showPreview=s.showPreview;
+  if(a.role==='tv')state.showPreview=s.showPreview;
   state.showAnimations=s.showAnimations;
   state.showTheme=s.showTheme;
   if(s.randomTeamAssignments){
@@ -693,7 +693,7 @@ export class PartyRoom extends DurableObject {
     await this.ctx.storage.put('room',s);
     for(const socket of this.ctx.getWebSockets()){
      const identity=socket.deserializeAttachment();
-     if(['host','tv','player'].includes(identity?.role))this.sendState(socket,s,identity);
+     if(identity?.role==='host'||identity?.role==='tv')this.sendState(socket,s,identity);
     }
     return;
    }
