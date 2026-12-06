@@ -60,3 +60,12 @@ L’arène distingue la perte d’une vie et l’élimination. Réaction verroui
 visuellement les points sécurisés. Le Tyrolien souligne l’équipe touchée
 lors d’une attaque. La mise en scène utilise les résultats existants et
 laisse tourner les échéances de la régie.
+
+## Duel, chaîne de points et doubles platines
+
+Sur la TV, le Dernier survivant encadre les deux joueurs encore en course
+dans un duel et affiche une lampe par vie. Le Maillon faible distingue
+visuellement les points à risque et les points sécurisés pendant la manche,
+puis anime le verrou pour les points effectivement mis à l’abri. Les Reprises
+gardent deux platines visibles pendant l’écoute et le verdict. Le bras
+de lecture et l’éclairage signalent la version diffusée.

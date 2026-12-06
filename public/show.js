@@ -526,6 +526,10 @@ export function playTVVerdict(root, game, previousTimeline=new Map()) {
      {opacity:1,transform:'translateY(5px) scale(1.16)',offset:.71},
      {transform:'none'}
     ],610);
+    enter('.chain-vault-bolt',[
+     {opacity:.25,transform:'translateX(19px)'},{opacity:1,transform:'translateX(-2px)',offset:.75},
+     {opacity:1,transform:'none'}
+    ],310,430);
     enter('.chain-tv-locked[data-secured="false"]',up(9),360);
    }
    break;

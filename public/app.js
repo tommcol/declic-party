@@ -607,7 +607,7 @@ function stage(){if(!game)return grandSoirWelcome();const q=currentQ(),phase=gam
  if(q?.target==='coversQuiz'&&phase==='playing')return `<div class="stage-content battle-stage"><span class="eyebrow">Battle Stage</span><h1>${esc(q.prompt)}</h1>
  <div class="battle-live-decks">${['Version originale','Reprise'].map((label,index)=>{
   const heard=battleIsOriginal(q)===(index===0);
-  return `<div data-heard="${heard}"><i aria-hidden="true"></i><strong>${label}</strong><small>${heard?'Extrait diffusé':'À identifier'}</small></div>`;
+  return `<div data-heard="${heard}">${battleTurntable()}<strong>${label}</strong><small>${heard?'Extrait diffusé':'À identifier'}</small></div>`;
  }).join('')}</div>${timerMarkup()}</div>`;
  if(q?.target==='coverChoice'&&['ready','playing','reveal'].includes(phase))return vinylStage(q,phase,total);
  const reveal=phase==='reveal',count=phase==='playing'&&roundNow()<game.startAt?Math.ceil((game.startAt-roundNow())/1000):0;const art=q?.artwork&&(q.target==='cover'||q.target!=='coverChoice'&&game.effect==='image'||reveal);
@@ -632,13 +632,24 @@ function tvGameProp(){
    ).join('')}</div></div>`;
  }
  if(game.settings?.chain){
-  return '<div class="chain-live-links" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>';
+  const {atRisk,secured}=game.audienceRound||{};
+  return `<div class="chain-tv-stakes">
+   <div data-chain-at-risk><span>À risque</span><strong>${Number.isFinite(atRisk)?atRisk+' pts':'—'}</strong></div>
+   <div class="chain-live-links" data-tension="${atRisk>0}" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+   <div data-chain-bank><span>Sécurisés sur la manche</span><strong>${Number.isFinite(secured)?secured+' pts':'—'}</strong></div>
+  </div>`;
  }
  return '';
 }
 function survivalLives(player){
  const lives=player.lives??game.settings.survivalLives??3;
  return lives?`<span class="arena-lives" aria-label="${lives} ${lives===1?'vie':'vies'}">${'♥ '.repeat(lives).trim()}</span>`:'<span>Hors course</span>';
+}
+function arenaTVLives(player){
+ const lives=player.eliminated?0:player.lives??game.settings.survivalLives??3;
+ const slots=Math.max(lives,game.settings.survivalLives??3);
+ return `<span class="arena-lives" aria-label="${lives?lives+(lives===1?' vie':' vies'):'Hors course'}">${Array.from({length:slots},(_,index)=>
+  `<i class="arena-life-lamp" data-lit="${index<lives}" aria-hidden="true"></i>`).join('')}</span>`;
 }
 function survivalOutcomeLabel(outcome){
  if(!outcome)return '';
@@ -652,7 +663,7 @@ function survivalRoster(players,outcomes,{regie=false,limit=players.length,answe
   const state=regie&&game.phase==='playing'&&!player.eliminated?(answers.includes(player.id)?'A répondu':'En attente'):
    survivalOutcomeLabel(outcome)||(player.lives===1&&!player.eliminated?'Dernière vie':'');
   return `<li class="${player.eliminated?'arena-out':player.lives===1?'arena-last-life':''}" data-outcome="${outcome?.status||''}">
-   <strong>${avatarBadge(player)} ${esc(player.name)}</strong>${survivalLives(player)}${role==='tv'&&outcome?.status==='lost'?'<span class="arena-lost-heart" aria-hidden="true">♥</span>':''}${state?`<small>${state}</small>`:''}</li>`;
+   <strong>${avatarBadge(player)} ${esc(player.name)}</strong>${role==='tv'?arenaTVLives(player):survivalLives(player)}${role==='tv'&&outcome?.status==='lost'?'<span class="arena-lost-heart" aria-hidden="true">♥</span>':''}${state?`<small>${state}</small>`:''}</li>`;
  }).join('')}</ul>${players.length>limit?`<p>+ ${players.length-limit} autres</p>`:''}`;
 }
 function survivalRoundTitle(q){
@@ -666,8 +677,9 @@ function survivalStage(q,phase,total){
  const title=finished?(winner?winner.name:active.length>1?'Plusieurs joueurs encore en lice':'Partie terminée'):
   reveal?survivalRoundTitle(q):count?`Départ dans ${count}`:phase==='lobby'?'Entrez dans l’arène':phase==='ready'?'Prochain extrait':q?.prompt||'À vous de jouer';
  const visible=finished?active:[...active,...game.teams.filter(player=>player.eliminated&&outcomes?.some(result=>result.id===player.id))];
+ const duel=role==='tv'&&visible.length===2&&active.length===2&&!finished&&['playing','ready','reveal'].includes(phase);
  const label=active.length===1?'joueur en lice':'joueurs en lice';
- return `<div class="stage-content arena-stage" data-arena-phase="${phase}"><span class="eyebrow">Last One Standing</span>
+ return `<div class="stage-content arena-stage" data-arena-phase="${phase}" data-arena-duel="${duel}"><span class="eyebrow">${duel?'Duel · Last One Standing':'Last One Standing'}</span>
  ${winner?`<p class="arena-champion">${avatarBadge(winner)} Dernier survivant</p>`:''}<h1>${esc(title)}</h1>
  ${finished?`<p>${game.historyCount??game.history?.length??0} manches jouées</p>`:`<p class="arena-counter">${active.length} ${label} · Manche ${game.index+1} / ${total}</p>`}
  ${phase==='lobby'?`<p>Deux joueurs minimum. Une erreur ou une absence coûte une vie.</p>`:''}
@@ -745,11 +757,14 @@ function blindStage(q,phase,total){
 function battleIsOriginal(q){
  return q.prompt==='Qui a interprété la reprise ?';
 }
+function battleTurntable(){
+ return '<span class="battle-turntable" aria-hidden="true"><i></i><b></b></span>';
+}
 function battleDuo(q){
  const original=battleIsOriginal(q);
  return `<div class="battle-duo">${['Version originale','Reprise'].map((label,i)=>{
   const heard=original===(i===0);
-  return `<div class="${heard?'battle-heard':'battle-answer'}"><small>${label} · ${heard?'Version diffusée':'Réponse attendue'}</small><strong>${esc(heard?q.artist:q.answer)}</strong>${heard&&Number.isInteger(q.year)?`<p>${q.year} · année de l’enregistrement diffusé</p>`:''}</div>`;
+  return `<div class="${heard?'battle-heard':'battle-answer'}">${role==='tv'?battleTurntable():''}<small>${label} · ${heard?'Version diffusée':'Réponse attendue'}</small><strong>${esc(heard?q.artist:q.answer)}</strong>${heard&&Number.isInteger(q.year)?`<p>${q.year} · année de l’enregistrement diffusé</p>`:''}</div>`;
  }).join('')}</div>`;
 }
 function cinemaReveal(q){
@@ -1832,7 +1847,7 @@ function chainTVReveal(){
  if(role!=='tv'||!game.settings?.chain||game.phase!=='reveal')return '';
  const secured=game.chainBankedTotal??Object.values(game.chainBanked||{}).reduce((sum,points)=>sum+points,0);
  return `<div class="chain-tv-locked" data-secured="${Boolean(secured)}"><span>${secured?'Points sécurisés sur la manche':'Chaîne en jeu'}</span>
- <strong>${secured?`+${secured} pts`:'—'}</strong></div>`;
+ <strong>${secured?`+${secured} pts`:'—'}</strong>${secured?'<i class="chain-vault-bolt" aria-hidden="true"></i>':''}</div>`;
 }
 function chainVotePanel(regie=false){
  const vote=game.chainVote||game.chainVoting;

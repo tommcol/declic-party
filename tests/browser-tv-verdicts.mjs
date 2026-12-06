@@ -86,7 +86,17 @@ try{
   if(id==='bingo')assert.equal(await scene.locator('[data-lamp="live"]').count(),1);
   if(id==='soundtrack')assert.equal(await scene.locator('.cinema-live-screen').count(),1);
   if(id==='coversQuiz')assert.equal(await scene.locator('.battle-live-decks [data-heard="true"]').count(),1);
-  if(id==='chain')assert.equal(await scene.locator('.chain-live-links i').count(),5);
+  if(id==='chain'){
+   assert.equal(await scene.locator('.chain-live-links i').count(),5);
+   assert.equal(await scene.locator('[data-chain-at-risk] strong').textContent(),'80 pts');
+   assert.equal(await scene.locator('[data-chain-bank] strong').textContent(),'120 pts');
+  }
+  if(id==='survival'){
+   const duel=scene.locator('[data-arena-duel="true"]');
+   assert.equal(await duel.locator('.arena-roster li').count(),2);
+   assert.equal(await duel.locator('.arena-life-lamp[data-lit="true"]').count(),3);
+  }
+  if(id==='coversQuiz')assert.equal(await scene.locator('.battle-live-decks .battle-turntable').count(),2);
   if(id==='tyrolien')assert.equal(await scene.locator('.ty-climber[data-at-precipice]').count(),1);
  }
  for(const fixture of scenes){
@@ -112,6 +122,8 @@ try{
    const reveal=await scene.locator('[data-bingo-award]').evaluate(node=>node.getAnimations()[0].effect.getTiming().delay);
    assert.ok(reveal>800);
   }
+  if(id==='chain')await scene.locator('.chain-vault-bolt').waitFor({state:'attached'});
+  if(id==='coversQuiz')assert.equal(await scene.locator('.battle-duo .battle-turntable').count(),2);
   if(id==='timeline')assert.ok(await node.first().evaluate(element=>
    element.getAnimations().some(animation=>animation.effect.getTiming().delay===170)));
   if(id==='tyrolien')assert.equal(await scene.locator('.ty-climber.climbing').count(),1);
