@@ -84,6 +84,8 @@ try{
   assert.equal(await band.locator('[data-tv-live-detail]').textContent(),liveDetails[index]);
   assert.equal(await band.locator('[data-tv-live-count]').textContent(),id==='timeline'?'1 / 2 placements':'1 / 2 réponses');
   if(id==='bingo')assert.equal(await scene.locator('[data-lamp="live"]').count(),1);
+  if(id==='blind')assert.equal(await scene.locator('[data-blind-lamps] > [data-lit]').count(),6);
+  if(id==='soundtrack')assert.equal(await scene.locator('.cinema-projector-glass').count(),1);
   if(id==='soundtrack')assert.equal(await scene.locator('.cinema-live-screen').count(),1);
   if(id==='coversQuiz')assert.equal(await scene.locator('.battle-live-decks [data-heard="true"]').count(),1);
   if(id==='chain'){
@@ -184,6 +186,10 @@ try{
  const falling=scene.locator('.ty-climber.falling');
  await falling.waitFor({state:'attached'});
  assert.equal(await falling.evaluate(node=>getComputedStyle(node).animationName),'ty-tv-fall');
+ display([tyrolien,tyrolienQuestion,{mountain:{...mountain,phase:'attack',beneficiary:'a',target:'b',
+  teams:mountain.teams.map(team=>team.id==='b'?{...team,position:4}:team)}}]);
+ await scene.locator('.ty-live-map[data-moment="attack"] .ty-attack-route').waitFor();
+ assert.equal(await scene.locator('.ty-live-map .ty-climber.climbing').count(),1);
 
  display(scenes[0],'reveal',true);
  await scene.locator('#app.no-show-animation .blind-reveal').waitFor();

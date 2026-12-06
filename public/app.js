@@ -602,7 +602,7 @@ function stage(){if(!game)return grandSoirWelcome();const q=currentQ(),phase=gam
  if(phase==='lobby')return `<div class="stage-content"><span class="eyebrow">PRÊTS À FAIRE LE DÉCLIC ?</span><div class="stage-wave" aria-hidden="true">${homeIcon('wave')}</div><h1>La soirée commence ici.</h1><p class="help">${game.mode==='phone'?'Scannez le QR code pour rejoindre la soirée.':'Installez vos équipes et testez vos touches !'}</p><p class="mini" style="color:#c4b2dc">${game.teams.length} équipe(s) · ${total} questions</p></div>`;
  if(game.musicGame==='blind'&&q&&(q.title||phase!=='reveal')&&['playing','buzzed','reveal'].includes(phase))return blindStage(q,phase,total);
  if(q?.target==='soundtrack'&&phase==='reveal')return `<div class="stage-content cinema-stage"><span class="eyebrow">Ciné Palace</span>${cinemaReveal(q)}${roundRecap()}</div>`;
- if(q?.target==='soundtrack'&&phase==='playing')return `<div class="stage-content cinema-stage"><span class="eyebrow">Ciné Palace</span><div class="cinema-live-screen"><h1>${esc(q.prompt)}</h1></div>${timerMarkup()}</div>`;
+ if(q?.target==='soundtrack'&&phase==='playing')return `<div class="stage-content cinema-stage"><span class="eyebrow">Ciné Palace</span><div class="cinema-live-screen"><i class="cinema-projector-glass" aria-hidden="true"></i><h1>${esc(q.prompt)}</h1></div>${timerMarkup()}</div>`;
  if(q?.target==='coversQuiz'&&phase==='reveal')return `<div class="stage-content battle-stage"><span class="eyebrow">Battle Stage</span><h1>${esc(q.title)}</h1>${battleDuo(q)}${roundRecap()}</div>`;
  if(q?.target==='coversQuiz'&&phase==='playing')return `<div class="stage-content battle-stage"><span class="eyebrow">Battle Stage</span><h1>${esc(q.prompt)}</h1>
  <div class="battle-live-decks">${['Version originale','Reprise'].map((label,index)=>{
@@ -749,7 +749,10 @@ function blindStage(q,phase,total){
  <span class="eyebrow">Le Grand Studio · ${blindModeLabel(game.mode,game.input)}</span>
  <p>Manche ${game.index+1} / ${total}</p>
  ${phase==='reveal'?blindReveal(q)+roundRecap()+blindAnswerBreakdown(q)+showRoundAwards():`<h1>${count?`Départ dans ${count}`:esc(q.prompt)}</h1>
- <div class="blind-record" aria-hidden="true"></div>
+ ${role==='tv'?`<div class="blind-studio-desk" aria-hidden="true">
+ <div class="blind-record"></div><i class="blind-studio-arm"></i>
+ ${!isBuzzer(game)?`<div class="blind-studio-lamps" data-blind-lamps>${'<i></i>'.repeat(12)}</div>`:''}
+ </div>`:'<div class="blind-record" aria-hidden="true"></div>'}
  <div class="blind-round-progress">${holding?`<p class="buzz-banner">${avatarBadge(holding)} ${esc(holding.name)} a la main</p>`:role!=='tv'&&!isBuzzer(game)?`<p>${answered} / ${game.teams.length} réponses</p>`:''}
  ${timerMarkup()}${listeningMarkup()}</div>`}
  </div>`;
@@ -768,7 +771,7 @@ function battleDuo(q){
  }).join('')}</div>`;
 }
 function cinemaReveal(q){
- return `<div class="cinema-reveal"><small>L’œuvre à retrouver</small><h1>${esc(q.answer)}</h1><p>${esc(screenTitle(q.title))} · ${esc(q.artist)}${Number.isInteger(q.year)?` · Enregistrement : ${q.year}`:''}</p></div>`;
+ return `<div class="cinema-reveal"><small>L’œuvre à retrouver</small><h1>${esc(q.answer)}</h1><p class="cinema-credit">${esc(screenTitle(q.title))} · ${esc(q.artist)}${Number.isInteger(q.year)?` · Enregistrement : ${q.year}`:''}</p></div>`;
 }
 function battlePhone(q){
  const {phase}=game,r=game.me||{},now=roundNow(),reveal=phase==='reveal';

@@ -627,6 +627,11 @@ export function updateTVRound(root,game,now){
  const eligible=new Set(active.map(({id})=>id));
  const answered=game.bingoAnswered??game.audienceAnswered??(game.answered||Object.keys(game.answers||{})).filter(id=>eligible.has(id)).length;
  const total=active.length;
+ const lamps=root.querySelector('[data-blind-lamps]');
+ if(lamps){
+  const count=before||!total?0:Math.ceil(lamps.children.length*Math.min(1,answered/total));
+  for(const [index,lamp] of [...lamps.children].entries())lamp.toggleAttribute('data-lit',index<count);
+ }
  const responseLabel=musicGame==='timeline'?'placements':'réponses';
  const detail=liveRoundDetail(game,active);
  const key=JSON.stringify([detail,buzzer,before,answered,total]);

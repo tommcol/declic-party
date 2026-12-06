@@ -7,6 +7,16 @@ function trackPoint(level,levels){
  const fraction=index%1;
  return {x:x+(nextX-x)*fraction,y:y+(nextY-y)*fraction};
 }
+function attackRoute(source,target,levels){
+ const from=trackPoint(source.position,levels);
+ const to=trackPoint(Math.max(0,target.position-1),levels);
+ const dx=to.x-from.x,dy=(from.y-to.y)*9/16;
+ const distance=Math.hypot(dx,dy);
+ const angle=Math.atan2(dy,dx);
+ const marker=`left:${from.x}%;bottom:${from.y}%`;
+ if(distance<.01)return `<i class="ty-attack-origin" style="${marker}" aria-hidden="true"></i>`;
+ return `<i class="ty-attack-route" style="${marker};width:${distance}%;--route-angle:${angle}rad" aria-hidden="true"></i>`;
+}
 export function tyrolienMountain(g,esc,animate=true,puppet=false) {
   const points=g.teams.map((team,index)=>{
     const falling=team.eliminated&&(g.phase==='result'&&team.id===g.loser||g.phase==='attack'&&team.id===g.target);
@@ -22,7 +32,10 @@ export function tyrolienMountain(g,esc,animate=true,puppet=false) {
     const {x,y}=trackPoint(i,g.levels);
     return `<span class="ty-step" aria-hidden="true" style="left:${x}%;bottom:${y}%">${i}</span>`;
   }).join('');
-  return `<div class="ty-mountain ty-set ${animate?'':'ty-still'}" aria-label="Positions sur la montagne">${steps}${points}</div>`;
+  const source=puppet&&g.phase==='attack'&&g.teams.find(team=>team.id===g.beneficiary);
+  const target=source&&g.teams.find(team=>team.id===g.target);
+  const route=target?attackRoute(source,target,g.levels):'';
+  return `<div class="ty-mountain ty-set ${animate?'':'ty-still'}" aria-label="Positions sur la montagne">${steps}${route}${points}</div>`;
 }
 
 export function tyrolienScreen(g, role, esc, invite, code, draft={}, plan=null,teamManager='') {

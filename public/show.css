@@ -2289,3 +2289,64 @@ html.cartoucheur-portrait .cartoucheur-divider { height: 1px; width: auto; flex:
  repeating-radial-gradient(circle,#28262b 0 1px,#12121a 2px 4px);
  pointer-events:none;
 }
+
+.blind-studio-desk {
+ position:relative;display:grid;justify-items:center;gap:12px;
+ width:min(440px,100%);margin:14px auto;padding:10px 24px;
+ border:1px solid #d5ab6995;border-radius:22px;
+ background:linear-gradient(145deg,#334451,#152131 47%,#181b23);
+ box-shadow:inset 0 0 0 5px #0f1721,0 13px 28px #08080ca0;
+}
+.blind-studio-desk .blind-record { margin:2px auto; }
+.blind-studio-arm {
+ position:absolute;right:17%;top:18%;width:7px;height:53%;
+ border-radius:4px;background:linear-gradient(90deg,#69503f,#eed1a1,#847562);
+ transform:rotate(22deg);transform-origin:top;
+}
+.blind-studio-lamps { display:flex;gap:7px; }
+.blind-studio-lamps i { width:17px;height:7px;border-radius:3px;background:#4d4840; }
+.blind-studio-lamps [data-lit] { background:#ffd890;box-shadow:0 0 9px #fbb35b9e; }
+.cinema-live-screen { isolation:isolate;overflow:hidden; }
+.cinema-projector-glass {
+ position:absolute;inset:10px 14px;z-index:-1;pointer-events:none;
+ background:linear-gradient(103deg,transparent 11%,#f6c99b25 26%,transparent 44%),
+ repeating-linear-gradient(0deg,#fbd7ae14 0 1px,transparent 1px 5px);
+}
+.tv-shell .cinema-reveal {
+ background:radial-gradient(ellipse at 50% 25%,#3e2d38,#141822 70%);
+ border-block:4px double #f4ca93;
+}
+.tv-shell .cinema-credit {
+ max-width:42ch;margin:.7em auto 0;padding-top:.45em;
+ border-top:1px solid #dab37a9c;color:#ffe4b9;
+}
+.ty-attack-route,.ty-attack-origin {
+ position:absolute;pointer-events:none;z-index:0;
+}
+.ty-attack-route {
+ height:4px;border-radius:4px;transform-origin:left center;
+ transform:translateY(50%) rotate(var(--route-angle));
+ background:linear-gradient(90deg,#ffc169,#fff0b8 72%,#ffae79);
+ box-shadow:0 0 15px #ffa768;
+}
+.ty-attack-origin {
+ width:32px;height:32px;border:3px solid #ffca7b;border-radius:50%;
+ transform:translate(-50%,50%);
+ box-shadow:0 0 15px #ffa768;
+}
+@media (prefers-reduced-motion:no-preference) {
+ #app:not(.no-show-animation) .tv-shell:has([data-round-status="open"]) .cinema-projector-glass {
+  animation:cinema-projection-drift 7s ease-in-out infinite alternate;
+ }
+ .ty-set:not(.ty-still) .ty-attack-route {
+  animation:ty-attack-travel .85s cubic-bezier(.16,.76,.35,1) both;
+ }
+}
+@keyframes cinema-projection-drift {
+ from { transform:translateX(-1%); }
+ to { transform:translateX(7%); }
+}
+@keyframes ty-attack-travel {
+ from { transform:translateY(50%) rotate(var(--route-angle)) scaleX(0); }
+ to { transform:translateY(50%) rotate(var(--route-angle)) scaleX(1); }
+}

@@ -78,3 +78,11 @@ Sur la Frise, chaque carte TV sépare son année, son titre et son artiste.
 Le nouveau titre garde son repère visuel après l’insertion. Dans Vinyl
 Factory, un disque illustratif coulisse hors de la pochette correcte quand
 elle possède un visuel. Les quatre choix et les compteurs restent visibles.
+
+## Grand Studio, Ciné Palace et montagne
+
+Le Grand Studio matérialise les réponses reçues sur la rampe de la platine
+TV. Le Ciné Palace garde la question dans son écran de projection, puis
+présente la réponse et les crédits sur le même cadre. Le Tyrolien trace
+l’attaque entre l’équipe bénéficiaire et le palier de départ de la cible.
+Le déplacement du grimpeur reprend le résultat transmis par le jeu.
