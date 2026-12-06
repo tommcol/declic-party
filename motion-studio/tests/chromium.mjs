@@ -42,6 +42,36 @@ try{
     return {count,frames,games:idx.length};
   });
   assert.equal(inspection.games,10);
+  const renderedEffects=await p.evaluate(()=>{
+    let total=0;
+    for(const [game,list] of Object.entries(effects)){
+      const c=document.createElement('canvas').getContext('2d',{alpha:false});
+      c.canvas.width=480;c.canvas.height=270;c.scale(.25,.25);
+      const signatures=new Set();
+      for(const [index,[name,,id]] of list.entries()){
+        if(!events[id]||effectName(game,id,'e'+index)!==name)throw Error('Effet mal référencé');
+        c.clearRect(0,0,1920,1080);
+        drawWorldEffect(c,{game,id,p:.88,ambient:1.75,t:.75,sim:simulate(31,300,4,'normal')},index,...worlds[game].slice(2,4),.25,90,1);
+        const frame=c.getImageData(0,0,480,270).data;
+        let hash=0;
+        for(let i=0;i<frame.length;i+=4)hash=Math.imul(hash^frame[i]^frame[i+1]<<8^frame[i+2]<<16,16777619)|0;
+        signatures.add(hash);total++;
+      }
+      if(signatures.size!==list.length||signatures.has(0))throw Error('Effets visuellement identiques ou invisibles : '+game);
+    }
+    return total;
+  });
+  assert.equal(renderedEffects,44);
+  await p.selectOption('#world','disco');
+  assert.equal(await p.locator('#effect-cards button').count(),4);
+  await p.getByRole('button',{name:/Double bingo/}).click();
+  assert.equal(await p.inputValue('#effect'),'e2');
+  await p.click('#compare-effects');
+  assert.match(await p.locator('#comparison-label').textContent(),/Double bingo.*Rubans disco/);
+  assert.equal(await p.inputValue('#method'),await p.inputValue('#methodB'));
+  assert.equal(await p.inputValue('#variant'),await p.inputValue('#variantB'));
+  await p.click('#compare');
+
   await p.selectOption('#world','tyrolien');assert.equal(await p.inputValue('#event'),'climb');
   await p.fill('#players','300');await p.locator('#players').press('Tab');
   await p.fill('#teams','9');await p.locator('#teams').press('Tab');assert.equal(await p.inputValue('#teams'),'6');
@@ -74,7 +104,7 @@ try{
   await p.selectOption('#world','blind');await p.selectOption('#event','track');
   await p.waitForTimeout(1400);
   if(process.env.MOTION_CAPTURE)await p.screenshot({path:process.env.MOTION_CAPTURE});
-  console.log(inspection,await p.locator('#metrics').textContent());
+  console.log({...inspection,renderedEffects},await p.locator('#metrics').textContent());
   await p.reload();assert.equal(await p.inputValue('#players'),'300');
   if(process.argv[2]){
     const f=await c.newPage();let remote=0;f.on('request',req=>{if(/^https?:/.test(req.url()))remote++;});

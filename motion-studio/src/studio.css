@@ -52,3 +52,13 @@ body.tv #console,body.tv #workspace,body.tv #viewports,body.tv .preview,#viewpor
 #viewports:fullscreen .preview{min-width:0;flex:1}
 @media(max-width:900px){#console{grid-template-columns:minmax(0,1fr);padding:12px}#masthead{padding:13px 12px}.header-actions button{padding:6px}.brand{gap:7px}h1{font-size:25px}}
 @media(max-width:520px){.brand span{font-size:9px}.monogram{font-size:21px}.header-actions{justify-content:flex-end}.deck{font-size:9px}.transport,.demos{gap:6px}.transport button,.demos button{padding:7px 8px;font-size:12px}}
+
+#effect-gallery{padding:16px;border-top:1px solid var(--stroke)}
+#gallery-title{font-size:22px;margin-bottom:12px}
+#effect-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(158px,100%),1fr));gap:8px}
+#effect-cards button{white-space:normal;text-align:left;display:flex;flex-direction:column;gap:5px;border-top:2px solid #a4774d;min-height:84px}
+#effect-cards small{display:block;color:var(--muted);font-weight:500;line-height:1.32}
+body.tv #effect-gallery{display:none!important}
+
+.gallery-heading{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:12px}
+.gallery-heading h2{margin-bottom:0}

@@ -52,7 +52,7 @@ class Stage {
     }
     return this.images.get(name);
   }
-  draw(state,variant,method){
+  draw(state,variant,method,effect=state.settings.effect||'auto'){
     const c=this.ctx;
     if(!c) return;
     let {game,id,p,t,ambient,sim,turn,volume,reduced,settings}=state;
@@ -75,6 +75,7 @@ class Stage {
     const beat=method==='reactive'||method==='hybrid'?Math.max(volume,.10+.15*(.5+.5*Math.sin(t*TAU/.43))**5):.08;
     this.backdrop(backdrop,a,b,ambient,beat,p,power,method,count,video);
     const titleCue=kind==='title'&&['opening','logo','intro','universe','round','closing','end','closed'].includes(id);
+    drawWorldEffect(c,state,effectIndex(game,id,effect),a,b,beat,count,power);
     this.frame(a,b,titleCue,power);
     label(c,name.toUpperCase(),94,82,30,a,'left',850,1150);
     label(c,'MOTION STUDIO  /  DÉMO FICTIVE',1824,82,21,'#eee0ca','right',700);

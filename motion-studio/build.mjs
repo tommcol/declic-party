@@ -1,7 +1,7 @@
 import {readFile, readdir, writeFile} from 'node:fs/promises';
 const local=(path)=>new URL(path,import.meta.url);
 const read=(path)=>readFile(local(path),'utf8');
-const parts=['catalog','simulation','audio','stage','content','mechanics','engine','app'];
+const parts=['catalog','simulation','audio','effects','stage','content','mechanics','engine','app'];
 const scripts=(await Promise.all(parts.map(name=>read('src/'+name+'.js')))).join('\n');
 const css=await read('src/studio.css'), template=await read('src/index.html');
 const render=(assetCode)=>template.replace('<!--STYLE-->',()=>'<style>'+css+'</style>')

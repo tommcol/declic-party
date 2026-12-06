@@ -7,7 +7,7 @@ const reviewsKey='grand-soir-motion/reviews-v1';
 const reducedQuery=matchMedia('(prefers-reduced-motion: reduce)');
 let standaloneData=window.studioMedia||null;
 const media=(name,extension)=>standaloneData?.[name]||'media/'+name+'.'+extension;
-const defaults={world:'grand',event:'opening',scenery:'original',variant:'iris',method:'hybrid',variantB:'runway',methodB:'parallax',quality:'standard',speed:1,power:1,players:24,teams:4,scenario:'normal',seed:2027,loop:false};
+const defaults={world:'grand',event:'opening',scenery:'original',variant:'iris',effect:'auto',effectB:'alternate',method:'hybrid',variantB:'runway',methodB:'parallax',quality:'standard',speed:1,power:1,players:24,teams:4,scenario:'normal',seed:2027,loop:false};
 const integerBounds={players:[1,300],teams:[1,10],seed:[0,4294967295]};
 function readStorage(key){
   try{return JSON.parse(localStorage.getItem(key))||{};}catch{return {};}
@@ -29,6 +29,12 @@ const options=(id,list)=>{
 options('world',Object.entries(worlds).map(([id,[name,game]])=>[id,id==='grand'?name:game+' · '+name]));
 options('scenery',[['original','Décor de l’univers'],...Object.entries(worlds).map(([id,[name]])=>[id,name])]);
 for(const id of ['variant','variantB'])options(id,variants);
+function effectOptions(game){
+  const list=effects[game].map(([title],index)=>['e'+index,title]);
+  options('effect',[['auto','Automatique'],...list,['off','Aucun effet']]);
+  options('effectB',[['alternate','Autre effet automatique'],['auto','Automatique'],...list,['off','Aucun effet']]);
+}
+effectOptions(settings.world in effects?settings.world:'grand');
 for(const id of ['method','methodB'])options(id,methods);
 for(const [group,entries] of Object.entries(groups)){
   const opt=document.createElement('optgroup');opt.label=group;
@@ -65,16 +71,39 @@ function syncInputs(){
   $('intensity').textContent=Math.round(settings.power*100)+' %';
   $('teams').max=settings.world==='tyrolien'?6:10;
   $('teams').min=settings.world==='tyrolien'?2:1;
+  refreshGallery(timeline.cue[0]);
   updateReview();
+}
+let galleryWorld;
+function refreshGallery(game){
+  if(galleryWorld!==game){
+    galleryWorld=game;
+    effectOptions(game);
+    $('effect').value=settings.effect;
+    $('effectB').value=settings.effectB;
+    $('gallery-title').textContent='Effets · '+worlds[game][0];
+    $('effect-cards').replaceChildren(...effects[game].map(([name,description,id],i)=>{
+      const button=document.createElement('button');
+      const detail=document.createElement('small');
+      detail.textContent=description;
+      button.append(name,detail);
+      button.onclick=()=>{settings.effect='e'+i;selectCue(game,id);};
+      return button;
+    }));
+  }
+  [...$('effect-cards').children].forEach((button,i)=>button.setAttribute('aria-pressed',String(settings.effect==='e'+i)));
 }
 function reviewKey(){
   const [game,id]=timeline.cue;
-  return [game,id,settings.scenery,settings.method,settings.variant].join('|');
+  const previous=[game,id,settings.scenery,settings.method,settings.variant];
+  return settings.effect==='off'?previous.join('|'):[...previous,settings.effect,effectIndex(game,id,settings.effect)].join('|');
 }
 function updateReview(){ $('rating').value=reviews[reviewKey()]?.rating||''; }
 function cueChanged(){
   const [game,id]=timeline.cue;
   $('cue').textContent=events[id][0]+'  ·  '+worlds[game][0]+(timeline.queue.length>1?'  ·  '+(timeline.index+1)+'/'+timeline.queue.length:'');
+  refreshGallery(game);
+  updateComparison();
   updateReview();
   if(hasSound&&timeline.playing)audio.cue(id,events[id][1],game,settings.speed,timeline.t);
 }
@@ -152,8 +181,8 @@ function draw(now){
       activeSim=simulate(settings.seed+turn-1,settings.players,teams,id==='tie'?'tie':settings.scenario);
     }
     const state={game,id,t,p:clamp(t/duration),ambient:m?m.ambient+offset:timeline.ambient,sim:activeSim,turn,volume:audio.amplitude(),reduced:reducedQuery.matches,settings:{...settings,playing:playing||(m?.holding??timeline.holding)}};
-    mainStage.draw(state,settings.variant,settings.method);
-    comparison?.draw(state,settings.variantB,settings.methodB);
+    mainStage.draw(state,settings.variant,settings.method,settings.effect);
+    comparison?.draw(state,settings.variantB,settings.methodB,settings.effectB);
     if(!tvMode){
       $('seek').value=Math.round(state.p*1000);
       $('time').textContent=seconds(t)+' / '+seconds(duration);
@@ -189,13 +218,21 @@ for(const key of Object.keys(defaults)){
       settings[key]=limits?clamp(Math.round(number),...limits):number;
     }else settings[key]=el.value;
     if(key==='speed'&&timeline.playing)cueChanged();
+    if(key==='effect'||key==='effectB'){
+      timeline.t=0;
+      timeline.playing=true;
+      timeline.holding=false;
+      cueChanged();
+    }
     syncInputs();persist(preferencesKey,settings);
     updateComparison();
   });
 }
 function updateComparison(){
   const lookup=(list,id)=>list.find(([key])=>key===id)?.[1];
-  $('comparison-label').textContent='A · '+lookup(variants,settings.variant)+' / '+lookup(methods,settings.method)+'     │     B · '+lookup(variants,settings.variantB)+' / '+lookup(methods,settings.methodB);
+  const [game,id]=timeline.cue;
+  const side=(letter,effect,variant,method)=>[letter+' · '+effectName(game,id,effect),lookup(variants,variant),lookup(methods,method)].join(' / ');
+  $('comparison-label').textContent=side('A',settings.effect,settings.variant,settings.method)+'     │     '+side('B',settings.effectB,settings.variantB,settings.methodB);
 }
 $('compare').onclick=()=>{
   const on=!comparison;
@@ -204,12 +241,28 @@ $('compare').onclick=()=>{
   if(on){comparison=new Stage($('second'));updateComparison();}
   else{comparison.destroy();comparison=null;}
 };
+$('compare-effects').onclick=()=>{
+  const [game,id]=timeline.cue;
+  const index=effectIndex(game,id,settings.effect);
+  settings.effectB='e'+((index+1)%effects[game].length);
+  settings.methodB=settings.method;
+  settings.variantB=settings.variant;
+  syncInputs();
+  if(!comparison)$('compare').click();
+  updateComparison();
+  timeline.t=0;timeline.playing=true;timeline.holding=false;cueChanged();
+  persist(preferencesKey,settings);
+};
 $('play').onclick=resume;
 $('pause').onclick=pause;
 $('replay').onclick=()=>timeline.load(timeline.queue);
 $('reset').onclick=()=>{audio.clear();timeline.ambient=0;timeline.load([[settings.world,settings.event]],false);};
-$('demo').onclick=()=>timeline.load(settings.world==='grand'?evening():show(settings.world));
-$('evening').onclick=()=>timeline.load(evening());
+function startDemo(queue){
+  settings.effect='auto';syncInputs();timeline.load(queue);
+  persist(preferencesKey,settings);
+}
+$('demo').onclick=()=>startDemo(settings.world==='grand'?evening():show(settings.world));
+$('evening').onclick=()=>startDemo(evening());
 $('slow').onclick=()=>{$('speed').value=settings.speed===.5?'1':'0.5';$('speed').dispatchEvent(new Event('change'));};
 $('seek').oninput=e=>{pause();timeline.seek(Number(e.target.value)/1000);};
 $('sound').onclick=toggleSound;

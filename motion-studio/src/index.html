@@ -17,6 +17,10 @@
     </div>
     <div class="scrub"><label for="seek">Lecture</label><input id="seek" type="range" min="0" max="1000" value="0"><output id="time">0:00</output></div>
     <div class="demos"><button id="demo" class="primary">Démo du jeu</button><button id="evening">Démo de la soirée</button><button id="compare" aria-pressed="false">Comparer</button><button id="slow">Ralentir ×0,5</button></div>
+    <section id="effect-gallery" aria-labelledby="gallery-title">
+      <div class="gallery-heading"><h2 id="gallery-title">Effets du Grand Soir</h2><button id="compare-effects">Comparer les effets</button></div>
+      <div id="effect-cards"></div>
+    </section>
     <details id="manual"><summary>Déclenchements directs</summary>
       <div id="triggers"></div>
     </details>
@@ -28,8 +32,9 @@
     <label>Décor<select id="scenery"></select></label>
     <label>Animation<select id="event"></select></label>
     <label>Animation du décor<select id="method"></select></label>
-    <label>Variante artistique<select id="variant"></select></label>
-    <div id="compare-options" hidden><label>Décor à comparer<select id="methodB"></select></label><label>Variante à comparer<select id="variantB"></select></label></div>
+    <label>Transition de scène<select id="variant"></select></label>
+    <label>Effet de l’univers<select id="effect"></select></label>
+    <div id="compare-options" hidden><label>Décor à comparer<select id="methodB"></select></label><label>Transition à comparer<select id="variantB"></select></label><label>Effet à comparer<select id="effectB"></select></label></div>
     <div class="pair"><label>Qualité<select id="quality"><option value="light">Léger</option><option value="standard">Standard</option><option value="high">Spectaculaire</option></select></label>
     <label>Vitesse<select id="speed"><option value="0.5">×0,5</option><option value="1">×1</option><option value="1.5">×1,5</option><option value="2">×2</option></select></label></div>
     <label>Intensité <output id="intensity"></output><input id="power" type="range" min=".25" max="1.35" step=".05"></label>

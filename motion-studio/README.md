@@ -16,6 +16,11 @@ contient le site déjà compilé. Aucun paquet à installer pour l'utiliser.
 Choisir un jeu, puis cliquer sur **Démo du jeu**. Pour comparer à l’identique,
 utiliser **Comparer** et choisir les deux variantes ou les deux modes de décor.
 Le numéro de scénario, le nombre de joueurs, les équipes et le scénario fixent les événements.
+La galerie donne quatre effets par univers, chacun ouvrant une scène de
+démonstration. Les trois transitions restent indépendantes de ces effets.
+**Comparer les effets** garde le même décor et la même transition pour les
+deux écrans. Les démonstrations choisissent automatiquement un effet adapté
+à la scène. Les notes anciennes restent accessibles avec **Aucun effet**.
 Les évaluations sont propres au navigateur utilisé. Exporter le JSON pour conserver ou transmettre les choix.
 
 ## Construire et tester
