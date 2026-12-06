@@ -369,7 +369,7 @@ function render(){
  const reduced=a.classList.contains('no-show-animation');
  const presentation=role==='tv'?tvLobbyPresentation():null;
  const onAirGame=presentation&&presentation.stage!=='break'?{...game,phase:game?.phase||'lobby',showPreview:presentation}:game;
- updateShow(a,{role,game:onAirGame,wheel,ceremony,reduced});
+ updateShow(a,{role,game:onAirGame,wheel,ceremony,reduced,now:roundNow()});
  if(role==='tv'&&a.previousElementSibling?.classList.contains('show-backdrop')){
   updateLobbyArrivals(a.previousElementSibling,{
    room,game:wheel||ceremony?null:game,reduced,avatarFor:team=>showAvatars[team.avatar]?.icon

@@ -1,3 +1,4 @@
+import {updateStageMotion} from './show-motion.js';
 import {roundOutcome,responseElapsed,roundProgress,competitionRanking} from './engine.js';
 
 const gameScenes = {
@@ -229,7 +230,7 @@ export function showBackdrop() {
   </div>`;
 }
 
-export function updateShow(root, {role, game, wheel, ceremony, reduced}) {
+export function updateShow(root, {role, game, wheel, ceremony, reduced, now=Date.now()}) {
   const scene = role === 'tv' || role === 'player' ? showScene(game, wheel, ceremony) : '';
   root.dataset.showScene = scene;
   root.dataset.showRole = role;
@@ -238,16 +239,19 @@ export function updateShow(root, {role, game, wheel, ceremony, reduced}) {
   root.classList.toggle('show-reduced', reduced);
   let backdrop = root.previousElementSibling;
   if (!backdrop?.classList.contains('show-backdrop')) {
-    if (!scene || role !== 'tv') return;
+    if ((!scene && !game?.tyrolien && !game?.mountain) || role !== 'tv') return;
     root.insertAdjacentHTML('beforebegin', showBackdrop());
     backdrop = root.previousElementSibling;
   }
   const previousScene = backdrop.dataset.showScene;
-  backdrop.hidden = !scene || role !== 'tv';
+  const alpine = role === 'tv' && !scene && Boolean(game?.tyrolien || game?.mountain || game?.musicGame === 'tyrolien');
+  backdrop.hidden = !scene && !alpine || role !== 'tv';
+  backdrop.toggleAttribute('data-alpine-motion',alpine);
   backdrop.dataset.showScene = scene;
   backdrop.dataset.showTheme = root.dataset.showTheme;
   backdrop.dataset.showPhase = root.dataset.showPhase;
   backdrop.classList.toggle('show-reduced', reduced);
+  updateStageMotion(backdrop,alpine?'alpine-preview':scene,game,now,reduced);
   if (previousScene && scene && scene !== previousScene && !backdrop.hidden &&
       !reduced && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
     for (const animation of backdrop.getAnimations()) animation.cancel();

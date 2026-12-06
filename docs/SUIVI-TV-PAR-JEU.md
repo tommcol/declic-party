@@ -25,3 +25,25 @@ Les éléments affichés sont synchronisés avec le serveur ou l’état local e
 ## Vérification
 
 Chromium vérifie les neuf états d’ouverture et les neuf verdicts, l’alignement du bandeau au-dessus du plateau en 16:9 et le mouvement réduit. Les états injectés couvrent les cas visuels isolément. Le test serveur vérifie que la TV reçoit le nombre de réponses du Tyrolien et que ce message ne contient aucune réponse personnelle. La lisibilité du rendu et la fluidité sur le matériel Batocera restent à vérifier pendant une soirée.
+
+## Décors animés du plateau
+
+Les neuf jeux du sélecteur TV ont un fond animé dédié. Le Grand Studio
+fait converger ses poursuites et allume sa rampe selon les réponses reçues.
+Studio 54 anime sa piste et les reflets de la boule à facettes. Le
+Chronoscope déplace des plans de profondeur. Battle Stage oppose deux
+platines et fait basculer leur séparation. Ciné Palace ouvre ses rideaux
+et fait défiler la pellicule. Vinyl Factory anime les sillons, le bras et
+les panneaux de pochettes. L’arène resserre ses anneaux. Réaction anime
+les maillons et les braises. Le Tyrolien fait dériver le brouillard et la neige.
+
+Le décor s’ouvre sur le même cadre fixe que l’écran TV. L’intensité varie
+avec le compte à rebours de fin et la révélation à partir de l’état public
+du jeu. Le rendu consiste en une couche Canvas 2D à demi-résolution,
+limitée à environ 30 images par seconde et dessinée derrière les informations
+de jeu. La régie et les règles gardent leur fonctionnement. Les effets
+respectent la désactivation des animations de la soirée et le mouvement
+réduit du système.
+
+Le test Chromium exerce les neuf intros, vérifie que chaque fond évolue
+entre deux images, et couvre les révélations, le mouvement réduit et le 16:9.

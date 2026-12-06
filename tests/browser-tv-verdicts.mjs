@@ -108,6 +108,7 @@ try{
   if(id==='tyrolien')assert.equal(await scene.locator('.ty-climber.climbing').count(),1);
  }
 
+ const decorSignatures=new Set();
  const openings=['Blind test','Bingo musical','Frise musicale','Les reprises','Cinéma musical',
   'La bonne pochette','Dernier survivant','Maillon faible','Le Tyrolien'];
  const endings=['Podium du Grand Studio','Résultats du Bingo','Les champions du déclic !',
@@ -116,6 +117,29 @@ try{
  for(const [index,[id,question,context]] of scenes.entries()){
   display([id,question,{...context,showPreview:{stage:'world',game:id}}],'lobby');
   await scene.locator('[data-lobby-moment="world"] h1').getByText(openings[index],{exact:true}).waitFor();
+  const layer=scene.locator('.show-motion-plane');
+  await layer.waitFor({state:'visible'});
+  const motion=await layer.evaluate(async node=>{
+   const layout=node.getBoundingClientRect();
+   const c=node.getContext('2d');
+   const sample=()=>{
+    const pixels=c.getImageData(0,0,node.width,node.height).data;
+    let hash=0,total=0;
+    for(let i=0;i<pixels.length;i+=20){
+     hash=Math.imul(hash^pixels[i]^pixels[i+1]<<8^pixels[i+2]<<16^pixels[i+3]<<24,16777619);
+     total+=pixels[i+3];
+    }
+    return {hash,total};
+   };
+   await new Promise(resolve=>setTimeout(resolve,80));
+   const first=sample();
+   await new Promise(resolve=>setTimeout(resolve,220));
+   return {first,next:sample(),ratio:layout.width/layout.height,world:node.dataset.world};
+  });
+  assert.ok(motion.first.total>0,id+' dessine effectivement un décor');
+  assert.notEqual(motion.first.hash,motion.next.hash,id+' fait vivre le fond');
+  assert.ok(Math.abs(motion.ratio-16/9)<.001,id+' garde le format du plateau');
+  decorSignatures.add(motion.world);
   if(id!=='tyrolien'){
    display([id,question,context],'paused');
    await scene.getByRole('heading',{name:'Entracte',exact:true}).waitFor();
@@ -124,6 +148,7 @@ try{
   await scene.locator('.tv-shell .stage').getByRole('heading',{name:endings[index],exact:true}).waitFor();
  }
 
+ assert.equal(decorSignatures.size,9);
  const [chain,chainQuestion,chainContext]=scenes[7];
  display([chain,chainQuestion,{...chainContext,chainResult:{eliminated:'b',votes:2}}]);
  const eliminated=scene.locator('[data-chain-verdict="elimination"]');
@@ -138,6 +163,7 @@ try{
 
  display(scenes[0],'reveal',true);
  await scene.locator('#app.no-show-animation .blind-reveal').waitFor();
+ await scene.locator('.show-motion-plane').waitFor({state:'hidden'});
  assert.equal(await scene.locator('.blind-reveal > div').first().evaluate(node=>node.getAnimations().length),0);
  const frame=television.locator('iframe');
  const canvas=scene.locator('html');

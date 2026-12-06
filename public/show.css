@@ -2167,3 +2167,22 @@ html.cartoucheur-portrait .cartoucheur-button { min-height: 63px; border-radius:
 html.cartoucheur-portrait .cartoucheur-icon { font-size: 16px; }
 html.cartoucheur-portrait .cartoucheur-note { font-size: 8px; }
 html.cartoucheur-portrait .cartoucheur-divider { height: 1px; width: auto; flex: 0 0 1px; background: linear-gradient(90deg,transparent,#9c7948 10%,#9c7948 90%,transparent); }
+
+/* Décor TV en coulisses. Le titrage et les contrôles gardent leur plan. */
+.show-motion-plane {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+  mask-image: radial-gradient(ellipse at center, #0006 0%, #0009 38%, #000 68%);
+}
+.show-motion-plane[hidden] { display: none; }
+.show-backdrop[data-alpine-motion] { background: transparent; }
+.show-backdrop[data-alpine-motion]::before,
+.show-backdrop[data-alpine-motion]::after,
+.show-backdrop[data-alpine-motion] > :not(.show-motion-plane) { display:none; }
+@media (prefers-reduced-motion: reduce) {
+  .show-motion-plane { display: none; }
+}
