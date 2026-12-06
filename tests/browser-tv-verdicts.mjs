@@ -41,7 +41,7 @@ try{
   ['timeline',{target:'timeline'}, {timelineMode:'collective',timelineCards:[{id:'timeline',...base}]},'.chronoscope-revealed'],
   ['coversQuiz',{target:'coversQuiz'}, {},'.battle-answer'],
   ['soundtrack',{target:'soundtrack',answer:'Film test'}, {},'.cinema-reveal h1'],
-  ['covers',{target:'coverChoice',answer:'B',options:['A','B','C','D']}, {},'.is-correct .vinyl-sleeve'],
+  ['covers',{target:'coverChoice',answer:'B',options:['A','B','C','D'],optionArtwork:Array(4).fill('/grand-soir.webp')}, {},'.is-correct .vinyl-sleeve'],
   ['survival',{}, {settings:{survival:true},survivalRound:{outcomes:[
    {id:'a',status:'lost',answered:true},{id:'b',status:'eliminated',answered:false}
   ]}},'[data-outcome="eliminated"]'],
@@ -110,6 +110,7 @@ try{
   });
   assert.ok(timing.some(duration=>duration>200),id+' doit animer son élément de jeu');
   if(id==='bingo'){
+   assert.equal(await scene.locator('.bingo-tv-console').count(),2);
    assert.equal(await scene.locator('.bingo-tv-grid').count(),2);
    assert.equal(await scene.locator('[data-bingo-line]').count(),8);
    const traces=await scene.locator('.bingo-tv-trace').evaluateAll(nodes=>nodes.map(node=>({
@@ -124,6 +125,8 @@ try{
   }
   if(id==='chain')await scene.locator('.chain-vault-bolt').waitFor({state:'attached'});
   if(id==='coversQuiz')assert.equal(await scene.locator('.battle-duo .battle-turntable').count(),2);
+  if(id==='covers')assert.equal(await scene.locator('.is-correct .vinyl-pullout').count(),1);
+  if(id==='timeline')assert.equal(await scene.locator('.chronoscope-revealed .chronoscope-year').textContent(),'1982');
   if(id==='timeline')assert.ok(await node.first().evaluate(element=>
    element.getAnimations().some(animation=>animation.effect.getTiming().delay===170)));
   if(id==='tyrolien')assert.equal(await scene.locator('.ty-climber.climbing').count(),1);

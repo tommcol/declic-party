@@ -466,7 +466,12 @@ export function playTVVerdict(root, game, previousTimeline=new Map()) {
     ],{duration:400,delay:last?0:290+step*90,fill:'backwards'});
    }
    const traces=[...root.querySelectorAll('[data-bingo-paths]')].map(animateBingoPath);
-   enter('[data-bingo-award]',up(18,.91),420,traces.length?Math.max(920,...traces):0);
+   const awardAt=traces.length?Math.max(920,...traces):0;
+   enter('.bingo-tv-console',[
+    {boxShadow:'0 0 0 #f6b25300'},{boxShadow:'0 0 28px #f6b25399',offset:.4},
+    {boxShadow:'0 0 0 #f6b25300'}
+   ],580,awardAt-140);
+   enter('[data-bingo-award]',up(18,.91),420,awardAt);
    break;
   case 'timeline':
    openTimelineSlot(root,previousTimeline);
@@ -500,7 +505,11 @@ export function playTVVerdict(root, game, previousTimeline=new Map()) {
     {transform:'perspective(900px) rotateY(8deg) translateY(-8px) scale(1.06)',offset:.66},
     {transform:'none'}
    ],720,140);
-   enter('.vinyl-stage .vinyl-votes',up(8),260,660,40);
+   enter('.vinyl-pullout',[
+    {opacity:0,transform:'translateX(-54%) rotate(-24deg)'},
+    {opacity:1,transform:'none'}
+   ],610,300);
+   enter('.vinyl-stage .vinyl-votes',up(8),260,820,40);
    break;
   case 'survival':
    enter('.arena-lost-heart',[

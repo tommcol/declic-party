@@ -533,7 +533,7 @@ function bingoAnnouncement(){
  if(!ids.length)return '';
  const official=game.bingoMilestones?.find(m=>m.rows===highest&&m.index===game.index)?.winners||[];
  const featured=role==='tv'?progress.filter(row=>ids.includes(row.id)&&row.spotlight).slice(0,2):[];
- return `<div class="bingo-announcement">${featured.length?`<div class="bingo-tv-grids">${featured.map(row=>`<figure>${bingoTVGrid(row.spotlight)}<figcaption>${participantNames([row.id])}</figcaption></figure>`).join('')}</div>`:''}
+ return `<div class="bingo-announcement">${featured.length?`<div class="bingo-tv-grids">${featured.map(row=>`<figure class="bingo-tv-console">${bingoTVGrid(row.spotlight)}<figcaption>${participantNames([row.id])}</figcaption></figure>`).join('')}</div>`:''}
  <div data-bingo-award><strong>${bingoNames[highest]} !</strong><p>${participantNames(ids.slice(0,12))}${ids.length>12?` et ${ids.length-12} autres`:''}</p>${official.length?'<small>Victoire officielle</small>':''}</div></div>`;
 }
 function showRoundAwards(){
@@ -790,8 +790,9 @@ function vinylGrid(q,phase,{selected,canAnswer=false,host=false,counts}={}){
   const correct=(phase==='reveal'||host)&&q.answer===letter;
   const chosen=selected===letter;
   const label=correct?(chosen?'Votre choix · Bonne réponse':'Bonne réponse'):chosen?'Votre choix':!image?'Retirée':'';
-  const content=`<span class="vinyl-sleeve">${image?`<img src="${esc(image)}" alt="Pochette ${letter}" draggable="false">`:''}</span><span class="vinyl-letter">${letter}</span>${voting?`<span class="vinyl-votes">${counts[letter]||0} choix</span>`:''}${label?`<small>${label}</small>`:''}`;
-  const style=`vinyl-choice${correct?' is-correct':''}${chosen?' is-selected':''}`;
+  const record=role==='tv'&&correct&&image?'<i class="vinyl-pullout" aria-hidden="true"></i>':'';
+  const content=`${record}<span class="vinyl-sleeve">${image?`<img src="${esc(image)}" alt="Pochette ${letter}" draggable="false">`:''}</span><span class="vinyl-letter">${letter}</span>${voting?`<span class="vinyl-votes">${counts[letter]||0} choix</span>`:''}${label?`<small>${label}</small>`:''}`;
+  const style=`vinyl-choice${correct?' is-correct':''}${chosen?' is-selected':''}${record?' vinyl-has-pullout':''}`;
   return canAnswer&&image?`<button class="${style}" data-action="answer" data-value="${letter}" aria-label="Pochette ${letter}">${content}</button>`:`<div class="${style}">${content}</div>`;
  }).join('')}</div>`;
 }
@@ -1741,7 +1742,7 @@ function timelineList(cards=[],slots=[],revealedId){
    :card?`Avant ou en ${card.year}`:previous?`En ${previous.year} ou après`:'Placer ici';
   const button=slots.includes(index)?`<button class="option" data-action="answer" data-value="${index}">${interval}</button>`:'';
   if(!card&&!button)return '';
-  return `<li>${button}${card?`<p${role==='tv'?` data-tv-timeline-card="${esc(card.id)}"`:''}${revealedId&&card.id===revealedId?' class="chronoscope-revealed"':''}><strong>${card.year}</strong> · ${esc(card.title)}<br><small>${esc(card.artist)}</small></p>`:''}</li>`;
+  return `<li>${button}${card?`<p${role==='tv'?` data-tv-timeline-card="${esc(card.id)}"`:''}${revealedId&&card.id===revealedId?' class="chronoscope-revealed"':''}>${role==='tv'? `<strong class="chronoscope-year">${card.year}</strong><span class="chronoscope-song">${esc(card.title)}<small>${esc(card.artist)}</small></span>`:`<strong>${card.year}</strong> · ${esc(card.title)}<br><small>${esc(card.artist)}</small>`}</p>`:''}</li>`;
  }).join('')}</ol>`;
 }
 const jokerLabels={

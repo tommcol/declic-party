@@ -2250,3 +2250,42 @@ html.cartoucheur-portrait .cartoucheur-divider { height: 1px; width: auto; flex:
  box-sizing:border-box;display:inline-block;width:48px;height:17px;border-radius:3px;
  border:1px solid #ffdb9a;background:repeating-linear-gradient(90deg,#d39757 0 9px,#f6cc92 10px 12px);
 }
+
+/* Cadre d'émission des accessoires TV. */
+.bingo-tv-grids .bingo-tv-console {
+ padding:12px 15px 7px;
+ border:1px solid #d59d57;
+ border-radius:12px;
+ background:linear-gradient(145deg,#583916,#241b19 45%,#161520);
+}
+.bingo-tv-console .bingo-tv-grid {
+ grid-template-columns:repeat(var(--bingo-size),2.18rem);
+ gap:.26rem;
+}
+.bingo-tv-console [data-bingo-last] {
+ outline:2px solid #fff3bd;
+ box-shadow:inset 0 0 8px #fff3bd;
+}
+.chronoscope-timeline [data-tv-timeline-card] {
+ position:relative;display:grid;grid-template-columns:max-content minmax(0,1fr);
+ gap:.48em;align-items:center;text-align:left;border-left:3px solid #cfab69;
+}
+.chronoscope-year {
+ padding:.25em .4em; border-radius:5px;background:#1f2429;color:#ffdf9a;
+ font-variant-numeric:tabular-nums;letter-spacing:.025em;
+}
+.chronoscope-song { line-height:1.18;overflow-wrap:anywhere; }
+.chronoscope-song small { display:block;color:#e3c9ac;margin-top:.18em; }
+.chronoscope-revealed .chronoscope-year { background:#f6cb81;color:#271b11; }
+.tv-shell .vinyl-choice.vinyl-has-pullout .vinyl-sleeve {
+ position:relative;align-self:start;width:75%;
+ box-shadow:6px 0 16px #0e0a09b0;
+}
+.vinyl-pullout {
+ position:absolute;right:4%;top:6%;width:48%;aspect-ratio:1;border-radius:50%;
+ border:1px solid #d0a47b;
+ background:radial-gradient(circle,#241c23 0 3%,#e0ad65 4% 19%,transparent 20%),
+ conic-gradient(transparent 8%,#af8f7150 18%,transparent 31%,transparent 58%,#af8f7150 68%,transparent 81%),
+ repeating-radial-gradient(circle,#28262b 0 1px,#12121a 2px 4px);
+ pointer-events:none;
+}

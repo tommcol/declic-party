@@ -69,3 +69,12 @@ visuellement les points à risque et les points sécurisés pendant la manche,
 puis anime le verrou pour les points effectivement mis à l’abri. Les Reprises
 gardent deux platines visibles pendant l’écoute et le verdict. Le bras
 de lecture et l’éclairage signalent la version diffusée.
+
+## Grille, frise et présentoir
+
+Studio 54 encadre les cartons de Bingo confirmés dans des pupitres.
+Le dernier carré et le tracé de la combinaison s’allument avant l’annonce.
+Sur la Frise, chaque carte TV sépare son année, son titre et son artiste.
+Le nouveau titre garde son repère visuel après l’insertion. Dans Vinyl
+Factory, un disque illustratif coulisse hors de la pochette correcte quand
+elle possède un visuel. Les quatre choix et les compteurs restent visibles.
