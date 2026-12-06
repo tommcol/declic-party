@@ -47,3 +47,16 @@ réduit du système.
 
 Le test Chromium exerce les neuf intros, vérifie que chaque fond évolue
 entre deux images, et couvre les révélations, le mouvement réduit et le 16:9.
+
+## Rythme des révélations
+
+Studio 54 trace les combinaisons confirmées avant d’annoncer les gagnants.
+Le Chronoscope ouvre l’espace entre les cartes déjà présentes avant de poser
+le titre révélé. Le Grand Studio détache l’annonce de la réponse des
+distinctions. Le Ciné Palace ouvre l’image avant le crédit de l’œuvre.
+Battle Stage cadre la version diffusée avant de dévoiler la réponse et
+Vinyl Factory pivote la pochette correcte avant d’afficher les votes.
+L’arène distingue la perte d’une vie et l’élimination. Réaction verrouille
+visuellement les points sécurisés. Le Tyrolien souligne l’équipe touchée
+lors d’une attaque. La mise en scène utilise les résultats existants et
+laisse tourner les échéances de la régie.

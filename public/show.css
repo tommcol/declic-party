@@ -1383,7 +1383,7 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .chronoscope-timeline .chronoscope-revealed {
+  .chronoscope-timeline .chronoscope-revealed:not([data-tv-timeline-card]) {
     animation: chronoscope-reveal 550ms ease-out both;
   }
 }
@@ -2185,4 +2185,26 @@ html.cartoucheur-portrait .cartoucheur-divider { height: 1px; width: auto; flex:
 .show-backdrop[data-alpine-motion] > :not(.show-motion-plane) { display:none; }
 @media (prefers-reduced-motion: reduce) {
   .show-motion-plane { display: none; }
+}
+
+.bingo-tv-grid { position:relative; }
+.bingo-tv-trace {
+ position:absolute;
+ height:.25rem;
+ border-radius:999px;
+ background:#fff4bb;
+ box-shadow:0 0 .58rem #ffb64f,0 0 .12rem #fffbe7;
+ transform-origin:left center;
+ pointer-events:none;
+}
+
+@media (prefers-reduced-motion:no-preference) {
+ .ty-live-map[data-moment="attack"] .ty-set:not(.ty-still) .climbing .ty-puppet {
+  outline:3px solid transparent;
+  animation:ty-attack-marker .72s .1s ease-out both;
+ }
+ @keyframes ty-attack-marker {
+  from { outline-color:#ffd284; outline-offset:0; }
+  to { outline-color:transparent; outline-offset:16px; }
+ }
 }

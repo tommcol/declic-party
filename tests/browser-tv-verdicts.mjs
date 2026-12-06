@@ -102,9 +102,18 @@ try{
   if(id==='bingo'){
    assert.equal(await scene.locator('.bingo-tv-grid').count(),2);
    assert.equal(await scene.locator('[data-bingo-line]').count(),8);
+   const traces=await scene.locator('.bingo-tv-trace').evaluateAll(nodes=>nodes.map(node=>({
+    width:parseFloat(node.style.width), angle:node.getAnimations()[0].effect.getKeyframes()[0].transform
+   })));
+   assert.equal(traces.length,2);
+   assert.ok(traces.every(trace=>trace.width>80));
+   assert.match(traces[0].angle,/rotate\(0rad\)/);
+   assert.match(traces[1].angle,/rotate\(1\.5708\d*rad\)/);
    const reveal=await scene.locator('[data-bingo-award]').evaluate(node=>node.getAnimations()[0].effect.getTiming().delay);
    assert.ok(reveal>800);
   }
+  if(id==='timeline')assert.ok(await node.first().evaluate(element=>
+   element.getAnimations().some(animation=>animation.effect.getTiming().delay===170)));
   if(id==='tyrolien')assert.equal(await scene.locator('.ty-climber.climbing').count(),1);
  }
 
@@ -167,10 +176,11 @@ try{
  assert.equal(await scene.locator('.blind-reveal > div').first().evaluate(node=>node.getAnimations().length),0);
  const frame=television.locator('iframe');
  const canvas=scene.locator('html');
- const nativeStage=await canvas.evaluate(html=>{
-  const rect=html.querySelector('.stage').getBoundingClientRect();
-  return {x:rect.x,y:rect.y,width:rect.width,height:rect.height};
- });
+ const stageLayout=html=>{
+  const stage=html.querySelector('.stage');
+  return [stage.offsetLeft,stage.offsetTop,stage.offsetWidth,stage.offsetHeight];
+ };
+ const nativeStage=await canvas.evaluate(stageLayout);
  for(const [width,height] of [[1280,1024],[1920,1080],[3840,2160],[768,1024]]){
   await television.setViewportSize({width,height});
   const scale=Math.min(width/1920,height/1080);
@@ -181,10 +191,7 @@ try{
   const box=await frame.boundingBox();
   assert.ok(Math.abs(box.x-(width-box.width)/2)<1);
   assert.ok(Math.abs(box.y-(height-box.height)/2)<1);
-  assert.deepEqual(await canvas.evaluate(html=>{
-   const rect=html.querySelector('.stage').getBoundingClientRect();
-   return {x:rect.x,y:rect.y,width:rect.width,height:rect.height};
-  }),nativeStage);
+  assert.deepEqual(await canvas.evaluate(stageLayout),nativeStage);
   assert.deepEqual(await television.evaluate(()=>[document.documentElement.scrollWidth,document.documentElement.scrollHeight]),[width,height]);
  }
  assert.deepEqual(errors,[]);

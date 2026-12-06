@@ -390,7 +390,45 @@ export function stageReaction(game, previousLeader) {
 
 const tvVerdicts = new WeakMap();
 
-export function playTVVerdict(root, game) {
+function animateBingoPath(grid){
+ const cells=[...grid.children];
+ const paths=JSON.parse(grid.dataset.bingoPaths);
+ const tracks=paths.map(path=>path.map(index=>cells[index]).filter(Boolean));
+ for(const [index,track] of tracks.entries()){
+  if(track.length<2)continue;
+  const [first,last]=[track[0],track.at(-1)];
+  const dx=last.offsetLeft-first.offsetLeft,dy=last.offsetTop-first.offsetTop;
+  const trace=document.createElement('i');
+  trace.className='bingo-tv-trace';
+  trace.style.left=(first.offsetLeft+first.offsetWidth/2)+'px';
+  trace.style.top=(first.offsetTop+first.offsetHeight/2)+'px';
+  trace.style.width=Math.hypot(dx,dy)+'px';
+  const rotation='translateY(-50%) rotate('+Math.atan2(dy,dx)+'rad)';
+  grid.append(trace);
+  const animation=trace.animate([
+   {transform:rotation+' scaleX(0)',opacity:0},
+   {transform:rotation+' scaleX(1)',opacity:1,offset:.7},
+   {transform:rotation+' scaleX(1)',opacity:0}
+  ],{duration:570,delay:260+index*180,fill:'backwards',easing:'ease-out'});
+  animation.onfinish=()=>trace.remove();
+ }
+ return 890+Math.max(0,paths.length-1)*180;
+}
+
+function openTimelineSlot(root,previous){
+ for(const node of root.querySelectorAll('[data-tv-timeline-card]:not(.chronoscope-revealed)')){
+  const old=previous.get(node.dataset.tvTimelineCard);
+  if(!old)continue;
+  const next=node.getBoundingClientRect();
+  const scale=next.width/node.offsetWidth||1;
+  const dx=(old.left-next.left)/scale,dy=(old.top-next.top)/scale;
+  if(Math.abs(dx)+Math.abs(dy)<2)continue;
+  node.animate([{transform:`translate(${dx}px,${dy}px)`},{transform:'none'}],
+   {duration:420,easing:'cubic-bezier(.27,.75,.3,1)'});
+ }
+}
+
+export function playTVVerdict(root, game, previousTimeline=new Map()) {
  if(!game||game.phase==='lobby')tvVerdicts.delete(root);
  if(!game||game.phase!=='reveal'||game.showAnimations===false||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
  const {musicGame,index,gameId}=game;
@@ -411,9 +449,11 @@ export function playTVVerdict(root, game) {
  ];
  switch(musicGame){
   case 'blind':
-   enter('.blind-reveal > div:first-child',up(25,.94),460);
-   enter('.blind-reveal > div:nth-child(2)',up(15),430,230);
-   enter('.blind-stage .show-round-distinction > span',up(12),360,530,110);
+   enter('.blind-reveal > div:first-child',[
+    {opacity:.2,clipPath:'inset(0 100% 0 0)'},{opacity:1,clipPath:'inset(0)'}
+   ],360);
+   enter('.blind-reveal > div:nth-child(2)',up(15),370,370);
+   enter('.blind-stage .show-round-distinction > span',up(12),340,770,90);
    break;
   case 'bingo':
    for(const cell of root.querySelectorAll('[data-bingo-line]')){
@@ -425,32 +465,39 @@ export function playTVVerdict(root, game) {
      {transform:'none'}
     ],{duration:400,delay:last?0:290+step*90,fill:'backwards'});
    }
-   enter('[data-bingo-award]',up(18,.91),420,root.querySelector('.bingo-tv-grids')?920:0);
+   const traces=[...root.querySelectorAll('[data-bingo-paths]')].map(animateBingoPath);
+   enter('[data-bingo-award]',up(18,.91),420,traces.length?Math.max(920,...traces):0);
    break;
   case 'timeline':
+   openTimelineSlot(root,previousTimeline);
    enter('.chronoscope-revealed',[
-    {opacity:0,transform:'translateY(-45px) rotate(-7deg)'},
-    {opacity:1,transform:'translateY(5px) rotate(1deg)',offset:.72},
+    {opacity:0,transform:'translateX(-22px) translateY(-57px) rotate(-6deg) scale(.93)'},
+    {opacity:1,transform:'translateX(6px) translateY(-17px) rotate(2deg)',offset:.53},
+    {transform:'translateY(3px) rotate(-1deg)',offset:.78},
     {transform:'none'}
-   ],650);
-   enter('.chronoscope-placement,.stage-content > h2',up(12),400,440);
+   ],620,170);
+   enter('.chronoscope-placement,.stage-content > h2',up(12),360,760);
    break;
   case 'coversQuiz':
    enter('.battle-heard',[{opacity:0,transform:'translateX(-48px)'},{opacity:1,transform:'none'}],480);
-   enter('.battle-answer',[{opacity:0,transform:'translateX(48px) scale(.94)'},{opacity:1,transform:'none'}],560,250);
+   enter('.battle-answer',[
+    {opacity:0,clipPath:'inset(0 0 0 100%)',transform:'translateX(20px)'},
+    {opacity:1,clipPath:'inset(0)',transform:'none'}
+   ],560,420);
    break;
   case 'soundtrack':
    enter('.cinema-reveal h1',[
-    {opacity:0,clipPath:'inset(0 50%)',transform:'scale(.94)'},
+    {opacity:.15,clipPath:'inset(49% 0)',transform:'scale(.97)'},
+    {opacity:1,clipPath:'inset(4% 0)',transform:'scale(1.015)',offset:.62},
     {opacity:1,clipPath:'inset(0)',transform:'none'}
-   ],700);
-   enter('.cinema-reveal p',up(12),350,420);
+   ],620,110);
+   enter('.cinema-reveal p',up(12),350,710);
    break;
   case 'covers':
    enter('.vinyl-stage .vinyl-choice:not(.is-correct)',[{opacity:1},{opacity:.42,offset:.6},{opacity:1}],850);
    enter('.vinyl-stage .is-correct .vinyl-sleeve',[
-    {transform:'scale(.91) rotate(-5deg)'},
-    {transform:'translateY(-8px) scale(1.08) rotate(2deg)',offset:.55},
+    {transform:'perspective(900px) rotateY(-48deg) scale(.92)'},
+    {transform:'perspective(900px) rotateY(8deg) translateY(-8px) scale(1.06)',offset:.66},
     {transform:'none'}
    ],720,140);
    enter('.vinyl-stage .vinyl-votes',up(8),260,660,40);
@@ -475,8 +522,8 @@ export function playTVVerdict(root, game) {
     ],530);
    }else{
     enter('.chain-tv-locked[data-secured="true"] strong',[
-     {opacity:0,transform:'translateX(-75px) scale(.85)'},
-     {opacity:1,transform:'translateX(4px) scale(1.16)',offset:.68},
+     {opacity:0,transform:'translateY(-24px) scale(.76)'},
+     {opacity:1,transform:'translateY(5px) scale(1.16)',offset:.71},
      {transform:'none'}
     ],610);
     enter('.chain-tv-locked[data-secured="false"]',up(9),360);

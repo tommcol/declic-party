@@ -441,6 +441,9 @@ function render(){
  }
  if(role==='tv'){
   const previousMap=a.querySelector('.ty-live-map');
+  const previousTimeline=new Map([...a.querySelectorAll('[data-tv-timeline-card]')].map(node=>[
+   node.dataset.tvTimelineCard,node.getBoundingClientRect()
+  ]));
   const previousRanks=new Map([...a.querySelectorAll('[data-score-id]')].map(node=>[node.dataset.scoreId,node.getBoundingClientRect()]));
   const markup=tvScreen();
   if(markup===lastTvMarkup&&reduced===lastTvReduced&&a.firstElementChild===lastTvRoot){
@@ -454,7 +457,7 @@ function render(){
   updateTVRound(a,game,roundNow());
   const nextMap=a.querySelector('.ty-live-map');
   if(previousMap&&nextMap&&previousMap.dataset.mapKey===nextMap.dataset.mapKey)nextMap.replaceWith(previousMap);
-  if(!reduced)playTVVerdict(a,game);
+  if(!reduced)playTVVerdict(a,game,previousTimeline);
   if(!reduced&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
    for(const node of a.querySelectorAll('[data-score-id]')){
     const previous=previousRanks.get(node.dataset.scoreId);
@@ -518,7 +521,7 @@ function bingoAwards(){
 function bingoTVGrid(spotlight){
  const {size,cell,lines}=spotlight;
  const order=new Map(lines.flat().map((index,step)=>[index,step%size]));
- return `<div class="bingo-tv-grid" style="--bingo-size:${size}" aria-hidden="true">${Array.from({length:size*size},(_,index)=>
+ return `<div class="bingo-tv-grid" style="--bingo-size:${size}" data-bingo-paths="${esc(JSON.stringify(lines))}" aria-hidden="true">${Array.from({length:size*size},(_,index)=>
   `<span ${index===cell?'data-bingo-last':''} ${order.has(index)?`data-bingo-line="${order.get(index)}"`:''}>${order.has(index)?'✓':''}</span>`
  ).join('')}</div>`;
 }
@@ -1723,7 +1726,7 @@ function timelineList(cards=[],slots=[],revealedId){
    :card?`Avant ou en ${card.year}`:previous?`En ${previous.year} ou après`:'Placer ici';
   const button=slots.includes(index)?`<button class="option" data-action="answer" data-value="${index}">${interval}</button>`:'';
   if(!card&&!button)return '';
-  return `<li>${button}${card?`<p${revealedId&&card.id===revealedId?' class="chronoscope-revealed"':''}><strong>${card.year}</strong> · ${esc(card.title)}<br><small>${esc(card.artist)}</small></p>`:''}</li>`;
+  return `<li>${button}${card?`<p${role==='tv'?` data-tv-timeline-card="${esc(card.id)}"`:''}${revealedId&&card.id===revealedId?' class="chronoscope-revealed"':''}><strong>${card.year}</strong> · ${esc(card.title)}<br><small>${esc(card.artist)}</small></p>`:''}</li>`;
  }).join('')}</ol>`;
 }
 const jokerLabels={
