@@ -29,6 +29,29 @@ export async function libraryPreviews(queries){
  }
  return results;
 }
+// Read all public playlist metadata, including recordings without previews.
+export async function deezerLibraryPlaylist(id){
+ if(!/^\d{1,20}$/.test(id))throw Error('Identifiant Deezer invalide.');
+ const info=await deezer('/playlist/'+id);
+ const songs=new Map();
+ let offset=0;
+ for(let page=0;page<20;page++){
+  const data=await deezer('/playlist/'+id+'/tracks',{limit:100,index:offset});
+  if(!Array.isArray(data.data))throw Error('Playlist inaccessible.');
+  for(const item of data.data){
+   const providerId=String(item.id||''),title=String(item.title||'').trim().slice(0,180),artist=String(item.artist?.name||'').trim().slice(0,180);
+   if(!/^\d{1,20}$/.test(providerId)||!title||!artist)throw Error('Référence Deezer incomplète.');
+   songs.set(providerId,{providerId,title,artist,explicit:!!item.explicit_lyrics});
+  }
+  offset+=data.data.length;
+  if(!data.next&&(!Number.isFinite(Number(data.total))||offset>=Number(data.total))){
+   if(!songs.size)throw Error('Playlist vide.');
+   return {id,name:String(info.title||'Playlist Deezer').trim().slice(0,80)||'Playlist Deezer',songs:[...songs.values()]};
+  }
+  if(!data.data.length)throw Error('Pagination Deezer interrompue.');
+ }
+ throw Error('Playlist trop grande : limite de 2 000 titres par import.');
+}
 export async function musicRoute(req){const url=new URL(req.url),path=url.pathname;
  try{
   if(path==='/api/music/themes')return reply({themes:Object.entries(THEMES).map(([id,t])=>({id,name:t.name,emoji:t.emoji}))});

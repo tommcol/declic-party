@@ -7,7 +7,7 @@ import { DurableObject } from 'cloudflare:workers';
 import {returnToLobby,createGame,applyAction,publicGame,publicRoundAnswer,normalizeQuizCredit,roundStatistics,BINGO_CARD_SIZE,competitionRanking,eveningTotals,eveningGameResult,saveGameSnapshot,playedTrackIds,eveningDistinctions,musicPerformance} from '../public/engine.js';
 import {MusicLibrary,libraryRouteParams} from './library.js';
 export {MusicLibrary};
-import {musicRoute,libraryPreviews} from './catalog.js';
+import {musicRoute,libraryPreviews,deezerLibraryPlaylist} from './catalog.js';
 import {ASSETS} from './assets.generated.js';
 async function boundedText(req,max){const reader=req.body?.getReader();if(!reader)return '';const chunks=[];let size=0;try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>max){await reader.cancel();throw Error('Partie trop volumineuse');}chunks.push(value);}}finally{reader.releaseLock();}const bytes=new Uint8Array(size);let at=0;for(const c of chunks){bytes.set(c,at);at+=c.byteLength;}return new TextDecoder().decode(bytes);}
 async function boundedBytes(req,max){
@@ -140,6 +140,17 @@ async function libraryRoute(req,env,url){
  }
  if(req.method==='POST'||req.method==='PATCH'){
   if(req.headers.get('Origin')!==url.origin)return json({error:'Origine refusée.'},403);
+  if(req.method==='POST'&&url.pathname==='/api/library/deezer-import'&&env.DECLIC_LOCAL==='true'){
+   let data;
+   try{data=JSON.parse(await boundedText(req,2048));}catch{return json({error:'Demande invalide.'},400);}
+   if(data?.action==='undo')return await library.undoImport()?json({ok:true}):json({error:'Aucun import à annuler.'},409);
+   const id=data?.id;
+   if(typeof id!=='string'||!/^\d{1,20}$/.test(id)||!['inspect','apply'].includes(data.action))return json({error:'Lien Deezer invalide.'},400);
+   let source;
+   try{source=await deezerLibraryPlaylist(id);}catch(error){return json({error:'Import Deezer impossible : '+error.message},502);}
+   const result=data.action==='inspect'?await library.inspectImport(source):await library.importDeezer(source);
+   return result?json(result):json({error:'Limite de la bibliothèque atteinte.'},409);
+  }
   if(req.method==='POST'&&url.pathname==='/api/library/verified-preview'&&env.DECLIC_LOCAL==='true'){
    let data;
    try{data=JSON.parse(await boundedText(req,2048));}

@@ -136,4 +136,32 @@ test('Le catalogue local croise les filtres, conserve les références et retrou
  assert.equal((await request('/tracks?playlist='+playlist.id+'&excluded=1')).tracks[0].id,initial[0].id);
  await request('/tracks',{id:initial[0].id,excluded:false},'PATCH',200);
  assert.equal((await request('/tracks?playlist='+playlist.id)).total,initial.length);
+ // Mock the public provider; no external service or key is needed in CI.
+ const realFetch=globalThis.fetch;
+ globalThis.fetch=async (input,options)=>{
+  const url=new URL(input instanceof Request?input.url:input);
+  if(url.hostname!=='api.deezer.com')return realFetch(input,options);
+  if(url.pathname==='/playlist/123')return Response.json({title:'Tubes test'});
+  if(url.pathname==='/playlist/123/tracks')return Response.json({total:2,data:[
+   {id:12345,title:'How Deep Is Your Love',artist:{name:'Bee Gees'}},
+   {id:12346,title:'Titre inédit de test',artist:{name:'Artiste de test'}}
+  ]});
+  throw Error('Unexpected provider request');
+ };
+ try{
+  const inspected=await request('/deezer-import',{id:'123',action:'inspect'},'POST',200);
+  assert.equal(inspected.existing,1);assert.equal(inspected.added,1);
+  assert.equal((await request('')).total,5380);
+  const imported=await request('/deezer-import',{id:'123',action:'apply'},'POST',200);
+  assert.equal((await request('')).total,5381);
+  const tracks=await request('/candidates?playlist='+imported.playlistId);
+  assert.equal(tracks.tracks.length,2);
+  assert.ok(tracks.tracks.some(track=>track.deezerId==='12346'));
+  await app.close();app=null;await boot();
+  const second=await request('/deezer-import',{id:'123',action:'apply'},'POST',200);
+  assert.equal(second.playlistId,imported.playlistId);
+  assert.equal((await request('')).total,5381);
+  await request('/deezer-import',{action:'undo'},'POST',200);
+  assert.equal((await request('')).total,5381);
+ }finally{globalThis.fetch=realFetch;}
 });

@@ -173,17 +173,88 @@ export class MusicLibrary extends DurableObject {
   return new Set(this.db.exec('SELECT id FROM library_track WHERE excluded=1').toArray().map(row=>row.id));
  }
 
+ // Persistent local overlay: never mutate the bundled catalogue.
+ importState(){
+  if(!this.localAudio)return {tracks:[],sources:[]};
+  this.db.exec('CREATE TABLE IF NOT EXISTS library_import_state (id INTEGER PRIMARY KEY, current TEXT NOT NULL, previous TEXT)');
+  const row=this.db.exec('SELECT current FROM library_import_state WHERE id=1').toArray()[0];
+  return row?JSON.parse(row.current):{tracks:[],sources:[]};
+ }
+ writeImportState(next,previous){
+  this.db.exec('INSERT INTO library_import_state (id,current,previous) VALUES (1,?,?) ON CONFLICT(id) DO UPDATE SET current=excluded.current,previous=excluded.previous',JSON.stringify(next),JSON.stringify(previous));
+ }
+ allTracks(){
+  const state=this.importState(), memberships=new Map();
+  for(const source of state.sources)for(const id of source.ids){
+   if(!memberships.has(id))memberships.set(id,[]);
+   memberships.get(id).push(source.playlistId);
+  }
+  const combined=new Map(seedTracks.map(item=>[item.id,item]));
+  for(const item of state.tracks){
+   const existing=combined.get(item.id);
+   combined.set(item.id,existing?{...existing,deezerId:item.deezerId}:item);
+  }
+  return [...combined.values()].map(item=>({...item,playlists:[...new Set([...item.playlists,...(memberships.get(item.id)||[])])]}))
+   .sort((a,b)=>a.title.localeCompare(b.title,'fr')||a.id.localeCompare(b.id,'fr'));
+ }
+ inspectImport(source){
+  const existing=new Map(this.allTracks().map(item=>[item.id,item])),previews=this.previews(),ids=new Map(),rows=[];
+  for(const song of source.songs){
+   const id=normalizeLibraryText(song.artist)+'|'+normalizeLibraryText(song.title),known=existing.get(id);
+   const linked=known?.deezerId||previews.get(id)?.provider_id||ids.get(id);
+   const conflict=Boolean(linked&&String(linked)!==song.providerId);
+   if(!conflict)ids.set(id,song.providerId);
+   rows.push({...song,id,status:conflict?'conflict':known?'existing':'new'});
+  }
+  return {sourceId:source.id,name:source.name,rows,existing:rows.filter(r=>r.status==='existing').length,
+   added:rows.filter(r=>r.status==='new').length,conflicts:rows.filter(r=>r.status==='conflict').length};
+ }
+ importDeezer(source){
+  if(!this.localAudio)return null;
+  const report=this.inspectImport(source),previous=this.importState(),next=structuredClone(previous);
+  let playlist=next.sources.find(item=>item.sourceId===source.id);
+  if(!playlist){
+   if(next.sources.length>=100)return null;
+   playlist={sourceId:source.id,playlistId:'custom-'+crypto.randomUUID(),ids:[]};
+   next.sources.push(playlist);
+  }
+  const known=new Map(next.tracks.map(item=>[item.id,item])),artistTags=new Map(catalogueArtists.map(([id,name])=>[normalizeLibraryText(name),id]));
+  for(const song of report.rows){
+   if(song.status==='conflict'||known.has(song.id))continue;
+   const tag=artistTags.get(normalizeLibraryText(song.artist));
+   const item={id:song.id,title:song.title,artist:song.artist,year:0,playlists:tag?[tag]:[],
+    source:'Deezer',work:null,workSource:null,workUnconfirmed:false,search:normalizeLibraryText(song.title+' '+song.artist),deezerId:song.providerId};
+   next.tracks.push(item);known.set(item.id,item);
+  }
+  if(next.tracks.length>10000)return null;
+  playlist.name=source.name;
+  playlist.ids=[...new Set(report.rows.filter(item=>item.status!=='conflict').map(item=>item.id))];
+  playlist.updated=Date.now();
+  this.writeImportState(next,previous);
+  return {...report,playlistId:playlist.playlistId};
+ }
+ importedSources(){
+  return this.importState().sources.map(({ids,...source})=>({...source,count:ids.length}));
+ }
+ undoImport(){
+  if(!this.localAudio)return false;
+  this.importState();
+  const row=this.db.exec('SELECT previous FROM library_import_state WHERE id=1').toArray()[0];
+  if(!row?.previous)return false;
+  this.db.exec('UPDATE library_import_state SET current=previous,previous=NULL WHERE id=1');
+  return true;
+ }
  savedPlaylists() {
   this.db.exec('CREATE TABLE IF NOT EXISTS library_playlist (id TEXT PRIMARY KEY, name TEXT NOT NULL, filters TEXT NOT NULL)');
-  return this.db.exec('SELECT id,name,filters FROM library_playlist ORDER BY name').toArray()
-   .map(row=>({...row,filters:JSON.parse(row.filters)}));
+  return [...this.db.exec('SELECT id,name,filters FROM library_playlist ORDER BY name').toArray()
+   .map(row=>({...row,filters:JSON.parse(row.filters)})),...this.importedSources().map(source=>({id:source.playlistId,name:source.name,filters:{},imported:true,sourceId:source.sourceId}))];
  }
 
  savePlaylist(name,filters) {
   if(typeof name!=='string'||!name.trim()||name.trim().length>80||!parseLibraryFilters(filters))return null;
   const existing=this.savedPlaylists();
   if(filters.base?.some(id=>customId(id)&&!existing.some(item=>item.id===id)))return null;
-  const prior=existing.find(item=>item.name===name.trim()&&JSON.stringify(item.filters)===JSON.stringify(filters));
+  const prior=existing.find(item=>!item.imported&&item.name===name.trim()&&JSON.stringify(item.filters)===JSON.stringify(filters));
   if(prior)return prior;
   if(existing.length>=100)return null;
   const item={id:'custom-'+crypto.randomUUID(),name:name.trim(),filters};
@@ -193,9 +264,9 @@ export class MusicLibrary extends DurableObject {
 
  matches({playlists,filters}) {
   const needsSaved=[...playlists,...(filters.base||[])].some(customId);
-  const saved=needsSaved?new Map(this.savedPlaylists().map(item=>[item.id,item.filters])):new Map();
+  const saved=needsSaved?new Map(this.savedPlaylists().map(item=>[item.id,item])):new Map();
   if([...playlists,...(filters.base||[])].some(id=>customId(id)&&!saved.has(id)))return null;
-  const byId=id=>saved.has(id)?byFilters(saved.get(id)):track=>track.playlists.includes(id);
+  const byId=id=>saved.has(id)&&!saved.get(id).imported?byFilters(saved.get(id).filters):track=>track.playlists.includes(id);
   const byFilters=selection=>{
    const families=Object.values(selection).map(ids=>ids.map(byId));
    return track=>families.every(family=>family.some(match=>match(track)));
@@ -210,21 +281,23 @@ export class MusicLibrary extends DurableObject {
   }
   const selected=[...selectedFamilies.values()];
   const extra=byFilters(filters);
-  return seedTracks.filter(track=>selected.every(family=>family.some(match=>match(track)))&&extra(track));
+  return this.allTracks().filter(track=>selected.every(family=>family.some(match=>match(track)))&&extra(track));
  }
 
  summary() {
   const excluded=this.exclusions();
+  const all=this.allTracks(),counts=new Map();
+  for(const track of all)if(!excluded.has(track.id))for(const id of new Set([...track.playlists,'mix']))counts.set(id,(counts.get(id)||0)+1);
   const categories=libraryGroups().map(group=>({...group,playlists:group.playlists.map(playlist=>({
-   ...playlist,references:(tracksByPlaylist.get(playlist.id)||[]).filter(track=>!excluded.has(track.id)).length,
+   ...playlist,references:counts.get(playlist.id)||0,
    playable:null
   }))}));
   const saved=this.savedPlaylists();
   if(saved.length)categories.push({id:'custom',name:'Playlists personnalisées',icon:'🎛️',
-   playlists:saved.map(item=>({...item,icon:'🎛️',references:this.matches({playlists:[],filters:item.filters})
+   playlists:saved.map(item=>({...item,icon:'🎛️',references:this.matches({playlists:[item.id],filters:{}})
     .filter(track=>!excluded.has(track.id)).length,playable:null}))});
   return {...(this.localAudio?{localAudio:true}:{}),categories,references:categories.find(group=>group.id==='hits').playlists.find(item=>item.id==='mix').references,
-   total:seedTracks.length,playable:null,filterFamilies,import:this.refresh()};
+   total:all.length,playable:null,filterFamilies,deezerSources:this.importedSources(),import:this.refresh()};
  }
 
  list(params) {
@@ -243,8 +316,8 @@ export class MusicLibrary extends DurableObject {
   return {tracks,total:matches.length,next:offset+libraryPage<matches.length?offset+libraryPage:null,playable:null};
  }
 
- describe({id,title,artist,year,work,source,workSource,workUnconfirmed,playlists}) {
-  return {id,title,artist,year:year||null,work,workSource,workUnconfirmed,source:librarySources[source]??source??null,
+ describe({id,title,artist,year,work,source,workSource,workUnconfirmed,playlists,deezerId}) {
+  return {id,title,artist,year:year||null,...(deezerId?{deezerId,deezerLink:'https://www.deezer.com/track/'+deezerId}:{}),work,workSource,workUnconfirmed,source:librarySources[source]??source??null,
    genres:playlists.filter(tag=>validFilters.genres.has(tag)),
    origins:playlists.filter(tag=>validFilters.origin.has(tag)),playlists};
  }
@@ -273,7 +346,7 @@ export class MusicLibrary extends DurableObject {
  }
 
  savePreview(id,providerId,explicit) {
-  if(!this.localAudio||!tracksById.has(id))return false;
+  if(!this.localAudio||!this.allTracks().some(track=>track.id===id))return false;
   this.db.exec('CREATE TABLE IF NOT EXISTS library_preview (id TEXT PRIMARY KEY, provider_id TEXT, explicit INTEGER NOT NULL)');
   this.db.exec(`
    INSERT INTO library_preview (id,provider_id,explicit) VALUES (?,?,?)
@@ -283,7 +356,7 @@ export class MusicLibrary extends DurableObject {
  }
 
  setExcluded(id,excluded) {
-  const track=tracksById.get(id);
+  const track=this.allTracks().find(track=>track.id===id);
   if(!track)return false;
   if(this.exclusions().has(id)===excluded)return true;
   this.db.exec(`

@@ -43,6 +43,7 @@ export function openMusicLibrary(root, request, escape, options={}) {
     <button type="button" class="btn ghost" data-action="library-back">← ${options.returnView==='setup'?'Configuration':'Accueil animateur'}</button>
     ${button('Catégories','home')}${button('Créer par filtres','dynamic')}
     ${button('Recherche et import Deezer','legacy')}
+    ${summary.localAudio?button('Assistant musical','assistant'):''}
    </div>
    <h1>${escape(list?.name||(dynamic?'Playlist personnalisée':'Bibliothèque musicale'))}</h1>
    ${summary.localAudio?`<div class="row">${button(scanning?'Mettre en pause':'Rechercher les extraits automatiquement','scan')}</div>`:''}
@@ -217,6 +218,32 @@ export function openMusicLibrary(root, request, escape, options={}) {
   if(!target||target.disabled)return;
   const {value,dataset:{library:action}}=target;
   try{
+   if(action==='assistant'){
+    generation++;clearTimeout(timer);
+    root.innerHTML='<section class="music-library"><div class="music-library-actions">'+button('← Bibliothèque','home')+'</div><h1>Assistant musical</h1><p>Importer une playlist Deezer publique, comparer les références et actualiser les playlists locales.</p><div class="row"><input data-deezer-link placeholder="Lien Deezer complet ou identifiant" maxlength="250" aria-label="Playlist Deezer">'+button('Analyser','deezer-inspect')+button('Annuler le dernier import','deezer-undo')+'</div><h2>Playlists synchronisées</h2>'+((summary.deezerSources||[]).map(source=>'<div class="row">'+escape(source.name)+' · '+source.count+' titres '+button('Actualiser','deezer-sync',source.sourceId)+'</div>').join('')||'<p>Aucun import enregistré.</p>')+'<div data-deezer-report></div><p data-library-message role="status"></p></section>';
+    return;
+   }
+   if(['deezer-inspect','deezer-sync','deezer-apply','deezer-undo'].includes(action)){
+    target.disabled=true;
+    if(action==='deezer-undo'){
+     if(!confirm('Annuler le dernier import ou la dernière synchronisation ?'))return;
+     await request('/api/library/deezer-import','POST',{action:'undo'});
+     options.invalidate();await loadSummary();root.querySelector('[data-library="home"]').click();return;
+    }
+    const input=root.querySelector('[data-deezer-link]');
+    const raw=(action==='deezer-inspect'?input.value:value).trim();
+    const id=raw.match(/^\d{1,20}$/)?.[0]||raw.match(/^https:\/\/(?:www\.)?deezer\.com\/(?:[a-z]{2}\/)?playlist\/(\d{1,20})(?:[/?#].*)?$/i)?.[1];
+    if(!id)throw Error('Collez le lien complet d’une playlist publique Deezer (pas le lien de partage raccourci).');
+    message('Analyse Deezer en cours…');
+    const report=await request('/api/library/deezer-import','POST',{id,action:action==='deezer-apply'?'apply':'inspect'});
+    if(action==='deezer-apply'){options.invalidate();await loadSummary();}
+    const panel=root.querySelector('[data-deezer-report]');
+    if(!panel)return;
+    const missing=report.rows.filter(row=>row.status==='new');
+    panel.innerHTML='<h2>'+escape(report.name)+'</h2><p>'+report.existing+' déjà référencés · '+report.added+' nouveaux · '+report.conflicts+' versions à vérifier.</p><p>Le statut concerne le catalogue, pas la présence des fichiers MP3.</p>'+ (action==='deezer-apply'?'<p>Import enregistré. Les anciens titres et fichiers ne sont pas supprimés.</p>':button('Confirmer l’import','deezer-apply',id))+'<h3>Nouveaux titres et versions à vérifier</h3><textarea readonly rows="8" aria-label="Liste à copier">'+escape(report.rows.filter(row=>row.status!=='existing').map(row=>row.artist+' - '+row.title+' | https://www.deezer.com/track/'+row.providerId+(row.status==='conflict'?' (version à vérifier)':'')).join('\n'))+'</textarea>';
+    message(action==='deezer-apply'?'Import terminé.':'Vérifiez le résultat avant de confirmer.');
+    return;
+   }
    if(action==='scan'){await scanLibrary();return;}
    if(action==='legacy'){root.dispatchEvent(new CustomEvent('legacy-music',{bubbles:true}));return;}
    if(['home','category','playlist','dynamic'].includes(action)){
