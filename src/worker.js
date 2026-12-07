@@ -124,6 +124,16 @@ async function libraryRoute(req,env,url){
  const credential=req.headers.get('Authorization')?.match(/^Bearer ([0-9a-f]{64})$/)?.[1];
  if(!credential)return json({error:'Accès animateur refusé.'},403);
  const library=env.MUSIC_LIBRARY.getByName(await digest(credential));
+ if(url.pathname==='/api/library/work-posters'){
+  if(env.DECLIC_LOCAL!=='true'||!env.workPosters)return json({error:'Les affiches nécessitent une installation locale.'},404);
+  try{
+   const works=await library.screenPosterInventory();
+   if(req.method==='GET')return json(await env.workPosters.status(works));
+   if(req.method!=='POST'||req.headers.get('Origin')!==url.origin)return json({error:'Origine ou méthode refusée.'},403);
+   const data=JSON.parse(await boundedText(req,2048));
+   return json(await env.workPosters.refresh(works,data.offset,data.token||''));
+  }catch(error){return json({error:error.message},400);}
+ }
  if(url.pathname==='/api/library/music-studio'){
   if(env.DECLIC_LOCAL!=='true'||!env.musicAssistant)return json({error:'Music Studio nécessite une installation locale.'},404);
   try{
@@ -310,7 +320,7 @@ export default {
      };
     }
     const allowedTargets=['both','title','artist','cover','artistTitle','coverChoice','timeline','coversQuiz','soundtrack','screenWork'];
-    const knownPoster=url=>typeof url==='string'&&url.length<=500&&/^https:\/\/(?:www\.originalfilmart\.com|printedoriginals\.com)\/cdn\/shop\//.test(url);
+    const knownPoster=url=>typeof url==='string'&&url.length<=500&&/^https:\/\/(?:(?:www\.originalfilmart\.com|printedoriginals\.com)\/cdn\/shop\/|static\.tvmaze\.com\/uploads\/images\/(?:original_untouched|medium_portrait)\/\d+\/\d+\.jpg$|image\.tmdb\.org\/t\/p\/w(?:342|500)\/[A-Za-z0-9_-]+\.(?:jpg|png|webp)$|upload\.wikimedia\.org\/wikipedia\/commons\/)/i.test(url);
     data.questions=data.questions.map(q=>({id:String(q.id).slice(0,80),universe:q.target==='soundtrack'?q.universe:'music',cutAt:q.kind==='lyrics'?q.cutAt:undefined,kind:['audio','image','question','lyrics'].includes(q.kind)?q.kind:'question',prompt:q.prompt,answer:q.answer,explanation:typeof q.explanation==='string'?q.explanation.slice(0,1500):undefined,theme:typeof q.theme==='string'?q.theme.slice(0,80):undefined,credit:normalizeQuizCredit(q.credit),aliases:(Array.isArray(q.aliases)?q.aliases:[]).filter(v=>typeof v==='string').slice(0,15).map(v=>v.slice(0,180)),options:q.options,trackId:typeof q.trackId==='string'||Number.isSafeInteger(q.trackId)?String(q.trackId).slice(0,100):undefined,clipStart:env.DECLIC_LOCAL==='true'&&typeof q.trackId==='string'&&/^local-[a-f0-9]{32}$/.test(q.trackId)&&Number.isInteger(q.clipStart)&&q.clipStart>=0&&q.clipStart<=899?q.clipStart:undefined,genre:typeof q.genre==='string'?q.genre.slice(0,80):undefined,year:Number.isInteger(q.year)&&q.year>=1900&&q.year<=2100?q.year:undefined,timeline:q.target==='timeline'&&Array.isArray(q.timeline)?q.timeline.filter(v=>typeof v==='string').slice(0,3).map(v=>v.slice(0,180)):undefined,optionArtwork:q.target==='coverChoice'?q.optionArtwork:undefined,duration:q.duration,points:q.points,title:typeof q.title==='string'?q.title.slice(0,180):undefined,artist:typeof q.artist==='string'?q.artist.slice(0,180):undefined,titleAliases:(Array.isArray(q.titleAliases)?q.titleAliases:[]).filter(v=>typeof v==='string').slice(0,10).map(v=>v.slice(0,180)),artistAliases:(Array.isArray(q.artistAliases)?q.artistAliases:[]).filter(v=>typeof v==='string').slice(0,10).map(v=>v.slice(0,180)),target:allowedTargets.includes(q.target)?q.target:'title',workPoster:['screenWork','soundtrack'].includes(q.target)&&knownPoster(q.workPoster)?q.workPoster:undefined,workPosterSource:typeof q.workPosterSource==='string'?q.workPosterSource.slice(0,150):undefined,emoji:typeof q.emoji==='string'?q.emoji.slice(0,80):undefined,artwork:typeof q.artwork==='string'&&/^https:\/\/[^/]+\.dzcdn\.net\//.test(q.artwork)?q.artwork:undefined,link:typeof q.link==='string'&&/^https:\/\/www\.deezer\.com\//.test(q.link)?q.link:undefined,provider:q.provider==='Deezer'?'Deezer':q.provider==='MP3 local'&&env.DECLIC_LOCAL==='true'?'MP3 local':undefined}));
     const randomTeamCount=Number.isInteger(data.randomTeamCount)&&data.randomTeamCount>=2&&data.randomTeamCount<=MAX_PARTICIPANTS&&
      !data.settings?.bingo&&!data.settings?.survival&&!data.settings?.timelineMode&&!data.settings?.chain&&data.input!=='buzzer'?data.randomTeamCount:0;
@@ -335,7 +345,7 @@ export default {
    const path=['/','/join','/tv','/cartoucheur'].includes(url.pathname)?'/index.html':url.pathname;
    const asset=ASSETS[path];if(!asset)return new Response('Introuvable',{status:404});
    const body=req.method==='HEAD'?null:asset.base64?Uint8Array.from(atob(asset.body), char=>char.charCodeAt(0)):asset.body;
-   return new Response(body,{headers:{'Content-Type':asset.type,'Cache-Control':env.DECLIC_LOCAL==='true'?'no-store':'no-cache','X-Content-Type-Options':'nosniff','Referrer-Policy':'same-origin','Permissions-Policy':'camera=(), microphone=(), geolocation=()','Content-Security-Policy':"default-src 'self'; script-src 'self'"+(asset.scriptHashes?.length?' '+asset.scriptHashes.join(' '):'')+"; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https://*.dzcdn.net https://*.deezer.com https://www.originalfilmart.com https://printedoriginals.com; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'self'; base-uri 'self'; form-action 'self'"}});
+   return new Response(body,{headers:{'Content-Type':asset.type,'Cache-Control':env.DECLIC_LOCAL==='true'?'no-store':'no-cache','X-Content-Type-Options':'nosniff','Referrer-Policy':'same-origin','Permissions-Policy':'camera=(), microphone=(), geolocation=()','Content-Security-Policy':"default-src 'self'; script-src 'self'"+(asset.scriptHashes?.length?' '+asset.scriptHashes.join(' '):'')+"; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https://*.dzcdn.net https://*.deezer.com https://www.originalfilmart.com https://printedoriginals.com https://static.tvmaze.com https://image.tmdb.org https://upload.wikimedia.org; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'self'; base-uri 'self'; form-action 'self'"}});
   }catch(e){console.error(JSON.stringify({event:'request_error',message:e.message}));return json({error:'Impossible de traiter cette demande.'},500);}
  }
 };

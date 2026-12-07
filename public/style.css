@@ -704,3 +704,5 @@
 #official-music-studio [data-studio-folders]{margin-top:1rem;}
 #official-music-studio [data-folder-path]:is(input){flex:1;min-width:180px;}
 #official-music-studio [hidden]{display:none!important;}
+
+.work-poster-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:12px;margin:1rem 0}.work-poster-list article{background:#1d2128;border:1px solid #ffffff24;border-radius:8px;display:flex;flex-direction:column;gap:.4rem;padding:10px;overflow-wrap:anywhere}.work-poster-list img{width:100%;aspect-ratio:2/3;object-fit:contain;background:#12161c;border-radius:4px}.work-poster-list small{color:#c6c7cb}.work-poster-list a{color:#e7c58c}

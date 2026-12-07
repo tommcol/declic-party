@@ -1,4 +1,5 @@
 import {normalize,randomUUID} from './engine.js';
+import {lookupWorkPoster} from './work-posters.js';
 export const THEMES=[['fr','🇫🇷','Variété française','Des classiques aux refrains récents'],['pop','🎸','Pop & rock','Les voix et les riffs incontournables'],['dance','🪩','Disco & dance','De quoi faire danser la salle'],['rap','🎤','Rap français','Flow, refrains et générations'],['eighties','📼','Les années 80','Une sélection de titres de cette décennie'],['family','🌈','En famille','Petits et grands dans la même équipe']];
 export const CHALLENGES=[['title','🎵','Le titre'],['artist','🎤','L’artiste'],['both','⚡','Titre + artiste'],['cover','🖼️','Pochette mystère'],['artistTitle','💿','Parmi ses titres'],['mix','🎲','Surprise !']];
 export function shuffle(values){const a=[...values];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
@@ -74,11 +75,7 @@ export function screenChoiceWorks(references,ids){
  if(!isScreenSelection(ids))return [];
  return [...new Map(references.filter(t=>t.work&&!t.workUnconfirmed&&ids.some(id=>t.playlists?.includes(id))).map(t=>[normalize(frenchScreenTitle(t.work)),frenchScreenTitle(t.work)])).values()].filter(Boolean);
 }
-const screenPosters={
- labelleetleclochard:{url:'https://www.originalfilmart.com/cdn/shop/products/lady_and_the_tramp_1955_linen_original_film_art_1800x.jpg?v=1551891263',source:'Original Film Art · affiche originale de 1955'},
- toystory:{url:'https://printedoriginals.com/cdn/shop/files/toys4_1fd96847-52f2-4d65-b68c-b32190c03718_1024x1024%402x.jpg?v=1686942919',source:'Printed Originals · affiche de 1995'}
-};
-export function screenPoster(work){return screenPosters[normalize(frenchScreenTitle(work))];}
+export function screenPoster(work){return lookupWorkPoster(work)||lookupWorkPoster(frenchScreenTitle(work));}
 export function fairWrongChoices(values,answer,count,usage=new Map(),recent=[]){
  const unique=[...new Map(values.filter(v=>normalize(v)&&normalize(v)!==normalize(answer)).map(v=>[normalize(v),v])).values()];
  const usedRecently=new Set(recent.map(normalize));
@@ -164,7 +161,7 @@ export function musicQuestions(tracks,config){
     const answer=frenchScreenTitle(t.work),title=cleanTitle(t.title),artist=t.artist;
     const works=pool.flatMap(v=>[v.work,...(v.screenOptions||[])]).map(frenchScreenTitle);
     const wrong=fairWrongChoices(works,answer,3,usage,recent);if(wrong.length<3)continue;recent=wrong;
-    const poster=screenPoster(answer);
+    const poster=screenPoster(t.work)||screenPoster(answer);
     out.push({id:randomUUID(),trackId:t.id,genre:t.genre,year:t.year,universe:'music',kind:'audio',target:'screenWork',prompt:'De quel film, dessin animé, série ou émission vient cet extrait ?',title,artist,answer,aliases:[screenTitle(t.work)],options:shuffle([answer,...wrong]),duration:Math.min(30,Number(config.duration)||30),points:Number(config.settings?.titlePoints)||100,workPoster:poster?.url,workPosterSource:poster?.source,audioUrl:t.preview,provider:t.provider||'Deezer',link:t.link});
     continue;
    }

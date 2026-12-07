@@ -1,0 +1,28 @@
+name: Inventaire des affiches cinéma et télévision
+on:
+  workflow_dispatch:
+  push:
+    branches: [show-experience]
+    paths:
+      - scripts/retrieve-work-posters.mjs
+      - local/work-posters.mjs
+permissions:
+  contents: read
+jobs:
+  collect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --omit=dev
+      - run: node scripts/retrieve-work-posters.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: affiches-cinema-tv
+          path: |
+            work-posters-report.json
+            work-posters-seed.json

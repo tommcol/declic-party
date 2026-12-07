@@ -6,6 +6,8 @@ import {WebSocketServer} from 'ws';
 import {openStorage} from './storage.mjs';
 import {rehearsalPlayers} from './rehearsal.mjs';
 import {createMusicAssistant} from './music-assistant.mjs';
+import {createWorkPosterService} from './work-posters.mjs';
+import {readFileSync} from 'node:fs';
 
 export function createLocalServer({worker, PartyRoom, MusicLibrary}, directory, rehearsal = {}) {
   const rooms=new Map();
@@ -15,11 +17,13 @@ export function createLocalServer({worker, PartyRoom, MusicLibrary}, directory, 
   const storage=openStorage(directory,(name,deliver)=>runRoom(name,room=>deliver(()=>room.alarm())));
   const actors=rehearsal.active?rehearsalPlayers(storage.room('rehearsal-actors')):null;
   const musicAssistant=createMusicAssistant(directory);
+  let posterSeed={};try{posterSeed=JSON.parse(readFileSync(new URL('../public/work-posters-seed.json',import.meta.url),'utf8'));}catch{}
+  const workPosters=createWorkPosterService(directory,{seed:posterSeed});
   const folderCode=process.env.DECLIC_FOLDER_CODE||randomBytes(8).toString('hex');
   console.log('Music Studio'+(rehearsal.active?' (solo / répétition)':'')+' — code de configuration distante : '+folderCode);
   const folderAuthorized=code=>typeof code==='string'&&Buffer.byteLength(code)===Buffer.byteLength(folderCode)&&timingSafeEqual(Buffer.from(code),Buffer.from(folderCode));
   const env={
-    musicAssistant,
+    musicAssistant,workPosters,
     DECLIC_LOCAL:'true',
     ROOMS:{getByName:name=>new Proxy({},{
       get:(_,method)=>(...args)=>runRoom(name,room=>room[method](...args))

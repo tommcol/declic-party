@@ -1,0 +1,127 @@
+import {readFile,mkdir,writeFile,rename} from 'node:fs/promises';
+import {join} from 'node:path';
+import {randomUUID} from 'node:crypto';
+import {LEGACY_POSTERS,posterKey,posterTitle,normalizePoster} from '../public/work-posters.js';
+
+const aliases={
+  '24heureschrono':['24'],'alerteamalibu':['Baywatch'],'amicalementvotre':['The Persuaders!'],
+  'amourgloireetbeaute':['The Bold and the Beautiful'],'bobleponge':['SpongeBob SquarePants'],'buffycontrelesvampires':['Buffy the Vampire Slayer'],
+  'capitainefurillo':['Hill Street Blues'],'chapeaumelonetbottesdecuir':['The Avengers'],'dawson':["Dawson's Creek"],
+  'deuxflicsamiami':['Miami Vice'],'drhouse':['House'],'k2000':['Knight Rider'],'lagencetousrisques':['The A-Team'],
+  'lacasedepapel':['Money Heist','La casa de papel'],'lafamilleaddams':['The Addams Family'],'lapetitemaisondanslaprairie':['Little House on the Prairie'],
+  'leprincebelair':['The Fresh Prince of Bel-Air'],'leprincedebelair':['The Fresh Prince of Bel-Air'],'lescraquantes':['The Golden Girls'],
+  'lesexperts':['CSI: Crime Scene Investigation'],'lesfeuxdelamour':['The Young and the Restless'],'lesfreresscott':['One Tree Hill'],
+  'lessimpson':['The Simpsons'],'malcolm':['Malcolm in the Middle'],'masorcierebienaimee':['Bewitched'],'newportbeach':['The O.C.'],
+  'mercredi':['Wednesday'],'xfiles':['The X-Files'],'lesrazmoket':['Rugrats'],'doralexploratrice':['Dora the Explorer'],
+  'lebossudenotredame':['The Hunchback of Notre Dame'],'leroilion':['The Lion King'],'lareinedesneiges':['Frozen'],
+  'labelleetlabete':['Beauty and the Beast'],'lapetitesirene':['The Little Mermaid'],'vaiana':['Moana'],
+  'lesaristochats':['The Aristocats'],'lesindestructibles':['The Incredibles'],'lelivredelajungle':['The Jungle Book'],
+  'sosfantomes':['Ghostbusters'],'bodyguard':['The Bodyguard'],'retourverslefutur':['Back to the Future'],
+  'lefabuleuxdestindameliepoulain':['Amélie'],'mammamia':['Mamma Mia!'],'espritsrebelles':['Dangerous Minds'],
+  'laprincesseetlagrenouille':['The Princess and the Frog'],'legrandblondavecunechaussurenoire':['The Tall Blond Man with One Black Shoe']
+};
+const aliasKeys=w=>new Set([posterKey(w.title),...(aliases[posterKey(w.title)]||[]).map(posterKey)]);
+const matches=(w,...values)=>values.some(s=>typeof s==='string'&&aliasKeys(w).has(posterKey(s)));
+const isTV=w=>w.tags.some(t=>['series','shows','tv'].includes(t))&&!w.tags.includes('films');
+const isMovie=w=>w.tags.includes('films')||w.tags.includes('disney')&&!isTV(w);
+function unique(items){return items.length===1?items[0]:null;}
+function imdb(w){return typeof w.imdb==='string'&&/^tt\d{7,10}$/.test(w.imdb)?w.imdb:null;}
+function clean(s){return String(s??'').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim();}
+export function selectTVPoster(work,rows){
+ const candidates=rows.filter(s=>s&&matches(work,s.name,...(s.akas||[]))&&s.image?.original);
+ const show=unique(candidates);
+ return show?normalizePoster({url:show.image.original,source:'TVmaze · '+show.name+' · CC BY-SA (données)',reference:show.url}):null;
+}
+export function selectTMDBPoster(work,rows){
+ const exact=rows.filter(s=>s&&matches(work,s.title,s.original_title,s.name,s.original_name)&&/^\/[A-Za-z0-9_-]+\.(?:jpg|png|webp)$/i.test(s.poster_path||''));
+ const show=unique(exact);if(!show)return null;
+ return normalizePoster({url:'https://image.tmdb.org/t/p/w500'+show.poster_path,source:'TMDB · '+(show.title||show.name),reference:'https://www.themoviedb.org/'+(show.title?'movie':'tv')+'/'+show.id});
+}
+export function createWorkPosterService(directory,{fetcher=fetch,seed={}}={}){
+ const file=join(directory,'work-posters.json');let cached=null,busy=false;
+ const fetchJSON=async(url,headers={})=>{
+  const response=await fetcher(url,{headers:{'Accept':'application/json','User-Agent':'DeclicParty/1.0 (personal local music quiz; artwork metadata)',...headers},signal:AbortSignal.timeout(9000)});
+  if(!response.ok)throw Error('HTTP '+response.status);
+  return response.json();
+ };
+ async function state(){
+  if(cached)return cached;
+  let previous={};try{previous=JSON.parse(await readFile(file,'utf8'));}catch(e){if(e.code!=='ENOENT')throw e;}
+  const posters={...LEGACY_POSTERS};
+  for(const [key,v] of Object.entries({...seed,...previous.posters})){const p=normalizePoster(v);if(p)posters[key]=p;}
+  cached={posters,attempts:previous.attempts||{}};return cached;
+ }
+ async function save(s){await mkdir(directory,{recursive:true});const tmp=file+'.'+randomUUID()+'.tmp';await writeFile(tmp,JSON.stringify(s,null,2));await rename(tmp,file);}
+ async function tv(work){
+  if(!isTV(work))return null;
+  let list=[];
+  if(imdb(work)){
+   try{const show=await fetchJSON('https://api.tvmaze.com/lookup/shows?imdb='+imdb(work));if(show?.externals?.imdb===imdb(work)&&show.image?.original){
+    // IMDb ids belong to explicit curated work references; title may be translated.
+    const exact=normalizePoster({url:show.image.original,source:'TVmaze · '+show.name+' · CC BY-SA (données)',reference:show.url});if(exact)return exact;
+   }}catch(e){if(e.message!=='HTTP 404')throw e;}
+  }
+  for(const title of [posterTitle(work.title),...(aliases[work.key]||[])]){
+   const results=await fetchJSON('https://api.tvmaze.com/search/shows?q='+encodeURIComponent(title));
+   const candidates=(Array.isArray(results)?results:[]).map(x=>x.show);
+   list.push(...candidates);
+   const p=selectTVPoster(work,[...new Map(list.filter(Boolean).map(s=>[s.id,s])).values()]);
+   if(p)return p;
+  }
+  return null;
+ }
+ async function tmdb(work,token){
+  if(!token||!isTV(work)&&!isMovie(work))return null;
+  const key=/^[a-f0-9]{32}$/i.test(token)?'&api_key='+token:'';
+  const headers=key?{}:{Authorization:'Bearer '+token};
+  const get=path=>fetchJSON('https://api.themoviedb.org/3/'+path+key,headers);
+  if(imdb(work)){
+   const r=await get('find/'+imdb(work)+'?external_source=imdb_id&language=fr-FR');
+   const rows=isMovie(work)?r.movie_results:r.tv_results;
+   // An exact external identifier is stronger than an ambiguous translated title.
+   const chosen=unique((rows||[]).filter(s=>s.poster_path));
+   if(chosen)return normalizePoster({url:'https://image.tmdb.org/t/p/w500'+chosen.poster_path,source:'TMDB · '+(chosen.title||chosen.name),reference:'https://www.themoviedb.org/'+(chosen.title?'movie':'tv')+'/'+chosen.id});
+  }
+  const type=isMovie(work)?'movie':'tv';
+  const r=await get('search/'+type+'?language=fr-FR&include_adult=false&query='+encodeURIComponent(posterTitle(work.title)));
+  return selectTMDBPoster(work,r.results||[]);
+ }
+ async function commons(work){
+  if(!isMovie(work))return null;
+  const search=await fetchJSON('https://www.wikidata.org/w/api.php?action=wbsearchentities&language=fr&uselang=fr&format=json&limit=8&search='+encodeURIComponent(posterTitle(work.title)));
+  const hits=(search.search||[]).filter(x=>matches(work,x.label,...(x.aliases||[]))&&/^Q\d+$/.test(x.id));
+  if(!hits.length)return null;
+  const info=await fetchJSON('https://www.wikidata.org/w/api.php?action=wbgetentities&format=json&props=claims%7Clabels&languages=fr%7Cen&ids='+hits.map(x=>x.id).join('%7C'));
+  const all=Object.values(info.entities||{}).filter(x=>matches(work,x.labels?.fr?.value,x.labels?.en?.value));
+  const candidates=imdb(work)?all.filter(x=>x.claims?.P345?.some(c=>c.mainsnak?.datavalue?.value===imdb(work))):all.filter(x=>x.claims?.P31?.some(c=>c.mainsnak?.datavalue?.value?.id==='Q11424'));
+  const entity=unique(candidates);if(!entity)return null;
+  const files=(entity.claims?.P3383||[]).filter(x=>x.rank!=='deprecated').map(x=>x.mainsnak?.datavalue?.value).filter(x=>typeof x==='string');
+  if(!files.length)return null;
+  const filename=files[0];
+  const r=await fetchJSON('https://commons.wikimedia.org/w/api.php?action=query&prop=imageinfo&iiprop=url%7Cextmetadata&iiurlwidth=500&format=json&titles='+encodeURIComponent('File:'+filename));
+  const image=Object.values(r.query?.pages||{})[0]?.imageinfo?.[0],meta=image?.extmetadata;
+  const license=clean(meta?.LicenseShortName?.value);
+  if(!/^(?:CC BY(?:-SA)? [1-4]\.\d|CC0|Public domain)$/i.test(license))return null;
+  return normalizePoster({url:image.thumburl||image.url,source:('Wikimedia Commons · '+license+' · '+clean(meta.Artist?.value)).slice(0,150),reference:'https://commons.wikimedia.org/wiki/File:'+encodeURIComponent(filename.replace(/ /g,'_'))});
+ }
+ async function status(works){const s=await state();return {works,posters:s.posters,attempts:s.attempts,busy};}
+ async function refresh(works,offset,token=''){
+  if(busy)throw Error('Une recherche d’affiches est déjà en cours.');
+  if(!Number.isSafeInteger(offset)||offset<0||offset>works.length||typeof token!=='string'||token.length>512||/[\r\n]/.test(token))throw Error('Paramètres invalides.');
+  busy=true;
+  try{
+   const s=await state(),batch=works.slice(offset,offset+3);
+   for(const work of batch){
+    if(s.posters[work.key])continue;
+    const errors=[];let poster=null;
+    for(const [name,fn] of [['TVmaze',()=>tv(work)],['TMDB',()=>tmdb(work,token)],['Wikimedia',()=>commons(work)]]){
+     try{poster=await fn();if(poster)break;}catch(e){errors.push(name+' : '+e.message);}
+    }
+    if(poster){s.posters[work.key]=poster;delete s.attempts[work.key];}
+    else s.attempts[work.key]={message:errors.length?errors.join(' · ').slice(0,250):'Aucune correspondance unique avec affiche vérifiée.'};
+   }
+   await save(s);return {...await status(works),next:offset+batch.length,busy:false};
+  }finally{busy=false;}
+ }
+ return {status,refresh};
+}
