@@ -20,6 +20,9 @@ const aliases={
   'lefabuleuxdestindameliepoulain':['Amélie'],'mammamia':['Mamma Mia!'],'espritsrebelles':['Dangerous Minds'],
   'laprincesseetlagrenouille':['The Princess and the Frog'],'legrandblondavecunechaussurenoire':['The Tall Blond Man with One Black Shoe']
 };
+// Explicit editorial corrections: these names have misleading homonyms or remakes.
+const reviewedTVIds={catseyes:1927,lesschtroumpfs:4583,ulysse31:19318,goldorak:19607};
+const withheldTV=new Set(['staracademy','bonnenuitlespetits']);
 const aliasKeys=w=>new Set([posterKey(w.title),...(aliases[posterKey(w.title)]||[]).map(posterKey)]);
 const matches=(w,...values)=>values.some(s=>typeof s==='string'&&aliasKeys(w).has(posterKey(s)));
 const isTV=w=>w.tags.some(t=>['series','shows','tv'].includes(t))&&!w.tags.includes('films');
@@ -48,12 +51,14 @@ export function createWorkPosterService(directory,{fetcher=fetch,seed={}}={}){
   if(cached)return cached;
   let previous={};try{previous=JSON.parse(await readFile(file,'utf8'));}catch(e){if(e.code!=='ENOENT')throw e;}
   const posters={...LEGACY_POSTERS};
-  for(const [key,v] of Object.entries({...seed,...previous.posters})){const p=normalizePoster(v);if(p)posters[key]=p;}
+  for(const [key,v] of Object.entries({...seed,...previous.posters})){const p=normalizePoster(v);if(p&&!withheldTV.has(key))posters[key]=p;}
   cached={posters,attempts:previous.attempts||{}};return cached;
  }
  async function save(s){await mkdir(directory,{recursive:true});const tmp=file+'.'+randomUUID()+'.tmp';await writeFile(tmp,JSON.stringify(s,null,2));await rename(tmp,file);}
  async function tv(work){
-  if(!isTV(work))return null;
+  if(!isTV(work)||withheldTV.has(work.key))return null;
+  const reviewed=reviewedTVIds[work.key];
+  if(reviewed){const show=await fetchJSON('https://api.tvmaze.com/shows/'+reviewed);return show?.id===reviewed&&show.image?.original?normalizePoster({url:show.image.original,source:'TVmaze · '+show.name+' · CC BY-SA (données)',reference:show.url}):null;}
   let list=[];
   if(imdb(work)){
    try{const show=await fetchJSON('https://api.tvmaze.com/lookup/shows?imdb='+imdb(work));if(show?.externals?.imdb===imdb(work)&&show.image?.original){
@@ -71,7 +76,7 @@ export function createWorkPosterService(directory,{fetcher=fetch,seed={}}={}){
   return null;
  }
  async function tmdb(work,token){
-  if(!token||!isTV(work)&&!isMovie(work))return null;
+  if(!token||!isTV(work)&&!isMovie(work)||withheldTV.has(work.key))return null;
   const key=/^[a-f0-9]{32}$/i.test(token)?'&api_key='+token:'';
   const headers=key?{}:{Authorization:'Bearer '+token};
   const get=path=>fetchJSON('https://api.themoviedb.org/3/'+path+key,headers);
