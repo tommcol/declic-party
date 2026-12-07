@@ -221,7 +221,7 @@ export function updateStageMotion(backdrop,scene,game,now,reduced,quality='spect
  const enabled=Object.hasOwn(scenes,scene)&&!reduced&&!reduce?.matches&&!backdrop.hidden;
  if(!enabled){
   delete backdrop.dataset.artworkLive;delete backdrop.dataset.propsWorld;
-  if(unit){cancelAnimationFrame(unit.frame);unit.frame=0;unit.canvas.hidden=true;if(unit.gpuCanvas)unit.gpuCanvas.hidden=true;unit.current=null;}
+  if(unit){cancelAnimationFrame(unit.frame);unit.frame=0;unit.canvas.hidden=true;if(unit.gpuCanvas)unit.gpuCanvas.hidden=true;if(unit.propsCanvas)unit.propsCanvas.hidden=true;unit.current=null;}
   stopStageEvent(backdrop);
   return;
  }
@@ -232,6 +232,9 @@ export function updateStageMotion(backdrop,scene,game,now,reduced,quality='spect
   if(!context)return;
   unit={canvas,context,frame:0,last:0,opened:0,verdict:0};
   units.set(backdrop,unit);backdrop.append(canvas);
+  const props=document.createElement('canvas');props.className='show-props-plane';props.hidden=true;
+  const propsContext=props.getContext('2d');
+  if(propsContext){unit.propsCanvas=props;unit.propsContext=propsContext;unit.lastProps=0;backdrop.append(props);}
  }
  const level=graphicsLevel(quality),profile=GRAPHICS_LEVELS[level];
  if(unit.level!==level){
@@ -243,13 +246,15 @@ export function updateStageMotion(backdrop,scene,game,now,reduced,quality='spect
    canvas.addEventListener('webglcontextrestored',()=>{unit.gpu=createCinemaRenderer(canvas);});
   }
   if(unit.gpuCanvas){unit.gpuCanvas.width=profile.width;unit.gpuCanvas.height=profile.height;}
-  unit.slowFrames=0;unit.fastFrames=0;unit.last=0;unit.lastDraw=0;
+  if(unit.propsCanvas){unit.propsCanvas.width=Math.min(profile.width,1280);unit.propsCanvas.height=Math.round(unit.propsCanvas.width*9/16);}
+  unit.lastProps=0;unit.slowFrames=0;unit.fastFrames=0;unit.last=0;unit.lastDraw=0;
  }
  backdrop.dataset.quality=level;backdrop.dataset.renderer=profile.gpu&&unit.gpu?'webgl':'canvas2d';
  if(!unit.gpu&&profile.gpu&&unit.canvas.width!==profile.width){unit.canvas.width=profile.width;unit.canvas.height=profile.height;}
  const old=unit.current;
  const next=snapshot(scene,game,now);
  if(old?.scene!==scene||!profile.gpu)delete backdrop.dataset.artworkLive;
+ if(old?.scene!==scene){delete backdrop.dataset.propsWorld;unit.lastProps=0;if(unit.propsCanvas)unit.propsCanvas.hidden=true;}
  const stamp=next.sampled;
  if(!old||old.scene!==scene||next.introKey&&old.introKey!==next.introKey)unit.opened=stamp;
  if(next.event.key!==old?.event.key&& !['idle','listen'].includes(next.event.kind)){unit.verdict=stamp;triggerStageEvent(backdrop,scene,next.event.kind,level,next.event.key);}
@@ -266,8 +271,8 @@ export function updateStageMotion(backdrop,scene,game,now,reduced,quality='spect
 function paint(unit,time){
  unit.frame=0;
  const state=unit.current;
- if(!state||!unit.canvas.isConnected){unit.canvas.hidden=true;if(unit.gpuCanvas)unit.gpuCanvas.hidden=true;return;}
- if(reduce?.matches||document.hidden){unit.canvas.hidden=true;if(unit.gpuCanvas)unit.gpuCanvas.hidden=true;unit.frame=requestAnimationFrame(next=>paint(unit,next));return;}
+ if(!state||!unit.canvas.isConnected){unit.canvas.hidden=true;if(unit.gpuCanvas)unit.gpuCanvas.hidden=true;if(unit.propsCanvas)unit.propsCanvas.hidden=true;return;}
+ if(reduce?.matches||document.hidden){unit.canvas.hidden=true;if(unit.gpuCanvas)unit.gpuCanvas.hidden=true;if(unit.propsCanvas)unit.propsCanvas.hidden=true;unit.frame=requestAnimationFrame(next=>paint(unit,next));return;}
  unit.canvas.hidden=false;
  if(time-unit.last>=1000/unit.profile.fps-1){
   const interval=unit.lastDraw?time-unit.lastDraw:0;unit.lastDraw=time;
@@ -300,8 +305,17 @@ function paint(unit,time){
   c.globalAlpha=(unit.gpuCanvas&&!unit.gpuCanvas.hidden?.34:.64)+k*.24;
   scenes[state.scene](c,{...state,a,b,k:Math.max(k,signals.energy*.25),intro,t:Math.max(0,elapsed)});
   c.globalAlpha=1;
-  drawStageProps(c,{scene:state.scene,time:elapsed,signals,a,b,quality:unit.level});
-  unit.canvas.parentElement.dataset.propsWorld=state.scene;
+  const propsArgs={scene:state.scene,time:elapsed,signals,a,b,quality:unit.level,kind:state.event.kind};
+  if(unit.propsContext){
+   const interval=1000/(unit.level==='light'?20:unit.level==='standard'?24:30);
+   if(!unit.lastProps||time-unit.lastProps>=interval-1){
+    const pc=unit.propsContext,canvas=unit.propsCanvas;
+    pc.setTransform(canvas.width/W,0,0,canvas.height/H,0,0);pc.clearRect(0,0,W,H);
+    drawStageProps(pc,propsArgs);unit.lastProps=time;canvas.hidden=false;
+    canvas.dataset.world=state.scene;canvas.dataset.kind=state.event.kind;
+    unit.canvas.parentElement.dataset.propsWorld=state.scene;
+   }
+  }else{drawStageProps(c,propsArgs);unit.canvas.parentElement.dataset.propsWorld=state.scene;}
   if(intro)opening(c,state.scene,intro,a,b);
  }
  unit.frame=requestAnimationFrame(next=>paint(unit,next));

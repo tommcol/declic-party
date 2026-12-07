@@ -68,6 +68,7 @@ try{
   await frame.locator('.show-backdrop[data-renderer="webgl"][data-artwork-live="true"]').waitFor();
   assert.equal(await frame.locator('.show-artwork').evaluate(n=>getComputedStyle(n).visibility),'hidden');
   await frame.locator('.show-backdrop[data-props-world="'+expected[index]+'"]').waitFor();
+  await frame.locator('.show-props-plane[data-world="'+expected[index]+'"]').waitFor({state:'visible'});
   console.log('TV validée : '+musicGame);
   // The actual GPU backgrounds were captured synchronously above. Avoid full-page
   // screenshots of continuous software GPU animation (CI timeout, not a game failure).

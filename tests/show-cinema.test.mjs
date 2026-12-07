@@ -68,3 +68,10 @@ test('independent scene objects have valid 3D meshes and a distinct animation fo
  }
  assert.ok(new Set(captures).size>=9);
 });
+
+test('chain cues distinguish actual bank, vote and elimination',()=>{
+ assert.equal(eventSignature('chain',{phase:'reveal',chainBankedTotal:0}).kind,'reveal');
+ assert.equal(eventSignature('chain',{phase:'reveal',chainBankedTotal:120}).kind,'bank');
+ assert.equal(eventSignature('chain',{phase:'reveal',chainVoting:true}).kind,'vote');
+ assert.equal(eventSignature('chain',{phase:'reveal',chainResult:{eliminated:'a'}}).kind,'elimination');
+});

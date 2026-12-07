@@ -51,21 +51,21 @@ function rotate(p,[ax,ay,az]){
 export function projectPoint(p,{x=960,y=540,focal=850}={}){
  const scale=focal/Math.max(150,focal-p[2]);return [x+p[0]*scale,y-p[1]*scale];
 }
-function shade(normal,material,index,t,energy){
+function shade(normal,material,index,reflection,energy){
  const diffuse=Math.abs(dot(normal,warm)),edge=Math.abs(dot(normal,cool));
- const glint=Math.pow(clamp(Math.abs(dot(normal,norm([Math.sin(t*.53),.45,1])))),14)*material.metal;
+ const glint=Math.pow(clamp(Math.abs(dot(normal,reflection))),14)*material.metal;
  const grain=.94+.09*Math.sin(index*12.98);
  return 'rgb('+material.base.map((v,i)=>Math.round(Math.max(0,Math.min(255,(v*(.34+diffuse*.61+edge*.12)+glint*(i===0?135:152)*(1+energy*.4))*grain)))).join(',')+')';
 }
 function mesh(c,geometry,x,y,size,angles,mat,t,energy,stretch=[1,1,1]){
  const vertices=geometry.vertices.map(p=>rotate(p.map((v,i)=>v*size*stretch[i]),angles));
- const projected=vertices.map(p=>projectPoint(p,{x,y}));
+ const projected=vertices.map(p=>projectPoint(p,{x,y})),reflection=norm([Math.sin(t*.53),.45,1]);
  const faces=geometry.faces.map((ids,i)=>({ids,i,z:ids.reduce((sum,id)=>sum+vertices[id][2],0)/ids.length})).sort((a,b)=>a.z-b.z);
  for(const face of faces){
   const [a,b,d]=face.ids.map(i=>vertices[i]);
   const normal=norm(cross(sub(b,a),sub(d,a)));
   c.beginPath();face.ids.forEach((id,i)=>{const [px,py]=projected[id];i?c.lineTo(px,py):c.moveTo(px,py);});
-  c.closePath();c.fillStyle=shade(normal,mat,face.i,t,energy);c.fill();
+  c.closePath();c.fillStyle=shade(normal,mat,face.i,reflection,energy);c.fill();
  }
 }
 function ray(c,x,y,tx,ty,width,color,alpha){
@@ -98,7 +98,7 @@ function record(c,x,y,t,energy,a,b,side){
  oval(c,0,0,43,43,'#a17a45');oval(c,0,0,6,6,'#111419');c.restore();
 }
 function curtain(c,x,side,t,opening,impact){
- const width=196-57*impact-74*opening;
+ const width=145+150*opening-56*impact;
  const grad=c.createLinearGradient(side<0?x:x-width,0,side<0?x+width:x,HIGH);
  grad.addColorStop(0,'#2d080a');grad.addColorStop(.24,'#7f1a20');grad.addColorStop(.5,'#3f0b12');grad.addColorStop(.74,'#941f28');grad.addColorStop(1,'#25090d');
  c.beginPath();c.moveTo(x,0);c.lineTo(x+side*width,0);
@@ -115,7 +115,7 @@ function cloud(c,x,y,r,t,i){
 export const PROP_WORLDS=Object.freeze({
  plateau:'projecteurs de salle',studio:'projecteurs motorisés',disco:'boule à facettes',chronology:'mécanisme d’horlogerie',duel:'enceintes de scène',cinema:'rideaux et bobines',gallery:'disques vinyles',arena:'iris mécanique',chain:'maillons suspendus','alpine-preview':'nuages et fanions'
 });
-export function drawStageProps(c,{scene,time,signals,a,b,quality='spectacular'}){
+export function drawStageProps(c,{scene,time,signals,a,b,quality='spectacular',kind='idle'}){
  if(!Object.hasOwn(PROP_WORLDS,scene))return;
  const t=time%600,energy=clamp(signals.energy||0),impact=clamp(signals.impact||0),opening=clamp(signals.opening||0),deadline=clamp(signals.deadline||0);
  const lite=quality==='light';
@@ -148,18 +148,20 @@ export function drawStageProps(c,{scene,time,signals,a,b,quality='spectacular'})
    record(c,99,493,t,energy,a,b,-1);record(c,1821,493,-t,energy,b,a,1);break;
   case 'arena':
    for(const side of [-1,1]){
-    const x=960+side*(820-deadline*24),y=526;
+    const pressure=kind==='elimination'?Math.max(deadline,impact):deadline;
+    const x=960+side*(820-pressure*24),y=526;
     mesh(c,ring,x,y,119,[.2,side*.37,t*.10],steel,t,energy);
-    for(let i=0;i<6;i++){const angle=i*TAU/6+t*.10,spread=73-deadline*21;mesh(c,box,x+Math.cos(angle)*spread,y+Math.sin(angle)*spread,28,[.2,side*.34,-angle],red,t,energy,[1.6,.47,.34]);}
+    for(let i=0;i<6;i++){const angle=i*TAU/6+t*.10,spread=73-pressure*21;mesh(c,box,x+Math.cos(angle)*spread,y+Math.sin(angle)*spread,28,[.2,side*.34,-angle],red,t,energy,[1.6,.47,.34]);}
     halo(c,x,y,88,b+'30');
    }break;
   case 'chain':
    for(const side of [-1,1])for(let i=0;i<6;i++){
-    const swing=Math.sin(t*.83-i*.35+side)*12*(1+impact),x=960+side*868+swing,y=85+i*145;
-    mesh(c,link,x,y,43,[.1,(i%2?1.18:.21)+swing*.011,swing*.013],i%3===0?gold:steel,t,energy,[.77,1.38,1]);
+    const breaking=kind==='elimination'?impact:0;
+    const swing=Math.sin(t*.83-i*.35+side)*12*(1+impact),x=960+side*868+swing+side*breaking*(i>=3?65:0),y=85+i*145+breaking*(i>=3?i*30:0);
+    mesh(c,link,x,y,43,[.1,(i%2?1.18:.21)+swing*.011,swing*.013+side*breaking*(i>=3?.6:0)],i%3===0?gold:steel,t,energy,[.77,1.38,1]);
    }break;
   case 'alpine-preview':
-   for(let i=0;i<4;i++){const x=((i*620+t*13)%2540)-290;cloud(c,x,65+i%2*100,170,t,i);}
+   for(let i=0;i<4;i++){const x=((i*620+t*(kind==='attack'||kind==='fall'?26:13))%2540)-290;cloud(c,x,65+i%2*100,170,t,i);}
    for(const side of [-1,1]){
     const x=960+side*850,y=304;c.strokeStyle='#c9d7e1';c.lineWidth=5;c.beginPath();c.moveTo(x,y);c.lineTo(x,y+128);c.stroke();
     c.beginPath();c.moveTo(x,y);c.quadraticCurveTo(x+side*42,y-12+Math.sin(t*2)*8,x+side*80,y+9);c.quadraticCurveTo(x+side*43,y+34+Math.sin(t*2+.6)*8,x,y+32);c.closePath();c.fillStyle=b;c.fill();

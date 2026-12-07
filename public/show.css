@@ -2416,3 +2416,9 @@ html.cartoucheur-portrait .cartoucheur-divider { height: 1px; width: auto; flex:
 @media(prefers-reduced-motion:reduce){
  .show-backdrop>.show-artwork,.ty-set::after{animation:none!important;}
 }
+
+/* Independent scenery objects are rendered at their own cadence. */
+.show-props-plane{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;mask-image:radial-gradient(ellipse at center,#0002 0%,#0007 33%,#000 73%);}
+.show-props-plane[hidden]{display:none!important;}
+.show-backdrop[data-alpine-motion]>.show-props-plane:not([hidden]){display:block;}
+@media(prefers-reduced-motion:reduce){.show-props-plane{display:none!important;}}

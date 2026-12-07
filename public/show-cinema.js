@@ -28,11 +28,11 @@ export function eventSignature(scene,game){
  const g=game?.mountain||game?.tyrolien;
  const phase=game?.phase||'lobby';
  const outcome=game?.survivalRound?.outcomes||[];
- const key=JSON.stringify([scene,game?.gameId,game?.index,game?.question?.id,g?.round,phase,g?.phase,g?.loser,g?.target,g?.winner,game?.chainResult?.eliminated,game?.bingoMilestones?.length]);
+ const key=JSON.stringify([scene,game?.gameId,game?.index,game?.question?.id,g?.round,phase,g?.phase,g?.loser,g?.target,g?.winner,game?.chainResult?.eliminated,game?.chainVoting,game?.chainBankedTotal,game?.bingoMilestones?.length]);
  let kind=phase==='finished'?'victory':phase==='reveal'?'reveal':phase==='playing'?'listen':'idle';
  if(phase==='finished'&&game?.finishReason==='interrupted')kind='idle';
  if(scene==='arena'&&phase==='reveal'&&outcome.some(x=>x.status==='eliminated'))kind='elimination';
- if(scene==='chain'&&phase==='reveal')kind=game?.chainResult?.eliminated?'elimination':'bank';
+ if(scene==='chain'&&phase==='reveal')kind=game?.chainResult?.eliminated?'elimination':game?.chainVoting?'vote':game?.chainBankedTotal>0?'bank':'reveal';
  if(scene==='disco'&&phase==='reveal'&&game?.bingoProgressions?.length)kind='bingo';
  if(scene==='alpine-preview'&&g){
   const actor=g.phase==='attack'?g.target:g.loser;
