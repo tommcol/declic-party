@@ -1,4 +1,5 @@
 import {GRAPHICS_LEVELS,graphicsLevel,createCinemaRenderer,stageSignals,eventSignature} from './show-cinema.js';
+import {triggerStageEvent,stopStageEvent} from './show-events.js';
 // Fixed 16:9 staging, driven by the public game state. Drawn behind live UI.
 const W=1920,H=1080,TAU=Math.PI*2;
 const units=new WeakMap();
@@ -213,12 +214,13 @@ function snapshot(scene,game,now){
  };
 }
 
-export function updateStageMotion(backdrop,scene,game,now,reduced,quality='spectacular'){
+export function updateStageMotion(backdrop,scene,game,now,reduced,quality='spectacular',sound=null){
  if(!backdrop)return;
  let unit=units.get(backdrop);
  const enabled=Object.hasOwn(scenes,scene)&&!reduced&&!reduce?.matches&&!backdrop.hidden;
  if(!enabled){
   if(unit){cancelAnimationFrame(unit.frame);unit.frame=0;unit.canvas.hidden=true;if(unit.gpuCanvas)unit.gpuCanvas.hidden=true;unit.current=null;}
+  stopStageEvent(backdrop);
   return;
  }
  if(!unit){
@@ -245,10 +247,11 @@ export function updateStageMotion(backdrop,scene,game,now,reduced,quality='spect
  const next=snapshot(scene,game,now);
  const stamp=next.sampled;
  if(!old||old.scene!==scene||next.introKey&&old.introKey!==next.introKey)unit.opened=stamp;
- if(next.event.key!==old?.event.key&& !['idle','listen'].includes(next.event.kind))unit.verdict=stamp;
+ if(next.event.key!==old?.event.key&& !['idle','listen'].includes(next.event.kind)){unit.verdict=stamp;triggerStageEvent(backdrop,scene,next.event.kind,level,next.event.key);}
  else if(['idle','listen'].includes(next.event.kind))unit.verdict=0;
+ if((!old||old.scene!==scene||next.introKey&&old.introKey!==next.introKey)&&['idle','listen'].includes(next.event.kind))triggerStageEvent(backdrop,scene,'opening',level,'opening:'+scene+':'+stamp);
  backdrop.dataset.stageEvent=next.event.kind;
- unit.current=next;
+ unit.current=next;unit.sound=typeof sound==='function'?sound:null;
  unit.canvas.dataset.world=scene;
  unit.canvas.hidden=false;
  if(unit.gpuCanvas)unit.gpuCanvas.hidden=!profile.gpu||!unit.gpu;
@@ -273,6 +276,7 @@ function paint(unit,time){
   // Quiet during listening, stronger for the opening, close and reveal.
   const k=Math.max(impact,deadline*.54,intro?Math.sin(intro*Math.PI)*.82:0);
   const signals=stageSignals(state,clock,elapsed,sinceVerdict,elapsed);
+  if(unit.sound&&state.active){const audio=unit.sound();signals.energy=clamp(.24+audio*.9);}
   if(unit.gpuCanvas){
    let drawn=false;
    if(unit.profile.gpu&&unit.gpu)try{drawn=unit.gpu.draw({scene:state.scene,time:elapsed,a,b,signals});}catch{unit.gpu=null;}
@@ -280,7 +284,7 @@ function paint(unit,time){
   }
   c.setTransform(unit.canvas.width/W,0,0,unit.canvas.height/H,0,0);c.clearRect(0,0,W,H);
   c.globalAlpha=(unit.gpuCanvas&&!unit.gpuCanvas.hidden?.34:.64)+k*.24;
-  scenes[state.scene](c,{...state,a,b,k,intro,t:Math.max(0,elapsed)});
+  scenes[state.scene](c,{...state,a,b,k:Math.max(k,signals.energy*.25),intro,t:Math.max(0,elapsed)});
   c.globalAlpha=1;
   if(intro)opening(c,state.scene,intro,a,b);
  }

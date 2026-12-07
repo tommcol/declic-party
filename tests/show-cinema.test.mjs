@@ -24,3 +24,14 @@ test('suspense tracks real deadline and stops at closure',()=>{
  assert.equal(stageSignals(s,10000,0,10,10).deadline,0);
  assert.equal(stageSignals(s,9000,0,10,10).share,1);
 });
+
+import {eventDuration,eventAllowed,paintEvent} from '../public/show-events.js';
+test('all stage event renderers draw without DOM or game mutation',()=>{
+ let strokes=0;const g={addColorStop(){}};
+ const c=new Proxy({createLinearGradient:()=>g,createRadialGradient:()=>g,stroke:()=>strokes++,fill:()=>strokes++},{get(o,k){return o[k]??(()=>{});}});
+ for(const scene of Object.keys(CINEMA_WORLDS)){
+  const before=strokes;paintEvent(c,{scene,kind:'reveal',progress:.5,count:24});
+  assert.ok(strokes>before,scene);
+ }
+ assert.equal(eventAllowed('unknown'),false);assert.ok(eventDuration('victory')>eventDuration('reveal'));
+});

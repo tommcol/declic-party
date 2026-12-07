@@ -10,6 +10,7 @@ import {randomUUID,createGame,applyAction,publicGame,DEMO,targets,gameSettings,i
 import qrcode from './qrcode.js';
 import {SoundDesk,storeBlob,getBlob} from './audio.js';
 import {normalizeShowCue,SHOW_EFFECTS} from './spectacle.js';
+import {triggerStageEvent} from './show-events.js';
 const $=s=>document.querySelector(s), esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const publicMonitor=location.pathname==='/tv'&&new URLSearchParams(location.search).has('monitor');
 if(publicMonitor)document.documentElement.classList.add('public-monitor');
@@ -215,7 +216,10 @@ const icons=['🪩','🎸','✨','⚡','🎬','🎤','🚀','🍿','🦄','🏆'
 let channel=new BroadcastChannel('declic-screen');
 const tvInstanceId=randomUUID();
 let tvAudioEnabled=false,tvAudioOwner=null;
+let remoteEnergy=0,remoteEnergyAt=0;
+const stageSound=()=>desk.source?desk.visualEnergy():performance.now()-remoteEnergyAt<450?remoteEnergy:0;
 channel.addEventListener('message',({data})=>{
+ if(data.type==='show-energy'&&role==='tv'&&(!room||data.room===room)&&Number.isFinite(data.energy)){remoteEnergy=Math.max(0,Math.min(1,data.energy));remoteEnergyAt=performance.now();return;}
  if(data.type==='cartoucheur-local-fire'&&role==='host'){handleCartoucheurCommand(data);return;}
  if(data.type==='cartoucheur-visual'&&role==='tv'&&!room){showCartoucheurVisual(data);return;}
  if(data.type==='show-preview'&&role==='tv'&&!room){localLobbyPreview=data.preview;render();}
@@ -373,7 +377,7 @@ function render(){
  const reduced=a.classList.contains('no-show-animation');
  const presentation=role==='tv'?tvLobbyPresentation():null;
  const onAirGame=presentation&&presentation.stage!=='break'?{...game,phase:game?.phase||'lobby',showPreview:presentation}:game;
- updateShow(a,{role,game:onAirGame,wheel,ceremony,reduced,quality:showQuality,now:roundNow()});
+ updateShow(a,{role,game:onAirGame,wheel,ceremony,reduced,quality:showQuality,sound:role==='tv'?stageSound:null,now:roundNow()});
  if(role==='tv'&&a.previousElementSibling?.classList.contains('show-backdrop')){
   updateLobbyArrivals(a.previousElementSibling,{
    room,game:wheel||ceremony?null:game,reduced,avatarFor:team=>showAvatars[team.avatar]?.icon
@@ -1437,6 +1441,11 @@ function receiveShowCue(message){
   return;
  }
  if(role!=='tv'||cue.distribution&&!['reveal','finished'].includes(game?.phase))return;
+ const backdrop=$('#app')?.previousElementSibling;
+ if(backdrop?.classList.contains('show-backdrop')&&!backdrop.classList.contains('show-reduced')&&game?.showAnimations!==false){
+  const scene=backdrop.hasAttribute('data-alpine-motion')?'alpine-preview':backdrop.dataset.showScene||'plateau';
+  triggerStageEvent(backdrop,scene,cue.effect,showQuality);
+ }
  clearTimeout(spectacleTimer);
  $('.tv-spectacle-cue')?.remove();
  const node=document.createElement('section');
@@ -2825,6 +2834,7 @@ setInterval(()=>{
  const now=roundNow();
  const voteClock=$('[data-vote-clock]');
  if(voteClock&&wheel)voteClock.textContent=Math.max(0,Math.ceil((wheel.deadline-now)/1000))+' s';
+ if(role==='host'&&desk.source&&!tvAudioOwner)channel.postMessage({type:'show-energy',room,energy:desk.visualEnergy()});
  if(!game)return;const ph=game.phase;
  if(role==='tv'&&!wheel&&!ceremony)updateTVRound($('#app'),game,now);
  if(role==='host'&&ph==='ready'&&(game.mountain||game.settings?.autoHost))void startStudioRound(true);

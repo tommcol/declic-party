@@ -172,6 +172,16 @@ export class SoundDesk {
   else{this.buffer=null;return;}
   if(effect==='reverse'){const b=this.ctx.createBuffer(this.buffer.numberOfChannels,this.buffer.length,this.buffer.sampleRate);for(let c=0;c<b.numberOfChannels;c++)b.copyToChannel(this.buffer.getChannelData(c).slice().reverse(),c);this.buffer=b;}
  }
+ // Read the decoded excerpt envelope without connecting another audio node or changing playback.
+ visualEnergy(){
+  if(!this.source||!this.buffer||!this.ctx||!this.buffer.length)return 0;
+  const sampleRate=this.buffer.sampleRate,duration=this.buffer.duration;
+  const position=(this.offset+(this.ctx.currentTime-this.started)*this.rate)%duration;
+  const data=this.buffer.getChannelData(0),start=Math.max(0,Math.floor(position*sampleRate));
+  let power=0,count=0;
+  for(let i=0;i<Math.min(2048,data.length);i+=16){const sample=data[(start+i)%data.length];power+=sample*sample;count++;}
+  return Math.min(1,Math.sqrt(power/Math.max(1,count))*3.4);
+ }
  play(limit=Infinity){if(!this.buffer||this.source||limit<=0)return;this.setLobbyAmbience(false);const s=this.ctx.createBufferSource(),g=this.ctx.createGain();s.buffer=this.buffer;s.loop=true;s.playbackRate.value=this.rate;g.gain.value=this.master*(this.excerptAnalysis?.gain??1);s.connect(g);g.connect(this.ctx.destination);s.start(0,this.offset%this.buffer.duration);if(Number.isFinite(limit))s.stop(this.ctx.currentTime+limit);this.started=this.ctx.currentTime;this.source=s;this.excerptGain=g;}
  pause(){if(this.source){this.offset+=(this.ctx.currentTime-this.started)*this.rate;this.source.stop();this.source.disconnect();this.excerptGain?.disconnect?.();this.source=null;this.excerptGain=null;}}
  stop(){this.pause();this.offset=0;}
