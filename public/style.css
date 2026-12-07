@@ -698,3 +698,9 @@
 #official-music-studio .studio-reasons p{padding:.45rem .65rem;border-left:2px solid #d5b888;color:#efdfc3;background:#25232a;}
 #official-music-studio [data-studio-file][hidden]{display:none!important;}
 #official-music-studio button:disabled{opacity:.6;cursor:not-allowed;}
+
+#official-music-studio .studio-folder-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:.5rem;max-height:300px;overflow:auto;margin:.7rem 0;}
+#official-music-studio .studio-folder-list button{text-align:left;overflow-wrap:anywhere;}
+#official-music-studio [data-studio-folders]{margin-top:1rem;}
+#official-music-studio [data-folder-path]:is(input){flex:1;min-width:180px;}
+#official-music-studio [hidden]{display:none!important;}

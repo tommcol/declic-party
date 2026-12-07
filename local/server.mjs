@@ -1,4 +1,5 @@
 import {createServer} from 'node:http';
+import {randomBytes,timingSafeEqual} from 'node:crypto';
 import {Readable} from 'node:stream';
 import {pipeline} from 'node:stream/promises';
 import {WebSocketServer} from 'ws';
@@ -14,6 +15,9 @@ export function createLocalServer({worker, PartyRoom, MusicLibrary}, directory, 
   const storage=openStorage(directory,(name,deliver)=>runRoom(name,room=>deliver(()=>room.alarm())));
   const actors=rehearsal.active?rehearsalPlayers(storage.room('rehearsal-actors')):null;
   const musicAssistant=createMusicAssistant(directory);
+  const folderCode=process.env.DECLIC_FOLDER_CODE||randomBytes(8).toString('hex');
+  if(!rehearsal.active)console.log('Music Studio — code de configuration distante : '+folderCode);
+  const folderAuthorized=code=>typeof code==='string'&&Buffer.byteLength(code)===Buffer.byteLength(folderCode)&&timingSafeEqual(Buffer.from(code),Buffer.from(folderCode));
   const env={
     musicAssistant,
     DECLIC_LOCAL:'true',
@@ -128,7 +132,9 @@ export function createLocalServer({worker, PartyRoom, MusicLibrary}, directory, 
         }catch(error){res.writeHead(404,{'Cache-Control':'no-store'}).end();}
         return;
       }
-      const response=await worker.fetch(asRequest(req),env);
+      const request=asRequest(req);
+      const loopback=['127.0.0.1','::1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress)&&['localhost','127.0.0.1','[::1]'].includes(new URL(request.url).hostname);
+      const response=await worker.fetch(request,{...env,musicFolderAuthorized:code=>loopback||folderAuthorized(code)});
       res.writeHead(response.status,Object.fromEntries(response.headers));
       if(response.body)await pipeline(Readable.fromWeb(response.body),res);
       else res.end();

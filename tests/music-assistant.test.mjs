@@ -79,3 +79,18 @@ test('Music Studio : même MP3 sur deux ordinateurs, export, import, lecture et 
  await assert.rejects(restarted.excerpt(localId,999));
  assert.equal((await source.studio('analyze',{offset:0})).skipped,true);
 });
+
+test('folder chooser persists local settings and rejects invalid paths',async t=>{
+ const dir=await mkdtemp(join(tmpdir(),'declic-folders-'));t.after(()=>rm(dir,{recursive:true,force:true}));
+ const root=join(dir,'MP3'),share=join(dir,'Shared'),state=join(dir,'state');await mkdir(root);await mkdir(share);
+ const assistant=createMusicAssistant(state);
+ const browse=await assistant.studio('folder-browse',{path:dir});
+ assert.ok(browse.entries.some(row=>row.name==='MP3'));
+ await assert.rejects(assistant.studio('folder-save',{kind:'root',path:'relative'}));
+ await assistant.studio('folder-save',{kind:'root',path:root});
+ await assistant.studio('folder-save',{kind:'share',path:share});
+ const restored=createMusicAssistant(state);
+ assert.deepEqual(await restored.studio('folder-settings'),{root,share});
+ assert.equal((await restored.studio('status')).configured,true);
+ assert.equal((await restored.studio('status')).shareConfigured,true);
+});

@@ -139,6 +139,14 @@ async function libraryRoute(req,env,url){
    }
    if(req.method!=='POST'||req.headers.get('Origin')!==url.origin)return json({error:'Origine ou méthode refusée.'},403);
    const data=JSON.parse(await boundedText(req,32*1024*1024));
+   if(['folder-settings','folder-browse','folder-save'].includes(data?.action)){
+    if(!env.musicFolderAuthorized?.(data.code))return json({error:'Configuration des dossiers : code affiché dans la console du serveur requis.'},403);
+    if(data.action==='folder-save'){
+     const evening=await env.ROOMS.getByName('host:'+await digest(credential)).evening('GET',{});
+     if(evening.body?.active)return json({error:'Clôturez la soirée avant de changer de dossier.'},409);
+    }
+    return json(await env.musicAssistant.studio(data.action,data));
+   }
    if(!['index','analyze','advanced-start','import','review','select','heard','result','sync-publish','sync-receive'].includes(data?.action))return json({error:'Action inconnue.'},400);
    if(['index','analyze','advanced-start','import','review','sync-publish','sync-receive'].includes(data.action)){
     const evening=await env.ROOMS.getByName('host:'+await digest(credential)).evening('GET',{});
