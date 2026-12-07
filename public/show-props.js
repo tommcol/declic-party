@@ -83,9 +83,11 @@ function lamp(c,x,y,t,energy,a){
  oval(c,x+Math.sin(yaw)*10,y+22,21,9,a);halo(c,x,y+22,61,a+'65');
 }
 function speaker(c,x,y,t,energy,accent){
- const pulse=1+energy*.10+Math.sin(t*7)*energy*.035;
+ const pulse=1+energy*.13+Math.sin(t*7)*(.025+energy*.065);
  mesh(c,box,x,y,76,[.08, x<960?.22:-.22,0],black,t,energy,[1.05,1.65,.45]);
  mesh(c,horn,x,y-38,57*pulse,[PI/2,0,0],steel,t,energy);
+ oval(c,x,y-38,21*pulse,21*pulse,'#20272d');
+ halo(c,x,y-38,78*pulse,accent+'38');
  mesh(c,horn,x,y+79,30*pulse,[PI/2,0,0],black,t,energy);
  halo(c,x,y-38,75,accent+'28');
 }

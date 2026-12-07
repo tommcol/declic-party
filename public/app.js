@@ -11,6 +11,7 @@ import qrcode from './qrcode.js';
 import {SoundDesk,storeBlob,getBlob} from './audio.js';
 import {normalizeShowCue,SHOW_EFFECTS} from './spectacle.js';
 import {triggerStageEvent} from './show-events.js';
+import {worldCue} from './show-sound.js';
 const $=s=>document.querySelector(s), esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const publicMonitor=location.pathname==='/tv'&&new URLSearchParams(location.search).has('monitor');
 if(publicMonitor)document.documentElement.classList.add('public-monitor');
@@ -853,9 +854,18 @@ function publishCeremony(open,display='podium'){
 function publishSetupPreview(){
  publishLobbyPreview({rules:'rules',music:'world',cast:'cast'}[setupStep]||'welcome');
 }
+function playOnAirCue(cue){
+ if(!cue||role!=='host')return;
+ if(tvAudioOwner)channel.postMessage({type:'tv-jingle',owner:tvAudioOwner,cue});else desk.jingle(cue);
+}
+let lastWorldIntro=null;
 function publishLobbyPreview(stage){
  const preview=normalizeLobbyPreview(stage,config.musicGame);
  if(!preview)return;
+ if(preview.stage==='welcome')lastWorldIntro=null;
+ if(preview.stage==='world'&&lastWorldIntro!==preview.game&&(!game||['lobby','finished'].includes(game.phase))&&!desk.source){
+  lastWorldIntro=preview.game;playOnAirCue(worldCue(preview.game,'intro'));
+ }
  if(game?.mode!=='usb'&&ws?.readyState===WebSocket.OPEN){
   ws.send(JSON.stringify({type:'show-preview',...preview,animation:showAnimations}));
  }
@@ -863,7 +873,7 @@ function publishLobbyPreview(stage){
  channel.postMessage({type:'show-preview',preview});
 }
 function resetLocalLobbyPreview(){
- localLobbyPreview=null;
+ lastWorldIntro=null;localLobbyPreview=null;
  channel.postMessage({type:'show-preview',preview:null});
 }
 function showCeremony(message){
@@ -2013,7 +2023,8 @@ async function receive(){
     game.phase==='reveal'&&currentQ()?.target==='soundtrack'?'cinema-reveal':
     game.phase==='reveal'&&currentQ()?.target==='coversQuiz'?'battle-reveal':
     game.phase==='reveal'&&currentQ()?.target==='coverChoice'?'vinyl':reaction?.kind||(scored?'correct':ev.type));
-   if(game.phase!=='playing'||reaction){if(tvAudioOwner)channel.postMessage({type:'tv-jingle',owner:tvAudioOwner,cue});else desk.jingle(cue);}
+   const special=game.phase==='finished'&&game.finishReason!=='interrupted'&&ev.type==='podium'?'victory':game.phase==='reveal'&&game.musicGame==='chain'&&game.chainResult?.eliminated?'elimination':game.phase==='reveal'&&game.musicGame==='chain'&&game.chainBankedTotal>0?'bank':game.phase==='reveal'&&game.musicGame==='survival'&&game.survivalRound?.outcomes?.some(row=>row.status==='eliminated')?'elimination':game.phase==='reveal'&&!alpine&&!milestone?'reveal':null;
+   if(game.phase!=='playing'||reaction)playOnAirCue(special&&worldCue(game.musicGame,special)||cue);
    if(showAuto&&lastEvent&&game.phase==='reveal'){
     const cards=new Map(deskBroadcastCards());
     const card=cards.get('fastest')||cards.get('round');
@@ -2854,7 +2865,7 @@ setInterval(()=>{
   if(renderedWindow!==windowNow){render();void prepareImage();}
   acknowledgeQuestion();
   if(typeof windowNow==='number'&&role==='host'&&showAnimations&&windowNow!==countdown){
-   desk.jingle('tick');countdown=windowNow;
+   playOnAirCue('tick');countdown=windowNow;
   }
   if(((role==='host'&&!tvAudioOwner)||(role==='tv'&&tvAudioEnabled&&tvAudioOwner===tvInstanceId))&&audioReady&&desk.id===currentQ()?.id&&now>=game.startAt&&now<game.endAt){const segment=currentQ()?.id+':'+(game.listenStep||0);if(audioSegment!==segment){desk.stop();audioSegment=segment;}const left=audioRemaining(game,now);if(left>0)desk.play(left);else desk.pause();}
   if(now>=game.endAt&&role==='host'&&game.mode==='usb'){send({type:'timeout'});return;}

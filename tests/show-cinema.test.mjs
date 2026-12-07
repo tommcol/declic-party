@@ -60,7 +60,7 @@ test('independent scene objects have valid 3D meshes and a distinct animation fo
   const frames=[];
   for(const time of [1,3]){
    let hash=0,draws=0;const g={addColorStop(){}};
-   const c=new Proxy({createLinearGradient:()=>g,createRadialGradient:()=>g,fill:()=>draws++},{get(o,k){return o[k]??((...args)=>{for(const n of args)if(typeof n==='number'){assert.ok(Number.isFinite(n));hash=(hash+Math.round(n*100))|0;}});}});
+   const c=new Proxy({createLinearGradient:()=>g,createRadialGradient:()=>g,fill:()=>draws++},{get(o,k){return o[k]??((...args)=>{for(const n of args)if(typeof n==='number'){assert.ok(Number.isFinite(n));hash=Math.imul(hash^Math.round(n*100),16777619);}});}});
    drawStageProps(c,{scene,time,signals:{energy:.5,impact:.3,deadline:.2,opening:.1},a:'#ffc880',b:'#80cfff',quality:'light'});
    assert.ok(draws>0,scene);frames.push(hash);
   }

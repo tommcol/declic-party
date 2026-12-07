@@ -1,4 +1,5 @@
 import {updateStageMotion} from './show-motion.js';
+import {playWorldCue} from './show-sound.js';
 import {roundOutcome,responseElapsed,roundProgress,competitionRanking} from './engine.js';
 
 const gameScenes = {
@@ -263,6 +264,7 @@ export function updateShow(root, {role, game, wheel, ceremony, reduced, quality=
 }
 
 export function playShowCue(context,type,destination=context.destination){
+  if(playWorldCue(context,type,destination))return;
   if(type==='applause'){
     const rate=context.sampleRate;
     const buffer=context.createBuffer(1,Math.floor(rate*1.5),rate);
