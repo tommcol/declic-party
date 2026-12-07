@@ -49,7 +49,8 @@ try{
   const state={gameId:'visual-'+musicGame,musicGame,phase:'lobby',showAnimations:true,mode:'phone',input:'qcm',index:0,total:10,revision:index+1,teams,settings:{},showPreview:{stage:'world',game:musicGame}};
   socket.send(JSON.stringify({type:'state',state,serverTime:Date.now()}));
   await frame.locator('.show-motion-plane[data-world="'+expected[index]+'"]').waitFor({state:'visible'});
-  await frame.locator('.show-backdrop[data-renderer="webgl"]').waitFor();
+  await frame.locator('.show-backdrop[data-renderer="webgl"][data-artwork-live="true"]').waitFor();
+  assert.equal(await frame.locator('.show-artwork').evaluate(n=>getComputedStyle(n).visibility),'hidden');
   await tv.screenshot({path:'.tv-visuals/'+musicGame+'-opening.png'});
  }
  await frame.locator('.show-backdrop').evaluate(async backdrop=>{
@@ -58,6 +59,7 @@ try{
  });
  await frame.locator('.show-backdrop[data-renderer="canvas2d"]').waitFor();
  assert.equal(await frame.locator('.show-cinema-plane').isVisible(),false);
+ assert.equal(await frame.locator('.show-backdrop').getAttribute('data-artwork-live'),null);
  assert.deepEqual(errors,[]);
  console.log('WebGL: 10 rendus distincts, 9 ouvertures TV, captures et secours Canvas 2D.');
 }finally{await browser?.close();await app.close();await rm(directory,{recursive:true,force:true});}

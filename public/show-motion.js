@@ -219,6 +219,7 @@ export function updateStageMotion(backdrop,scene,game,now,reduced,quality='spect
  let unit=units.get(backdrop);
  const enabled=Object.hasOwn(scenes,scene)&&!reduced&&!reduce?.matches&&!backdrop.hidden;
  if(!enabled){
+  delete backdrop.dataset.artworkLive;
   if(unit){cancelAnimationFrame(unit.frame);unit.frame=0;unit.canvas.hidden=true;if(unit.gpuCanvas)unit.gpuCanvas.hidden=true;unit.current=null;}
   stopStageEvent(backdrop);
   return;
@@ -237,7 +238,7 @@ export function updateStageMotion(backdrop,scene,game,now,reduced,quality='spect
   if(profile.gpu&&!unit.gpuCanvas){
    const canvas=document.createElement('canvas');canvas.className='show-cinema-plane';canvas.hidden=true;backdrop.insertBefore(canvas,unit.canvas);
    unit.gpuCanvas=canvas;unit.gpu=createCinemaRenderer(canvas);
-   canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();unit.gpu=null;canvas.hidden=true;backdrop.dataset.renderer='canvas2d';});
+   canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();unit.gpu=null;canvas.hidden=true;delete backdrop.dataset.artworkLive;backdrop.dataset.renderer='canvas2d';});
    canvas.addEventListener('webglcontextrestored',()=>{unit.gpu=createCinemaRenderer(canvas);});
   }
   if(unit.gpuCanvas){unit.gpuCanvas.width=profile.width;unit.gpuCanvas.height=profile.height;}
@@ -247,6 +248,7 @@ export function updateStageMotion(backdrop,scene,game,now,reduced,quality='spect
  if(!unit.gpu&&profile.gpu&&unit.canvas.width!==profile.width){unit.canvas.width=profile.width;unit.canvas.height=profile.height;}
  const old=unit.current;
  const next=snapshot(scene,game,now);
+ if(old?.scene!==scene||!profile.gpu)delete backdrop.dataset.artworkLive;
  const stamp=next.sampled;
  if(!old||old.scene!==scene||next.introKey&&old.introKey!==next.introKey)unit.opened=stamp;
  if(next.event.key!==old?.event.key&& !['idle','listen'].includes(next.event.kind)){unit.verdict=stamp;triggerStageEvent(backdrop,scene,next.event.kind,level,next.event.key);}
@@ -288,7 +290,9 @@ function paint(unit,time){
   if(unit.sound&&state.active){const audio=unit.sound();signals.energy=clamp(.24+audio*.9);}
   if(unit.gpuCanvas){
    let drawn=false;
-   if(unit.profile.gpu&&unit.gpu)try{drawn=unit.gpu.draw({scene:state.scene,time:elapsed,a,b,signals});}catch{unit.gpu=null;}
+   if(unit.profile.gpu&&unit.gpu)try{drawn=unit.gpu.draw({scene:state.scene,time:elapsed,a,b,signals,artwork:true,quiet:state.active});}catch{unit.gpu=null;}
+   const backdrop=unit.canvas.parentElement;
+   if(drawn&&unit.gpu.artworkReady)backdrop.dataset.artworkLive='true';else delete backdrop.dataset.artworkLive;
    unit.gpuCanvas.hidden=!drawn;unit.canvas.parentElement.dataset.renderer=drawn?'webgl':'canvas2d';unit.canvas.parentElement.dataset.renderWidth=String(drawn?unit.gpuCanvas.width:unit.canvas.width);
   }
   c.setTransform(unit.canvas.width/W,0,0,unit.canvas.height/H,0,0);c.clearRect(0,0,W,H);

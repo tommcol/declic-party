@@ -5,6 +5,16 @@ export const GRAPHICS_LEVELS=Object.freeze({
  spectacular:{width:1920,height:1080,fps:60,gpu:true}
 });
 export const CINEMA_WORLDS=Object.freeze({plateau:0,studio:1,disco:2,chronology:3,duel:4,cinema:5,gallery:6,arena:7,chain:8,'alpine-preview':9});
+// The original production paintings, not replacement generated backgrounds.
+const atlasA='/jeux-plateaux.webp',atlasB='/grand-soir-univers.webp';
+const painting=(path,x=0,y=0,size=1)=>Object.freeze({path,crop:Object.freeze([x,y,size,size])});
+export const STAGE_PAINTINGS=Object.freeze({
+ plateau:painting('/grand-soir-salon.webp'),studio:painting(atlasA,0,0,.5),disco:painting(atlasA,.5,0,.5),
+ chronology:painting(atlasA,0,.5,.5),cinema:painting(atlasA,.5,.5,.5),
+ duel:painting(atlasB,0,0,.5),gallery:painting(atlasB,.5,0,.5),
+ arena:painting(atlasB,0,.5,.5),chain:painting(atlasB,.5,.5,.5),
+ 'alpine-preview':painting('/tyrolien-plateau.webp')
+});
 export function graphicsLevel(value){return Object.hasOwn(GRAPHICS_LEVELS,value)?value:'spectacular';}
 const clamp=v=>Math.max(0,Math.min(1,v));
 export function stageSignals(state,clock,elapsed,verdict,entrance){
@@ -37,6 +47,9 @@ const FRAGMENT=`precision mediump float;
 uniform vec2 uRes;
 uniform float uTime,uWorld,uImpact,uOpen,uDeadline,uShare,uEnergy;
 uniform vec3 uA,uB;
+uniform sampler2D uPainting;
+uniform vec4 uCrop;
+uniform float uArtwork,uQuiet;
 float sat(float v){return clamp(v,0.,1.);}
 float hash(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*4375.13);}
 float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
@@ -112,6 +125,40 @@ vec3 scenery(vec2 p,float t,float w,vec3 a,vec3 b){
  }
  return color;
 }
+// Re-light the actual photographic pixels, with restrained 2.5D camera travel.
+// Each profile uses a different illumination pattern. No fake object segmentation.
+vec3 livingPainting(vec2 uv,vec3 fx){
+ vec2 q=vec2(uv.x,1.-uv.y);
+ float t=uTime,w=uWorld;
+ float drift=sin(t*.19+w*.7),lift=sin(t*.13+w*.9);
+ float zoom=1.045+.018*(.5+.5*sin(t*.17))+uOpen*.045+uImpact*.012;
+ if(w==9.)zoom=1.025+uOpen*.025;
+ q=(q-.5)/zoom+.5+vec2(drift*.009,lift*.006);
+ // Only a subtle local displacement in the sky, never the alpine route/map.
+ if(w==9.)q.x+=sin(q.y*13.+t*.42)*.003*(1.-smoothstep(.15,.43,q.y));
+ vec2 safe=clamp(q,vec2(.004),vec2(.996));
+ vec3 art=texture2D(uPainting,uCrop.xy+safe*uCrop.zw).rgb;
+ float luma=dot(art,vec3(.2126,.7152,.0722));
+ float highlight=smoothstep(.22,.85,luma),edge=smoothstep(.10,.48,abs(uv.x-.5));
+ float beamLight=0.;
+ if(w<.5)beamLight=pow(.5+.5*cos((uv.x-.5)*8.+sin(t*.37)*2.),6.)*(1.-uv.y*.6);
+ else if(w<1.5)beamLight=pow(.5+.5*cos(uv.x*13.+sin(t*.45)*2.),8.)*(.25+.75*uv.y);
+ else if(w<2.5)beamLight=pow(.5+.5*sin(uv.x*29.+uv.y*17.+t*1.6),13.);
+ else if(w<3.5)beamLight=pow(.5+.5*cos(length((uv-.5)*vec2(1.7,1.))*22.-t*1.4),9.);
+ else if(w<4.5)beamLight=pow(.5+.5*cos((uv.x<.5?uv.x:-uv.x)*14.+t*.9),8.);
+ else if(w<5.5)beamLight=pow(.5+.5*cos(uv.y*9.+uv.x*5.-t*.7),6.)*smoothstep(.08,.5,uv.x);
+ else if(w<6.5)beamLight=pow(.5+.5*cos(atan(uv.y-.52,abs(uv.x-.5)-.38)*3.-t*.7),9.);
+ else if(w<7.5)beamLight=pow(.5+.5*cos(length((uv-.5)*vec2(1.7,1.))*12.-t*.9),7.)*edge;
+ else if(w<8.5)beamLight=pow(.5+.5*cos(uv.y*17.-t*.9),8.)*edge;
+ else beamLight=noise(vec2(uv.x*4.+t*.025,uv.y*6.))*smoothstep(.45,.9,uv.y);
+ float pulse=(.04+.09*uEnergy+.15*uImpact)*beamLight;
+ vec3 tint=mix(uA,uB,sat(uv.x));
+ art*=mix(.96,.72,uQuiet)+highlight*pulse*.9;
+ art+=art*tint*highlight*pulse;
+ // Procedural atmosphere blends over the painting without replacing it.
+ art+=fx*(.40+.25*uImpact)*(.35+.65*edge);
+ return clamp(art,vec3(0.),vec3(1.));
+}
 void main(){
  vec2 uv=gl_FragCoord.xy/uRes,p=(uv-.5)*vec2(uRes.x/uRes.y,1.)*2.;
  p/=1.+uOpen*.13+uImpact*.025;p.x+=sin(uTime*.09)*.025*uEnergy;
@@ -119,12 +166,12 @@ void main(){
  col+=mix(uA,uB,sat(p.x*.5+.5))*smoothstep(.52,1.6,abs(p.x))*(uImpact*.15+uDeadline*.04+uEnergy*.035);
  col+=uA*exp(-abs(p.y+.87)*22.)*smoothstep(0.,.12,uv.x)*step(uv.x,uShare)*.17;
  col*=.83+.17*exp(-dot(p,p)*.4);col+=hash(gl_FragCoord.xy+floor(uTime*24.))*.009;
- gl_FragColor=vec4(pow(max(col,vec3(0.)),vec3(.88)),1.);
+ gl_FragColor=vec4(uArtwork>.5?livingPainting(uv,col):pow(max(col,vec3(0.)),vec3(.88)),1.);
 }`;
 function shader(gl,type,source){const s=gl.createShader(type);if(!s)throw Error('shader');gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)){const message=gl.getShaderInfoLog(s);gl.deleteShader(s);throw Error(message||'shader');}return s;}
 function hex(s){return [1,3,5].map(i=>parseInt(s.slice(i,i+2),16)/255);}
 export function createCinemaRenderer(canvas){
- let gl,program,buffer,vertex,fragment;
+ let gl,program,buffer,vertex,fragment,blank;const textures=new Map();let disposed=false,artworkReady=false;
  try{
   gl=canvas.getContext('webgl',{alpha:false,antialias:false,preserveDrawingBuffer:false,powerPreference:'high-performance'});
   if(!gl)return null;
@@ -134,15 +181,46 @@ export function createCinemaRenderer(canvas){
   gl.useProgram(program);buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
   gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
   const position=gl.getAttribLocation(program,'aPosition');gl.enableVertexAttribArray(position);gl.vertexAttribPointer(position,2,gl.FLOAT,false,0,0);
-  const names=['uRes','uTime','uWorld','uImpact','uOpen','uDeadline','uShare','uEnergy','uA','uB'];
+  const names=['uRes','uTime','uWorld','uImpact','uOpen','uDeadline','uShare','uEnergy','uA','uB','uPainting','uCrop','uArtwork','uQuiet'];
   const locations=Object.fromEntries(names.map(name=>[name,gl.getUniformLocation(program,name)]));
   gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);
-  return {draw({scene,time,a,b,signals}){
+  function initTexture(){
+   const texture=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,texture);
+   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([0,0,0,255]));
+   return texture;
+  }
+  blank=initTexture();
+  function loadPainting(path){
+   if(textures.has(path))return textures.get(path);
+   const item={texture:initTexture(),ready:false};textures.set(path,item);
+   const image=new Image();
+   image.onload=()=>{
+    if(disposed||gl.isContextLost())return;
+    if(image.naturalWidth>gl.getParameter(gl.MAX_TEXTURE_SIZE)||image.naturalHeight>gl.getParameter(gl.MAX_TEXTURE_SIZE))return;
+    try{gl.bindTexture(gl.TEXTURE_2D,item.texture);
+     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
+     gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image);
+     item.ready=gl.getError()===gl.NO_ERROR;
+    }catch{item.ready=false;}
+   };
+   image.src=path;return item;
+  }
+  return {get artworkReady(){return artworkReady;},draw({scene,time,a,b,signals,artwork=false,quiet=false}){
    if(gl.isContextLost())return false;
    gl.viewport(0,0,canvas.width,canvas.height);gl.useProgram(program);
    gl.uniform2f(locations.uRes,canvas.width,canvas.height);
    for(const [name,value] of Object.entries({uTime:time%600,uWorld:CINEMA_WORLDS[scene]??0,uImpact:signals.impact,uOpen:signals.opening,uDeadline:signals.deadline,uShare:signals.share,uEnergy:signals.energy}))gl.uniform1f(locations[name],value);
+   const paint=artwork?STAGE_PAINTINGS[scene]:null;
+   const item=paint?loadPainting(paint.path):null;
+   artworkReady=Boolean(item?.ready);
+   gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,artworkReady?item.texture:blank);
+   gl.uniform1i(locations.uPainting,0);gl.uniform1f(locations.uArtwork,artworkReady?1:0);
+   gl.uniform1f(locations.uQuiet,quiet?1:0);gl.uniform4fv(locations.uCrop,paint?.crop||[0,0,1,1]);
    gl.uniform3fv(locations.uA,hex(a));gl.uniform3fv(locations.uB,hex(b));gl.drawArrays(gl.TRIANGLES,0,3);return true;
-  },dispose(){gl.deleteBuffer(buffer);gl.deleteProgram(program);gl.deleteShader(vertex);gl.deleteShader(fragment);}};
- }catch(error){if(gl){if(buffer)gl.deleteBuffer(buffer);if(program)gl.deleteProgram(program);if(vertex)gl.deleteShader(vertex);if(fragment)gl.deleteShader(fragment);}return null;}
+  },dispose(){disposed=true;for(const item of textures.values())gl.deleteTexture(item.texture);gl.deleteTexture(blank);gl.deleteBuffer(buffer);gl.deleteProgram(program);gl.deleteShader(vertex);gl.deleteShader(fragment);}};
+ }catch(error){disposed=true;if(gl){if(blank)gl.deleteTexture(blank);if(buffer)gl.deleteBuffer(buffer);if(program)gl.deleteProgram(program);if(vertex)gl.deleteShader(vertex);if(fragment)gl.deleteShader(fragment);}return null;}
 }

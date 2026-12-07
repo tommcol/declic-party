@@ -29,7 +29,7 @@ jobs:
 
   tv-browser:
     if: github.ref_name == 'show-experience' || github.base_ref == 'show-experience'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
@@ -50,4 +50,5 @@ jobs:
         with:
           name: grand-soir-tv-visuals
           path: .tv-visuals/
+          include-hidden-files: true
           if-no-files-found: ignore
