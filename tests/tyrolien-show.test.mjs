@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {mountainMoment, mountainPanel, mountainExplanation} from '../public/tyrolien-ui.js';
+import {mountainMoment, mountainPanel, mountainExplanation, alpineCinema} from '../public/tyrolien-ui.js';
 
 const team=(id,name,position,eliminated=false)=>({id,name,position,eliminated,color:'#ac8056',icon:'◆'});
 const teams=[team('a','A <Nord>',0),team('b','B',5),team('c','C',6)];
@@ -43,4 +43,17 @@ test('La régie explique séparément égalité, vote, attaque et chute',()=>{
  const fell=explain({phase:'attack',target:'c',teams:[...teams.slice(0,2),team('c','C',7,true)]});
  assert.match(fell[0],/L’attaque de « A <Nord> »/);
  assert.match(fell[1],/dépassé le dernier palier/);
+});
+
+test('Le gros plan utilise uniquement la véritable équipe désignée et respecte le mode sans animation',()=>{
+ const scene=alpineCinema(base,escape,true);
+ assert.match(scene,/Qui va monter/);
+ assert.match(scene,/data-cinema-kind="climb"/);
+ assert.match(scene,/<strong>B<\/strong>/);
+ assert.doesNotMatch(scene,/<strong>A &lt;Nord><\/strong>/);
+ assert.equal(alpineCinema(base,escape,false),'');
+ assert.equal(alpineCinema({...base,mountain:{...base.mountain,loser:null}},escape,true),'');
+ const attack={...base,mountain:{...base.mountain,phase:'attack',target:'c'}};
+ assert.match(alpineCinema(attack,escape,true),/<strong>C<\/strong>/);
+ assert.doesNotMatch(mountainPanel(base,'host',escape,true),/class="ty-cinema"/);
 });

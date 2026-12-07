@@ -2465,3 +2465,74 @@ html.cartoucheur-portrait .cartoucheur-divider { height: 1px; width: auto; flex:
 .show-backdrop[data-alpine-motion]>.broadcast-transition,.show-backdrop[data-alpine-motion]>.broadcast-reward{display:block;}
 .show-reduced .broadcast-transition,.show-reduced .broadcast-reward{display:none!important;}
 @media(prefers-reduced-motion:reduce){.broadcast-transition,.broadcast-reward{display:none!important;}}
+
+/* Tyrolien: one calibrated full-screen painting, no generic quiz card.
+   All coordinates remain on the existing 1920 × 1080 television canvas. */
+.tv-canvas #app[data-show-role="tv"] .tv-shell.ty-full-show{position:relative;width:1920px;height:1080px;max-width:none;padding:0;margin:0;background:transparent;overflow:hidden;isolation:isolate;}
+.tv-canvas #app[data-show-role="tv"] .ty-full-show .stage{position:absolute;inset:0;display:block;width:100%;height:100%;max-width:none;min-height:0;margin:0;padding:0;background:none;border:0;border-radius:0;box-shadow:none;overflow:hidden;isolation:auto;}
+.ty-full-show .mountain-panel{display:contents;}
+.tv-canvas .ty-full-show .mountain-tv .ty-live-map{position:absolute;inset:0;width:1920px;max-width:none;height:1080px;margin:0;filter:none;}
+.tv-canvas .ty-full-show .mountain-tv .ty-live-map .ty-set{width:100%;height:100%;max-width:none;border:0;border-radius:0;box-shadow:none;margin:0;overflow:hidden;}
+.ty-full-show .ty-live-header{position:absolute;z-index:3;top:76px;right:60px;padding:8px 18px;background:#081726d9;border-bottom:2px solid #e8c68a;}
+.ty-full-show .ty-live-header h2{font-size:30px;}
+.ty-full-show .ty-live-header .eyebrow{font-size:17px;}
+.ty-full-show .tv-toolbar{position:absolute;z-index:30;top:10px;left:40px;right:40px;width:auto;min-height:50px;margin:0;padding:0 12px;background:#081726ba;}
+.ty-full-show .tv-live-round{position:absolute;z-index:4;top:72px;left:40px;width:1050px;margin:0;background:#081726d9;}
+.ty-full-show .stage>.counter{display:none;}
+.tv-canvas #app[data-show-role="tv"] .ty-full-show .stage-content{position:absolute;z-index:3;top:166px;left:60px;width:720px;max-width:720px;margin:0;padding:20px 30px;text-align:left;background:linear-gradient(100deg,#071827e8,#0718278a 75%,transparent);border-left:3px solid #e9c27f;border-radius:0;box-shadow:none;}
+.tv-canvas #app[data-show-role="tv"] .ty-full-show .stage-content h1{font-size:58px;line-height:1.04;}
+.tv-canvas #app[data-show-role="tv"] .ty-full-show .stage-content h2{font-size:46px;line-height:1.04;}
+.ty-full-show .stage-content .record{display:none;}
+.ty-full-show .stage-content .options{position:fixed;left:80px;right:80px;bottom:140px;width:auto;max-width:none;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin:0;}
+.ty-full-show .stage-content .options .option{background:#071827e8;color:#fff4db;border:1px solid #e7c38a;border-radius:5px;min-height:78px;font-size:26px;line-height:1.1;display:flex;align-items:center;text-align:left;padding:12px 16px;box-shadow:0 8px 18px #0008;}
+.ty-full-show .stage-content .options .letter{background:#d7ac69;color:#18202a;flex:none;}
+.ty-full-show .stage-content .timer{position:fixed;left:80px;right:80px;bottom:116px;margin:0;width:auto;max-width:none;}
+.ty-full-show .stage-content .timer-track{background:#0b1528b8;}
+.ty-full-show .stage-content .timer-fill{background:linear-gradient(90deg,#d9ebff,#efbf70);}
+.ty-full-show .mountain-tv .ty-teams{position:absolute;z-index:3;left:60px;right:60px;bottom:12px;margin:0;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:10px;}
+.ty-full-show .mountain-tv .ty-teams>div{min-width:0;background:#081726e8;border:0;border-top:4px solid var(--team);color:#fff3dc;border-radius:5px;padding:7px 12px;font-size:20px;overflow:hidden;}
+.ty-full-show .mountain-tv .ty-teams strong{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.ty-full-show .mountain-tv .ty-teams small{font-size:16px;}
+.ty-full-show .mountain-tv .ty-teams meter{height:5px;}
+.ty-full-show .ty-live-message{position:absolute;z-index:3;right:60px;bottom:148px;max-width:900px;margin:0;background:#081726e8;font-size:30px;border-radius:0;}
+.ty-full-show>.scorebar,.ty-full-show>details{display:none;} /* Individual standings remain on the final screen and in the control desk. */
+.ty-full-show .ty-step{font-size:22px;}
+.ty-full-show .ty-set .ty-climber{font-size:21px;}
+.ty-full-show .ty-set .ty-climber b{font-size:18px;max-width:13ch;white-space:nowrap;text-overflow:ellipsis;background:#081726e6;}
+.ty-live-map .ty-puppet{width:3.4em;height:4.7em;background:none;border:0;overflow:visible;border-radius:0;box-shadow:none!important;}
+.ty-live-map .ty-puppet::before{display:none;}
+.ty-actor{display:block;width:100%;height:100%;overflow:visible;filter:drop-shadow(0 5px 3px #0008);}
+.ty-actor .ty-arm,.ty-actor .ty-leg,.ty-actor .ty-head{transform-box:fill-box;transform-origin:50% 12%;}
+.ty-live-map .ty-set:not(.ty-still) .climbing .ty-actor .ty-arm-a,.ty-live-map .ty-set:not(.ty-still) .climbing .ty-actor .ty-leg-b{animation:alpine-stride .38s ease-in-out alternate 6;}
+.ty-live-map .ty-set:not(.ty-still) .climbing .ty-actor .ty-arm-b,.ty-live-map .ty-set:not(.ty-still) .climbing .ty-actor .ty-leg-a{animation:alpine-stride .38s ease-in-out alternate-reverse 6;}
+@keyframes alpine-stride{from{transform:rotate(-25deg);}to{transform:rotate(28deg);}}
+.ty-cinema{display:none;}
+@media(prefers-reduced-motion:no-preference){
+ .ty-full-show:not(.no-show-animation) .ty-live-map:not(:has(.ty-still)) .ty-cinema{display:block;position:absolute;inset:0;z-index:19;overflow:hidden;pointer-events:none;background:#071321;animation:alpine-film 4.5s linear both;}
+ .ty-cinema-suspense,.ty-cinema-shot{position:absolute;inset:0;overflow:hidden;}
+ .ty-cinema-suspense{display:grid;align-content:center;justify-items:center;gap:15px;background:linear-gradient(#071524b0,#071321ed),url('/tyrolien-plateau.webp') center/cover;animation:alpine-suspense 4.5s linear both;}
+ .ty-cinema-suspense>small{font-size:24px;letter-spacing:.25em;color:#e8c78b;font-weight:800;}
+ .ty-cinema-suspense>strong{font-size:104px;line-height:1;color:#fff2d6;text-shadow:0 8px 18px #000;}
+ .ty-cinema-cast{display:flex;justify-content:center;gap:35px;width:88%;margin-top:30px;}
+ .ty-cinema-cast>div{display:grid;justify-items:center;flex:1;min-width:0;color:#fff2dc;}
+ .ty-cinema-cast .ty-actor{width:100%;max-width:190px;height:220px;animation:alpine-nervous .32s ease-in-out infinite alternate;}
+ .ty-cinema-cast b{font-size:26px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+ .ty-cinema-shot{background:linear-gradient(90deg,#09182b77,transparent 65%),url('/tyrolien-plateau.webp') var(--focus-x) var(--focus-y)/245% auto no-repeat;animation:alpine-shot 4.5s linear both;}
+ .ty-cinema-path{position:absolute;bottom:-140px;left:27%;width:92%;height:530px;transform:rotate(-12deg);background:repeating-linear-gradient(0deg,#a17243 0 9px,#e6c594 10px 49px,#f2ede0 50px 64px);border-top:15px solid #e5f4ff;box-shadow:0 -16px 70px #11284099;clip-path:polygon(0 78%,100% 0,100% 100%,0 100%);}
+ .ty-cinema-figure{position:absolute;width:480px;height:660px;left:41%;top:20%;transform:translate(-50%,0);animation:alpine-ascension 4.5s ease-in-out both;}
+ .ty-cinema-figure .ty-arm-a,.ty-cinema-figure .ty-leg-b{animation:alpine-stride .34s 1.2s ease-in-out alternate 8;}
+ .ty-cinema-figure .ty-arm-b,.ty-cinema-figure .ty-leg-a{animation:alpine-stride .34s 1.2s ease-in-out alternate-reverse 8;}
+ .ty-cinema[data-cinema-kind="fall"] .ty-cinema-figure{animation:alpine-tumble 4.5s ease-in both;}
+ .ty-cinema-caption{position:absolute;bottom:12%;right:5%;max-width:650px;display:grid;gap:8px;padding:20px 30px;border-left:5px solid var(--team);background:linear-gradient(90deg,#071322ed,#071322a0);color:#fff4db;text-align:left;}
+ .ty-cinema-caption small{font-size:30px;color:#edc385;text-transform:uppercase;letter-spacing:.1em;}
+ .ty-cinema-caption strong{font-size:76px;line-height:1.02;overflow-wrap:anywhere;}
+ .ty-cinema-caption span{font-size:34px;}
+ .ty-full-show .ty-live-map:has(.ty-cinema) .ty-set:not(.ty-still) :is(.climbing,.falling){animation-delay:1.25s;animation-duration:2.1s;}
+ @keyframes alpine-film{0%,88%{opacity:1;visibility:visible;}99%{opacity:0;visibility:visible;}100%{opacity:0;visibility:hidden;}}
+ @keyframes alpine-suspense{0%,25%{opacity:1;visibility:visible;}28%,100%{opacity:0;visibility:hidden;}}
+ @keyframes alpine-shot{0%,26%{opacity:0;visibility:hidden;}29%,100%{opacity:1;visibility:visible;}}
+ @keyframes alpine-nervous{from{transform:rotate(-2deg);}to{transform:rotate(2deg);}}
+ @keyframes alpine-ascension{0%,27%{transform:translate(-55%,18%) rotate(-7deg);}43%{transform:translate(-28%,8%) rotate(9deg);}51%{transform:translate(-35%,13%) rotate(-10deg);}70%{transform:translate(1%,-11%) rotate(7deg);}88%,100%{transform:translate(12%,-19%) rotate(0);}}
+ @keyframes alpine-tumble{0%,32%{transform:translate(-20%,-8%) rotate(-5deg);}47%{transform:translate(0,-15%) rotate(25deg);}85%,100%{transform:translate(55%,130%) rotate(220deg);}}
+}
+#app.no-show-animation .ty-cinema,#app.show-reduced .ty-cinema{display:none!important;}

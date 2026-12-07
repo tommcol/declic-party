@@ -17,6 +17,25 @@ function attackRoute(source,target,levels){
  if(distance<.01)return `<i class="ty-attack-origin" style="${marker}" aria-hidden="true"></i>`;
  return `<i class="ty-attack-route" style="${marker};width:${distance}%;--route-angle:${angle}rad" aria-hidden="true"></i>`;
 }
+
+/* Original vector actor, recolored from the real team. No remote assets. */
+function alpineActor(){
+ return '<svg class="ty-actor" viewBox="0 0 160 220" aria-hidden="true"><g stroke="#34261f" stroke-width="4" stroke-linejoin="round"><g class="ty-leg ty-leg-a"><path d="M66 142L59 177 43 198 61 207 83 180 91 146" fill="#584536"/><path d="M43 194L32 205Q34 215 61 215L72 203Z" fill="#302b28"/></g><g class="ty-leg ty-leg-b"><path d="M91 143L108 169 105 196 124 200 130 170 113 140" fill="#584536"/><path d="M104 193L100 211 137 213Q144 204 125 196Z" fill="#302b28"/></g><path d="M54 85Q31 97 40 136L57 146 68 107Z" fill="#9c6d3e"/><g class="ty-arm ty-arm-a"><path d="M64 87Q42 89 34 113L18 144 32 153 53 131 78 105" fill="var(--team,#d39b58)"/><circle cx="24" cy="151" r="10" fill="#f3bf89"/></g><path d="M65 82Q88 73 113 87L126 143Q96 160 59 143Z" fill="var(--team,#d39b58)"/><path d="M73 87L78 143M109 87L105 143M78 120L105 120" stroke="#67492f" stroke-width="9"/><path d="M72 145H115" stroke="#372b24" stroke-width="8"/><rect x="88" y="139" width="17" height="13" rx="3" fill="#f4c778"/><g class="ty-arm ty-arm-b"><path d="M111 87Q127 85 134 101L146 123 135 137 115 119 100 104" fill="var(--team,#d39b58)"/><circle cx="141" cy="132" r="10" fill="#f3bf89"/></g><g class="ty-head"><path d="M64 34Q57 14 95 17Q129 20 126 57Q124 83 99 90Q70 90 61 63Z" fill="#f3bf89"/><circle cx="63" cy="60" r="9" fill="#e9a973"/><path d="M65 39Q68 25 86 31L82 45 67 52Z" fill="#74472d"/><ellipse cx="92" cy="53" rx="9" ry="12" fill="#fff9e9"/><ellipse cx="113" cy="51" rx="8" ry="11" fill="#fff9e9"/><circle cx="95" cy="55" r="3.5" fill="#302923" stroke="none"/><circle cx="116" cy="53" r="3.5" fill="#302923" stroke="none"/><path d="M105 54Q129 58 110 67" fill="#e99c64"/><path d="M105 68Q97 59 82 73Q96 80 105 73Q115 79 124 69Q111 64 105 68Z" fill="#63412e"/><path d="M96 80Q104 87 113 79" fill="none" stroke-width="3"/><path d="M50 35L66 8Q87 -2 117 13L135 37Z" fill="#344c36"/><path d="M62 27L119 29" stroke="#d3b77f" stroke-width="7"/><path d="M102 22Q109 -3 140 2Q136 18 105 26" fill="#f5e7c7"/><path d="M42 38Q89 23 139 35L145 43Q99 49 48 48Z" fill="#4a6244"/></g></g></svg>';
+}
+export function alpineCinema(game,esc,animate){
+ const g=game.mountain, moment=mountainMoment(game);
+ if(!animate||!['climb','attack','fall'].includes(moment.kind))return '';
+ const team=g.teams.find(t=>t.id===moment.actor);
+ if(!team)return '';
+ const point=trackPoint(Math.max(0,team.position-1),g.levels);
+ const color=t=>/^#[0-9a-f]{3,8}$/i.test(t.color||'')?t.color:'#d39b58';
+ const cast=g.teams.filter(t=>!t.eliminated||t.id===team.id);
+ const label=moment.kind==='fall'?'La chute !':moment.kind==='attack'?'Attaque !':'Un palier de plus !';
+ return `<div class="ty-cinema" data-cinema-kind="${moment.kind}" style="--focus-x:${point.x}%;--focus-y:${100-point.y}%;--team:${color(team)}" aria-hidden="true">
+ <div class="ty-cinema-suspense"><small>LE TYROLIEN · VERDICT</small><strong>Qui va monter ?</strong><div class="ty-cinema-cast">${cast.map(t=>`<div style="--team:${color(t)}">${alpineActor()}<b>${esc(t.name)}</b></div>`).join('')}</div></div>
+ <div class="ty-cinema-shot"><div class="ty-cinema-path"></div><div class="ty-cinema-figure">${alpineActor()}</div><div class="ty-cinema-caption"><small>${label}</small><strong>${esc(team.name)}</strong><span>${moment.kind==='fall'?'Au-delà du dernier palier':`Palier ${team.position} / ${g.levels}`}</span></div></div></div>`;
+}
+
 export function tyrolienMountain(g,esc,animate=true,puppet=false) {
   const points=g.teams.map((team,index)=>{
     const falling=team.eliminated&&(g.phase==='result'&&team.id===g.loser||g.phase==='attack'&&team.id===g.target);
@@ -26,7 +45,7 @@ export function tyrolienMountain(g,esc,animate=true,puppet=false) {
     const climbing=g.phase==='result'&&team.id===g.loser||g.phase==='attack'&&team.id===g.target;
     const lane=index-(g.teams.length-1)/2;
     const label=`${team.name} · ${falling?'Éliminée':`Palier ${team.position}/${g.levels}`}`;
-    return `<div class="ty-climber ${falling?'falling':climbing?'climbing':''} ${g.winner===team.id?'ty-winner':''}" aria-label="${esc(label)}"${puppet&&team.position===g.levels&&!team.eliminated?' data-at-precipice':''} style="--x:${x}%;--y:${y}%;--lane:${lane};--from-x:${previous.x}%;--from-y:${previous.y}%;--team:${team.color}">${puppet?`<span class="ty-puppet" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>`:'<span aria-hidden="true">🧗</span>'}<b>${esc(team.icon||'')} ${esc(team.name)}</b></div>`;
+    return `<div class="ty-climber ${falling?'falling':climbing?'climbing':''} ${g.winner===team.id?'ty-winner':''}" aria-label="${esc(label)}"${puppet&&team.position===g.levels&&!team.eliminated?' data-at-precipice':''} style="--x:${x}%;--y:${y}%;--lane:${lane};--from-x:${previous.x}%;--from-y:${previous.y}%;--team:${team.color}">${puppet?`<span class="ty-puppet" aria-hidden="true">${alpineActor()}</span>`:'<span aria-hidden="true">🧗</span>'}<b>${esc(team.icon||'')} ${esc(team.name)}</b></div>`;
   }).join('');
   const steps=Array.from({length:g.levels+1},(_,i)=>{
     const {x,y}=trackPoint(i,g.levels);
@@ -155,6 +174,7 @@ export function mountainPanel(game, role, esc, animate) {
     ${host||tv?`<div class="ty-live-map" data-moment="${moment.kind}" data-map-key="${esc(mapKey)}">
       ${tyrolienMountain(game.phase==='paused'?{...g,phase:null}:g,esc,animate&&!finished,tv)}
       ${tv&&['climb','attack','fall','podium'].includes(moment.kind)?'<i class="ty-summit-flare" aria-hidden="true"></i>':''}
+      ${tv?alpineCinema(game,esc,animate):''}
      </div>`:''}
     ${message?`<p class="ty-live-message" data-moment="${moment.kind}" role="status">${message}</p>`:''}
     ${host?mountainExplanation(game).map(note=>`<p class="ty-round-reason">${esc(note)}</p>`).join(''):''}

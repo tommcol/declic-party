@@ -1704,7 +1704,7 @@ function tvScreen(){
  const presentation=tvLobbyPresentation();
  if(presentation)return lobbyScreen(presentation);
  const live=game?.phase==='playing';
- return `<main class="tv-shell"><div class="row tv-toolbar">${brand()}<span class="right show-venue">GRAND SOIR · ${showVenue(game,wheel,ceremony)}</span><button class="btn" data-action="fullscreen">⛶ Plein écran</button>${tvAudioButton()}</div>${live?'<aside class="tv-live-round" aria-label="Suivi de la manche" data-tv-live-round></aside>':''}<section class="stage ${game?.mountain?'mountain-stage':''} ${game?.phase==='playing'?'playing':''}">${game?.mountain?mountainMarkup():''}${stage()}
+ return `<main class="tv-shell${game?.mountain?.teams?.length&&['playing','ready','reveal','paused','buzzed'].includes(game.phase)?' ty-full-show':''}" data-ty-phase="${esc(game?.phase)}"><div class="row tv-toolbar">${brand()}<span class="right show-venue">GRAND SOIR · ${showVenue(game,wheel,ceremony)}</span><button class="btn" data-action="fullscreen">⛶ Plein écran</button>${tvAudioButton()}</div>${live?'<aside class="tv-live-round" aria-label="Suivi de la manche" data-tv-live-round></aside>':''}<section class="stage ${game?.mountain?'mountain-stage':''} ${game?.phase==='playing'?'playing':''}">${game?.mountain?mountainMarkup():''}${stage()}
  ${game?.phase==='lobby'?tvInvitation():''}</section>${mountainStats()} ${scorebar()}${eveningRanking()}</main>`;
 }
 const avatarCollections=[

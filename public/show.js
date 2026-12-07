@@ -295,10 +295,10 @@ export function playShowCue(context,type,destination=context.destination){
   }
   const cues={
    vinyl:[[48,.04,.18],[60,.09,.25],[67,.14,.29]],
-   'alpine-climb':[[55,0,.16],[67,.12,.22],[74,.25,.28]],
-   'alpine-summit':[[72,0,.42],[84,.07,.55]],
-   'alpine-attack':[[42,0,.25],[54,.13,.3]],
-   'alpine-fall':[[60,0,.18],[53,.12,.22],[41,.24,.36]],
+   'alpine-climb':[[43,0,.22],[43,.4,.22],[45,.8,.25],[55,1.22,.25],[67,1.22,.16],[71,1.42,.16],[74,1.62,.24],[50,1.9,.22],[74,1.92,.17],[71,2.12,.17],[67,2.32,.26],[55,2.65,.3],[79,2.65,.14],[71,2.8,.14],[79,2.95,.28],[67,3.25,.36]],
+   'alpine-summit':[[43,0,.22],[45,.45,.22],[47,.9,.25],[55,1.22,.28],[72,1.22,.2],[76,1.44,.2],[79,1.66,.35],[84,2.05,.25],[76,2.32,.25],[84,2.6,.5],[55,2.6,.5]],
+   'alpine-attack':[[42,0,.22],[42,.4,.22],[45,.8,.25],[55,1.22,.24],[67,1.22,.18],[71,1.44,.18],[74,1.66,.22],[79,1.92,.18],[71,2.14,.18],[79,2.36,.28],[55,2.7,.35],[74,2.7,.3]],
+   'alpine-fall':[[43,0,.22],[43,.4,.22],[45,.8,.25],[72,1.22,.2],[79,1.42,.2],[72,1.62,.2],[84,1.82,.22],[76,2.08,.22],[67,2.32,.24],[55,2.6,.25],[41,2.9,.4],[36,3.35,.24]],
    'cinema-reveal':[[48,0,.24],[55,.07,.28],[67,.18,.38],[72,.3,.48]],
    'blind-reveal':[[43,0,.21],[55,.08,.23],[67,.17,.32],[74,.23,.43]],
    'battle-reveal':[[45,0,.2],[57,.09,.21],[69,.18,.4],[76,.19,.38]],
@@ -327,7 +327,7 @@ export function playShowCue(context,type,destination=context.destination){
   for(const [note,delay,length] of cues[type]||[]){
    const oscillator=context.createOscillator(),gain=context.createGain();
    const at=context.currentTime+delay;
-   oscillator.type=['wrong','buzz','start'].includes(type)?'triangle':'sine';
+   oscillator.type=type.startsWith('alpine-')&&delay>=1.2?'triangle':['wrong','buzz','start'].includes(type)?'triangle':'sine';
    oscillator.frequency.value=440*2**((note-69)/12);
    gain.gain.setValueAtTime(.0001,at);
    gain.gain.exponentialRampToValueAtTime(type==='podium'?.085:.12,at+.012);
