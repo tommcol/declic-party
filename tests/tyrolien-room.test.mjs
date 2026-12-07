@@ -19,7 +19,7 @@ for(const teamCount of [2,3,4,6]){
   const sizes=g.teams.map(team=>g.roster.filter(p=>p.team===team.id).length);
   assert.ok(Math.max(...sizes)-Math.min(...sizes)<=1);
   const played=new Set();
-  while(g.phase!=='finished'&&turns<(teamCount-1)*5+1){
+  while(g.phase!=='finished'&&turns<(teamCount-1)*6+1){
    assert.equal(g.phase,'listen');
    assert.ok(!played.has(g.clips[g.index]));
    played.add(g.clips[g.index]);
@@ -41,13 +41,13 @@ for(const teamCount of [2,3,4,6]){
    assert.throws(()=>apply(action,player(late.id)));
    tick();
    assert.equal(tyrolienView(room,'tv').tyrolien.question.answer,answer);
-   if(g.round===4)assert.equal(g.teams.at(-1).eliminated,false);
-   if(g.round===5)assert.equal(g.teams.at(-1).eliminated,true);
+   if(g.round===5)assert.equal(g.teams.at(-1).eliminated,false);
+   if(g.round===6)assert.equal(g.teams.at(-1).eliminated,true);
    tick();
    turns++;
   }
   assert.equal(g.winner,'0');
-  assert.equal(turns,(teamCount-1)*5);
+  assert.equal(turns,(teamCount-1)*6);
   assert.equal(g.eliminated.length,teamCount-1);
   assert.equal(tyrolienView(room,'host').tyrolien.scores.length,40);
  });

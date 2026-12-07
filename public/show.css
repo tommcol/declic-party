@@ -2653,3 +2653,9 @@ html.cartoucheur-portrait .cartoucheur-divider { height: 1px; width: auto; flex:
 }
 @media(prefers-reduced-motion:reduce){.ty-art-actor,.ty-sprite-layer,.ty-phone-reaction-content,.ty-phone-reaction img,.ty-cinema-emotion img{animation:none!important;}}
 #app.no-show-animation .ty-art-actor,#app.show-reduced .ty-art-actor{animation:none!important;}
+
+/* Override the former generic circular avatar rule even for nested sprite spans. */
+.ty-climber .ty-puppet{display:grid;place-items:center;background:none;border:none;border-radius:0;box-shadow:none;}
+.ty-live-map .ty-climber .ty-puppet,.ty-full-show .ty-climber .ty-puppet{width:var(--actor-size,132px);height:var(--actor-size,132px);display:grid;place-items:center;}
+.ty-climber .ty-puppet .ty-art-actor{display:block;position:relative;width:auto;height:100%;aspect-ratio:var(--sprite-aspect);background:none;border:none;border-radius:0;overflow:visible;}
+.ty-screen .ty-climber .ty-puppet{width:clamp(36px,6vw,104px);height:clamp(36px,6vw,104px);}

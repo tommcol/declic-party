@@ -104,7 +104,6 @@ export function tyrolienMountain(g,esc,animate=true,puppet=false) {
     const climbing=g.phase==='result'&&team.id===g.loser||g.phase==='attack'&&team.id===g.target;
     const colocated=g.teams.filter(t=>!t.eliminated&&t.position===team.position);
     const laneIndex=Math.max(0,colocated.findIndex(t=>t.id===team.id));
-    const columns=Math.min(3,Math.max(1,colocated.length));
     const row=Math.floor(laneIndex/3),rowCount=Math.min(3,colocated.length-row*3)||1;
     const lane=falling?0:(laneIndex%3)-(rowCount-1)/2;
     const spread=team.position/g.levels>.7?35:49;
