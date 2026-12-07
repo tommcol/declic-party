@@ -1143,7 +1143,7 @@ function deskSpectacle(){
 function renderDesk(root,markup){
  if(!root.querySelector('.desk-shell')){
   root.innerHTML=`<div class="desk-shell shell">${header()}<div class="desk-layout">
-   <div class="desk-main"><div class="desk-tv-actions"><div class="desk-quick-actions"><button class="btn ghost" data-action="app-back">← Retour</button><button class="btn ghost" data-action="screen">Écran TV</button><button class="btn ghost" data-action="cartoucheur-open">Cartoucheur</button></div><span>Répète l’action TV pour ouvrir plusieurs écrans.</span></div><div class="desk-under"><div class="desk-content"></div>${deskSpectacle()}</div></div>
+   <div class="desk-main"><div class="desk-tv-actions"><div class="desk-quick-actions"><button class="btn ghost" data-action="app-back">← Retour</button><button class="btn ghost" data-action="screen">Écran TV</button><button class="btn ghost" data-action="cartoucheur-open">Cartoucheur</button>${rehearsal.active&&soloMode&&room?`<a class="btn ghost" href="/join?code=${esc(room)}" target="_blank" rel="noopener">Mon écran joueur</a>`:''}</div><span>${rehearsal.active&&soloMode?'Solo / essais · résultats séparés des soirées.':'Répète l’action TV pour ouvrir plusieurs écrans.'}</span></div><div class="desk-under"><div class="desk-content"></div>${deskSpectacle()}</div></div>
    <aside class="desk-side" aria-label="Console de suivi">
     <div class="desk-live"></div>
     <div class="desk-tabs" aria-label="Panneaux de régie">${[
@@ -2865,6 +2865,15 @@ setInterval(()=>{
  if(role==='host'&&desk.source&&!tvAudioOwner)channel.postMessage({type:'show-energy',room,energy:desk.visualEnergy()});
  if(!game)return;const ph=game.phase;
  if(role==='tv'&&!wheel&&!ceremony)updateTVRound($('#app'),game,now);
+ if(role==='host'&&rehearsal.active&&soloMode==='bots'&&rehearsalCount&&view==='studio'){
+  const q=currentQ(),key=q?.id+':'+(game.listenStep||0);
+  if(q?.id&&roundWindow(now)==='open'&&soloAnswerKey!==key&&!rehearsalAnswered.has(key)){
+   soloAnswerKey=key;void answerRehearsal('solo').catch(error=>toast(error.message));
+  }
+  if(q?.id&&ph==='reveal'&&(game.chainVote||game.mountain?.phase==='vote')&&soloVoteKey!==q.id){
+   soloVoteKey=q.id;void rehearsalRequest({type:'game-vote',questionId:q.id}).catch(error=>toast(error.message));
+  }
+ }
  if(role==='host'&&ph==='ready'&&(game.mountain||game.settings?.autoHost))void startStudioRound(true);
  if(game.tyrolien){
   const clock=$('[data-ty-clock]');
@@ -3071,6 +3080,8 @@ addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(
   publishCeremony(!ceremony||ceremonyDisplay!==display,display);return;
  }
  if(act==='sound'){desk.muted=!desk.muted;write('declic.muted',desk.muted);render();return;}
+ if(act==='solo-open'){if(rehearsal.port)location.href=rehearsalUrl(rehearsal.port)+'?solo=1';else toast('Le serveur de répétition est indisponible.');return;}
+ if(act==='solo-start'&&rehearsal.active){await startRehearsal(v==='alone'?0:3,false,v==='alone'?'alone':'bots');return;}
  if(act==='rehearsal-start'){await startRehearsal(Number($('#rehearsal-players')?.value),v!=='choose');return;}
  if(act==='rehearsal-answer'){await answerRehearsal(v);return;}
  if(act==='rehearsal-joker'){
@@ -3099,7 +3110,7 @@ addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(
  }
  if(act==='end-evening'){eveningConfirmation(true);return;}
  if(act==='cancel-evening'){document.querySelector('.evening-dialog')?.close();return;}
- if(act==='confirm-evening'||act==='confirm-end'){if(rehearsal.active)await closeRehearsalBots();await changeEvening(act==='confirm-end',v==='reuse');return;}
+ if(act==='confirm-evening'||act==='confirm-end'){if(rehearsal.active){await closeRehearsalBots();soloMode='';write('declic.soloMode','');}await changeEvening(act==='confirm-end',v==='reuse');return;}
  if(act==='retry-evening'){await loadEvening();return;}
  if(act==='resume-evening'){await resumeEvening();return;}
  if(act==='settings'){view='settings';render();return;}
@@ -3614,6 +3625,7 @@ function selectGame(v,publish=true){
    count:10,duration:30,difficulty:'balanced',explicit:false,timelineMode:'collective',timelineCount:5,
    soundtrackCategory:'soundtrack',soundtrackChoices:4,coversDirection:'cover',settings:gameSettings()},gamePreferences[v]);
   if(!['blind','tyrolien'].includes(v)){config.input='qcm';config.source='catalog';}
+  if(rehearsal.active&&soloMode){config.mode='phone';config.input='qcm';config.participation='individual';config.settings.listening='continuous';config.settings.autoHost=automaticChoicesAvailable();config.settings.autoNext=true;config.settings.autoNextSeconds=8;}
   config.explicit=!explicitPreference;saveConfig();
   if(publish)publishSetupPreview();
   render();
@@ -3841,10 +3853,10 @@ function rouletteMarkup(){
  ${role==='host'?`<div class="row">${wheel.result&&wheel.stage!=='category'?'<button class="btn primary" data-action="roulette-confirm">Continuer</button><button class="btn ghost" data-action="roulette-retry">Relancer</button>':''}<button class="btn ghost" data-action="roulette-dismiss">Fermer</button></div>`:''}</section>`;
 }
 function availableGame(id){
- return id!=='progressive'&&(config.mode==='phone'||id==='blind');
+ return id!=='progressive'&&(config.mode==='phone'||id==='blind')&&!(rehearsal.active&&soloMode==='alone'&&['chain','survival','tyrolien'].includes(id));
 }
 function musicGames(){
- return `<section id="music-games"><h1 data-setup-heading tabindex="-1">On joue à quoi ?</h1><div class="game-picker-grid">${MUSIC_GAMES.filter(([id])=>availableGame(id)).map(([id,name,description])=>
+ return `<section id="music-games"><h1 data-setup-heading tabindex="-1">On joue à quoi ?</h1>${rehearsal.active&&soloMode?`<p class="help">${soloMode==='alone'?'Solo individuel : six jeux. Pour les trois jeux compétitifs, choisissez le mode avec adversaires depuis l’accueil.':'Solo avec trois adversaires virtuels : les neuf jeux sont disponibles.'}</p>`:''}<div class="game-picker-grid">${MUSIC_GAMES.filter(([id])=>availableGame(id)).map(([id,name,description])=>
  `<button class="game-picker-card" data-action="music-game" data-value="${id}" aria-pressed="${config.musicGame===id}">
  <span class="game-picker-icon">${homeIcon(id)}</span><strong>${name}</strong><small>${description}</small></button>`).join('')}<button class="game-picker-card" data-action="selection-panel" data-value="game" aria-expanded="${selectionPanel==='game'}"><span class="game-picker-icon">🎲</span><strong>Roulette / Vote</strong></button><button class="game-picker-card" data-action="surprise-total"><span class="game-picker-icon">✨</span><strong>Surprise totale</strong></button></div>${selectionPanel==='game'?selectionControls('game'):''}</section>`;
 }
@@ -3882,6 +3894,8 @@ function homeCard(action,icon,label,detail='',{prominent=false,disabled=false}={
 const rehearsalSizes=[3,10,20,30,50,100,200,300];
 let rehearsal={};
 let rehearsalSize=3,rehearsalReconnecting=false,rehearsalCount=0;
+let soloMode=read('declic.soloMode','');
+let soloVoteKey=null,soloAnswerKey=null;
 let rehearsalAnswered=new Set();
 function rehearsalUrl(port){
  const url=new URL('/',location.origin);
@@ -3894,11 +3908,11 @@ async function closeRehearsalBots(){
  rehearsalCount=0;
  rehearsalAnswered.clear();
 }
-async function startRehearsal(count,quick){
- if(!rehearsal.active||changingEvening||eveningStatus!=='ready'||!rehearsalSizes.includes(count))return;
+async function startRehearsal(count,quick,solo=''){
+ if(!rehearsal.active||changingEvening||eveningStatus!=='ready'||!(rehearsalSizes.includes(count)||solo==='alone'&&count===0))return;
  if(activeEvening&&!window.confirm('Recommencer la répétition ?'))return;
  changingEvening=true;
- rehearsalSize=count;render();
+ rehearsalSize=count||3;soloMode=solo;write('declic.soloMode',soloMode);soloAnswerKey=null;soloVoteKey=null;render();
  try{
   await desk.unlock();
   await closeRehearsalBots();
@@ -3907,7 +3921,7 @@ async function startRehearsal(count,quick){
   activeEvening=active;useEveningHistory();
   if(!quick){
    resetEveningSetup(null);
-   const {players}=await rehearsalRequest({type:'start',count});
+   const {players}=count?await rehearsalRequest({type:'start',count}):{players:0};
    rehearsalCount=players;
    openHostRoom(active,[],'normal','setup');
    return;
@@ -3997,6 +4011,7 @@ function home(){
    </div>
    ${rehearsal.active?
    `<a class="btn ghost" href="${esc(rehearsalUrl(rehearsal.livePort))}">Retour à la vraie soirée</a>
+    <section class="control" aria-label="Jouer en solo"><h2>Jouer en solo / tester les jeux</h2><p>Ouvrez votre écran joueur depuis la régie. Les résultats restent dans l’espace d’essai, séparé des soirées.</p><div class="row"><button class="btn primary" data-action="solo-start" data-value="bots" ${ready?'':'disabled'}>Jouer avec 3 adversaires virtuels · 9 jeux</button><button class="btn ghost" data-action="solo-start" data-value="alone" ${ready?'':'disabled'}>Jouer seul · 6 jeux</button></div><p class="mini">Les figurants répondent et votent automatiquement. La régie reste disponible pour tester les commandes.</p></section>
     <section class="control" aria-label="Répétition avec figurants">
      <label for="rehearsal-players">Nombre de joueurs fictifs</label>
      <select id="rehearsal-players" ${ready?'':'disabled'}>${rehearsalSizes.map(count=>`<option value="${count}" ${count===rehearsalSize?'selected':''}>${count} joueurs</option>`).join('')}</select>
@@ -4004,7 +4019,7 @@ function home(){
      <button class="btn ghost" data-action="rehearsal-start" data-value="choose" ${ready?'':'disabled'}>Choisir un autre jeu à répéter</button>
      ${changingEvening?`<p role="status" data-rehearsal-progress>Connexion de ${rehearsalSize} figurants…</p>`:''}
     </section>`:
-   rehearsal.port?`<a class="btn ghost" href="${esc(rehearsalUrl(rehearsal.port))}">Mode répétition</a>`:''}
+   rehearsal.port?`<div class="host-actions">${homeCard('solo-open','play','Jouer en solo / tester','Neuf jeux avec adversaires virtuels · espace séparé')}</div>`:''}
    <div class="host-secondary">
     ${homeCard('music-library','music','Bibliothèque musicale','',{disabled:changingEvening})}
     ${homeCard('evening-archives','history','Historique des soirées','',{disabled:changingEvening})}

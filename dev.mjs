@@ -12,7 +12,8 @@ for(let index=0;index<args.length;index+=2){
 }
 const portValue=String(options.get('--port')??(process.env.PORT||'3000'));
 const port=Number(portValue);
-const rehearsalPort=options.get('--rehearsal-port');
+const explicitRehearsal=options.has('--rehearsal-port');
+const rehearsalPort=options.get('--rehearsal-port')??(port<65535?port+1:0);
 if(!validPort(portValue)||port===rehearsalPort)throw usage();
 
 function validPort(port){
@@ -44,14 +45,18 @@ async function stop(){
 }
 for(const signal of ['SIGTERM','SIGINT'])process.on(signal,()=>void stop());
 try{
- if(rehearsalPort){
-  const rehearsalDirectory=resolve(directory)+'-repetition';
-  const rehearsal=createLocalServer(runtime,rehearsalDirectory,{active:true,livePort:port});
-  servers.push(rehearsal);
-  await listen(rehearsal.server,rehearsalPort);
-  console.log('Déclic Party — répétition sur http://0.0.0.0:'+rehearsalPort);
+ let practicePort;
+ const rehearsalDirectory=resolve(directory)+'-repetition';
+ const practice=createLocalServer(runtime,rehearsalDirectory,{active:true,livePort:port});
+ servers.push(practice);
+ try{await listen(practice.server,rehearsalPort);}
+ catch(error){
+  if(explicitRehearsal||error.code!=='EADDRINUSE')throw error;
+  await listen(practice.server,0);
  }
- const live=createLocalServer(runtime,directory,{port:rehearsalPort});
+ practicePort=practice.server.address().port;
+ console.log('Déclic Party — solo et répétition sur http://0.0.0.0:'+practicePort);
+ const live=createLocalServer(runtime,directory,{port:practicePort});
  servers.push(live);
  await listen(live.server,port);
  console.log('Déclic Party — serveur local sur http://0.0.0.0:'+port);
