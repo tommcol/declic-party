@@ -4,7 +4,7 @@ import {join,resolve,relative,isAbsolute} from 'node:path';
 import {randomBytes} from 'node:crypto';
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
-import {fileFingerprint,analyzeFile,openAnalysisStore,chooseCandidate,observedDifficulty} from './music-analysis.mjs';
+import {fileFingerprint,analyzeFile,openAnalysisStore,chooseCandidate,observedDifficulty,sampleIndices} from './music-analysis.mjs';
 import {analyzeStructure,attachStructure} from './music-structure.mjs';
 const run=promisify(execFile);
 const allowedTags=new Set(['fr','intl','var','pop','rock','disco','dance','rapfr','rapus','reggae','world','instrumental','party','summer','karaoke','duos','forgotten','alltime']);
@@ -52,6 +52,10 @@ export function createMusicAssistant(directory,options={}){
  const root=options.root||process.env.DECLIC_MP3_DIR||'';
  const advancedBinary=options.advancedBinary||process.env.DECLIC_ALLIN1_BIN||'';
  const advancedDevice=options.advancedDevice||process.env.DECLIC_ALLIN1_DEVICE||'cpu';
+ const share=options.share||process.env.DECLIC_ANALYSIS_SHARE||'';
+ const shareFile=share?join(resolve(share),'declic-analyses-musicales.json'):null;
+ const receivedFile=join(directory,'music-share-received.json');
+ let syncBusy=false;
  let advancedJob=null;
  const key=options.key||process.env.DECLIC_GEMINI_KEY||'';
  const aiEnabled=Boolean(key&&(options.freeOnly||process.env.DECLIC_GEMINI_FREE_ONLY==='true'));
@@ -93,7 +97,7 @@ export function createMusicAssistant(directory,options={}){
  }
  async function scan(offset=0){
   if(!root)throw Error('Le dossier DECLIC_MP3_DIR doit être configuré sur le serveur.');
-  if(scanBusy||analysisBusy)throw Error('Une analyse MP3 est déjà en cours.');
+  if(scanBusy||analysisBusy||syncBusy)throw Error('Une analyse MP3 est déjà en cours.');
   if(!Number.isSafeInteger(offset)||offset<0)throw Error('Position invalide.');
   scanBusy=true;
   try{
@@ -146,10 +150,30 @@ export function createMusicAssistant(directory,options={}){
  async function studio(action,data={}){
   const store=await analysisStore();
   if(action==='export')return store.export();
+  if(action==='sync-publish'||action==='sync-receive'){
+   if(!shareFile)throw Error('Dossier partagé non configuré (DECLIC_ANALYSIS_SHARE).');
+   if(syncBusy||scanBusy||analysisBusy||advancedJob?.state==='running')throw Error('Un traitement est déjà en cours.');
+   syncBusy=true;
+   try{
+    if(action==='sync-publish'){
+     const bundle=store.export();if(!bundle.tracks.length)throw Error('Aucune analyse à publier.');
+     if(Buffer.byteLength(JSON.stringify(bundle))>32*1024*1024)throw Error('Le fichier partagé dépasse 32 Mio.');
+     await atomicJson(shareFile,bundle);return {published:bundle.tracks.length};
+    }
+    let info;try{info=await stat(shareFile);}catch(error){if(error.code==='ENOENT')throw Error('Aucune analyse publiée dans le dossier partagé.');throw error;}
+    if(!info.isFile()||info.size>32*1024*1024)throw Error('Fichier partagé invalide ou trop volumineux.');
+    const stamp={size:info.size,mtime:info.mtimeMs};
+    const previous=readJson(receivedFile,{});
+    if(!data.force&&previous.size===stamp.size&&previous.mtime===stamp.mtime)return {unchanged:true,imported:0};
+    const bundle=JSON.parse(await readFile(shareFile,'utf8')),verified=await stat(shareFile);
+    if(verified.size!==stamp.size||verified.mtimeMs!==stamp.mtime)throw Error('Publication en cours : relancez la réception.');
+    const result=await store.merge(bundle);await mkdir(directory,{recursive:true});await atomicJson(receivedFile,stamp);return result;
+   }finally{syncBusy=false;}
+  }
   if(action==='advanced-status')return advancedJob?{...advancedJob}:{state:'idle'};
   if(action==='advanced-start'){
    if(!advancedBinary)throw Error('Moteur All-In-One non configuré sur cet ordinateur.');
-   if(analysisBusy||scanBusy||advancedJob?.state==='running')throw Error('Un traitement est déjà en cours.');
+   if(analysisBusy||scanBusy||syncBusy||advancedJob?.state==='running')throw Error('Un traitement est déjà en cours.');
    const job={id:randomBytes(12).toString('hex'),state:'running',offset:data.offset??0};advancedJob=job;
    void studio('analyze',{offset:job.offset,advanced:true}).then(result=>{Object.assign(job,{state:'done',result});},error=>{Object.assign(job,{state:'error',error:error.message});});
    return {id:job.id,state:job.state};
@@ -199,16 +223,17 @@ export function createMusicAssistant(directory,options={}){
    historyTail=task.catch(()=>{});return task;
   }
   const all=[...byId.values()].filter(row=>row.fingerprint);
+  if(action==='sample')return {offsets:sampleIndices(all.length,50),total:all.length};
   if(action==='status'||action==='list'){
    const rows=all.filter(row=>hasAudio(row.localId));
-   if(action==='status')return {configured:Boolean(root),indexed:rows.length,analyzed:rows.filter(row=>store.get(row.fingerprint)).length,stored:store.export().tracks.length,advancedConfigured:Boolean(advancedBinary),advancedAnalyzed:rows.filter(row=>store.get(row.fingerprint)?.structure).length,busy:analysisBusy||scanBusy||advancedJob?.state==='running'};
+   if(action==='status')return {configured:Boolean(root),indexed:rows.length,analyzed:rows.filter(row=>store.get(row.fingerprint)).length,stored:store.export().tracks.length,shareConfigured:Boolean(shareFile),advancedConfigured:Boolean(advancedBinary),advancedAnalyzed:rows.filter(row=>store.get(row.fingerprint)?.structure).length,busy:analysisBusy||scanBusy||syncBusy||advancedJob?.state==='running'};
    const offset=Number(data.offset||0);
    if(!Number.isSafeInteger(offset)||offset<0)throw Error('Position invalide.');
    return {total:rows.length,tracks:rows.slice(offset,offset+30).map(row=>({id:row.localId,title:row.title,artist:row.artist,analysis:store.get(row.fingerprint)||null,heard:recent(row.fingerprint).length,observations:(store.get(row.fingerprint)?.candidates||[]).flatMap(c=>['title','artist','both'].flatMap(target=>['text','qcm'].flatMap(input=>{const observed=observedDifficulty(recent(row.fingerprint),c.start,{target,input});return observed?[{start:c.start,target,input,...observed}]:[];})))}))};
   }
   const rows=all;
   if(action!=='analyze')throw Error('Action inconnue.');
-  if(analysisBusy||scanBusy)throw Error('Un traitement musical est déjà en cours.');
+  if(analysisBusy||scanBusy||syncBusy)throw Error('Un traitement musical est déjà en cours.');
   const offset=data.offset??0;
   if(!Number.isSafeInteger(offset)||offset<0)throw Error('Position invalide.');
   analysisBusy=true;
@@ -254,7 +279,7 @@ export function createMusicAssistant(directory,options={}){
    return validateMusicClassification(JSON.parse(raw),tracks);
   }finally{aiBusy=false;}
  }
- return {configured,scan,hasAudio,excerpt,classify,musicBrainzYear,studio,isProcessing:()=>scanBusy||analysisBusy||advancedJob?.state==='running'};
+ return {configured,scan,hasAudio,excerpt,classify,musicBrainzYear,studio,isProcessing:()=>scanBusy||analysisBusy||syncBusy||advancedJob?.state==='running'};
 }
 export function validateMusicClassification(rows,tracks){
  if(!Array.isArray(rows))throw Error('Réponse Gemini invalide.');

@@ -49,7 +49,8 @@ test('Music Studio : même MP3 sur deux ordinateurs, export, import, lecture et 
  const path=join(root,'exemple.mp3');
  execFileSync('ffmpeg',['-nostdin','-v','error','-f','lavfi','-i','sine=frequency=440:duration=65','-metadata','title=Exemple','-metadata','artist=Artiste','-y',path]);
  await copyFile(path,join(dest,'nom différent.mp3'));
- const source=createMusicAssistant(sourceState,{root});
+ const share=join(dir,'share');await mkdir(share);
+ const source=createMusicAssistant(sourceState,{root,share});
  const scan=await source.scan();
  assert.equal(scan.tracks.length,1);
  const result=await source.studio('analyze',{offset:0});
@@ -57,10 +58,13 @@ test('Music Studio : même MP3 sur deux ordinateurs, export, import, lecture et 
  assert.equal((await source.studio('status')).analyzed,1);
  const bundle=await source.studio('export');
  assert.ok(bundle.tracks[0].candidates.length>1);
- const receiver=createMusicAssistant(destState,{root:dest});
+ const receiver=createMusicAssistant(destState,{root:dest,share});
  const received=await receiver.scan(),localId=received.tracks[0].localId;
  assert.notEqual(localId,scan.tracks[0].localId);
  assert.equal((await receiver.studio('status')).analyzed,0);
+ assert.equal((await source.studio('sync-publish')).published,1);
+ assert.equal((await receiver.studio('sync-receive')).imported,1);
+ assert.equal((await receiver.studio('sync-receive')).unchanged,true);
  await receiver.studio('import',{bundle});
  assert.equal((await receiver.studio('status')).analyzed,1);
  const request={difficulty:'balanced',questions:[{id:'question-1',localId}]};

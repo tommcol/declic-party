@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {mkdtemp,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {extractCandidates,validateAnalysis,openAnalysisStore,chooseCandidate,observedDifficulty} from '../local/music-analysis.mjs';
+import {extractCandidates,validateAnalysis,openAnalysisStore,chooseCandidate,observedDifficulty,sampleIndices} from '../local/music-analysis.mjs';
 test('similar passages are grouped and silence excluded',()=>{
  const frames=Array.from({length:120},(_,i)=>({energy:i<30?0:.5,chroma:Array.from({length:12},(_,k)=>k===Math.floor((i%30)/10)?1:0)}));
  const c=extractCandidates(frames);
@@ -56,4 +56,30 @@ test('la difficulté observée exige des données comparables et le titre pronon
  assert.equal(observedDifficulty(history,40,{target:'artist',input:'qcm'}),null);
  assert.equal(chooseCandidate(row,history,'easy',context).start,40);
  assert.equal(chooseCandidate(row,[],'easy',{target:'artist',input:'qcm'}).start,0);
+});
+
+test('un échantillon de 50 MP3 est déterministe et sans doublon',()=>{
+ const offsets=sampleIndices(5380);
+ assert.equal(offsets.length,50);
+ assert.equal(new Set(offsets).size,50);
+ assert.ok(offsets.every(i=>i>=0&&i<5380));
+ assert.deepEqual(sampleIndices(3),[0,1,2]);
+ assert.deepEqual(sampleIndices(0),[]);
+});
+test('les corrections sont sauvegardées et préservées à l’import',async()=>{
+ const folder=await mkdtemp(join(tmpdir(),'declic-review-'));
+ try{
+  const path=join(folder,'analysis.json'),store=await openAnalysisStore(path);
+  const row={fingerprint:'c'.repeat(64),version:1,engine:'ffmpeg-chroma-v1',duration:100,candidates:[{start:0,duration:30,group:0,energy:.5,activity:1,repetition:.2,difficulty:'hard'}]};
+  const bundle={format:'declic-music-analysis',version:1,tracks:[row]};
+  await store.merge(bundle);
+  await store.review(row.fingerprint,0,{section:'chorus',difficulty:'easy',titleRisk:true});
+  await store.merge(bundle);
+  const current=(await openAnalysisStore(path)).get(row.fingerprint);
+  assert.equal(current.candidates[0].section,'chorus');
+  assert.equal(current.candidates[0].difficulty,'easy');
+  assert.equal(current.candidates[0].review.titleRisk,true);
+  await store.review(row.fingerprint,0,{section:'auto',difficulty:'auto',titleRisk:false});
+  assert.equal(store.get(row.fingerprint).candidates[0].difficulty,'hard');
+ }finally{await rm(folder,{recursive:true,force:true});}
 });

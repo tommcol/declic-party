@@ -137,7 +137,7 @@ export async function openAnalysisStore(path){
    const row=rows.get(fingerprint);
    if(!row||!row.candidates.some(c=>c.start===start))throw Error('Extrait inconnu.');
    const next=new Map(rows);
-   const candidates=row.candidates.map(c=>c.start===start?{...c,review:correction}:c);
+   const candidates=row.candidates.map(c=>c.start===start?{...c,review:correction}:{...c});
    // A previous manual difficulty must not become the acoustic estimate when set back to Auto.
    for(const c of candidates)if(c.review){
     c.difficulty=c.repetition>=.88&&c.energy>=.3?'easy':c.repetition<.65?'hard':'medium';
@@ -154,6 +154,11 @@ export async function openAnalysisStore(path){
  return {get:id=>rows.get(id),export:()=>({format:'declic-music-analysis',version:ANALYSIS_VERSION,tracks:[...rows.values()]}),merge,review};
 }
 // Stable choice by preference and least recent similar group. History is external.
+export function sampleIndices(total,limit=50){
+ if(!Number.isSafeInteger(total)||total<0||!Number.isSafeInteger(limit)||limit<1||limit>100)throw Error('Échantillon invalide.');
+ const count=Math.min(total,limit);
+ return Array.from({length:count},(_,i)=>Math.floor((i+.5)*total/count));
+}
 export function observedDifficulty(history,start,context){
  if(!context||!['title','artist','both'].includes(context.target)||!['text','qcm'].includes(context.input))return null;
  const rows=history.filter(h=>h.start===start&&h.result?.target===context.target&&h.result?.input===context.input);
@@ -170,6 +175,11 @@ export function chooseCandidate(analysis,history=[],difficulty='balanced',contex
  const lastExact=c=>Math.max(-1,...history.map((h,i)=>h.start===c.start?i:-1));
  const effective=c=>c.review?.difficulty&&c.review.difficulty!=='auto'?c.review.difficulty:observedDifficulty(history,c.start,context)?.difficulty||c.difficulty;
  const distance=c=>Math.abs(rank[effective(c)]-target);
- const eligible=target===undefined?candidates:candidates.filter(c=>distance(c)===Math.min(...candidates.map(distance)));
+ let eligible=target===undefined?candidates:candidates.filter(c=>distance(c)===Math.min(...candidates.map(distance)));
+ // If all ideal passages have been used, allow an unplayed adjacent difficulty, never the opposite extreme.
+ if(target!==undefined&&eligible.every(c=>lastExact(c)>=0)){
+  const alternate=candidates.filter(c=>distance(c)<=1&&lastExact(c)<0);
+  if(alternate.length)eligible=alternate;
+ }
  return [...eligible].sort((a,b)=>lastGroup(a)-lastGroup(b)||lastExact(a)-lastExact(b)||b.activity-a.activity||a.start-b.start)[0];
 }

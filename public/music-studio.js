@@ -1,14 +1,16 @@
 // Same user interface on the server or on a separate preparation PC.
 export function openMusicStudio(root,request,escape){
  const route='/api/library/music-studio';
- let status,offset=0,running=false,stop=false,issues=[];
+ let status,offset=0,running=false,stop=false,issues=[],sampleReport=null;
+ let autoShare=false;
+ try{autoShare=localStorage.getItem('declic.musicAutoShare')==='1';}catch{}
  const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
  const sectionNames={start:'Début',end:'Fin',intro:'Intro',verse:'Couplet',chorus:'Refrain',bridge:'Pont',outro:'Outro',inst:'Instrumental',instrumental:'Instrumental',solo:'Solo',break:'Break','pre-chorus':'Pré-refrain',unknown:'Non identifié'};
  let mode='local';
  try{mode=localStorage.getItem('declic.musicStudioMode')==='receiver'?'receiver':'local';}catch{}
  const get=action=>request(route+'?action='+action);
  const post=data=>request(route,'POST',data);
- root.innerHTML='<section class="music-library"><div class="row"><button class="btn ghost" data-action="settings">← Paramètres et outils</button><button class="btn ghost" data-action="music-library">Bibliothèque musicale</button></div><h1>Music Studio</h1><p>Préparer les extraits sans envoyer vos MP3 à une IA externe.</p><div data-studio-status role="status">Chargement…</div><div class="control"><label for="music-studio-mode">Utilisation de cet ordinateur</label><select id="music-studio-mode"><option value="local">Analyser ici (installation normale ou PC de préparation)</option><option value="receiver">Recevoir les analyses d’un autre ordinateur (serveur léger)</option></select><p data-studio-mode></p><div class="row"><button class="btn primary" data-music-studio="scan">Indexer les MP3</button><button class="btn primary" data-music-studio="analyze">Analyse rapide</button><button class="btn ghost" data-music-studio="advanced">Analyse approfondie · refrains et couplets</button><p data-studio-engine></p><button class="btn ghost" data-music-studio="stop" disabled>Mettre en pause</button></div><p data-studio-progress role="status"></p><progress data-studio-progressbar max="1" value="0" style="width:100%"></progress></div><div class="control"><h2>Transférer les analyses</h2><p>Seules les empreintes des fichiers et leurs repères temporels sont transférés. Aucun MP3, mot de passe ou clé API.</p><div class="row"><button class="btn ghost" data-music-studio="export">Exporter le JSON</button><label>Importer le JSON <input type="file" accept=".json,application/json" data-studio-file></label></div></div><div class="row"><button class="btn ghost" data-music-studio="refresh">Actualiser</button><button class="btn ghost" data-music-studio="previous">Précédent</button><button class="btn ghost" data-music-studio="next">Suivant</button></div><div data-studio-list></div><p data-studio-issues></p><audio controls data-studio-audio hidden></audio></section>';
+ root.innerHTML='<section class="music-library"><div class="row"><button class="btn ghost" data-action="settings">← Paramètres et outils</button><button class="btn ghost" data-action="music-library">Bibliothèque musicale</button></div><h1>Music Studio</h1><p>Préparer les extraits sans envoyer vos MP3 à une IA externe.</p><div data-studio-status role="status">Chargement…</div><div class="control"><label for="music-studio-mode">Utilisation de cet ordinateur</label><select id="music-studio-mode"><option value="local">Analyser ici (installation normale ou PC de préparation)</option><option value="receiver">Recevoir les analyses d’un autre ordinateur (serveur léger)</option></select><p data-studio-mode></p><div class="row"><button class="btn primary" data-music-studio="scan">Indexer les MP3</button><button class="btn primary" data-music-studio="analyze">Analyse rapide</button><button class="btn ghost" data-music-studio="advanced">Analyse approfondie · refrains et couplets</button><p data-studio-engine></p><div class="row"><button class="btn ghost" data-music-studio="sample">Test rapide sur 50 MP3</button><button class="btn ghost" data-music-studio="sample-advanced">Test approfondi sur 50 MP3</button><button class="btn ghost" data-music-studio="sample-export" disabled>Exporter le rapport de test</button></div><button class="btn ghost" data-music-studio="stop" disabled>Mettre en pause</button></div><p data-studio-progress role="status"></p><progress data-studio-progressbar max="1" value="0" style="width:100%"></progress></div><div class="control"><h2>Transférer les analyses</h2><p>Seules les empreintes des fichiers et leurs repères temporels sont transférés. Aucun MP3, mot de passe ou clé API.</p><div class="row"><button class="btn ghost" data-music-studio="export">Exporter le JSON</button><label>Importer le JSON <input type="file" accept=".json,application/json" data-studio-file></label></div><h3>Dossier partagé (facultatif)</h3><p data-studio-share></p><div class="row"><button class="btn ghost" data-music-studio="publish">Publier les analyses</button><button class="btn ghost" data-music-studio="receive">Récupérer les analyses</button><label><input type="checkbox" data-studio-auto-share> Transfert automatique</label></div></div><div class="row"><button class="btn ghost" data-music-studio="refresh">Actualiser</button><button class="btn ghost" data-music-studio="previous">Précédent</button><button class="btn ghost" data-music-studio="next">Suivant</button></div><div data-studio-list></div><p data-studio-issues></p><audio controls data-studio-audio hidden></audio></section>';
  const el=s=>root.querySelector(s),button=a=>el('[data-music-studio="'+a+'"]');
  const notice=s=>{el('[data-studio-progress]').textContent=s;};
  const refreshMode=()=>{
@@ -17,6 +19,13 @@ export function openMusicStudio(root,request,escape){
   button('analyze').disabled=running||mode==='receiver'||!status?.configured||!status?.indexed;
   button('advanced').disabled=running||mode==='receiver'||!status?.advancedConfigured||!status?.indexed;
   el('[data-studio-engine]').textContent=status?.advancedConfigured?'Moteur All-In-One configuré. Le calcul peut prendre plusieurs minutes par titre.':'Moteur approfondi facultatif : All-In-One non configuré. L’analyse rapide reste disponible.';
+  button('sample').disabled=button('analyze').disabled;
+  button('sample-advanced').disabled=button('advanced').disabled;
+  button('sample-export').disabled=!sampleReport||running;
+  el('[data-studio-share]').textContent=status?.shareConfigured?'Dossier partagé configuré. Le transfert automatique publie après analyse ou reçoit à l’ouverture du studio.':'Dossier partagé non configuré. Import et export JSON restent disponibles.';
+  button('publish').disabled=running||!status?.shareConfigured||mode==='receiver';
+  button('receive').disabled=running||!status?.shareConfigured||mode!=='receiver';
+  el('[data-studio-auto-share]').checked=autoShare;el('[data-studio-auto-share]').disabled=running||!status?.shareConfigured;
   button('scan').disabled=running||!status?.configured;
   button('stop').disabled=!running;
   el('[data-studio-file]').disabled=running;
@@ -37,12 +46,14 @@ export function openMusicStudio(root,request,escape){
  }
  function showIssues(){el('[data-studio-issues]').textContent=issues.length?'Fichiers à vérifier ('+issues.length+') : '+issues.slice(0,15).join(' · '):'';}
  function progress(done,total){el('[data-studio-progressbar]').max=Math.max(total,1);el('[data-studio-progressbar]').value=done;}
- async function process(action){
+ async function process(action,sample=false){
   if(running)return;
   running=true;stop=false;issues=[];showIssues();refreshMode();
-  let next=0,done=0,analyzed=0;
+  let next=0,done=0,analyzed=0,sampleOffsets=null,sampleIndex=0,report=[];
   try{
+   if(sample){sampleOffsets=(await get('sample')).offsets;next=sampleOffsets[0]??null;if(next===null){notice('Aucun MP3 indexé.');return;}}
    do{
+    const started=performance.now();
     let data;
     if(action==='advanced'){
      const job=await post({action:'advanced-start',offset:next});
@@ -62,14 +73,20 @@ export function openMusicStudio(root,request,escape){
      if(data.error)issues.push((data.artist||'')+' — '+(data.title||'')+' : '+data.error);
      else if(!data.skipped&&data.title)analyzed++;
     }
-    next=data.next;
-    progress(done,data.total);notice((action==='scan'?'Indexation':'Analyse acoustique')+' : '+done+' / '+data.total+(action!=='scan'?' · '+analyzed+' nouvelles analyses':''));
+    if(sample){report.push({artist:data.artist||'',title:data.title||'',seconds:Math.round((performance.now()-started)/100)/10,status:data.error?'error':data.skipped?'already-analyzed':'analyzed',error:data.error||null});sampleIndex++;next=sampleOffsets[sampleIndex]??null;done=sampleIndex;}else next=data.next;
+    const total=sample?sampleOffsets.length:data.total;
+    progress(done,total);notice((sample?'Test sur échantillon':action==='scan'?'Indexation':'Analyse acoustique')+' : '+done+' / '+total+(action!=='scan'?' · '+analyzed+' nouvelles analyses':''));
     showIssues();
    }while(next!==null&&!stop&&root.isConnected);
-   if(root.isConnected){notice(stop?'Pause enregistrée. Relancez pour reprendre : les fichiers déjà traités seront ignorés.':'Traitement terminé. '+issues.length+' fichier(s) à vérifier.');await refresh();}
+   if(root.isConnected){
+    if(sample){const measured=report.filter(r=>r.status==='analyzed');sampleReport={engine:action==='advanced'?'all-in-one':'ffmpeg-chroma-v1',date:new Date().toISOString(),tracks:report};notice('Échantillon : '+report.length+' traités, '+measured.length+' nouvelles analyses, '+issues.length+' erreurs. Temps moyen des nouveaux calculs : '+(measured.length?(measured.reduce((n,r)=>n+r.seconds,0)/measured.length).toFixed(1)+' s':'—')+'. Rapport disponible.');}
+    else{notice(stop?'Pause enregistrée. Relancez pour reprendre : les fichiers déjà traités seront ignorés.':'Traitement terminé. '+issues.length+' fichier(s) à vérifier.');if(!stop&&action!=='scan'&&mode==='local'&&autoShare&&status?.shareConfigured){const result=await post({action:'sync-publish'});notice(result.published+' analyses publiées dans le dossier partagé.');}}
+    await refresh();
+   }
   }catch(e){if(root.isConnected)notice(e.message);}
   finally{running=false;if(root.isConnected)refreshMode();}
  }
+ el('[data-studio-auto-share]').addEventListener('change',e=>{autoShare=e.target.checked;try{localStorage.setItem('declic.musicAutoShare',autoShare?'1':'0');}catch{}});
  el('#music-studio-mode').addEventListener('change',e=>{mode=e.target.value;try{localStorage.setItem('declic.musicStudioMode',mode);}catch{}refreshMode();});
  root.addEventListener('click',async e=>{
   const correction=e.target.closest('[data-studio-review]');
@@ -88,7 +105,15 @@ export function openMusicStudio(root,request,escape){
   if(!action)return;
   if(action==='stop'){stop=true;notice('Pause après le fichier en cours…');return;}
   if(action==='scan'||action==='analyze'||action==='advanced'){await process(action);return;}
+  if(action==='sample'||action==='sample-advanced'){await process(action==='sample'?'analyze':'advanced',true);return;}
   try{
+   if(action==='publish'||action==='receive'){
+    const result=await post({action:action==='publish'?'sync-publish':'sync-receive',force:action==='receive'});
+    await refresh();notice(action==='publish'?result.published+' analyses publiées.':result.imported+' analyses récupérées.');return;
+   }
+   if(action==='sample-export'&&sampleReport){
+    const url=URL.createObjectURL(new Blob([JSON.stringify(sampleReport,null,2)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='declic-test-music-studio-'+sampleReport.engine+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);return;
+   }
    if(action==='export'){
     const bundle=await get('export'),url=URL.createObjectURL(new Blob([JSON.stringify(bundle)],{type:'application/json'})),a=document.createElement('a');
     a.href=url;a.download='declic-analyses-musicales.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);
@@ -111,5 +136,5 @@ export function openMusicStudio(root,request,escape){
   finally{e.target.value='';}
  });
  refreshMode();
- refresh().catch(error=>{el('[data-studio-status]').textContent=error.message;});
+ refresh().then(async()=>{if(mode==='receiver'&&autoShare&&status?.shareConfigured&&root.isConnected){try{const result=await post({action:'sync-receive'});if(!result.unchanged){await refresh();notice(result.imported+' analyses récupérées automatiquement.');}}catch(e){notice('Synchronisation : '+e.message);}}}).catch(error=>{el('[data-studio-status]').textContent=error.message;});
 }

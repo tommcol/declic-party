@@ -129,13 +129,13 @@ async function libraryRoute(req,env,url){
   try{
    if(req.method==='GET'){
     const action=url.searchParams.get('action')||'status';
-    if(!['status','list','export','advanced-status'].includes(action))return json({error:'Action inconnue.'},400);
+    if(!['status','list','export','advanced-status','sample'].includes(action))return json({error:'Action inconnue.'},400);
     return json(await env.musicAssistant.studio(action,{offset:url.searchParams.get('offset')||0}));
    }
    if(req.method!=='POST'||req.headers.get('Origin')!==url.origin)return json({error:'Origine ou méthode refusée.'},403);
    const data=JSON.parse(await boundedText(req,32*1024*1024));
-   if(!['index','analyze','advanced-start','import','review','select','heard','result'].includes(data?.action))return json({error:'Action inconnue.'},400);
-   if(['index','analyze','advanced-start','import','review'].includes(data.action)){
+   if(!['index','analyze','advanced-start','import','review','select','heard','result','sync-publish','sync-receive'].includes(data?.action))return json({error:'Action inconnue.'},400);
+   if(['index','analyze','advanced-start','import','review','sync-publish','sync-receive'].includes(data.action)){
     const evening=await env.ROOMS.getByName('host:'+await digest(credential)).evening('GET',{});
     if(evening.body?.active)return json({error:'Clôturez la soirée avant de modifier ou analyser la bibliothèque sur ce serveur.'},409);
    }
