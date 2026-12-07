@@ -13,6 +13,7 @@ import {normalizeShowCue,SHOW_EFFECTS} from './spectacle.js';
 import {triggerStageEvent} from './show-events.js';
 import {worldCue} from './show-sound.js';
 import {playFinale,clearFinale} from './show-finale.js';
+import {rewardPlan,showBroadcastReward,clearBroadcastReward} from './show-broadcast.js';
 const $=s=>document.querySelector(s), esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const publicMonitor=location.pathname==='/tv'&&new URLSearchParams(location.search).has('monitor');
 if(publicMonitor)document.documentElement.classList.add('public-monitor');
@@ -2062,7 +2063,16 @@ async function receive(){
    }
   }
  }
- if(role==='tv'&&reaction&&game.phase!=='reveal')showTVReaction(reaction);
+ if(role==='tv'){
+  const root=$('#app');
+  if(game.phase!=='reveal'||game.showAnimations===false)clearBroadcastReward(root);
+  else if(freshEvent&&reaction&&game.showAnimations!==false){
+   const highlights=roundHighlights(game.history||[],game.teams||[]);
+   const reward=rewardPlan(reaction,highlights);
+   showBroadcastReward(root,reward,JSON.stringify([game.gameId,game.index,ev.id]),false);
+  }
+  if(reaction&&game.phase!=='reveal')showTVReaction(reaction);
+ }
  if(freshEvent&&(role==='host'?showAnimations:game?.showAnimations!==false)){
   const motions=avatarMotions(reaction);
   reactAvatars($('#app'),motions);

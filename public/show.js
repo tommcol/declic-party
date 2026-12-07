@@ -1,5 +1,6 @@
 import {updateStageMotion} from './show-motion.js';
 import {playWorldCue} from './show-sound.js';
+import {playWorldTransition,clearWorldTransition} from './show-broadcast.js';
 import {roundOutcome,responseElapsed,roundProgress,competitionRanking} from './engine.js';
 
 const gameScenes = {
@@ -244,7 +245,7 @@ export function updateShow(root, {role, game, wheel, ceremony, reduced, quality=
     root.insertAdjacentHTML('beforebegin', showBackdrop());
     backdrop = root.previousElementSibling;
   }
-  const previousScene = backdrop.dataset.showScene;
+  const previousScene = backdrop.hasAttribute('data-alpine-motion')?'alpine-preview':backdrop.dataset.showScene;
   const alpine = role === 'tv' && !scene && Boolean(game?.tyrolien || game?.mountain || game?.musicGame === 'tyrolien');
   backdrop.hidden = !scene && !alpine || role !== 'tv';
   backdrop.toggleAttribute('data-alpine-motion',alpine);
@@ -253,14 +254,9 @@ export function updateShow(root, {role, game, wheel, ceremony, reduced, quality=
   backdrop.dataset.showPhase = root.dataset.showPhase;
   backdrop.classList.toggle('show-reduced', reduced);
   updateStageMotion(backdrop,alpine?'alpine-preview':scene,game,now,reduced,quality,sound);
-  if (previousScene && scene && scene !== previousScene && !backdrop.hidden &&
-      !reduced && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    for (const animation of backdrop.getAnimations()) animation.cancel();
-    backdrop.animate(
-      [{opacity: .45, transform: 'scale(1.025)'}, {opacity: 1, transform: 'scale(1)'}],
-      {duration: 620, easing: 'cubic-bezier(.2,.7,.2,1)'}
-    );
-  }
+  const nextScene=alpine?'alpine-preview':scene;
+  if(reduced||backdrop.hidden)clearWorldTransition(backdrop);
+  else if(previousScene!==nextScene)playWorldTransition(backdrop,previousScene,nextScene,reduced);
 }
 
 export function playShowCue(context,type,destination=context.destination){

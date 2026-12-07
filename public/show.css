@@ -2441,3 +2441,27 @@ html.cartoucheur-portrait .cartoucheur-divider { height: 1px; width: auto; flex:
 .show-backdrop[data-clock-cue="suspense"] .show-wash{opacity:.13;}
 .show-backdrop[data-clock-cue="closed"] .show-wash{opacity:.28;}
 @media(prefers-reduced-motion:reduce){.show-champions .show-medalist{animation:none!important;}}
+
+/* Broadcast wipes affect only scenery, never the fixed UI or the answer. */
+.broadcast-transition{position:absolute;inset:0;pointer-events:none;overflow:hidden;isolation:isolate;mask-image:radial-gradient(ellipse at center,#0002 8%,#0009 42%,#000 85%);}
+.broadcast-transition i{position:absolute;display:block;background:linear-gradient(120deg,#080b11f5,var(--transition-tone),#131821f0);opacity:0;animation-duration:var(--transition-time);animation-timing-function:cubic-bezier(.18,.75,.22,1);animation-fill-mode:both;}
+.broadcast-transition[data-transition="curtain"] i,.broadcast-transition[data-transition="split"] i,.broadcast-transition[data-transition="shutter"] i{top:0;bottom:0;width:17%;left:calc(var(--lane)*13%);animation-name:broadcast-blade;animation-delay:calc(var(--lane)*15ms);transform-origin:center;}
+.broadcast-transition[data-transition="split"] i:nth-child(even){animation-direction:reverse;}
+.broadcast-transition[data-transition="iris"] i,.broadcast-transition[data-transition="clock"] i,.broadcast-transition[data-transition="record"] i{left:50%;top:50%;width:calc(22% + var(--lane)*17%);aspect-ratio:1;border:3px solid var(--transition-tone);border-radius:50%;background:none;box-shadow:0 0 25px var(--transition-tone);animation-name:broadcast-ring;animation-delay:calc(var(--lane)*20ms);}
+.broadcast-transition[data-transition="tiles"] i,.broadcast-transition[data-transition="film"] i,.broadcast-transition[data-transition="links"] i,.broadcast-transition[data-transition="snow"] i{top:calc(var(--lane)*13%);height:15%;left:0;right:0;animation-name:broadcast-strip;animation-delay:calc(var(--lane)*13ms);}
+.broadcast-transition[data-transition="film"] i{background:linear-gradient(90deg,#09090af5,#533018d0,var(--transition-tone),#08090bf5);}
+.broadcast-transition[data-transition="snow"] i{background:linear-gradient(90deg,transparent,#d1ecfb85,transparent);filter:blur(8px);}
+.broadcast-transition[data-transition="links"] i{background:repeating-linear-gradient(100deg,#151b22 0 80px,#9c927d 85px 91px,#2a3036 100px 150px);}
+@keyframes broadcast-blade{0%{opacity:0;transform:scaleX(0) skewY(-7deg);}35%{opacity:.68;transform:scaleX(1.2) skewY(0);}100%{opacity:0;transform:translateX(110%) scaleX(.1);}}
+@keyframes broadcast-ring{0%{opacity:0;transform:translate(-50%,-50%) scale(.3);}32%{opacity:.75;}100%{opacity:0;transform:translate(-50%,-50%) scale(1.5);}}
+@keyframes broadcast-strip{0%{opacity:0;transform:translateX(-105%);}35%{opacity:.75;transform:translateX(0);}100%{opacity:0;transform:translateX(105%);}}
+/* Keep highlights at the edge, above the backdrop but outside questions and scores. */
+.broadcast-reward{position:absolute;left:2.2%;top:15%;max-width:23%;padding:.65em 1em;color:#ffedc9;background:linear-gradient(125deg,#15181eec,#3d3024ed);border-left:3px solid #e6bc76;box-shadow:0 5px 25px #0008;z-index:6;pointer-events:none;animation:broadcast-reward 2.8s both;}
+.broadcast-reward span{display:block;color:#e8c58a;font-size:clamp(12px,1vw,20px);font-weight:700;letter-spacing:.08em;text-transform:uppercase;}
+.broadcast-reward strong{display:block;margin-top:.25em;font-size:clamp(16px,1.35vw,27px);overflow-wrap:anywhere;}
+.broadcast-reward[data-reward="record"]{border-left-color:#f6dfa3;}
+.broadcast-reward[data-reward="leader"]{border-left-color:#95d8cb;}
+@keyframes broadcast-reward{0%{opacity:0;transform:translateX(-18px);}12%,82%{opacity:1;transform:none;}100%{opacity:0;transform:translateY(-8px);}}
+.show-backdrop[data-alpine-motion]>.broadcast-transition,.show-backdrop[data-alpine-motion]>.broadcast-reward{display:block;}
+.show-reduced .broadcast-transition,.show-reduced .broadcast-reward{display:none!important;}
+@media(prefers-reduced-motion:reduce){.broadcast-transition,.broadcast-reward{display:none!important;}}

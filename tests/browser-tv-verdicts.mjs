@@ -19,6 +19,7 @@ try{
  await once(app.server,'listening');
  browser=await chromium.launch({executablePath:process.env.DECLIC_CHROMIUM_PATH,args:['--disable-gpu']});
  const television=await browser.newPage({viewport:{width:1280,height:1024}});
+ await television.addInitScript(()=>localStorage.setItem('declic.showQuality',JSON.stringify('light')));
  const origin='http://127.0.0.1:'+app.server.address().port;
  const errors=[];
  television.on('pageerror',error=>errors.push(error.message));
@@ -71,7 +72,7 @@ try{
   if(id==='tyrolien')extra.mountain={...context.mountain,teams:context.mountain.teams.map(row=>
    row.id==='b'?{...row,position:context.mountain.levels}:row)};
   const band=scene.locator(`[data-tv-live-round][data-game="${id}"]`);
-  display([id,question,{...extra,startAt:Date.now()+10000}],'playing');
+  display([id,question,{...extra,startAt:Date.now()+60000}],'playing');
   await band.getByText(/^Départ dans /).waitFor();
   assert.equal(await band.locator('[data-tv-live-count]').textContent(),'');
   display([id,question,{...extra,endAt:Date.now()+4500}],'playing');
