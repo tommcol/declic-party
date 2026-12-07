@@ -13,7 +13,7 @@ function markAlpineShow(room,now,actor){
 
 export function mountainSettings(input) {
   return {
-    levels: Math.min(15, Math.max(4, Math.trunc(Number(input?.levels) || 6))),
+    levels: Math.min(9, Math.max(5, Math.trunc(Number(input?.levels) || 6))),
     bonuses: input?.bonuses !== false,
     teams: [],
     eliminated: [],

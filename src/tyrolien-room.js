@@ -110,7 +110,7 @@ export function applyTyrolien(g, action, identity, players, now) {
     if (!Array.isArray(names)||names.length<2||names.length>TYROLIEN_TEAMS||players.length<names.length) {
       throw Error('Il faut au moins un joueur par équipe.');
     }
-    if (!Number.isInteger(action.levels)||action.levels<4||action.levels>15||
+    if (!Number.isInteger(action.levels)||action.levels<5||action.levels>9||
         !Number.isInteger(action.seconds)||action.seconds<5||action.seconds>60) throw Error('Réglages invalides.');
     g.levels=action.levels;
     g.seconds=action.seconds;

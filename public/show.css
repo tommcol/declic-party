@@ -2597,3 +2597,59 @@ html.cartoucheur-portrait .cartoucheur-divider { height: 1px; width: auto; flex:
  100%{left:90%;bottom:15%;opacity:0;transform:translateX(-50%) rotate(435deg) scale(1.7);}
  }
 }
+
+/* Painted mountain variants replace the old artificial deck. */
+.ty-screen .ty-mountain.ty-set,.mountain-panel .ty-mountain.ty-set{background-image:var(--ty-art,url('/tyrolien-plateau.webp'));}
+.ty-cinema-suspense{background-image:linear-gradient(#071524b0,#071321ed),var(--ty-art,url('/tyrolien-plateau.webp'));}
+.ty-live-map .ty-puppet,.ty-full-show .ty-climber .ty-puppet{display:block;width:auto;height:var(--actor-size,132px);background:none;border:0;box-shadow:none!important;}
+.ty-art-actor{display:block;position:relative;height:100%;width:auto;aspect-ratio:var(--sprite-aspect);overflow:visible;transform-origin:50% 100%;filter:drop-shadow(0 5px 4px #0009);}
+.ty-sprite-static,.ty-sprite-layer{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block;}
+.ty-sprite-body{clip-path:inset(0 0 calc(100% - var(--hip-y) + 2%) 0);}
+.ty-sprite-leg{transform-box:border-box;}
+.ty-sprite-left{clip-path:polygon(0 calc(var(--hip-y) - 5%),var(--leg-split) calc(var(--hip-y) - 5%),var(--leg-split) 100%,0 100%);transform-origin:var(--hip-left) var(--hip-y);}
+.ty-sprite-right{clip-path:polygon(var(--leg-split) calc(var(--hip-y) - 5%),100% calc(var(--hip-y) - 5%),100% 100%,var(--leg-split) 100%);transform-origin:var(--hip-right) var(--hip-y);}
+.ty-full-show .ty-set .ty-climber{transform:translate(calc(-50% + var(--lane-x,0px)),var(--lane-y,0px));}
+.ty-full-show .ty-set .ty-climber[data-stacked="true"] b{font-size:13px;max-width:7ch;overflow:hidden;text-overflow:ellipsis;}
+.ty-full-show .ty-set .ty-climber[data-stacked="true"]:not(.climbing):not(.falling) b{display:none;}
+.ty-cinema-cast .ty-art-actor{height:250px;max-width:100%;width:auto;}
+.ty-cinema-emotion{display:flex;align-items:center;gap:16px;margin-top:12px;}
+.ty-cinema-emotion img{height:130px;width:96px;object-fit:cover;border:2px solid #e8c68a;border-radius:12px;}
+.ty-cinema-emotion b{font-size:27px;line-height:1.15;}
+.ty-phone-reaction{position:relative;min-height:132px;margin:12px 0;padding:10px;background:linear-gradient(120deg,#0d2134,#20394b);border:1px solid var(--team);border-left:5px solid var(--team);border-radius:16px;color:#fff4dc;overflow:hidden;isolation:isolate;}
+.ty-phone-reaction-content{display:flex;align-items:center;gap:14px;min-height:112px;}
+.ty-phone-reaction-content img{width:88px;height:112px;object-fit:cover;flex:none;border:2px solid var(--team);border-radius:12px;transform-origin:50% 90%;}
+.ty-phone-reaction-content>div{display:grid;gap:4px;min-width:0;}
+.ty-phone-reaction-content small{font-size:12px;font-weight:700;color:#e5cda6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.ty-phone-reaction-content strong{font-size:clamp(20px,5vw,28px);line-height:1.08;}
+.ty-phone-reaction-content span{font-size:14px;line-height:1.25;color:#f5f0e5;}
+.ty-phone-reaction-content b{font-size:12px;color:#e9d8b8;}
+.ty-phone-wait{display:none;position:absolute;inset:0;place-items:center;font-size:22px;font-weight:800;}
+.ty-phone-reaction[data-outcome="relief"]{background:linear-gradient(120deg,#102b29,#194538);}
+.ty-phone-reaction[data-outcome="fall"]{background:linear-gradient(120deg,#33202a,#53313a);}
+@media(prefers-reduced-motion:no-preference){
+ .ty-full-show .ty-live-map:has(.ty-cinema) .ty-set:not(.ty-still) .climbing{animation-name:alpine-stair-climb;animation-timing-function:linear;}
+ @keyframes alpine-stair-climb{
+  0%,32%{left:var(--from-x);bottom:var(--from-y);}
+  44%{left:var(--stair-low-x);bottom:var(--stair-low-y);}
+  64%{left:var(--stair-high-x);bottom:var(--stair-high-y);}
+  73%,100%{left:var(--x);bottom:var(--y);}
+ }
+ .ty-full-show .ty-live-map:has(.ty-cinema) .climbing .ty-sprite-left{animation:ty-step-left .48s ease-in-out 8;animation-delay:calc(2880ms - var(--alpine-elapsed,0ms));}
+ .ty-full-show .ty-live-map:has(.ty-cinema) .climbing .ty-sprite-right{animation:ty-step-right .48s ease-in-out 8;animation-delay:calc(2880ms - var(--alpine-elapsed,0ms));}
+ .ty-full-show .ty-live-map:has(.ty-cinema) .climbing .ty-art-actor{animation:ty-step-body .48s ease-in-out 8,ty-arrival-fear var(--fear-speed) linear 5;animation-delay:calc(2880ms - var(--alpine-elapsed,0ms)),calc(6760ms - var(--alpine-elapsed,0ms));}
+ @keyframes ty-step-left{0%,100%{transform:none;}25%{transform:translate(3%,-3%) rotate(-12deg);}55%{transform:translate(0,-1%) rotate(5deg);}}
+ @keyframes ty-step-right{0%,100%{transform:none;}45%{transform:translate(-1%,-1%) rotate(5deg);}75%{transform:translate(3%,-3%) rotate(-12deg);}}
+ @keyframes ty-step-body{0%,100%{transform:none;}25%,75%{transform:translateY(-3%) rotate(2deg);}}
+ @keyframes ty-arrival-fear{0%,100%{transform:none;}25%{transform:translateX(calc(-1 * var(--fear-shake,3px))) rotate(-2deg);}75%{transform:translateX(var(--fear-shake,3px)) rotate(2deg);}}
+ .ty-cinema-emotion img{animation:ty-arrival-fear var(--fear-speed) linear infinite;}
+ .ty-cinema-cast .ty-art-actor{animation:ty-arrival-fear var(--fear-speed) linear infinite;}
+ .ty-phone-reaction[data-animate="true"][data-wait="true"] .ty-phone-wait{display:grid;animation:ty-wait-away .01s linear var(--reveal-wait) forwards;}
+ .ty-phone-reaction[data-animate="true"][data-wait="true"] .ty-phone-reaction-content{visibility:hidden;animation:ty-verdict-in .25s ease-out var(--reveal-wait) forwards;}
+ .ty-phone-reaction[data-animate="true"]:is([data-outcome="fear"],[data-outcome="fall"]) img{animation:ty-arrival-fear var(--fear-speed) linear 10;animation-delay:var(--reveal-wait);}
+ .ty-phone-reaction[data-animate="true"][data-outcome="relief"] img{animation:ty-relieved 1s ease-out 1;animation-delay:var(--reveal-wait);}
+ @keyframes ty-wait-away{to{visibility:hidden;opacity:0;}}
+ @keyframes ty-verdict-in{from{visibility:visible;opacity:0;transform:translateY(4px);}to{visibility:visible;opacity:1;transform:none;}}
+ @keyframes ty-relieved{0%{transform:scale(1.02) translateY(-4px);}40%{transform:scale(.94) translateY(3px);}100%{transform:none;}}
+}
+@media(prefers-reduced-motion:reduce){.ty-art-actor,.ty-sprite-layer,.ty-phone-reaction-content,.ty-phone-reaction img,.ty-cinema-emotion img{animation:none!important;}}
+#app.no-show-animation .ty-art-actor,#app.show-reduced .ty-art-actor{animation:none!important;}

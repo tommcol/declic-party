@@ -8,6 +8,11 @@ for(const file of ['tyrolien-plateau.webp','jeux-plateaux.webp','grand-soir.webp
  body:(await readFile(new URL('public/'+file,import.meta.url))).toString('base64'),
  type:file.endsWith('.woff')?'font/woff':'image/webp',base64:true
 };
+// The five stage paintings and six team mascots are bundled locally.
+for(const name of [...[5,6,7,8,9].map(n=>'mountain-'+n+'.webp'),...Array.from({length:6},(_,i)=>['actor-'+i+'.webp',...['fear','ready','relief'].map(e=>'face-'+i+'-'+e+'.webp')]).flat()]){
+ const file='tyrolien-art/'+name;
+ assets['/'+file]={body:(await readFile(new URL('public/'+file,import.meta.url))).toString('base64'),type:'image/webp',base64:true};
+}
 const motionHtml=await readFile(new URL('motion-studio/site/index.html',import.meta.url),'utf8');
 const motionHashes=[...motionHtml.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map(match=>"'sha256-"+createHash('sha256').update(match[1]).digest('base64')+"'");
 assets['/motion-studio/']={body:motionHtml,type:types.html,scriptHashes:motionHashes};

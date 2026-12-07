@@ -45,7 +45,8 @@ for(const count of [2,3,4,5,6]){
 }
 
 test('Série collective, attaque votée et participation après élimination',()=>{
- let room=fixture(3,{streak:true,jokers:true},{levels:4});
+ let room=fixture(3,{streak:true,jokers:true},{levels:5});
+ room.mountain.teams.find(t=>t.id==='2').position=1;
  for(let i=0;i<4;i++){
   room=answer(room,'p0',true,100);
   room=answer(room,'p3',true,110);
@@ -114,7 +115,8 @@ test('Égalité parfaite, pause, recyclage automatique et historique borné',()=
 });
 
 test('Deux équipes, attaque directe, victoire et arrêt du moteur',()=>{
- let room=fixture(2,{},{levels:4});
+ let room=fixture(2,{},{levels:5});
+ room.mountain.teams.find(t=>t.id==='1').position=1;
  for(let i=0;i<4;i++){
   room=answer(room,'p0',true,100);
   room=answer(room,'p3',true,100);
@@ -141,3 +143,5 @@ test('Une montée ne peut pas être interrompue par une avance automatique ou ma
  assert.equal(applyMountain(room,{type:'ty-tick'},room.mountain.showUntil-1),room);
  assert.equal(applyMountain(room,{type:'next'},room.mountain.showUntil).phase,'ready');
 });
+
+test('Les nouvelles montagnes sont limitées à cinq à neuf paliers',()=>{assert.equal(mountainSettings({levels:4}).levels,5);assert.equal(mountainSettings({levels:15}).levels,9);assert.equal(mountainSettings({levels:7}).levels,7);});

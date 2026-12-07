@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {mountainMoment, mountainPanel, mountainExplanation, alpineCinema, trackPoint, alpineDeck} from '../public/tyrolien-ui.js';
+import {mountainMoment, mountainPanel, mountainExplanation, alpineCinema, trackPoint, ALPINE_ART, alpineBackdrop, stairRoute, fearStage, mountainReaction} from '../public/tyrolien-ui.js';
 
 const team=(id,name,position,eliminated=false)=>({id,name,position,eliminated,color:'#ac8056',icon:'◆'});
 const teams=[team('a','A <Nord>',0),team('b','B',5),team('c','C',6)];
@@ -58,11 +58,29 @@ test('Le gros plan utilise uniquement la véritable équipe désignée et respec
  assert.doesNotMatch(mountainPanel(base,'host',escape,true),/class="ty-cinema"/);
 });
 
-test('La montagne dynamique a exactement le départ et le nombre choisi de paliers',()=>{
- for(const n of [4,5,6,7,9,15]){
-  const svg=alpineDeck(n);assert.equal((svg.match(/data-platform="/g)||[]).length,n+1);
-  for(let i=1;i<=n;i++){assert.ok(trackPoint(i,n).x>trackPoint(i-1,n).x);assert.ok(trackPoint(i,n).y>trackPoint(i-1,n).y);}
+test('Chaque décor a ses propres coordonnées et ses escaliers',()=>{
+ for(const n of [5,6,7,8,9]){
+  assert.equal(ALPINE_ART[n].points.length,n+1);
+  assert.equal(ALPINE_ART[n].stairs.length,n);
+  assert.equal(alpineBackdrop(n),'/tyrolien-art/mountain-'+n+'.webp');
+  for(let i=1;i<=n;i++){const p=stairRoute(i,n);assert.deepEqual(p.from,trackPoint(i-1,n));assert.deepEqual(p.to,trackPoint(i,n));assert.ok(p.to.x>p.from.x);assert.ok(p.to.y>p.from.y);}
  }
- assert.equal(alpineDeck(8),'');
- assert.deepEqual(trackPoint(6,6),{x:80,y:74.1});
+ assert.equal(alpineBackdrop(15),'/tyrolien-plateau.webp');
+ assert.doesNotMatch(mountainPanel(base,'tv',escape,true),/ty-adaptive-deck/);
+ assert.match(mountainPanel(base,'tv',escape,true),/tyrolien-art\/mountain-6.webp/);
+});
+test('Le téléphone distingue montée, soulagement, attaque, chute et équipe déjà éliminée',()=>{
+ const at=(patch={})=>({...base,mountain:{...base.mountain,showStartedAt:1000,...patch}});
+ assert.match(mountainReaction(at({team:'b'}),escape,true,1200),/data-outcome="fear"/);
+ assert.match(mountainReaction(at({team:'b'}),escape,true,1200),/data-wait="true"/);
+ assert.match(mountainReaction(at({team:'a'}),escape,true,3100),/Ouf !/);
+ assert.match(mountainReaction(at({team:'a'}),escape,true,3100),/data-wait="false"/);
+ assert.match(mountainReaction(at({team:'c',phase:'attack',target:'c'}),escape,true,3100),/data-outcome="fear"/);
+ const fallen=[...teams.slice(0,2),team('c','C',7,true)];
+ assert.match(mountainReaction(at({team:'c',teams:fallen,phase:'attack',target:'c'}),escape,true,3100),/data-outcome="fall"/);
+ assert.equal(mountainReaction(at({team:'c',teams:fallen}),escape,true,3100),'');
+ assert.match(mountainReaction(at({team:'a',loser:null}),escape,true,3100),/Ouf !/);
+ assert.equal(mountainReaction({...at({team:'b'}),phase:'playing'},escape,true,3100),'');
+ assert.match(mountainReaction(at({team:'b'}),escape,false,1200),/data-wait="false"/);
+ assert.equal(fearStage(0,6),0);assert.ok(fearStage(2,6)<fearStage(5,6));assert.equal(fearStage(7,6),4);
 });

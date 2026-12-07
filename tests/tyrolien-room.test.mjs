@@ -14,7 +14,7 @@ for(const teamCount of [2,3,4,6]){
   let now=10000, turns=0;
   const apply=(action,who=host)=>applyTyrolien(g,action,who,players,now);
   const tick=()=>{now=g.nextAt;apply({type:'ty-tick'},server);};
-  apply({type:'ty-start',names:Array.from({length:teamCount},(_,i)=>'Équipe '+i),levels:4,seconds:5,
+  apply({type:'ty-start',names:Array.from({length:teamCount},(_,i)=>'Équipe '+i),levels:5,seconds:5,
    bonuses:false,assignments:{p0:'1'}});
   const sizes=g.teams.map(team=>g.roster.filter(p=>p.team===team.id).length);
   assert.ok(Math.max(...sizes)-Math.min(...sizes)<=1);

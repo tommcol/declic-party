@@ -1,35 +1,72 @@
-// Coordinates follow the illuminated track on the TV artwork.
-// Measured centers of the nine actual stone platforms on tyrolien-plateau.webp (1600 × 900).
-const track=[[16.9,22.7],[26.3,31.1],[36.6,40.6],[46.3,48.2],[54.4,54.6],[61.6,60.6],[68.4,65.9],[74.7,70.4],[80,74.1]];
-export function trackPoint(level,levels){
- const fractionOfTrack=Math.max(0,Math.min(level/levels,1))*(track.length-1);
- const index=fractionOfTrack;
- const [x,y]=track[Math.floor(index)];
- const [nextX,nextY]=track[Math.ceil(index)];
- const fraction=index%1;
- return {x:x+(nextX-x)*fraction,y:y+(nextY-y)*fraction};
+// Stage coordinates measured on the five individual paintings (1648 × 928).
+// Level 0 is the departure; older saved games retain their original track.
+export const ALPINE_ART={
+ 5:{points:[[318,744],[542,584],[800,454],[1000,355],[1158,275],[1318,204]],stairs:[[[305,696],[365,623]],[[595,557],[659,481]],[[832,432],[901,380]],[[1024,334],[1087,302]],[[1185,253],[1248,219]]]},
+ 6:{points:[[213,744],[423,626],[663,511],[868,423],[1051,350],[1209,290],[1346,234]],stairs:[[[284,710],[342,660]],[[534,599],[585,548]],[[752,486],[797,453]],[[945,405],[986,371]],[[1120,334],[1157,309]],[[1262,276],[1294,252]]]},
+ 7:{points:[[218,813],[345,695],[576,556],[767,470],[936,393],[1082,329],[1228,273],[1364,222]],stairs:[[[228,800],[265,754]],[[410,660],[469,607]],[[647,535],[692,500]],[[825,448],[874,417]],[[988,377],[1025,350]],[[1136,316],[1173,290]],[[1274,260],[1311,238]]]},
+ 8:{points:[[304,747],[424,637],[587,548],[745,473],[905,410],[1046,355],[1167,308],[1266,263],[1365,220]],stairs:[[[320,711],[363,674]],[[476,613],[526,576]],[[646,525],[690,500]],[[802,453],[849,429]],[[957,397],[995,374]],[[1088,342],[1125,321]],[[1197,295],[1232,278]],[[1301,252],[1331,232]]]},
+ 9:{points:[[245,725],[434,620],[587,548],[727,480],[862,421],[989,366],[1093,320],[1190,276],[1278,235],[1374,192]],stairs:[[[305,695],[355,651]],[[486,598],[533,565]],[[635,531],[677,503]],[[773,462],[813,441]],[[905,406],[943,384]],[[1025,354],[1060,335]],[[1128,309],[1158,291]],[[1220,266],[1248,251]],[[1308,226],[1338,208]]]}
+};
+const legacyTrack=[[16.9,22.7],[26.3,31.1],[36.6,40.6],[46.3,48.2],[54.4,54.6],[61.6,60.6],[68.4,65.9],[74.7,70.4],[80,74.1]];
+const point=([x,y])=>({x:x/1648*100,y:100-y/928*100});
+export function alpineBackdrop(levels){
+ return ALPINE_ART[levels]?'/tyrolien-art/mountain-'+levels+'.webp':'/tyrolien-plateau.webp';
 }
-
-/* Adapt the illuminated trail itself, not just the number labels.
-   For eight levels the original painting already has nine matching platforms. */
-export function alpineDeck(levels){
- if(levels===8)return '';
- const n=Math.max(4,Math.min(15,Math.trunc(levels)||6));
- const nodes=Array.from({length:n+1},(_,i)=>{const p=trackPoint(i,n);return {x:p.x*16,y:(100-p.y)*9};});
- const outline=[[142,730],[136,698],[279,637],[297,625],[454,559],[474,543],[637,470],[653,454],[780,393],[797,386],[913,338],[929,329],[1034,287],[1045,281],[1151,240],[1230,211],[1330,210],[1350,233],[1322,263],[1218,293],[1112,333],[1004,383],[892,432],[768,489],[634,558],[487,632],[356,700],[350,748]];
- const polygon=pts=>pts.map(([x,y])=>Math.round(x)+','+Math.round(y)).join(' ');
- const platforms=nodes.map((c,i)=>{
-  const previous=nodes[Math.max(0,i-1)],next=nodes[Math.min(n,i+1)];
-  const dx=next.x-previous.x,dy=next.y-previous.y,len=Math.hypot(dx,dy)||1;
-  const ux=dx/len,uy=dy/len,vx=-uy,vy=ux;
-  const span=Math.min(i?Math.hypot(c.x-previous.x,c.y-previous.y):Math.hypot(next.x-c.x,next.y-c.y),i<n?Math.hypot(next.x-c.x,next.y-c.y):Math.hypot(c.x-previous.x,c.y-previous.y))*.51;
-  const halfWidth=53-(i/n)*29,depth=21-i/n*10;
-  const pt=(a,b)=>[c.x+ux*a+vx*b,c.y+uy*a+vy*b];
-  const a=pt(-span,-halfWidth),b=pt(span,-halfWidth*.82),d=pt(-span,halfWidth),e=pt(span,halfWidth*.82);
-  const lower=([x,y])=>[x,y+depth];
-  return `<g data-platform="${i}"><polygon points="${polygon([a,d,e,lower(e),lower(d),lower(a)])}" fill="url(#alpine-riser)" stroke="#503b32" stroke-width="1.5"/><polygon points="${polygon([a,b,e,d])}" fill="url(#alpine-gold)" stroke="#f4d18c" stroke-width="2"/><path d="M${d.join(' ')} L${e.join(' ')}" fill="none" stroke="#fff1bc" stroke-width="3"/><path d="M${(a[0]+d[0])/2} ${(a[1]+d[1])/2} L${(b[0]+e[0])/2} ${(b[1]+e[1])/2}" fill="none" stroke="#c9904d" stroke-opacity=".28" stroke-width="1"/></g>`;
- }).reverse().join('');
- return `<svg class="ty-adaptive-deck" viewBox="0 0 1600 900" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="alpine-gold" x2=".2" y2="1"><stop stop-color="#fff0b4"/><stop offset=".5" stop-color="#edc078"/><stop offset="1" stop-color="#b98145"/></linearGradient><linearGradient id="alpine-riser" x2="0" y2="1"><stop stop-color="#be9059"/><stop offset="1" stop-color="#67482f"/></linearGradient><pattern id="alpine-rock" patternUnits="userSpaceOnUse" width="172" height="155"><image href="/tyrolien-plateau.webp" x="-1010" y="-466" width="1600" height="900"/></pattern></defs><polygon points="${polygon(outline)}" fill="url(#alpine-rock)" stroke="#8194b2" stroke-width="3"/>${platforms}</svg>`;
+export function trackPoint(level,levels){
+ const art=ALPINE_ART[levels];
+ const track=art?art.points.map(point):legacyTrack.map(([x,y])=>({x,y}));
+ const index=Math.max(0,Math.min(Number(level)||0,levels))/levels*(track.length-1);
+ const a=track[Math.floor(index)],b=track[Math.ceil(index)],f=index%1;
+ return {x:a.x+(b.x-a.x)*f,y:a.y+(b.y-a.y)*f};
+}
+export function stairRoute(level,levels){
+ const to=trackPoint(level,levels),from=trackPoint(level-1,levels);
+ const steps=ALPINE_ART[levels]?.stairs[level-1];
+ const at=t=>({x:from.x+(to.x-from.x)*t,y:from.y+(to.y-from.y)*t});
+ return steps?{from,low:point(steps[0]),high:point(steps[1]),to}:{from,low:at(.3),high:at(.7),to};
+}
+export function fearStage(position,levels){
+ return Math.max(0,Math.min(4,Math.ceil(Math.max(0,position)/Math.max(1,levels)*4)));
+}
+export function mascotIndex(team,teams){
+ const index=teams.findIndex(t=>t.id===team?.id);
+ return Math.max(0,index)%6;
+}
+const faceUrl=(index,emotion)=>'/tyrolien-art/face-'+index+'-'+emotion+'.webp';
+const actorUrl=index=>'/tyrolien-art/actor-'+index+'.webp';
+// The source images are layered cut-outs from the approved illustrated mascots.
+// Each pair of boot/leg layers is articulated around a measured hip anchor.
+const rigs=[
+ {split:73,mid:53,left:37,right:67,aspect:300/420},
+ {split:70,mid:53,left:41,right:68,aspect:232/420},
+ {split:70,mid:59,left:46,right:73,aspect:280/420},
+ {split:75,mid:56,left:42,right:72,aspect:295/420}
+];
+function alpineActor(index=0,emotion='ready',fear=0,walking=false){
+ const rig=rigs[index===4?1:index===5?0:index]||rigs[0],url=actorUrl(index);
+ const src=walking?'<img class="ty-sprite-layer ty-sprite-body" src="'+url+'" alt="" draggable="false"><img class="ty-sprite-layer ty-sprite-leg ty-sprite-left" src="'+url+'" alt="" draggable="false"><img class="ty-sprite-layer ty-sprite-leg ty-sprite-right" src="'+url+'" alt="" draggable="false">':'<img class="ty-sprite-static" src="'+url+'" alt="" draggable="false">';
+ return `<span class="ty-art-actor" data-fear="${fear}" data-emotion="${emotion}" data-walking="${walking}" style="--sprite-aspect:${rig.aspect};--hip-y:${rig.split}%;--leg-split:${rig.mid}%;--hip-left:${rig.left}%;--hip-right:${rig.right}%;--fear-shake:${1.5+fear*1.3}px;--fear-speed:${.48-fear*.065}s">${src}</span>`;
+}
+const fearMessages=['Un départ tranquille.','Ça commence à grimper…','Oh là là, ça devient haut !','Ne regarde surtout pas en bas !','Au bord du vide… au secours !'];
+export function mountainReaction(game,esc,animate=true,now=Date.now()){
+ const g=game?.mountain;
+ if(game?.phase!=='reveal'||!g||!['result','attack'].includes(g.phase))return '';
+ const team=g.teams.find(t=>t.id===g.team);
+ if(!team)return '';
+ const actor=g.phase==='attack'?g.target:g.loser;
+ const moved=actor!=null&&actor===team.id;
+ if(team.eliminated&&!moved)return '';
+ if(!moved&&actor==null&&!g.results?.length)return '';
+ const outcome=moved?(team.eliminated?'fall':'fear'):'relief';
+ const fear=fearStage(team.position,g.levels);
+ const elapsed=g.showStartedAt?Math.max(0,now-g.showStartedAt):Infinity;
+ const wait=animate&&actor!=null?Math.max(0,2000-elapsed):0;
+ const index=mascotIndex(team,g.teams);
+ const key=JSON.stringify([game.gameId||'',g.round||g.roundsPlayed||game.index||0,g.phase,actor,team.id,team.position,team.eliminated,g.showStartedAt||0]);
+ const headline=outcome==='relief'?'Ouf !':outcome==='fall'?'Aaaaaah !':'Oh non, on monte !';
+ const message=outcome==='relief'?'Votre équipe reste sur son palier.':outcome==='fall'?'Votre équipe quitte la course. Continuez à jouer pour votre classement individuel !':fearMessages[fear];
+ const color=/^#[0-9a-f]{6}$/i.test(team.color||'')?team.color:'#d39b58';
+ return `<aside class="ty-phone-reaction" data-ty-reaction-key="${esc(key)}" data-outcome="${outcome}" data-fear="${fear}" data-animate="${animate}" data-wait="${wait>0}" style="--team:${color};--reveal-wait:${wait}ms;--fear-shake:${1.5+fear*1.3}px;--fear-speed:${.48-fear*.065}s" role="status"><div class="ty-phone-wait">Qui va monter ?</div><div class="ty-phone-reaction-content"><img src="${faceUrl(index,outcome==='relief'?'relief':'fear')}" alt="" draggable="false"><div><small>${esc(team.name)}</small><strong>${headline}</strong><span>${message}</span><b>${team.eliminated?'Hors course':`Palier ${team.position} / ${g.levels}`}</b></div></div></aside>`;
 }
 
 function attackRoute(source,target,levels){
@@ -43,10 +80,6 @@ function attackRoute(source,target,levels){
  return `<i class="ty-attack-route" style="${marker};width:${distance}%;--route-angle:${angle}rad" aria-hidden="true"></i>`;
 }
 
-/* Original vector actor, recolored from the real team. No remote assets. */
-function alpineActor(){
- return '<svg class="ty-actor" viewBox="0 0 160 220" aria-hidden="true"><g stroke="#34261f" stroke-width="4" stroke-linejoin="round"><g class="ty-leg ty-leg-a"><path d="M66 142L59 177 43 198 61 207 83 180 91 146" fill="#584536"/><path d="M43 194L32 205Q34 215 61 215L72 203Z" fill="#302b28"/></g><g class="ty-leg ty-leg-b"><path d="M91 143L108 169 105 196 124 200 130 170 113 140" fill="#584536"/><path d="M104 193L100 211 137 213Q144 204 125 196Z" fill="#302b28"/></g><path d="M54 85Q31 97 40 136L57 146 68 107Z" fill="#9c6d3e"/><g class="ty-arm ty-arm-a"><path d="M64 87Q42 89 34 113L18 144 32 153 53 131 78 105" fill="var(--team,#d39b58)"/><circle cx="24" cy="151" r="10" fill="#f3bf89"/></g><path d="M65 82Q88 73 113 87L126 143Q96 160 59 143Z" fill="var(--team,#d39b58)"/><path d="M73 87L78 143M109 87L105 143M78 120L105 120" stroke="#67492f" stroke-width="9"/><path d="M72 145H115" stroke="#372b24" stroke-width="8"/><rect x="88" y="139" width="17" height="13" rx="3" fill="#f4c778"/><g class="ty-arm ty-arm-b"><path d="M111 87Q127 85 134 101L146 123 135 137 115 119 100 104" fill="var(--team,#d39b58)"/><circle cx="141" cy="132" r="10" fill="#f3bf89"/></g><g class="ty-head"><path d="M64 34Q57 14 95 17Q129 20 126 57Q124 83 99 90Q70 90 61 63Z" fill="#f3bf89"/><circle cx="63" cy="60" r="9" fill="#e9a973"/><path d="M65 39Q68 25 86 31L82 45 67 52Z" fill="#74472d"/><ellipse cx="92" cy="53" rx="9" ry="12" fill="#fff9e9"/><ellipse cx="113" cy="51" rx="8" ry="11" fill="#fff9e9"/><circle cx="95" cy="55" r="3.5" fill="#302923" stroke="none"/><circle cx="116" cy="53" r="3.5" fill="#302923" stroke="none"/><path d="M105 54Q129 58 110 67" fill="#e99c64"/><path d="M105 68Q97 59 82 73Q96 80 105 73Q115 79 124 69Q111 64 105 68Z" fill="#63412e"/><path d="M96 80Q104 87 113 79" fill="none" stroke-width="3"/><path d="M50 35L66 8Q87 -2 117 13L135 37Z" fill="#344c36"/><path d="M62 27L119 29" stroke="#d3b77f" stroke-width="7"/><path d="M102 22Q109 -3 140 2Q136 18 105 26" fill="#f5e7c7"/><path d="M42 38Q89 23 139 35L145 43Q99 49 48 48Z" fill="#4a6244"/></g></g></svg>';
-}
 export function alpineCinema(game,esc,animate){
  const g=game.mountain, moment=mountainMoment(game);
  if(!animate||!['climb','attack','fall'].includes(moment.kind))return '';
@@ -57,8 +90,8 @@ export function alpineCinema(game,esc,animate){
  const cast=g.teams.filter(t=>!t.eliminated||t.id===team.id);
  const label=moment.kind==='fall'?'La chute !':moment.kind==='attack'?'Attaque !':'Un palier de plus !';
  return `<div class="ty-cinema" data-cinema-kind="${moment.kind}" style="--focus-x:${point.x}%;--focus-y:${100-point.y}%;--team:${color(team)}" aria-hidden="true">
- <div class="ty-cinema-suspense"><small>LE TYROLIEN · VERDICT</small><strong>${moment.kind==='fall'?'Qui va tomber ?':'Qui va monter ?'}</strong><div class="ty-cinema-cast">${cast.map(t=>`<div style="--team:${color(t)}">${alpineActor()}<b>${esc(t.name)}</b></div>`).join('')}</div></div>
- <div class="ty-cinema-shot"><div class="ty-cinema-caption"><small>${label}</small><strong>${esc(team.name)}</strong><span>${moment.kind==='fall'?'Au-delà du dernier palier':`Palier ${team.position} / ${g.levels}`}</span></div></div></div>`;
+ <div class="ty-cinema-suspense"><small>LE TYROLIEN · VERDICT</small><strong>${moment.kind==='fall'?'Qui va tomber ?':'Qui va monter ?'}</strong><div class="ty-cinema-cast">${cast.map(t=>`<div style="--team:${color(t)}">${alpineActor(mascotIndex(t,g.teams),'fear',fearStage(t.position,g.levels))}<b>${esc(t.name)}</b></div>`).join('')}</div></div>
+ <div class="ty-cinema-shot"><div class="ty-cinema-caption"><small>${label}</small><strong>${esc(team.name)}</strong><span>${moment.kind==='fall'?'Au-delà du dernier palier':`Palier ${team.position} / ${g.levels}`}</span><div class="ty-cinema-emotion" data-fear="${fearStage(team.position,g.levels)}" style="--fear-shake:${1.5+fearStage(team.position,g.levels)*1.3}px;--fear-speed:${.48-fearStage(team.position,g.levels)*.065}s"><img src="${faceUrl(mascotIndex(team,g.teams),'fear')}" alt=""><b>${moment.kind==='fall'?'Aaaaaah !':fearMessages[fearStage(team.position,g.levels)]}</b></div></div></div></div>`;
 }
 
 export function tyrolienMountain(g,esc,animate=true,puppet=false) {
@@ -66,21 +99,29 @@ export function tyrolienMountain(g,esc,animate=true,puppet=false) {
     const falling=team.eliminated&&(g.phase==='result'&&team.id===g.loser||g.phase==='attack'&&team.id===g.target);
     if(team.eliminated&&!falling)return '';
     const {x,y}=trackPoint(falling?g.levels:team.position,g.levels);
-    const previous=trackPoint(team.position-1,g.levels);
+    const path=stairRoute(team.position,g.levels),previous=path.from;
+    const fear=fearStage(team.position,g.levels);
     const climbing=g.phase==='result'&&team.id===g.loser||g.phase==='attack'&&team.id===g.target;
     const colocated=g.teams.filter(t=>!t.eliminated&&t.position===team.position);
-    const lane=falling?0:colocated.findIndex(t=>t.id===team.id)-(colocated.length-1)/2;
+    const laneIndex=Math.max(0,colocated.findIndex(t=>t.id===team.id));
+    const columns=Math.min(3,Math.max(1,colocated.length));
+    const row=Math.floor(laneIndex/3),rowCount=Math.min(3,colocated.length-row*3)||1;
+    const lane=falling?0:(laneIndex%3)-(rowCount-1)/2;
+    const spread=team.position/g.levels>.7?35:49;
+    const stacked=colocated.length>1;
     const label=`${team.name} · ${falling?'Éliminée':`Palier ${team.position}/${g.levels}`}`;
-    return `<div class="ty-climber ${falling?'falling':climbing?'climbing':''} ${g.winner===team.id?'ty-winner':''}" aria-label="${esc(label)}"${puppet&&team.position===g.levels&&!team.eliminated?' data-at-precipice':''} style="--x:${x}%;--y:${y}%;--lane:${lane};--from-x:${previous.x}%;--from-y:${previous.y}%;--team:${team.color}">${puppet?`<span class="ty-puppet" aria-hidden="true">${alpineActor()}</span>`:'<span aria-hidden="true">🧗</span>'}<b>${esc(team.icon||'')} ${esc(team.name)}</b></div>`;
+    return `<div class="ty-climber ${falling?'falling':climbing?'climbing':''} ${g.winner===team.id?'ty-winner':''}" aria-label="${esc(label)}"${puppet&&team.position===g.levels&&!team.eliminated?' data-at-precipice':''} data-stacked="${stacked}" style="--x:${x}%;--y:${y}%;--lane:${lane};--lane-x:${lane*spread}px;--lane-y:${row?-20:0}px;--actor-size:${stacked?100:132}px;--from-x:${previous.x}%;--from-y:${previous.y}%;--stair-low-x:${path.low.x}%;--stair-low-y:${path.low.y}%;--stair-high-x:${path.high.x}%;--stair-high-y:${path.high.y}%;--team:${team.color}">${puppet?`<span class="ty-puppet" aria-hidden="true">${alpineActor(mascotIndex(team,g.teams),fear>=3?'fear':'ready',fear,animate&&climbing&&!falling)}</span>`:'<span aria-hidden="true">🧗</span>'}<b>${esc(team.icon||'')} ${esc(team.name)}</b></div>`;
   }).join('');
   const steps=Array.from({length:g.levels+1},(_,i)=>{
+    // The numbered stone medallions are part of the five paintings. Only add an unprinted departure.
+    if(ALPINE_ART[g.levels]&&(i!==0||g.levels===8))return '';
     const {x,y}=trackPoint(i,g.levels);
     return `<span class="ty-step" aria-hidden="true" style="left:${x}%;bottom:${y}%">${i}</span>`;
   }).join('');
   const source=puppet&&g.phase==='attack'&&g.teams.find(team=>team.id===g.beneficiary);
   const target=source&&g.teams.find(team=>team.id===g.target);
   const route=target?attackRoute(source,target,g.levels):'';
-  return `<div class="ty-mountain ty-set ${animate?'':'ty-still'}" aria-label="Positions sur la montagne">${alpineDeck(g.levels)}${steps}${route}${points}</div>`;
+  return `<div class="ty-mountain ty-set ${animate?'':'ty-still'}" aria-label="Positions sur la montagne" style="--ty-art:url('${alpineBackdrop(g.levels)}')">${steps}${route}${points}</div>`;
 }
 
 export function tyrolienScreen(g, role, esc, invite, code, draft={}, plan=null,teamManager='') {
@@ -92,7 +133,7 @@ export function tyrolienScreen(g, role, esc, invite, code, draft={}, plan=null,t
     result:'Résultats de la manche',vote:'Bonus d’attaque',attack:'Attaque !',paused:'En pause',finished:'Fin de la partie'};
   const button=(action,label,value='')=>`<button class="btn ghost" data-action="ty-${action}" data-value="${esc(value)}">${label}</button>`;
   const info=g.winner&&g.phase==='finished'?`<h2>🏆 ${esc(winner?.name)} remporte la partie !</h2>`:`<h2>${turn[g.phase]}</h2>`;
-  const mountain=tyrolienMountain(g,esc);
+  const mountain=tyrolienMountain(g,esc,true,tv);
   const teamCards=`<div class="ty-teams">${g.teams.map(team=>{
     const row=g.results.find(item=>item.id===team.id);
     return `<div style="--team:${team.color}"><strong>${esc(team.icon||'')} ${esc(team.name)}</strong><small>${team.eliminated?'Éliminée':team.position===g.levels?'Au bord du précipice !':`Palier ${team.position}/${g.levels}`}${g.bonuses?` · Série ${team.streak}/4`:''}</small>${row?`<small>${row.correct}/${row.players} · ${Math.round(row.correct/Math.max(1,row.players)*100)} %</small>`:''}</div>`;
@@ -103,7 +144,7 @@ export function tyrolienScreen(g, role, esc, invite, code, draft={}, plan=null,t
     `<p>Bonne réponse <strong>${esc(g.question.answer)}</strong>${g.me?.answered?` · ${g.me.correct?'Bravo !':'Réponse incorrecte'}`:''}</p>`:'';
   const vote=g.phase==='vote'&&me?.id===g.beneficiary?`<p>Quelle équipe souhaitez-vous faire monter ?</p>${g.me.voted?'Vote enregistré ✓':g.teams.filter(team=>!team.eliminated&&team.id!==me.id).map(team=>button('vote',esc(team.name),team.id)).join('')}`:'';
   const setup=host&&g.phase==='lobby'?`<form id="ty-start-form"><div class="formgrid">
-   <label>Paliers<input type="number" name="levels" value="${esc(draft.levels??6)}" min="4" max="15" required></label>
+   <label>Paliers<input type="number" name="levels" value="${esc(Math.max(5,Math.min(9,Number(draft.levels)||6)))}" min="5" max="9" required></label>
    <label>Temps de réponse en secondes<input type="number" name="seconds" value="${esc(draft.seconds??15)}" min="5" max="60" required></label>
    <label><input type="checkbox" name="bonuses" ${draft.bonuses===false?'':'checked'}> Bonus d’attaque</label>
    </div><p>36 extraits de démonstration. Écoutez les notes et répondez sur votre téléphone.</p>
@@ -201,7 +242,7 @@ export function mountainPanel(game, role, esc, animate, now=Date.now()) {
   return `<section class="mountain-panel ${host?'mountain-desk':tv?'mountain-tv':''}">
     ${host||tv?`<header class="ty-live-header"><div><span class="eyebrow">LE TYROLIEN · MANCHE ${round}</span><h2>${moment.label}</h2></div>
      ${clock?`<div class="ty-vote-meter"><b data-ty-clock>${Math.max(0,Math.ceil((game.nextAt-Date.now())/1000))} s</b><span>${g.voteCount??Object.keys(g.votes||{}).length} / ${g.voteEligible??g.roster?.filter(player=>player.team===g.beneficiary).length??0} votes</span></div>`:''}</header>`:''}
-    ${host||tv?`<div class="ty-live-map" data-moment="${moment.kind}" data-map-key="${esc(mapKey)}" style="--alpine-elapsed:${elapsed}ms;--camera-x:${(from.x+to.x)/2}%;--camera-y:${100-(from.y+to.y)/2}%">
+    ${host||tv?`<div class="ty-live-map" data-moment="${moment.kind}" data-map-key="${esc(mapKey)}" style="--ty-art:url('${alpineBackdrop(g.levels)}');--alpine-elapsed:${elapsed}ms;--camera-x:${(from.x+to.x)/2}%;--camera-y:${100-(from.y+to.y)/2}%">
       ${tyrolienMountain(game.phase==='paused'?{...g,phase:null}:g,esc,animate&&!finished,tv)}
       ${tv&&['climb','attack','fall','podium'].includes(moment.kind)?'<i class="ty-summit-flare" aria-hidden="true"></i>':''}
       ${tv?alpineCinema(game,esc,animate):''}
