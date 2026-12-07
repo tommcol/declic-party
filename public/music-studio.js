@@ -23,6 +23,9 @@ export function openMusicStudio(root,request,escape){
   el('#music-studio-mode').disabled=running;
  };
  const fmt=t=>Math.floor(t/60)+':'+String(t%60).padStart(2,'0');
+ const difficultyNames={auto:'Automatique',easy:'Facile',medium:'Moyen',hard:'Difficile'};
+ const options=(values,current)=>Object.entries(values).map(([v,n])=>'<option value="'+escape(v)+'"'+(current===v?' selected':'')+'>'+escape(n)+'</option>').join('');
+ const edit=(track,c)=>'<details><summary>Vérifier / corriger</summary><label>Section <select data-review-section>'+options({auto:'Automatique',unknown:'Non identifié',intro:'Intro',verse:'Couplet',chorus:'Refrain',bridge:'Pont',outro:'Fin',instrumental:'Instrumental',solo:'Solo',break:'Break','pre-chorus':'Pré-refrain'},c.review?.section||'auto')+'</select></label><label>Difficulté <select data-review-difficulty>'+options(difficultyNames,c.review?.difficulty||'auto')+'</select></label><label><input type="checkbox" data-review-risk '+(c.review?.titleRisk?'checked':'')+'> Le titre est prononcé dans cet extrait</label><button class="btn ghost" data-studio-review="'+escape(track.id+'/'+c.start)+'">Enregistrer</button>'+((track.observations||[]).filter(o=>o.start===c.start).map(o=>'<p>Blind test · '+escape(o.target)+' · '+escape(o.input)+' : '+Math.round(o.rate*100)+' % · '+o.total+' réponses · '+o.rounds+' manches</p>').join(''))+'</details>';
  async function refresh(){
   status=await get('status');
   el('[data-studio-status]').textContent=status.indexed+' MP3 indexés · '+status.analyzed+' analysés et associés · '+status.stored+' analyses enregistrées · '+(status.advancedAnalyzed||0)+' structures approfondies'+(status.configured?'':' · Dossier MP3 non configuré (DECLIC_MP3_DIR).');
@@ -30,7 +33,7 @@ export function openMusicStudio(root,request,escape){
   const data=await get('list&offset='+offset);
   button('previous').disabled=offset===0;
   button('next').disabled=offset+30>=data.total;
-  el('[data-studio-list]').innerHTML=data.tracks.map(t=>'<details class="control"><summary>'+escape(t.artist+' — '+t.title)+(t.analysis?' · '+t.analysis.candidates.length+' passages · '+t.heard+' dernières utilisations enregistrées':' · à analyser')+'</summary>'+(t.analysis?(t.analysis.structure?'<p>Structure prédite par All-In-One · '+(t.analysis.structure.bpm||'—')+' BPM · à vérifier.</p><div>'+t.analysis.structure.segments.map(s=>'<span style="display:inline-block;margin:4px;padding:4px;border:1px solid currentColor">'+fmt(Math.floor(s.start))+'–'+fmt(Math.floor(s.end))+' '+escape(sectionNames[s.label]||'Non identifié')+'</span>').join('')+'</div>':'<p>Repères acoustiques estimés, pas de reconnaissance certaine des paroles ou des refrains.</p>')+t.analysis.candidates.map(c=>'<div class="row"><span>'+fmt(c.start)+' – '+fmt(c.start+c.duration)+' · '+({easy:'Facile',medium:'Moyen',hard:'Difficile'}[c.difficulty])+' (estimé)'+(c.section?' · '+escape(sectionNames[c.section]||'Non identifié'):'')+' · groupe '+(c.group+1)+'</span><button class="btn ghost" data-studio-preview="'+escape(t.id+'/'+c.start)+'">Écouter</button></div>').join(''):'<p>Analyse absente.</p>')+'</details>').join('')||'<p>Indexez les MP3 pour consulter les résultats.</p>';
+  el('[data-studio-list]').innerHTML=data.tracks.map(t=>'<details class="control"><summary>'+escape(t.artist+' — '+t.title)+(t.analysis?' · '+t.analysis.candidates.length+' passages · '+t.heard+' dernières utilisations enregistrées':' · à analyser')+'</summary>'+(t.analysis?(t.analysis.structure?'<p>Structure prédite par All-In-One · '+(t.analysis.structure.bpm||'—')+' BPM · à vérifier.</p><div>'+t.analysis.structure.segments.map(s=>'<span style="display:inline-block;margin:4px;padding:4px;border:1px solid currentColor">'+fmt(Math.floor(s.start))+'–'+fmt(Math.floor(s.end))+' '+escape(sectionNames[s.label]||'Non identifié')+'</span>').join('')+'</div>':'<p>Repères acoustiques estimés, pas de reconnaissance certaine des paroles ou des refrains.</p>')+t.analysis.candidates.map(c=>'<div class="row"><span>'+fmt(c.start)+' – '+fmt(c.start+c.duration)+' · '+({easy:'Facile',medium:'Moyen',hard:'Difficile'}[c.difficulty])+' (estimé)'+(c.section?' · '+escape(sectionNames[c.section]||'Non identifié'):'')+' · groupe '+(c.group+1)+(c.review?.titleRisk?' · titre prononcé':'')+'</span><button class="btn ghost" data-studio-preview="'+escape(t.id+'/'+c.start)+'">Écouter</button>'+edit(t,c)+'</div>').join(''):'<p>Analyse absente.</p>')+'</details>').join('')||'<p>Indexez les MP3 pour consulter les résultats.</p>';
  }
  function showIssues(){el('[data-studio-issues]').textContent=issues.length?'Fichiers à vérifier ('+issues.length+') : '+issues.slice(0,15).join(' · '):'';}
  function progress(done,total){el('[data-studio-progressbar]').max=Math.max(total,1);el('[data-studio-progressbar]').value=done;}
@@ -69,6 +72,13 @@ export function openMusicStudio(root,request,escape){
  }
  el('#music-studio-mode').addEventListener('change',e=>{mode=e.target.value;try{localStorage.setItem('declic.musicStudioMode',mode);}catch{}refreshMode();});
  root.addEventListener('click',async e=>{
+  const correction=e.target.closest('[data-studio-review]');
+  if(correction){
+   const [localId,start]=correction.dataset.studioReview.split('/'),parent=correction.closest('details');
+   correction.disabled=true;
+   try{await post({action:'review',localId,start:Number(start),review:{section:parent.querySelector('[data-review-section]').value,difficulty:parent.querySelector('[data-review-difficulty]').value,titleRisk:parent.querySelector('[data-review-risk]').checked}});await refresh();notice('Correction enregistrée.');}catch(error){notice(error.message);correction.disabled=false;}
+   return;
+  }
   const preview=e.target.closest('[data-studio-preview]');
   if(preview){
    const audio=el('[data-studio-audio]');

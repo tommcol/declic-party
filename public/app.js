@@ -2009,6 +2009,7 @@ async function receive(){
   }
  }
 
+ if(role==='host'&&game.phase==='reveal')rememberExcerptResult();
  if(role==='host'&&game.phase!=='playing'&&!(game.phase==='lobby'&&desk.id===game.settings?.timelineAnchor?.id))desk.pause();
  if(role==='tv'){
   const q=currentQ();
@@ -2531,11 +2532,11 @@ async function launch(verifiedDuos){if(busy)return;busy=true;launchError='';cata
  await desk.unlock();
  const questions=qs.map(q=>({...q,id:randomUUID(),duration:bingo||special==='timeline'?30:Math.min(q.audioUrl?30:90,Math.max(config.duration,q.kind==='lyrics'?q.cutAt+5:0)),target:q.target,artwork:q.artwork}));
  if(!activeEvening)throw Error('Créez une soirée depuis l’accueil.');
- const localQuestions=questions.flatMap(q=>{const localId=typeof q.trackId==='string'&&q.trackId.match(/^local-([a-f0-9]{32})$/)?.[1];return localId&&q.kind==='audio'?[{id:q.id,localId}]:[];});
+ const localQuestions=questions.flatMap(q=>{const localId=typeof q.trackId==='string'&&q.trackId.match(/^local-([a-f0-9]{32})$/)?.[1];return localId&&q.kind==='audio'?[{id:q.id,localId,target:q.target}]:[];});
  if(localQuestions.length){
   try{
    const difficulty=['easy','medium','balanced','hard'].includes(config.excerptDifficulty)?config.excerptDifficulty:config.difficulty||'balanced';
-   const {choices}=await hostRequest('/api/library/music-studio','POST',{action:'select',questions:localQuestions,difficulty});
+   const {choices}=await hostRequest('/api/library/music-studio','POST',{action:'select',questions:localQuestions,difficulty,input:config.mode==='phone'?config.input:'buzzer'});
    const starts=new Map(choices.map(c=>[c.id,c.start]));
    for(const q of questions)if(starts.has(q.id)){
     q.clipStart=starts.get(q.id);
@@ -2802,12 +2803,20 @@ window.addEventListener('online',()=>{
  else if(room&&auth)connect();
 });
 setInterval(()=>{if(document.visibilityState==='visible')ws?.requestState?.();},25000);
-const recordedExcerpts=new Set();
+const recordedExcerpts=new Set(),recordedExcerptResults=new Set();
+function rememberExcerptResult(){
+ if(game?.musicGame!=='blind'||game.mode!=='phone'||!['text','qcm'].includes(game.input)||game.settings?.listening==='progressive')return;
+ const round=game.history?.at(-1),q=round?.question;
+ if(!q||!Number.isInteger(q.clipStart)||!['title','artist','both'].includes(q.target)||recordedExcerptResults.has(q.id)||!round.results?.length)return;
+ const localId=typeof q.trackId==='string'&&q.trackId.match(/^local-([a-f0-9]{32})$/)?.[1];if(!localId)return;
+ recordedExcerptResults.add(q.id);if(recordedExcerptResults.size>1000)recordedExcerptResults.delete(recordedExcerptResults.values().next().value);
+ void hostRequest('/api/library/music-studio','POST',{action:'result',id:q.id,localId,start:q.clipStart,result:{target:q.target,input:game.input,total:round.results.length,correct:round.results.filter(r=>roundOutcome(q,r.result)==='complete').length}}).catch(error=>{recordedExcerptResults.delete(q.id);console.warn('Statistiques des extraits :',error.message);});
+}
 function rememberExcerpt(q){
  if(!Number.isInteger(q?.clipStart)||typeof q.trackId!=='string'||!q.id||recordedExcerpts.has(q.id))return;
  const localId=q.trackId.match(/^local-([a-f0-9]{32})$/)?.[1];if(!localId)return;
  recordedExcerpts.add(q.id);if(recordedExcerpts.size>1000)recordedExcerpts.delete(recordedExcerpts.values().next().value);
- void hostRequest('/api/library/music-studio','POST',{action:'heard',id:q.id,localId,start:q.clipStart}).catch(error=>{console.warn('Historique des extraits :',error.message);});
+ void hostRequest('/api/library/music-studio','POST',{action:'heard',id:q.id,localId,start:q.clipStart}).catch(error=>{recordedExcerpts.delete(q.id);console.warn('Historique des extraits :',error.message);});
 }
 setInterval(()=>{
  const now=roundNow();

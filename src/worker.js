@@ -134,8 +134,8 @@ async function libraryRoute(req,env,url){
    }
    if(req.method!=='POST'||req.headers.get('Origin')!==url.origin)return json({error:'Origine ou méthode refusée.'},403);
    const data=JSON.parse(await boundedText(req,32*1024*1024));
-   if(!['index','analyze','advanced-start','import','select','heard'].includes(data?.action))return json({error:'Action inconnue.'},400);
-   if(['index','analyze','advanced-start','import'].includes(data.action)){
+   if(!['index','analyze','advanced-start','import','review','select','heard','result'].includes(data?.action))return json({error:'Action inconnue.'},400);
+   if(['index','analyze','advanced-start','import','review'].includes(data.action)){
     const evening=await env.ROOMS.getByName('host:'+await digest(credential)).evening('GET',{});
     if(evening.body?.active)return json({error:'Clôturez la soirée avant de modifier ou analyser la bibliothèque sur ce serveur.'},409);
    }

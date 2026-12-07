@@ -4,7 +4,7 @@ import {join,resolve,relative,isAbsolute} from 'node:path';
 import {randomBytes} from 'node:crypto';
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
-import {fileFingerprint,analyzeFile,openAnalysisStore,chooseCandidate} from './music-analysis.mjs';
+import {fileFingerprint,analyzeFile,openAnalysisStore,chooseCandidate,observedDifficulty} from './music-analysis.mjs';
 import {analyzeStructure,attachStructure} from './music-structure.mjs';
 const run=promisify(execFile);
 const allowedTags=new Set(['fr','intl','var','pop','rock','disco','dance','rapfr','rapus','reggae','world','instrumental','party','summer','karaoke','duos','forgotten','alltime']);
@@ -155,6 +155,12 @@ export function createMusicAssistant(directory,options={}){
    return {id:job.id,state:job.state};
   }
   if(action==='import')return store.merge(data.bundle);
+  if(action==='review'){
+   if(!validLocal(data.localId)||!Number.isInteger(data.start))throw Error('Extrait invalide.');
+   const row=byId.get(data.localId);
+   if(!row?.fingerprint||!hasAudio(data.localId))throw Error('MP3 introuvable.');
+   return store.review(row.fingerprint,data.start,data.review);
+  }
   if(action==='select'){
    if(!Array.isArray(data.questions)||data.questions.length>101||!['easy','medium','balanced','hard'].includes(data.difficulty))throw Error('Sélection d’extraits invalide.');
    const choices=[],provisional=new Map();
@@ -165,21 +171,28 @@ export function createMusicAssistant(directory,options={}){
     const analysis=store.get(row.fingerprint);
     if(!analysis)continue;
     const heard=provisional.get(row.fingerprint)||recent(row.fingerprint);
-    const chosen=chooseCandidate(analysis,heard,data.difficulty);
+    const chosen=chooseCandidate(analysis,heard,data.difficulty,{target:q.target,input:data.input});
     if(!chosen)continue;
     choices.push({id:q.id,start:chosen.start});
     provisional.set(row.fingerprint,[...heard,chosen].slice(-32));
    }
    return {choices};
   }
-  if(action==='heard'){
+  if(action==='heard'||action==='result'){
    if(!validLocal(data.localId)||!validQuestion(data.id)||!Number.isInteger(data.start))throw Error('Historique invalide.');
    const row=byId.get(data.localId),candidate=row?.fingerprint&&store.get(row.fingerprint)?.candidates.find(c=>c.start===data.start);
    if(!candidate)return {recorded:false};
+   let result;
+   if(action==='result'){
+    const r=data.result;
+    if(!r||!['title','artist','both'].includes(r.target)||!['text','qcm'].includes(r.input)||!Number.isInteger(r.total)||r.total<1||r.total>300||!Number.isInteger(r.correct)||r.correct<0||r.correct>r.total)throw Error('Statistiques invalides.');
+    result={target:r.target,input:r.input,total:r.total,correct:r.correct};
+   }
    const task=historyTail.then(async()=>{
-    const old=recent(row.fingerprint);
-    if(old.some(h=>h.id===data.id))return {recorded:true};
-    const updated={...historyRows(),[row.fingerprint]:[...old,{id:data.id,start:candidate.start,group:candidate.group,at:Date.now()}].slice(-32)};
+    const old=recent(row.fingerprint),previous=old.find(h=>h.id===data.id);
+    if(previous&&(action==='heard'||previous.result))return {recorded:true};
+    const updatedRows=previous?old.map(h=>h.id===data.id?{...h,result}:h):[...old,{id:data.id,start:candidate.start,group:candidate.group,at:Date.now(),...(result?{result}:{})}];
+    const updated={...historyRows(),[row.fingerprint]:updatedRows.slice(-32)};
     await mkdir(directory,{recursive:true});await atomicJson(historyFile,updated);history=updated;
     return {recorded:true};
    });
@@ -191,7 +204,7 @@ export function createMusicAssistant(directory,options={}){
    if(action==='status')return {configured:Boolean(root),indexed:rows.length,analyzed:rows.filter(row=>store.get(row.fingerprint)).length,stored:store.export().tracks.length,advancedConfigured:Boolean(advancedBinary),advancedAnalyzed:rows.filter(row=>store.get(row.fingerprint)?.structure).length,busy:analysisBusy||scanBusy||advancedJob?.state==='running'};
    const offset=Number(data.offset||0);
    if(!Number.isSafeInteger(offset)||offset<0)throw Error('Position invalide.');
-   return {total:rows.length,tracks:rows.slice(offset,offset+30).map(row=>({id:row.localId,title:row.title,artist:row.artist,analysis:store.get(row.fingerprint)||null,heard:recent(row.fingerprint).length}))};
+   return {total:rows.length,tracks:rows.slice(offset,offset+30).map(row=>({id:row.localId,title:row.title,artist:row.artist,analysis:store.get(row.fingerprint)||null,heard:recent(row.fingerprint).length,observations:(store.get(row.fingerprint)?.candidates||[]).flatMap(c=>['title','artist','both'].flatMap(target=>['text','qcm'].flatMap(input=>{const observed=observedDifficulty(recent(row.fingerprint),c.start,{target,input});return observed?[{start:c.start,target,input,...observed}]:[];})))}))};
   }
   const rows=all;
   if(action!=='analyze')throw Error('Action inconnue.');

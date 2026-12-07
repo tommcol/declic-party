@@ -15,6 +15,12 @@ export async function fileFingerprint(path){
 }
 const round=n=>Math.round(n*1000)/1000;
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
+const reviewLabels=new Set(['unknown','intro','verse','chorus','bridge','outro','instrumental','solo','break','pre-chorus']);
+export function normalizeReview(raw){
+ if(!raw||!['auto','easy','medium','hard'].includes(raw.difficulty)||!['auto',...reviewLabels].includes(raw.section)||typeof raw.titleRisk!=='boolean')return null;
+ return {section:raw.section,difficulty:raw.difficulty,titleRisk:raw.titleRisk};
+}
+function applyReview(c){const review=c.review;if(!review)return c;return {...c,...(review.section!=='auto'?{section:review.section}:{}),...(review.difficulty!=='auto'?{difficulty:review.difficulty}:{})};}
 const dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0);
 const norm=a=>{const n=Math.sqrt(dot(a,a))||1;return a.map(v=>v/n);};
 // One chroma vector per second, derived from a bank of musical frequencies.
@@ -89,11 +95,13 @@ export function validateAnalysis(row){
  const seen=new Set(),candidates=[];
  for(const c of row.candidates){
   if(!c||!Number.isInteger(c.start)||c.start<0||!Number.isInteger(c.duration)||c.duration<1||c.duration>30||c.start+c.duration>row.duration||seen.has(c.start)||!Number.isInteger(c.group)||c.group<0||c.group>100||!['easy','medium','hard'].includes(c.difficulty)||['energy','activity','repetition'].some(k=>!Number.isFinite(c[k])||c[k]<0||c[k]>1.001))return null;
-  seen.add(c.start);candidates.push({start:c.start,duration:c.duration,group:c.group,energy:c.energy,activity:c.activity,repetition:c.repetition,difficulty:c.difficulty});
+  const review=c.review===undefined?undefined:normalizeReview(c.review);
+  if(c.review!==undefined&&!review)return null;
+  seen.add(c.start);candidates.push({start:c.start,duration:c.duration,group:c.group,energy:c.energy,activity:c.activity,repetition:c.repetition,difficulty:c.difficulty,...(review?{review}:{})});
  }
- const base={fingerprint:row.fingerprint,version:row.version,engine:row.engine,duration:row.duration,candidates};
- if(row.structure!==undefined){try{if(row.structure?.source!=='all-in-one')return null;return attachStructure(base,normalizeStructure(row.structure,row.duration));}catch{return null;}}
- return base;
+ let base={fingerprint:row.fingerprint,version:row.version,engine:row.engine,duration:row.duration,candidates};
+ if(row.structure!==undefined){try{if(row.structure?.source!=='all-in-one')return null;base=attachStructure(base,normalizeStructure(row.structure,row.duration));}catch{return null;}}
+ return {...base,candidates:base.candidates.map(applyReview)};
 }
 export async function openAnalysisStore(path){
  let rows=new Map();
@@ -105,7 +113,14 @@ export async function openAnalysisStore(path){
   if(validated.some(r=>!r))throw Error('Analyse invalide : aucun fichier importé.');
   const task=tail.then(async()=>{
    const next=new Map(rows);
-   for(const row of validated)next.set(row.fingerprint,row);
+   for(const row of validated){
+    const old=next.get(row.fingerprint);
+    // Do not replace a richer analysis or local manual corrections with a basic import.
+    let candidate=old?.structure&&!row.structure?old:row;
+    const reviews=new Map((old?.candidates||[]).filter(c=>c.review).map(c=>[c.start,c.review]));
+    candidate={...candidate,candidates:candidate.candidates.map(c=>reviews.has(c.start)?{...c,review:reviews.get(c.start)}:c)};
+    next.set(row.fingerprint,validateAnalysis(candidate));
+   }
    if(next.size>50000)throw Error('Limite de 50 000 analyses atteinte.');
    await mkdir(dirname(path),{recursive:true});
    const temp=path+'.'+randomBytes(8).toString('hex')+'.tmp';
@@ -115,15 +130,46 @@ export async function openAnalysisStore(path){
   });
   tail=task.catch(()=>{});return task;
  }
- return {get:id=>rows.get(id),export:()=>({format:'declic-music-analysis',version:ANALYSIS_VERSION,tracks:[...rows.values()]}),merge};
+ async function review(fingerprint,start,value){
+  const correction=normalizeReview(value);
+  if(!correction)throw Error('Correction invalide.');
+  const task=tail.then(async()=>{
+   const row=rows.get(fingerprint);
+   if(!row||!row.candidates.some(c=>c.start===start))throw Error('Extrait inconnu.');
+   const next=new Map(rows);
+   const candidates=row.candidates.map(c=>c.start===start?{...c,review:correction}:c);
+   // A previous manual difficulty must not become the acoustic estimate when set back to Auto.
+   for(const c of candidates)if(c.review){
+    c.difficulty=c.repetition>=.88&&c.energy>=.3?'easy':c.repetition<.65?'hard':'medium';
+   }
+   next.set(fingerprint,validateAnalysis({...row,candidates}));
+   await mkdir(dirname(path),{recursive:true});
+   const temp=path+'.'+randomBytes(8).toString('hex')+'.tmp';
+   await writeFile(temp,JSON.stringify({format:'declic-music-analysis',version:ANALYSIS_VERSION,tracks:[...next.values()]}),{mode:0o600});
+   await rename(temp,path);rows=next;
+   return {ok:true};
+  });
+  tail=task.catch(()=>{});return task;
+ }
+ return {get:id=>rows.get(id),export:()=>({format:'declic-music-analysis',version:ANALYSIS_VERSION,tracks:[...rows.values()]}),merge,review};
 }
 // Stable choice by preference and least recent similar group. History is external.
-export function chooseCandidate(analysis,history=[],difficulty='balanced'){
- const candidates=analysis?.candidates||[];
+export function observedDifficulty(history,start,context){
+ if(!context||!['title','artist','both'].includes(context.target)||!['text','qcm'].includes(context.input))return null;
+ const rows=history.filter(h=>h.start===start&&h.result?.target===context.target&&h.result?.input===context.input);
+ const total=rows.reduce((n,h)=>n+h.result.total,0),correct=rows.reduce((n,h)=>n+h.result.correct,0);
+ if(rows.length<2||total<10)return null;
+ return {difficulty:correct/total>=.75?'easy':correct/total<=.35?'hard':'medium',rate:correct/total,total,rounds:rows.length};
+}
+export function chooseCandidate(analysis,history=[],difficulty='balanced',context={}){
+ let candidates=analysis?.candidates||[];
+ if(context.target==='title'||context.target==='both'){const safe=candidates.filter(c=>!c.review?.titleRisk);if(safe.length)candidates=safe;}
  if(!candidates.length)return null;
  const rank={easy:0,medium:1,hard:2},target=rank[difficulty];
  const lastGroup=c=>Math.max(-1,...history.map((h,i)=>h.group===c.group?i:-1));
  const lastExact=c=>Math.max(-1,...history.map((h,i)=>h.start===c.start?i:-1));
- const eligible=target===undefined?candidates:candidates.filter(c=>Math.abs(rank[c.difficulty]-target)===Math.min(...candidates.map(x=>Math.abs(rank[x.difficulty]-target))));
+ const effective=c=>c.review?.difficulty&&c.review.difficulty!=='auto'?c.review.difficulty:observedDifficulty(history,c.start,context)?.difficulty||c.difficulty;
+ const distance=c=>Math.abs(rank[effective(c)]-target);
+ const eligible=target===undefined?candidates:candidates.filter(c=>distance(c)===Math.min(...candidates.map(distance)));
  return [...eligible].sort((a,b)=>lastGroup(a)-lastGroup(b)||lastExact(a)-lastExact(b)||b.activity-a.activity||a.start-b.start)[0];
 }

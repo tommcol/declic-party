@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {mkdtemp,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {extractCandidates,validateAnalysis,openAnalysisStore,chooseCandidate} from '../local/music-analysis.mjs';
+import {extractCandidates,validateAnalysis,openAnalysisStore,chooseCandidate,observedDifficulty} from '../local/music-analysis.mjs';
 test('similar passages are grouped and silence excluded',()=>{
  const frames=Array.from({length:120},(_,i)=>({energy:i<30?0:.5,chroma:Array.from({length:12},(_,k)=>k===Math.floor((i%30)/10)?1:0)}));
  const c=extractCandidates(frames);
@@ -44,4 +44,16 @@ test('All-In-One : repères et tempo transférables sans données audio',async()
   await writeFile(join(options.cwd,'song.json'),JSON.stringify(raw));
  }});
  assert.deepEqual(result,raw);
+});
+
+test('la difficulté observée exige des données comparables et le titre prononcé peut être évité',()=>{
+ const a={start:0,group:0,difficulty:'easy',activity:1,review:{section:'chorus',difficulty:'auto',titleRisk:true}};
+ const b={start:40,group:1,difficulty:'hard',activity:1};
+ const row={candidates:[a,b]};
+ const context={target:'title',input:'qcm'};
+ const history=[{start:40,result:{target:'title',input:'qcm',total:6,correct:5}},{start:40,result:{target:'title',input:'qcm',total:6,correct:5}}];
+ assert.equal(observedDifficulty(history,40,context).difficulty,'easy');
+ assert.equal(observedDifficulty(history,40,{target:'artist',input:'qcm'}),null);
+ assert.equal(chooseCandidate(row,history,'easy',context).start,40);
+ assert.equal(chooseCandidate(row,[],'easy',{target:'artist',input:'qcm'}).start,0);
 });
