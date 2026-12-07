@@ -1,5 +1,5 @@
 import {returnToLobby,canCancelRound,canRestartRound} from './engine.js';
-import {normalizeLobbyPreview,playlistShowTheme,showRoundSummary,roundHighlights,vinylVoteCounts,showScene,showVenue,stageReaction,playTVVerdict,updateTVRound,updateLobbyArrivals,updateShow,reactAvatars,regieLiveInstruction} from './show.js';
+import {normalizeLobbyPreview,playlistShowTheme,showRoundSummary,roundHighlights,vinylVoteCounts,showScene,showVenue,stageReaction,playTVEntrance,playTVVerdict,updateTVRound,updateLobbyArrivals,updateShow,reactAvatars,regieLiveInstruction} from './show.js';
 import {teamCards,teamGather,teamHost} from './team-ui.js';
 import {changeRoulette,rouletteView,rouletteAdvanceAt,wheelChoices,wheelSector,wheelTurn} from './roulette.js';
 import {tyrolienScreen,mountainPanel,mountainMoment,mountainExplanation} from './tyrolien-ui.js';
@@ -471,6 +471,7 @@ function render(){
   updateTVRound(a,game,roundNow());
   const nextMap=a.querySelector('.ty-live-map');
   if(previousMap&&nextMap&&previousMap.dataset.mapKey===nextMap.dataset.mapKey)nextMap.replaceWith(previousMap);
+  playTVEntrance(a,game,presentation,reduced);
   if(!reduced)playTVVerdict(a,game,previousTimeline);
   if(!reduced&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
    for(const node of a.querySelectorAll('[data-score-id]')){

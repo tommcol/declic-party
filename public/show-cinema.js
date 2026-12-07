@@ -59,7 +59,13 @@ vec3 beam(vec2 p,vec2 lamp,vec2 target,vec3 c,float width){
 vec3 scenery(vec2 p,float t,float w,vec3 a,vec3 b){
  vec3 color=vec3(.008,.010,.016)+mix(a,b,.5+.5*sin(p.x*1.6))*.035*exp(-dot(p,p)*.55);
  color+=mix(a,b,.5)*noise(p*3.+vec2(t*.06,-t*.04))*noise(p*6.-t*.03)*.035;
- if(w<1.5){
+ if(w<.5){
+  // Main hall: gold proscenium, curved balcony, opening runway.
+  for(int i=0;i<5;i++){float k=float(i),r=length((p-vec2(0.,-.25))*vec2(1.,1.35));
+   color+=a*glow(r-(1.03+k*.15),.009)*(.18+.05*sin(t+k));}
+  for(int i=0;i<6;i++){float k=float(i);color+=beam(p,vec2(-1.5+k*.6,.98),vec2(sin(t*.4+k)*1.1,-.8),a,.09);}
+  color+=floorSet(p,a,b,t,0.);
+ }else if(w<1.5){
   for(int i=0;i<5;i++){float k=float(i),d=box(p-vec2(0.,.1),vec2(1.45-k*.14,.83-k*.10));
    color+=a*glow(d,.004)*(.16+.12*sin(t+k))+b*glow(d,.035)*.045;}
   for(int i=0;i<4;i++){float k=float(i);color+=beam(p,vec2(-1.42+k*.94,.98),vec2(sin(t*.45+k)*.8,-.52),mod(k,2.)<.5?a:b,.14);}
@@ -110,7 +116,7 @@ void main(){
  vec2 uv=gl_FragCoord.xy/uRes,p=(uv-.5)*vec2(uRes.x/uRes.y,1.)*2.;
  p/=1.+uOpen*.13+uImpact*.025;p.x+=sin(uTime*.09)*.025*uEnergy;
  vec3 col=scenery(p,uTime,uWorld,uA,uB);
- col+=mix(uA,uB,sat(p.x*.5+.5))*smoothstep(.52,1.6,abs(p.x))*(uImpact*.15+uDeadline*.04);
+ col+=mix(uA,uB,sat(p.x*.5+.5))*smoothstep(.52,1.6,abs(p.x))*(uImpact*.15+uDeadline*.04+uEnergy*.035);
  col+=uA*exp(-abs(p.y+.87)*22.)*smoothstep(0.,.12,uv.x)*step(uv.x,uShare)*.17;
  col*=.83+.17*exp(-dot(p,p)*.4);col+=hash(gl_FragCoord.xy+floor(uTime*24.))*.009;
  gl_FragColor=vec4(pow(max(col,vec3(0.)),vec3(.88)),1.);

@@ -428,6 +428,33 @@ function openTimelineSlot(root,previous){
  }
 }
 
+const introKeys=new WeakMap();
+export function playTVEntrance(root,game,presentation,reduced=false){
+ if(reduced||game?.showAnimations===false||matchMedia('(prefers-reduced-motion: reduce)').matches){introKeys.delete(root);return;}
+ const title=root.querySelector('.lobby-tv-title h1,.tv-intro h1,.grand-welcome h1');
+ const panel=root.querySelector('.lobby-tv-title,.tv-intro,.grand-welcome');
+ if(!title||!panel){introKeys.delete(root);return;}
+ const scene=root.dataset.showScene;
+ const key=JSON.stringify([scene,presentation?.stage||game?.phase||'welcome',presentation?.game||game?.musicGame,title.textContent]);
+ if(introKeys.get(root)===key)return;
+ introKeys.set(root,key);
+ const entrance={
+  plateau:[{opacity:0,transform:'scale(.86) translateY(28px)'},{opacity:1,transform:'none'}],
+  studio:[{opacity:.15,clipPath:'inset(0 100% 0 0)',transform:'translateX(-22px)'},{opacity:1,clipPath:'inset(0)',transform:'none'}],
+  disco:[{opacity:0,transform:'perspective(900px) rotateX(-35deg) translateY(35px)'},{opacity:1,transform:'none'}],
+  chronology:[{opacity:0,transform:'perspective(800px) translateZ(-240px) scale(.8)'},{opacity:1,transform:'none'}],
+  duel:[{opacity:0,clipPath:'inset(0 48%)',transform:'skewX(-7deg)'},{opacity:1,clipPath:'inset(0)',transform:'none'}],
+  cinema:[{opacity:.1,clipPath:'inset(48% 0)',letterSpacing:'.18em'},{opacity:1,clipPath:'inset(0)',letterSpacing:'normal'}],
+  gallery:[{opacity:0,transform:'perspective(950px) rotateY(-46deg)'},{opacity:1,transform:'none'}],
+  arena:[{opacity:0,transform:'scale(1.13) translateY(-30px)'},{opacity:1,transform:'none'}],
+  chain:[{opacity:0,clipPath:'inset(0 0 95% 0)',transform:'translateY(-32px)'},{opacity:1,clipPath:'inset(0)',transform:'none'}],
+  'alpine-preview':[{opacity:0,transform:'translateY(45px) scale(.92)'},{opacity:1,transform:'none'}]
+ };
+ title.animate(entrance[scene]||entrance.plateau,{duration:850,fill:'backwards',easing:'cubic-bezier(.16,.76,.24,1)'});
+ for(const node of panel.querySelectorAll('p,.eyebrow,.stage-wave'))node.animate([{opacity:0,transform:'translateY(12px)'},{opacity:1,transform:'none'}],{duration:420,delay:260,fill:'backwards',easing:'ease-out'});
+ const rules=root.querySelector('.lobby-rule-block');
+ if(rules)rules.animate([{opacity:0,transform:'translateY(20px)'},{opacity:1,transform:'none'}],{duration:450,delay:360,fill:'backwards',easing:'ease-out'});
+}
 export function playTVVerdict(root, game, previousTimeline=new Map()) {
  if(!game||game.phase==='lobby')tvVerdicts.delete(root);
  if(!game||game.phase!=='reveal'||game.showAnimations===false||matchMedia('(prefers-reduced-motion: reduce)').matches)return;

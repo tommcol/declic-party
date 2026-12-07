@@ -250,7 +250,7 @@ export function updateStageMotion(backdrop,scene,game,now,reduced,quality='spect
  const stamp=next.sampled;
  if(!old||old.scene!==scene||next.introKey&&old.introKey!==next.introKey)unit.opened=stamp;
  if(next.event.key!==old?.event.key&& !['idle','listen'].includes(next.event.kind)){unit.verdict=stamp;triggerStageEvent(backdrop,scene,next.event.kind,level,next.event.key);}
- else if(['idle','listen'].includes(next.event.kind))unit.verdict=0;
+ else if(['idle','listen'].includes(next.event.kind)){unit.verdict=0;if(old&&old.event.kind!==next.event.kind)stopStageEvent(backdrop);}
  if((!old||old.scene!==scene||next.introKey&&old.introKey!==next.introKey)&&['idle','listen'].includes(next.event.kind))triggerStageEvent(backdrop,scene,'opening',level,'opening:'+scene+':'+stamp);
  backdrop.dataset.stageEvent=next.event.kind;
  unit.current=next;unit.sound=typeof sound==='function'?sound:null;
