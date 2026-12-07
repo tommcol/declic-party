@@ -1,0 +1,5 @@
+# Tyrolien — laboratoire Three.js
+Accessible dans Paramètres et outils → Tyrolien · Essai 3D Three.js, ou /tyrolien-3d.html. Aucun état de soirée, score ou commande de jeu n'est modifié. Les décors et personnages 2,5D restent intacts dans le jeu principal.
+Prototype intégralement 3D : géométrie du terrain, plateformes et trois marches par liaison, modèles originaux construits par volumes, articulations des bras et jambes, contacts alternés des pieds, intensité de peur selon le palier, éclairage, caméra, chute jusqu'au sol et soulagement. Vue portrait de prévisualisation joueur (pas encore synchronisée aux téléphones).
+Three.js r170, MIT, fichier local issu du tag officiel https://github.com/mrdoob/three.js/tree/r170. Aucun CDN, aucune requête réseau additionnelle, WebGL 2 requis. Qualité légère/standard/haute, plein écran, 2–6 équipes, 5–9 paliers, démo automatique. Les modèles procéduraux ne sont pas les mascottes finales : pour atteindre le rendu validé il faudra de véritables modèles texturés et riggés.
+Tests de parcours, contacts et peur. Rendu et performance sur navigateur réel et matériel utilisateur à valider avant intégration au jeu.

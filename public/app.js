@@ -4117,7 +4117,7 @@ function settingsScreen(){
   <div class="host-secondary">
    ${homeCard('music-library','music','Bibliothèque musicale','MP3, Deezer et playlists')}
    ${homeCard('music-studio','music','Music Studio','Analyse musicale locale et transfert des résultats')}
-   <a class="btn ghost" href="/motion-studio/" target="_blank" rel="noopener">Motion Studio · Animations et décors ↗</a>
+   <a class="btn ghost" href="/motion-studio/" target="_blank" rel="noopener">Motion Studio · Animations et décors ↗</a><a class="btn ghost" href="/tyrolien-3d.html" target="_blank" rel="noopener">Tyrolien · Essai 3D Three.js ↗</a>
   </div>
   <h2>Audio et animations</h2>
   <label class="field-label">Qualité graphique TV<select data-show-quality>${[['spectacular','Spectaculaire · GPU 1080p'],['standard','Standard · GPU 720p'],['light','Légère · Canvas 2D']].map(([id,name])=>`<option value="${id}" ${showQuality===id?'selected':''}>${name}</option>`).join('')}</select></label><p class="mini">Calcul graphique dans le navigateur de la TV, indépendant du serveur. Secours Canvas 2D automatique.</p>
