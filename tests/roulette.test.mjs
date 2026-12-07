@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {changeRoulette,rouletteIndex,rouletteView,wheelChoices,wheelSector,wheelCenter,wheelTurn} from '../public/roulette.js';
+import {changeRoulette,rouletteIndex,rouletteView,wheelChoices,wheelSector,wheelCenter,wheelTurn,roulettePresentation,wheelReel} from '../public/roulette.js';
 
 const host={role:'host'};
 const players=[{id:'a',name:'Alice'},{id:'b',name:'Bastien'}];
@@ -194,4 +194,21 @@ test('Le vote pour une catégorie est suivi d’un nouveau vote sur ses playlist
  assert.equal(cast(stage,'a','1980',1250),stage);
  const result=cast(cast(stage,'a',choices[1].id,1300),'b',choices[1].id,1350);
  assert.deepEqual(rouletteView(result,1350).result,choices[1]);
+});
+
+ test('Les trois habillages conservent le moteur et les choix exacts, même avec 512 playlists',()=>{
+ const options=Array.from({length:512},(_,index)=>({id:'playlist-'+index,name:'Playlist '+index}));
+ for(const [kind,presentation,expected] of [['game',undefined,'imperial'],['playlist',undefined,'vinyl'],['playlist','jukebox','jukebox']]){
+  for(const mode of ['automatic','participatory','vote']){
+   const state=changeRoulette(null,{...start,kind,options,mode,presentation},host,players,[],1000);
+   assert.equal(roulettePresentation(rouletteView(state,1000)),expected);
+   const stopped=changeRoulette(state,{type:'roulette-stop',id:state.id},{role:'server'},players,[],state.deadline);
+   const view=rouletteView(stopped,stopped.revealAt);
+   const reel=wheelReel(view,stopped.revealAt);
+   assert.equal(wheelChoices(view)[reel.index].id,view.result.id);
+   assert.ok(Math.abs(reel.offset)<1e-8);
+  }
+ }
+ assert.equal(roulettePresentation({kind:'playlist',stage:'category'}),'jukebox');
+ assert.equal(roulettePresentation({kind:'playlist',category:{id:'genres'}}),'jukebox');
 });

@@ -113,7 +113,8 @@ export function changeRoulette(current, action, identity, participants, history,
   if(categories&&options.some(({id})=>!Object.hasOwn(categories,id)))throw Error('Catégorie musicale vide.');
   const mode=['automatic','vote'].includes(action.mode)?action.mode:'participatory';
   return beginWheel(options,action.kind,mode,participants,history,now,{
-   player:action.player,hostOnly:action.hostOnly,animation:action.animation!==false,seconds:action.seconds
+   player:action.player,hostOnly:action.hostOnly,animation:action.animation!==false,seconds:action.seconds,
+   presentation:action.kind==='playlist'&&action.presentation==='jukebox'?'jukebox':null
   },categories);
  }
  if(action.type==='roulette-advance'&&identity.role==='server'&&current?.id===action.id){
@@ -142,7 +143,8 @@ export function changeRoulette(current, action, identity, participants, history,
 function beginWheel(options,kind,mode,participants,history,now,settings,categories=null,category=null,previousPlayer=null,originMode=mode){
  const animation=settings.animation;
  const state={id:crypto.randomUUID(),kind,mode,originMode,category,categories,settings,animation,
-  stage:categories?'category':'choice',optionsCount:options.length,startAt:now};
+  stage:categories?'category':'choice',optionsCount:options.length,startAt:now,
+  presentation:kind==='game'?'imperial':categories||category||settings.presentation==='jukebox'?'jukebox':'vinyl'};
  if(options.length===1)return {...state,mode:'automatic',animation:animation&&Boolean(category),choices:options,
   selected:options[0],deadline:now,stopAt:now,revealAt:now};
  if(mode==='vote'){
@@ -164,4 +166,17 @@ export function rouletteView(state, now=Date.now(), playerId) {
  const vote=eligible?{eligibleCount:eligible.length,voteCount:voted.length,
   canVote:eligible.includes(playerId)&&!voted.includes(playerId),hasVoted:voted.includes(playerId)}:{};
  return {...publicState,...vote,result:state.revealAt!==null&&state.revealAt<=now?selected:null};
+}
+
+// The reel and the radial wheel read the very same authoritative angular position.
+export function roulettePresentation(state){
+ return state.kind==='game'?'imperial':state.presentation==='jukebox'||state.category||state.stage==='category'?'jukebox':'vinyl';
+}
+export function wheelReel(state,now){
+ const count=wheelChoices(state).length;
+ if(!count)return {index:0,offset:0};
+ const turn=wheelTurn(state,now);
+ const index=wheelSector(turn,count);
+ const position=wrapTurn(-turn)*count;
+ return {index,offset:Math.max(-.5,Math.min(.5,position-index-.5))};
 }

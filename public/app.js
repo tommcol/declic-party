@@ -2,7 +2,7 @@ import {returnToLobby,canCancelRound,canRestartRound} from './engine.js';
 import {gameStatus,hostBack,liveGameWarning,afterGameState} from './host-navigation.js';
 import {normalizeLobbyPreview,playlistShowTheme,showRoundSummary,roundHighlights,vinylVoteCounts,showScene,showVenue,stageReaction,playTVEntrance,playTVVerdict,updateTVRound,updateLobbyArrivals,updateShow,reactAvatars,regieLiveInstruction} from './show.js';
 import {teamCards,teamGather,teamHost} from './team-ui.js';
-import {changeRoulette,rouletteView,rouletteAdvanceAt,wheelChoices,wheelSector,wheelTurn} from './roulette.js';
+import {changeRoulette,rouletteView,rouletteAdvanceAt,wheelChoices,wheelSector,wheelTurn,roulettePresentation,wheelReel} from './roulette.js';
 import {tyrolienScreen,mountainPanel,mountainMoment,mountainExplanation,mountainReaction} from './tyrolien-ui.js';
 import {openMusicLibrary} from './music-library.js';
 import {openMusicStudio} from './music-studio.js';
@@ -3293,17 +3293,21 @@ addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(
   try{await startWheel(kind,preferredModes[kind]);}catch(error){surprisePending=false;throw error;}
   return;
  }
- if(act==='roulette-game'||act==='roulette-playlist'){
+ if(act==='roulette-game'||act==='roulette-playlist'||act==='roulette-playlist-category'){
   if(busy||wheel&&!wheel.result)return;
   surprisePending=false;
   if(view!=='setup'){view='setup';render();}
-  await startWheel(act.split('-')[1],v||'participatory');return;
+  await startWheel(act.split('-')[1],v||'participatory',act==='roulette-playlist-category'?[]:selectedPlaylists,act==='roulette-playlist-category');return;
  }
  if(act==='roulette-vote'){await wheelAction({type:act,id:wheel?.id,choice:v});return;}
  if(act==='usb-vote-choice'){usbVoteChoice=v;publishLocalWheel();return;}
  if(act==='roulette-stop'){b.disabled=true;try{await wheelAction({type:act,id:wheel?.id});}catch(error){b.disabled=false;throw error;}return;}
  if(act==='roulette-dismiss'){surprisePending=false;await wheelAction({type:act,id:wheel?.id});return;}
- if(act==='roulette-retry'){await startWheel(wheel.kind,wheel.originMode||wheel.mode,playlistShortlist||(wheel.category?[]:wheel.choices.map(choice=>choice.id)));return;}
+ if(act==='roulette-retry'){
+  const categoryFirst=wheel.kind==='playlist'&&(wheel.stage==='category'||Boolean(wheel.category));
+  const all=wheel.kind==='playlist'&&roulettePresentation(wheel)==='jukebox';
+  await startWheel(wheel.kind,wheel.originMode||wheel.mode,playlistShortlist||(all?[]:wheel.choices.map(choice=>choice.id)),categoryFirst);return;
+ }
  if(act==='roulette-confirm'){await confirmWheel();return;}
  if(act==='playlist-open'||act==='playlist-filters'){
   libraryLaunch=act==='playlist-open'?{playlist:v}:{dynamic:true};
@@ -3747,18 +3751,19 @@ function compatiblePlaylistGroups(settings=config, shortlist=selectedPlaylists){
   .filter(group=>group.playlists.length);
 }
 let startingWheel=false;
-async function startWheel(kind,mode='participatory',shortlist=selectedPlaylists){
+async function startWheel(kind,mode='participatory',shortlist=selectedPlaylists,categoryFirst=false){
  if(startingWheel)return;
  startingWheel=true;
- try{await sendWheelStart(kind,mode,shortlist);}finally{startingWheel=false;}
+ try{await sendWheelStart(kind,mode,shortlist,categoryFirst);}finally{startingWheel=false;}
 }
-async function sendWheelStart(kind,mode,shortlist){
+async function sendWheelStart(kind,mode,shortlist,categoryFirst){
  if(!activeEvening)throw Error('Créez d’abord une soirée.');
  if(ceremony)publishCeremony(false);
  if(!playlistGroups?.length&&(kind==='playlist'||surprisePending&&preferredModes.playlist!=='manual')){
   playlistGroups=(await hostRequest('/api/library')).categories;playlistLoadedAt=Date.now();
  }
- const byCategory=kind==='playlist'&&!shortlist.length;
+ const allPlaylists=kind==='playlist'&&!shortlist.length;
+ const byCategory=allPlaylists&&(mode==='vote'||categoryFirst);
  const groups=kind==='playlist'?compatiblePlaylistGroups(config,shortlist):[];
  let options=kind==='game'?MUSIC_GAMES
   .filter(([id])=>availableGame(id))
@@ -3774,6 +3779,7 @@ async function sendWheelStart(kind,mode,shortlist){
  const asOption=({id,name})=>({id,name});
  await wheelAction({type:'roulette-start',kind,mode,options:options.map(asOption),
   categories:byCategory?groups.map(({id,playlists})=>({id,playlists:playlists.map(asOption)})):undefined,
+  presentation:allPlaylists?'jukebox':undefined,
   seconds:wheelSettings.seconds,player:wheelSettings.player==='host'?'':wheelSettings.player,
   hostOnly:wheelSettings.player==='host',animation:showAnimations&&wheelSettings.animation});
 }
@@ -3843,7 +3849,7 @@ function showWheel(state){
  render();
  if(state?.result&&state.animation&&wheelCelebration!==state.id){
   wheelCelebration=state.id;
-  celebrate();
+  if(state.mode==='vote'&&!state.tiebreak)celebrate();
   if(role==='host')desk.jingle('podium');
  }
 }
@@ -3882,39 +3888,67 @@ const categoryStyle={
  decades:['#a63d85','📀'],genres:['#5043ab','🎧'],screen:['#195a9a','🎬'],
  party:['#984514','🎉'],themes:['#166b65','🎛️'],hits:['#79521b','⭐'],artists:['#94364e','🎤']
 };
-const wheelPalette=['#74192e','#254768','#8b4b26','#245950','#54386a','#853351','#34504a'];
+const wheelPalette=['#71212a','#1c4051','#815022','#17493f','#31435c','#773d28','#39472e','#663322'];
 const reducedWheelMotion=matchMedia('(prefers-reduced-motion: reduce)');
+const wheelGameSymbols={tyrolien:'⛰',bingo:'▦',timeline:'◷',coversQuiz:'⇄',blind:'♫',chain:'∞',covers:'◉',survival:'⚡'};
+const wheelTitles={imperial:'La roue impériale',vinyl:'Le grand vinyle',jukebox:'Le jukebox'};
+const wheelIcon=(item,kind)=>kind==='game'?(wheelGameSymbols[item.id]||'♫'):(categoryStyle[item.id]?.[1]||'♪');
 function wheelVisual(){
  const choices=wheelChoices(wheel);
  if(choices.length<2||(!wheel.animation&&wheel.mode!=='participatory'))return '';
+ const design=roulettePresentation(wheel);
+ const revealed=Boolean(wheel.result);
+ const heading=`<div class="wheel-show-title">${wheelTitles[design]}</div>`;
+ if(design==='jukebox'){
+  return `<div class="wheel-visual show-draw draw-jukebox" data-revealed="${revealed}" aria-hidden="true">
+   <div class="jukebox-shell"><div class="jukebox-crown"><b class="show-draw-equalizer"><i></i><i></i><i></i><i></i><i></i></b>${heading}<small>SÉLECTION MUSICALE</small></div>
+    <div class="jukebox-column left"></div><div class="jukebox-column right"></div>
+    <div class="jukebox-window"><div class="jukebox-reel" data-jukebox-reel>${Array.from({length:7},()=>'<div class="jukebox-line"><span>♪</span><strong></strong></div>').join('')}</div>
+     <div class="jukebox-target"><i>▶</i><i>◀</i></div></div>
+    <div class="jukebox-grille"><b></b><span>LE GRAND SOIR</span><b></b></div></div>
+    <p class="wheel-pointer-label" data-wheel-pointer-label></p></div>`;
+ }
  const compact=choices.length>10||role==='player'||choices.some(({name})=>name.length>34);
  const resolved=wheel.result?choices.findIndex(item=>item.id===wheel.result.id):-1;
  const step=360/choices.length;
  const stops=choices.map((item,index)=>{
-  const color=index===resolved?'#b16e18':wheelPalette[index%wheelPalette.length];
-  return `${color} ${index*step}deg ${(index+1)*step}deg`;
+  const color=index===resolved?'#c28b36':wheelPalette[index%wheelPalette.length];
+  const edge=Math.min(.65,step/12);
+  return `#f5cb80 ${index*step}deg ${index*step+edge}deg, ${color} ${index*step+edge}deg ${(index+1)*step-edge}deg, #67401c ${(index+1)*step-edge}deg ${(index+1)*step}deg`;
  });
- return `<div class="wheel-visual" aria-hidden="true">
-  <div class="wheel-frame"><div class="wheel-face" data-wheel-face style="--segments:conic-gradient(${stops.join(',')})">
-  ${compact?'':choices.map((item,index)=>`<div class="wheel-label" style="--angle:${(index+.5)*step}deg;--counter:${-(index+.5)*step}deg"><span>${categoryStyle[item.id]?.[1]||''} ${esc(item.name)}</span></div>`).join('')}
-  <b class="wheel-hub">ϟ</b></div></div>
-  ${compact||reducedWheelMotion.matches||!wheel.animation?`<p class="wheel-pointer-label" data-wheel-pointer-label></p>`:''}
- </div>`;
+ return `<div class="wheel-visual show-draw draw-${design}" data-revealed="${revealed}" aria-hidden="true">
+  ${heading}<div class="wheel-frame"><div class="wheel-face" data-wheel-face style="--segments:conic-gradient(${stops.join(',')})">
+  ${compact?'':choices.map((item,index)=>`<div class="wheel-label" style="--angle:${(index+.5)*step}deg;--counter:${-(index+.5)*step}deg"><span><i class="wheel-symbol">${wheelIcon(item,wheel.kind)}</i>${esc(item.name)}</span></div>`).join('')}
+  <b class="wheel-hub"><b class="show-draw-equalizer"><i></i><i></i><i></i><i></i><i></i></b></b></div>
+  ${design==='vinyl'?'<div class="vinyl-tonearm"><b></b><i></i></div>':''}</div>
+  <div class="wheel-pedestal"></div><p class="wheel-pointer-label" data-wheel-pointer-label></p></div>`;
 }
 function animateWheel(root){
  const face=root.querySelector('[data-wheel-face]');
- if(!face)return;
+ const reel=root.querySelector('[data-jukebox-reel]');
+ if(!face&&!reel)return;
  const caption=root.querySelector('[data-wheel-pointer-label]');
  const state=wheel;
  const choices=wheelChoices(state);
+ if(!choices.length)return;
+ const rows=reel?Array.from(reel.querySelectorAll('.jukebox-line')):[];
  let previousIndex=-1,lastTick=0;
  function frame(){
-  if(!face.isConnected||state!==wheel)return;
+  if(!(face||reel).isConnected||state!==wheel)return;
   const now=state.result?state.revealAt:roundNow();
   const turn=wheelTurn(state,now);
-  const index=wheelSector(turn,choices.length);
-  // The reduced-motion view moves only at the end and still names the sector in play.
-  if(state.animation&&!reducedWheelMotion.matches||state.result)face.style.setProperty('--turn',turn+'turn');
+  const position=reel?wheelReel(state,now):null;
+  const index=position?position.index:wheelSector(turn,choices.length);
+  const moving=state.animation&&!reducedWheelMotion.matches;
+  if(face&&(moving||state.result))face.style.setProperty('--turn',turn+'turn');
+  if(reel&&(moving||state.result||previousIndex===-1)){
+   if(index!==previousIndex)rows.forEach((row,i)=>{
+    const choice=choices[((index+i-3)%choices.length+choices.length)%choices.length];
+    row.querySelector('span').textContent=wheelIcon(choice,state.kind);
+    row.querySelector('strong').textContent=choice.name;
+   });
+   reel.style.setProperty('--reel-offset',moving?String(-position.offset):'0');
+  }
   if(index!==previousIndex){
    if(caption)caption.textContent=choices[index].name;
    if(role==='host'&&state.animation&&!state.result&&previousIndex!==-1&&now-lastTick>=42){
@@ -4278,15 +4312,16 @@ function playlistSetup(){
  const emptySelection={
   manual:config.catalogFrom==='explorer'&&catalogPool.tracks.length
    ?'La sélection importée sera utilisée.' : 'Les ambiances par défaut seront utilisées.',
-  automatic:'La roulette tire une catégorie, puis une playlist compatible.',
-  participatory:'Le joueur désigné arrête la roulette pour choisir une catégorie, puis une playlist.',
+  automatic:'Le jukebox tire directement une playlist compatible parmi toute la bibliothèque.',
+  participatory:'Le joueur désigné arrête le jukebox pour choisir une playlist compatible.',
   vote:'Les participants votent pour une catégorie, puis pour une playlist compatible.'
  }[mode];
  const entries=playlistIndex();
  const chosen=selectedPlaylists.map(id=>({id,name:id==='mix'?'Toutes les musiques':entries.get(id)?.name||verifiedPlaylists[id]?.name||id}));
  const categories=[...(playlistGroups||[]),{id:'favorites',name:'Favoris',icon:'★'},{id:'recent',name:'Récentes',icon:'◷'}];
  return `<div class="row playlist-modes">${selectionModes.map(([id,name])=>`<button class="btn ghost" data-action="selection-mode" data-kind="playlist" data-value="${id}" aria-pressed="${preferredModes.playlist===id}">${name}</button>`).join('')}
- ${preferredModes.playlist!=='manual'?`<button class="btn primary" data-action="roulette-playlist" data-value="${preferredModes.playlist}">Lancer le choix musical</button>`:''}</div>
+ ${preferredModes.playlist!=='manual'?`<button class="btn primary" data-action="roulette-playlist" data-value="${preferredModes.playlist}">Lancer le choix musical</button>`:''}
+ ${!chosen.length&&['automatic','participatory'].includes(mode)?`<button class="btn ghost" data-action="roulette-playlist-category" data-value="${mode}">Tirer par catégorie</button>`:''}</div>
  <div class="playlist-selected"><div class="row playlist-selected-header"><strong>Playlists sélectionnées · ${chosen.length}</strong>
  ${chosen.length>1&&mode==='manual'?'<small>Les catégories différentes se croisent.</small>':''}
  ${chosen.length?'<button class="textbtn" data-action="playlist-clear">Tout retirer</button>':''}</div>
