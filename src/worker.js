@@ -129,13 +129,13 @@ async function libraryRoute(req,env,url){
   try{
    if(req.method==='GET'){
     const action=url.searchParams.get('action')||'status';
-    if(!['status','list','export'].includes(action))return json({error:'Action inconnue.'},400);
+    if(!['status','list','export','advanced-status'].includes(action))return json({error:'Action inconnue.'},400);
     return json(await env.musicAssistant.studio(action,{offset:url.searchParams.get('offset')||0}));
    }
    if(req.method!=='POST'||req.headers.get('Origin')!==url.origin)return json({error:'Origine ou méthode refusée.'},403);
    const data=JSON.parse(await boundedText(req,32*1024*1024));
-   if(!['index','analyze','import','select','heard'].includes(data?.action))return json({error:'Action inconnue.'},400);
-   if(['index','analyze','import'].includes(data.action)){
+   if(!['index','analyze','advanced-start','import','select','heard'].includes(data?.action))return json({error:'Action inconnue.'},400);
+   if(['index','analyze','advanced-start','import'].includes(data.action)){
     const evening=await env.ROOMS.getByName('host:'+await digest(credential)).evening('GET',{});
     if(evening.body?.active)return json({error:'Clôturez la soirée avant de modifier ou analyser la bibliothèque sur ce serveur.'},409);
    }
@@ -144,7 +144,7 @@ async function libraryRoute(req,env,url){
     const result=await library.attachLocalMusic(batch.tracks);
     return result?json({...result,issues:batch.issues,total:batch.total,next:batch.next}):json({error:'Limite de la bibliothèque atteinte.'},409);
    }
-   return json(await env.musicAssistant.studio(data.action,data));
+   return json(await env.musicAssistant.studio(data.action,data.action==='analyze'?{offset:data.offset}:data));
   }catch(error){return json({error:error.message},400);}
  }
  if(req.method==='GET'){

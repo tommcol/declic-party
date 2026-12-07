@@ -5,6 +5,7 @@ import {randomBytes} from 'node:crypto';
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 import {fileFingerprint,analyzeFile,openAnalysisStore,chooseCandidate} from './music-analysis.mjs';
+import {analyzeStructure,attachStructure} from './music-structure.mjs';
 const run=promisify(execFile);
 const allowedTags=new Set(['fr','intl','var','pop','rock','disco','dance','rapfr','rapus','reggae','world','instrumental','party','summer','karaoke','duos','forgotten','alltime']);
 export function musicTags(value){
@@ -49,6 +50,9 @@ export function musicBrainzYear(isrc,title,artist){
 }
 export function createMusicAssistant(directory,options={}){
  const root=options.root||process.env.DECLIC_MP3_DIR||'';
+ const advancedBinary=options.advancedBinary||process.env.DECLIC_ALLIN1_BIN||'';
+ const advancedDevice=options.advancedDevice||process.env.DECLIC_ALLIN1_DEVICE||'cpu';
+ let advancedJob=null;
  const key=options.key||process.env.DECLIC_GEMINI_KEY||'';
  const aiEnabled=Boolean(key&&(options.freeOnly||process.env.DECLIC_GEMINI_FREE_ONLY==='true'));
  const model=process.env.DECLIC_GEMINI_MODEL||'gemini-3.1-flash-lite';
@@ -142,6 +146,14 @@ export function createMusicAssistant(directory,options={}){
  async function studio(action,data={}){
   const store=await analysisStore();
   if(action==='export')return store.export();
+  if(action==='advanced-status')return advancedJob?{...advancedJob}:{state:'idle'};
+  if(action==='advanced-start'){
+   if(!advancedBinary)throw Error('Moteur All-In-One non configuré sur cet ordinateur.');
+   if(analysisBusy||scanBusy||advancedJob?.state==='running')throw Error('Un traitement est déjà en cours.');
+   const job={id:randomBytes(12).toString('hex'),state:'running',offset:data.offset??0};advancedJob=job;
+   void studio('analyze',{offset:job.offset,advanced:true}).then(result=>{Object.assign(job,{state:'done',result});},error=>{Object.assign(job,{state:'error',error:error.message});});
+   return {id:job.id,state:job.state};
+  }
   if(action==='import')return store.merge(data.bundle);
   if(action==='select'){
    if(!Array.isArray(data.questions)||data.questions.length>101||!['easy','medium','balanced','hard'].includes(data.difficulty))throw Error('Sélection d’extraits invalide.');
@@ -176,7 +188,7 @@ export function createMusicAssistant(directory,options={}){
   const all=[...byId.values()].filter(row=>row.fingerprint);
   if(action==='status'||action==='list'){
    const rows=all.filter(row=>hasAudio(row.localId));
-   if(action==='status')return {configured:Boolean(root),indexed:rows.length,analyzed:rows.filter(row=>store.get(row.fingerprint)).length,stored:store.export().tracks.length,busy:analysisBusy||scanBusy};
+   if(action==='status')return {configured:Boolean(root),indexed:rows.length,analyzed:rows.filter(row=>store.get(row.fingerprint)).length,stored:store.export().tracks.length,advancedConfigured:Boolean(advancedBinary),advancedAnalyzed:rows.filter(row=>store.get(row.fingerprint)?.structure).length,busy:analysisBusy||scanBusy||advancedJob?.state==='running'};
    const offset=Number(data.offset||0);
    if(!Number.isSafeInteger(offset)||offset<0)throw Error('Position invalide.');
    return {total:rows.length,tracks:rows.slice(offset,offset+30).map(row=>({id:row.localId,title:row.title,artist:row.artist,analysis:store.get(row.fingerprint)||null,heard:recent(row.fingerprint).length}))};
@@ -190,13 +202,20 @@ export function createMusicAssistant(directory,options={}){
   try{
    const row=rows[offset];
    if(!row)return {next:null,total:rows.length};
-   let skipped=Boolean(store.get(row.fingerprint)),error=null;
+   const existing=store.get(row.fingerprint);
+   let skipped=Boolean(existing&&(!data.advanced||existing.structure)),error=null;
    if(!hasAudio(row.localId))return {next:offset+1<rows.length?offset+1:null,total:rows.length,title:row.title,artist:row.artist,skipped:false,error:'MP3 absent ou modifié : relancer l’indexation.'};
    if(!skipped){
     try{
      const {actual,info}=await safePath(row.path);
      if(info.size!==row.size||info.mtimeMs!==row.mtime)throw Error('MP3 modifié : relancer l’indexation.');
-     const analysis=await analyzeFile(actual,row.fingerprint);
+     let analysis=existing||await analyzeFile(actual,row.fingerprint);
+     if(data.advanced){
+      const raw=await analyzeStructure(actual,advancedBinary,{device:advancedDevice});
+      const verified=await stat(actual);
+      if(verified.size!==info.size||verified.mtimeMs!==info.mtimeMs)throw Error('MP3 modifié pendant l’analyse avancée.');
+      analysis=attachStructure(analysis,raw);
+     }
      await store.merge({format:'declic-music-analysis',version:1,tracks:[analysis]});
     }catch(e){error=e.message;}
    }
@@ -222,7 +241,7 @@ export function createMusicAssistant(directory,options={}){
    return validateMusicClassification(JSON.parse(raw),tracks);
   }finally{aiBusy=false;}
  }
- return {configured,scan,hasAudio,excerpt,classify,musicBrainzYear,studio,isProcessing:()=>scanBusy||analysisBusy};
+ return {configured,scan,hasAudio,excerpt,classify,musicBrainzYear,studio,isProcessing:()=>scanBusy||analysisBusy||advancedJob?.state==='running'};
 }
 export function validateMusicClassification(rows,tracks){
  if(!Array.isArray(rows))throw Error('Réponse Gemini invalide.');

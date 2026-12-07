@@ -19,8 +19,29 @@ test('portable analysis validates ranges and survives restart',async()=>{
   const restored=await openAnalysisStore(path);
   assert.deepEqual(restored.get(row.fingerprint),row);
   assert.equal(chooseCandidate(row,[],'easy').start,40);
-  assert.equal(chooseCandidate(row,[row.candidates[1]],'easy').start,0);
+  assert.equal(chooseCandidate(row,[row.candidates[1]],'balanced').start,0);
+  assert.equal(chooseCandidate(row,[row.candidates[1]],'easy').start,40);
   await assert.rejects(async()=>restored.merge({format:'declic-music-analysis',version:1,tracks:[{...row,duration:10}]}));
   assert.equal(restored.export().tracks.length,1);
  }finally{await rm(folder,{recursive:true,force:true});}
+});
+
+import {attachStructure,normalizeStructure,analyzeStructure} from '../local/music-structure.mjs';
+import {writeFile} from 'node:fs/promises';
+test('All-In-One : repères et tempo transférables sans données audio',async()=>{
+ const row={fingerprint:'b'.repeat(64),version:1,engine:'ffmpeg-chroma-v1',duration:100,candidates:[{start:0,duration:30,group:0,energy:.5,activity:1,repetition:.2,difficulty:'hard'},{start:40,duration:30,group:1,energy:.8,activity:1,repetition:.9,difficulty:'easy'}]};
+ const raw={bpm:120,segments:[{start:0,end:30,label:'verse'},{start:30,end:75,label:'chorus'},{start:75,end:100,label:'outro'}],path:'private-path'};
+ const enhanced=attachStructure(row,raw);
+ assert.equal(enhanced.candidates[0].section,'verse');
+ assert.equal(enhanced.candidates[0].difficulty,'medium');
+ assert.equal(enhanced.candidates[1].section,'chorus');
+ assert.equal(enhanced.structure.bpm,120);
+ assert.deepEqual(validateAnalysis(enhanced),enhanced);
+ assert.equal(JSON.stringify(enhanced).includes('private-path'),false);
+ assert.throws(()=>normalizeStructure({segments:[{start:20,end:10,label:'verse'}]},100));
+ const result=await analyzeStructure('song.mp3','allin1',{runner:async(bin,args,options)=>{
+  assert.equal(bin,'allin1');assert.equal(args[1],'cpu');
+  await writeFile(join(options.cwd,'song.json'),JSON.stringify(raw));
+ }});
+ assert.deepEqual(result,raw);
 });

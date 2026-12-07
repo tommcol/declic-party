@@ -5,6 +5,7 @@ import {readFile,mkdir,writeFile,rename,stat} from 'node:fs/promises';
 import {join,dirname} from 'node:path';
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
+import {normalizeStructure,attachStructure} from './music-structure.mjs';
 const run=promisify(execFile),RATE=8000,MAX_SECONDS=900;
 export const ANALYSIS_VERSION=1;
 export async function fileFingerprint(path){
@@ -90,7 +91,9 @@ export function validateAnalysis(row){
   if(!c||!Number.isInteger(c.start)||c.start<0||!Number.isInteger(c.duration)||c.duration<1||c.duration>30||c.start+c.duration>row.duration||seen.has(c.start)||!Number.isInteger(c.group)||c.group<0||c.group>100||!['easy','medium','hard'].includes(c.difficulty)||['energy','activity','repetition'].some(k=>!Number.isFinite(c[k])||c[k]<0||c[k]>1.001))return null;
   seen.add(c.start);candidates.push({start:c.start,duration:c.duration,group:c.group,energy:c.energy,activity:c.activity,repetition:c.repetition,difficulty:c.difficulty});
  }
- return {fingerprint:row.fingerprint,version:row.version,engine:row.engine,duration:row.duration,candidates};
+ const base={fingerprint:row.fingerprint,version:row.version,engine:row.engine,duration:row.duration,candidates};
+ if(row.structure!==undefined){try{if(row.structure?.source!=='all-in-one')return null;return attachStructure(base,normalizeStructure(row.structure,row.duration));}catch{return null;}}
+ return base;
 }
 export async function openAnalysisStore(path){
  let rows=new Map();
@@ -121,5 +124,6 @@ export function chooseCandidate(analysis,history=[],difficulty='balanced'){
  const rank={easy:0,medium:1,hard:2},target=rank[difficulty];
  const lastGroup=c=>Math.max(-1,...history.map((h,i)=>h.group===c.group?i:-1));
  const lastExact=c=>Math.max(-1,...history.map((h,i)=>h.start===c.start?i:-1));
- return [...candidates].sort((a,b)=>lastGroup(a)-lastGroup(b)||lastExact(a)-lastExact(b)||(target===undefined?0:Math.abs(rank[a.difficulty]-target)-Math.abs(rank[b.difficulty]-target))||b.activity-a.activity||a.start-b.start)[0];
+ const eligible=target===undefined?candidates:candidates.filter(c=>Math.abs(rank[c.difficulty]-target)===Math.min(...candidates.map(x=>Math.abs(rank[x.difficulty]-target))));
+ return [...eligible].sort((a,b)=>lastGroup(a)-lastGroup(b)||lastExact(a)-lastExact(b)||b.activity-a.activity||a.start-b.start)[0];
 }
