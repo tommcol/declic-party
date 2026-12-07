@@ -170,6 +170,9 @@ const selectionModes=[['manual','Manuel'],['automatic','Roulette automatique'],[
 const preferredModes={game:'participatory',playlist:'manual',...read('declic.selectionModes',{})};
 let explicitPreference=read('declic.excludeExplicit',config.explicit!==true);
 let showAnimations=read('declic.showAnimations',true);
+let showQuality=read('declic.showQuality','spectacular');
+window.addEventListener('storage',event=>{if(event.key==='declic.showQuality'){const value=read('declic.showQuality','spectacular');if(['light','standard','spectacular'].includes(value)){showQuality=value;if(role==='tv')render();}}});
+if(!['light','standard','spectacular'].includes(showQuality))showQuality='spectacular';
 
 let customQuestionCount=false;
 const quickQuestionCounts=[5,10,15,20,30,50];
@@ -370,7 +373,7 @@ function render(){
  const reduced=a.classList.contains('no-show-animation');
  const presentation=role==='tv'?tvLobbyPresentation():null;
  const onAirGame=presentation&&presentation.stage!=='break'?{...game,phase:game?.phase||'lobby',showPreview:presentation}:game;
- updateShow(a,{role,game:onAirGame,wheel,ceremony,reduced,now:roundNow()});
+ updateShow(a,{role,game:onAirGame,wheel,ceremony,reduced,quality:showQuality,now:roundNow()});
  if(role==='tv'&&a.previousElementSibling?.classList.contains('show-backdrop')){
   updateLobbyArrivals(a.previousElementSibling,{
    room,game:wheel||ceremony?null:game,reduced,avatarFor:team=>showAvatars[team.avatar]?.icon
@@ -3541,7 +3544,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
  if(act==='v2-preview'){const t=[...(catalogResults.tracks||[]),...catalogPool.tracks].find(t=>t.id===v),player=$('#catalog-player');if(t&&player){player.classList.remove('hidden');player.querySelector('span').textContent='Chargement de '+t.title+'…';try{await desk.load({id:'preview-'+v,audioUrl:t.preview},null,'normal');if($('#catalog-player')!==player||player.classList.contains('hidden')||desk.id!=='preview-'+v)return;desk.play();if(desk.source)desk.source.loop=false;player.querySelector('span').textContent='♫ '+t.title+' · '+t.artist;}catch(err){player.querySelector('span').textContent=err.message;}}}
  if(act==='v2-judge'){await desk.unlock();send({type:'judge',correct:true,part:v});}
 });
-document.addEventListener('change',e=>{const el=e.target;if(el.dataset.config){const k=el.dataset.config;if(k==='answerTarget'){config.challenge=el.value;if(el.value==='both'&&config.mode==='phone'&&config.input==='qcm')config.input='text';saveConfig();render();return;}config[k]=k==='explicit'?!el.checked:k==='count'?questionCount(el.value):k==='timelineCount'?Math.min(SPECIAL_TRACKS.timeline.length-1,questionCount(el.value)):k==='duration'?Number(el.value):el.value;saveConfig();if(k==='count'||k==='timelineCount'){el.value=config[k];render();return;}if(k!=='explicit')render();}if(el.dataset.setting){const k=el.dataset.setting;config.settings[k]=el.type==='checkbox'?el.checked:el.type==='number'?Number(el.value):el.value;config.settings=gameSettings(config.settings);saveConfig();if(['autoNext','autoHost','listening'].includes(k))render();}});
+document.addEventListener('change',e=>{const el=e.target;if(el.hasAttribute('data-show-quality')){if(!['light','standard','spectacular'].includes(el.value))return;showQuality=el.value;write('declic.showQuality',showQuality);render();return;}if(el.dataset.config){const k=el.dataset.config;if(k==='answerTarget'){config.challenge=el.value;if(el.value==='both'&&config.mode==='phone'&&config.input==='qcm')config.input='text';saveConfig();render();return;}config[k]=k==='explicit'?!el.checked:k==='count'?questionCount(el.value):k==='timelineCount'?Math.min(SPECIAL_TRACKS.timeline.length-1,questionCount(el.value)):k==='duration'?Number(el.value):el.value;saveConfig();if(k==='count'||k==='timelineCount'){el.value=config[k];render();return;}if(k!=='explicit')render();}if(el.dataset.setting){const k=el.dataset.setting;config.settings[k]=el.type==='checkbox'?el.checked:el.type==='number'?Number(el.value):el.value;config.settings=gameSettings(config.settings);saveConfig();if(['autoNext','autoHost','listening'].includes(k))render();}});
 document.addEventListener('submit',async e=>{const form=e.target;if(!['catalog-search','playlist-import'].includes(form.id))return;e.preventDefault();const data=new FormData(form);
  if(form.id==='catalog-search'){catalogQuery=String(data.get('query')).trim();catalogSearchType=data.get('type');catalogMessage='Recherche en cours…';await withBusy(async()=>{catalogResults=await apiJSON('/api/music/search?q='+encodeURIComponent(catalogQuery)+'&type='+catalogSearchType);catalogMessage=catalogSearchType==='playlists'?`${catalogResults.playlists.length} playlist(s) trouvée(s).`:`${catalogResults.tracks.length} titre(s) avec un extrait disponible.`;});}
  if(form.id==='playlist-import'){const value=String(data.get('url')).trim();let id=value;if(!/^\d+$/.test(id)){try{const u=new URL(value);if(!/(^|\.)deezer\.com$/.test(u.hostname))throw Error();id=u.pathname.match(/\/playlist\/(\d+)/)?.[1];}catch{id=null;}}if(!id){catalogMessage='Collez un lien complet de playlist Deezer publique (deezer.com/…/playlist/123). Les liens Spotify ne sont pas pris en charge.';render();return;}await withBusy(()=>loadPlaylist(id));}
@@ -3981,6 +3984,7 @@ function settingsScreen(){
    <a class="btn ghost" href="/motion-studio/" target="_blank" rel="noopener">Motion Studio · Animations et décors ↗</a>
   </div>
   <h2>Audio et animations</h2>
+  <label class="field-label">Qualité graphique TV<select data-show-quality>${[['spectacular','Spectaculaire · GPU 1080p'],['standard','Standard · GPU 720p'],['light','Légère · Canvas 2D']].map(([id,name])=>`<option value="${id}" ${showQuality===id?'selected':''}>${name}</option>`).join('')}</select></label><p class="mini">Calcul graphique dans le navigateur de la TV, indépendant du serveur. Secours Canvas 2D automatique.</p>
   ${audioOutputButton()}${arrivalSoundButton()}<button class="btn ghost" data-action="sound" aria-pressed="${!desk.muted}">${desk.muted?'♪ Jingles coupés':'♫ Jingles actifs'}</button>
   <button class="btn ghost" data-action="cartoucheur-open">Cartoucheur</button>
  </main>`;

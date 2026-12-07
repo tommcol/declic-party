@@ -230,7 +230,7 @@ export function showBackdrop() {
   </div>`;
 }
 
-export function updateShow(root, {role, game, wheel, ceremony, reduced, now=Date.now()}) {
+export function updateShow(root, {role, game, wheel, ceremony, reduced, quality='spectacular', now=Date.now()}) {
   const scene = role === 'tv' || role === 'player' ? showScene(game, wheel, ceremony) : '';
   root.dataset.showScene = scene;
   root.dataset.showRole = role;
@@ -251,7 +251,7 @@ export function updateShow(root, {role, game, wheel, ceremony, reduced, now=Date
   backdrop.dataset.showTheme = root.dataset.showTheme;
   backdrop.dataset.showPhase = root.dataset.showPhase;
   backdrop.classList.toggle('show-reduced', reduced);
-  updateStageMotion(backdrop,alpine?'alpine-preview':scene,game,now,reduced);
+  updateStageMotion(backdrop,alpine?'alpine-preview':scene,game,now,reduced,quality);
   if (previousScene && scene && scene !== previousScene && !backdrop.hidden &&
       !reduced && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
     for (const animation of backdrop.getAnimations()) animation.cancel();

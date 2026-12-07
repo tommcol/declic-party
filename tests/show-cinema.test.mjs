@@ -1,0 +1,26 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {GRAPHICS_LEVELS,CINEMA_WORLDS,graphicsLevel,stageSignals,eventSignature} from '../public/show-cinema.js';
+test('nine production worlds plus lobby, independent quality presets',()=>{
+ assert.equal(Object.keys(CINEMA_WORLDS).length,10);
+ assert.equal(new Set(Object.values(CINEMA_WORLDS)).size,10);
+ assert.equal(graphicsLevel('wrong'),'spectacular');
+ assert.equal(GRAPHICS_LEVELS.light.gpu,false);
+ assert.equal(GRAPHICS_LEVELS.spectacular.width,1920);
+});
+test('stage cues never expose answers and distinguish actual mountain outcomes',()=>{
+ const game={phase:'reveal',mountain:{phase:'attack',target:'a',round:2,teams:[{id:'a',eliminated:true}]}};
+ assert.equal(eventSignature('alpine-preview',game).kind,'fall');
+ game.mountain.teams[0].eliminated=false;
+ assert.equal(eventSignature('alpine-preview',game).kind,'attack');
+ assert.equal(eventSignature('arena',{phase:'reveal',survivalRound:{outcomes:[{status:'eliminated'}]}}).kind,'elimination');
+ assert.equal(eventSignature('disco',{phase:'reveal',bingoProgressions:[{}]}).kind,'bingo');
+ assert.equal(eventSignature('studio',{phase:'finished',finishReason:'interrupted'}).kind,'idle');
+});
+test('suspense tracks real deadline and stops at closure',()=>{
+ const s={active:true,before:1000,until:10000,share:2};
+ assert.equal(stageSignals(s,900,0,10,10).deadline,0);
+ assert.equal(stageSignals(s,9000,0,10,10).deadline,.8);
+ assert.equal(stageSignals(s,10000,0,10,10).deadline,0);
+ assert.equal(stageSignals(s,9000,0,10,10).share,1);
+});

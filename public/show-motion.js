@@ -1,3 +1,4 @@
+import {GRAPHICS_LEVELS,graphicsLevel,createCinemaRenderer,stageSignals,eventSignature} from './show-cinema.js';
 // Fixed 16:9 staging, driven by the public game state. Drawn behind live UI.
 const W=1920,H=1080,TAU=Math.PI*2;
 const units=new WeakMap();
@@ -6,6 +7,7 @@ const clamp=n=>Math.max(0,Math.min(1,n));
 const ease=n=>1-(1-clamp(n))**3;
 const wave=(t,i=0)=>Math.sin(t+i);
 const palettes={
+ plateau:['#e9c58b','#7bb8d1'],
  studio:['#ffce87','#75d9ef'],disco:['#ffd087','#ff8aa2'],chronology:['#dfb776','#a2e8db'],
  duel:['#ffaa68','#82dfff'],cinema:['#ffd89c','#c44c4c'],gallery:['#ffa873','#9beacf'],
  arena:['#ffac72','#f6705c'],chain:['#ffad6e','#b9d1e5'],'alpine-preview':['#d0f0ff','#f9d197']
@@ -49,6 +51,7 @@ function soundDisc(c,x,y,t,a,b){
 }
 
 const scenes={
+ plateau(c,{a,b,t,k}){for(let i=0;i<4;i++)beam(c,170+i*525,0,960+Math.sin(t*.6+i)*680,840,180,i%2?a:b);if(k)glow(c,960,250,450,a+'44');},
  studio(c,{a,b,t,k,share}){
   for(let i=0;i<5;i++){
    const x=75+i*440;
@@ -202,7 +205,7 @@ function snapshot(scene,game,now){
  const total=game?.teams?.filter(team=>!team.eliminated).length||0;
  const replies=game?.bingoAnswered??game?.audienceAnswered??game?.answered?.length??Object.keys(game?.answers||{}).length;
  return {
-  scene,phase,active,revealed,until,before,now,sampled:performance.now(),
+  scene,phase,active,revealed,until,before,now,sampled:performance.now(),event:eventSignature(scene,game),
   share:clamp(replies/(total||1)),
   alternate:Boolean(game?.question?.version==='cover'||game?.index%2),
   introKey:['rules','world','cast'].includes(preview)?scene+':preview':null,
@@ -210,12 +213,12 @@ function snapshot(scene,game,now){
  };
 }
 
-export function updateStageMotion(backdrop,scene,game,now,reduced){
+export function updateStageMotion(backdrop,scene,game,now,reduced,quality='spectacular'){
  if(!backdrop)return;
  let unit=units.get(backdrop);
  const enabled=Object.hasOwn(scenes,scene)&&!reduced&&!reduce?.matches&&!backdrop.hidden;
  if(!enabled){
-  if(unit){cancelAnimationFrame(unit.frame);unit.frame=0;unit.canvas.hidden=true;unit.current=null;}
+  if(unit){cancelAnimationFrame(unit.frame);unit.frame=0;unit.canvas.hidden=true;if(unit.gpuCanvas)unit.gpuCanvas.hidden=true;unit.current=null;}
   return;
  }
  if(!unit){
@@ -226,25 +229,39 @@ export function updateStageMotion(backdrop,scene,game,now,reduced){
   unit={canvas,context,frame:0,last:0,opened:0,verdict:0};
   units.set(backdrop,unit);backdrop.append(canvas);
  }
+ const level=graphicsLevel(quality),profile=GRAPHICS_LEVELS[level];
+ if(unit.level!==level){
+  unit.level=level;unit.profile=profile;unit.canvas.width=profile.width;unit.canvas.height=profile.height;
+  if(profile.gpu&&!unit.gpuCanvas){
+   const canvas=document.createElement('canvas');canvas.className='show-cinema-plane';canvas.hidden=true;backdrop.insertBefore(canvas,unit.canvas);
+   unit.gpuCanvas=canvas;unit.gpu=createCinemaRenderer(canvas);
+   canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();unit.gpu=null;canvas.hidden=true;backdrop.dataset.renderer='canvas2d';});
+   canvas.addEventListener('webglcontextrestored',()=>{unit.gpu=createCinemaRenderer(canvas);});
+  }
+  if(unit.gpuCanvas){unit.gpuCanvas.width=profile.width;unit.gpuCanvas.height=profile.height;}
+ }
+ backdrop.dataset.quality=level;backdrop.dataset.renderer=profile.gpu&&unit.gpu?'webgl':'canvas2d';
  const old=unit.current;
  const next=snapshot(scene,game,now);
  const stamp=next.sampled;
  if(!old||old.scene!==scene||next.introKey&&old.introKey!==next.introKey)unit.opened=stamp;
- if(next.revealed&&(!old?.revealed||old.roundKey!==next.roundKey))unit.verdict=stamp;
- else if(!next.revealed)unit.verdict=0;
+ if(next.event.key!==old?.event.key&& !['idle','listen'].includes(next.event.kind))unit.verdict=stamp;
+ else if(['idle','listen'].includes(next.event.kind))unit.verdict=0;
+ backdrop.dataset.stageEvent=next.event.kind;
  unit.current=next;
  unit.canvas.dataset.world=scene;
  unit.canvas.hidden=false;
+ if(unit.gpuCanvas)unit.gpuCanvas.hidden=!profile.gpu||!unit.gpu;
  if(!unit.frame)unit.frame=requestAnimationFrame(time=>paint(unit,time));
 }
 
 function paint(unit,time){
  unit.frame=0;
  const state=unit.current;
- if(!state||!unit.canvas.isConnected){unit.canvas.hidden=true;return;}
- if(reduce?.matches){unit.canvas.hidden=true;unit.frame=requestAnimationFrame(next=>paint(unit,next));return;}
+ if(!state||!unit.canvas.isConnected){unit.canvas.hidden=true;if(unit.gpuCanvas)unit.gpuCanvas.hidden=true;return;}
+ if(reduce?.matches||document.hidden){unit.canvas.hidden=true;if(unit.gpuCanvas)unit.gpuCanvas.hidden=true;unit.frame=requestAnimationFrame(next=>paint(unit,next));return;}
  unit.canvas.hidden=false;
- if(time-unit.last>=32){
+ if(time-unit.last>=1000/unit.profile.fps-1){
   unit.last=time;
   const {context:c}=unit,[a,b]=palettes[state.scene];
   const elapsed=(time-unit.opened)/1000;
@@ -255,8 +272,14 @@ function paint(unit,time){
   const impact=sinceVerdict<1.6?Math.sin(Math.PI*clamp(sinceVerdict/.24)/2)*(1-clamp(sinceVerdict/1.6))**1.5:0;
   // Quiet during listening, stronger for the opening, close and reveal.
   const k=Math.max(impact,deadline*.54,intro?Math.sin(intro*Math.PI)*.82:0);
-  c.setTransform(.5,0,0,.5,0,0);c.clearRect(0,0,W,H);
-  c.globalAlpha=.55+k*.24;
+  const signals=stageSignals(state,clock,elapsed,sinceVerdict,elapsed);
+  if(unit.gpuCanvas){
+   let drawn=false;
+   if(unit.profile.gpu&&unit.gpu)try{drawn=unit.gpu.draw({scene:state.scene,time:elapsed,a,b,signals});}catch{unit.gpu=null;}
+   unit.gpuCanvas.hidden=!drawn;unit.canvas.parentElement.dataset.renderer=drawn?'webgl':'canvas2d';
+  }
+  c.setTransform(unit.canvas.width/W,0,0,unit.canvas.height/H,0,0);c.clearRect(0,0,W,H);
+  c.globalAlpha=(unit.gpuCanvas&&!unit.gpuCanvas.hidden?.34:.64)+k*.24;
   scenes[state.scene](c,{...state,a,b,k,intro,t:Math.max(0,elapsed)});
   c.globalAlpha=1;
   if(intro)opening(c,state.scene,intro,a,b);

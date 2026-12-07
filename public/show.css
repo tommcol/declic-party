@@ -2350,3 +2350,12 @@ html.cartoucheur-portrait .cartoucheur-divider { height: 1px; width: auto; flex:
  from { transform:translateY(50%) rotate(var(--route-angle)) scaleX(0); }
  to { transform:translateY(50%) rotate(var(--route-angle)) scaleX(1); }
 }
+
+/* Production GPU layer: retain artwork behind the procedural set and readable foreground. */
+.show-cinema-plane{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:.76;mix-blend-mode:screen;mask-image:radial-gradient(ellipse at center,#0005 0%,#000b 48%,#000 85%);}
+.show-cinema-plane[hidden]{display:none!important;}
+.show-backdrop[data-alpine-motion]>.show-cinema-plane:not([hidden]){display:block;opacity:.75;}
+.show-backdrop[data-renderer="webgl"] .show-set-motion{opacity:.35;}
+.show-backdrop[data-renderer="webgl"] .show-beam{opacity:.18;}
+.show-backdrop[data-quality="spectacular"] .show-motion-plane{mask-image:radial-gradient(ellipse at center,#0004 0%,#000b 48%,#000 78%);}
+@media(prefers-reduced-motion:reduce){.show-cinema-plane{display:none!important;}}
