@@ -27,13 +27,16 @@ if (television && !scene) {
       }
     });
     const labelFullscreen = () => {
-      button.textContent = document.fullscreenElement ? 'Quitter le plein écran' : '⛶ Plein écran';
+      button.hidden=Boolean(document.fullscreenElement);
+      if(document.fullscreenElement)frame.focus();
+      button.textContent='⛶ Plein écran';
     };
     document.addEventListener('fullscreenchange', labelFullscreen);
     labelFullscreen();
     app.append(button);
   }
 
+  window.addEventListener('keydown',event=>{if(event.ctrlKey||event.metaKey||event.altKey||event.repeat)return;const key=event.key.toLowerCase();if(key==='s'||key==='q'){const target=frame.contentDocument?.querySelector(key==='s'?'[data-action="tv-audio"]':'[data-action="tv-quality"]');if(target){event.preventDefault();target.click();}}});
   const fitFrame = () => {
     const scale = Math.min(app.clientWidth / width, app.clientHeight / height);
     frame.style.setProperty('--tv-scale', String(scale));
@@ -67,4 +70,5 @@ if (television && !scene) {
     }).observe(app);
   }
   await import('./app.js');
+  if(scene)window.addEventListener('keydown',event=>{if(event.ctrlKey||event.metaKey||event.altKey||event.repeat||event.target?.matches?.('input,textarea,select'))return;const key=event.key.toLowerCase();if(key==='s'||key==='q'){const target=document.querySelector(key==='s'?'[data-action="tv-audio"]':'[data-action="tv-quality"]');if(target){event.preventDefault();target.click();}}});
 }

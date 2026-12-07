@@ -1,4 +1,4 @@
-import {applyAction, interruptedRound, roundStatistics, targets} from '../public/engine.js';
+import {applyAction, interruptedRound, roundStatistics, targets, normalize} from '../public/engine.js';
 import {rouletteIndex} from '../public/roulette.js';
 import {resolveTyrolienRound, resolveTyrolienAttack} from './tyrolien.js';
 
@@ -64,7 +64,14 @@ function nextMountainQuestion(room) {
   delete mountain.showStartedAt;delete mountain.showUntil;
   const question = questions[index];
   const sourceId = question.sourceId || question.id;
-  questions[index] = {...question, sourceId, id:crypto.randomUUID()};
+  let options=question.options;
+  if(room.input==='qcm'&&options?.length===4&&question.target!=='both'){
+   const pool=new Map(questions.filter(q=>q.target===question.target).flatMap(q=>q.options||[]).filter(v=>normalize(v)!==normalize(question.answer)).map(v=>[normalize(v),v]));
+   const use=new Map();for(const round of room.history||[])for(const value of round.question?.options||[])if(normalize(value)!==normalize(round.question.answer))use.set(normalize(value),(use.get(normalize(value))||0)+1);
+   const candidates=[...pool.values()];for(let i=candidates.length-1;i>0;i--){const j=rouletteIndex(i+1);[candidates[i],candidates[j]]=[candidates[j],candidates[i]];}
+   if(candidates.length>=3){options=[question.answer,...candidates.sort((a,b)=>(use.get(normalize(a))||0)-(use.get(normalize(b))||0)).slice(0,3)];for(let i=options.length-1;i>0;i--){const j=rouletteIndex(i+1);[options[i],options[j]]=[options[j],options[i]];}}
+  }
+  questions[index] = {...question, options, sourceId, id:crypto.randomUUID()};
   Object.assign(mountain, {phase:null, loser:null, target:null, beneficiary:null, results:[], votes:{}, round:(mountain.round || 1) + 1});
   return {...room,index,phase:'ready',nextAt:0,startAt:0,endAt:0,remaining:0,
     answers:{},pending:{},event:null,revision:room.revision+1};

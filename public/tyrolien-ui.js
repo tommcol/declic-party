@@ -3,12 +3,35 @@
 const track=[[16.9,22.7],[26.3,31.1],[36.6,40.6],[46.3,48.2],[54.4,54.6],[61.6,60.6],[68.4,65.9],[74.7,70.4],[80,74.1]];
 export function trackPoint(level,levels){
  const fractionOfTrack=Math.max(0,Math.min(level/levels,1))*(track.length-1);
- const index=levels<=track.length-1?Math.round(fractionOfTrack):fractionOfTrack;
+ const index=fractionOfTrack;
  const [x,y]=track[Math.floor(index)];
  const [nextX,nextY]=track[Math.ceil(index)];
  const fraction=index%1;
  return {x:x+(nextX-x)*fraction,y:y+(nextY-y)*fraction};
 }
+
+/* Adapt the illuminated trail itself, not just the number labels.
+   For eight levels the original painting already has nine matching platforms. */
+export function alpineDeck(levels){
+ if(levels===8)return '';
+ const n=Math.max(4,Math.min(15,Math.trunc(levels)||6));
+ const nodes=Array.from({length:n+1},(_,i)=>{const p=trackPoint(i,n);return {x:p.x*16,y:(100-p.y)*9};});
+ const outline=[[142,730],[136,698],[279,637],[297,625],[454,559],[474,543],[637,470],[653,454],[780,393],[797,386],[913,338],[929,329],[1034,287],[1045,281],[1151,240],[1230,211],[1330,210],[1350,233],[1322,263],[1218,293],[1112,333],[1004,383],[892,432],[768,489],[634,558],[487,632],[356,700],[350,748]];
+ const polygon=pts=>pts.map(([x,y])=>Math.round(x)+','+Math.round(y)).join(' ');
+ const platforms=nodes.map((c,i)=>{
+  const previous=nodes[Math.max(0,i-1)],next=nodes[Math.min(n,i+1)];
+  const dx=next.x-previous.x,dy=next.y-previous.y,len=Math.hypot(dx,dy)||1;
+  const ux=dx/len,uy=dy/len,vx=-uy,vy=ux;
+  const span=Math.min(i?Math.hypot(c.x-previous.x,c.y-previous.y):Math.hypot(next.x-c.x,next.y-c.y),i<n?Math.hypot(next.x-c.x,next.y-c.y):Math.hypot(c.x-previous.x,c.y-previous.y))*.51;
+  const halfWidth=53-(i/n)*29,depth=21-i/n*10;
+  const pt=(a,b)=>[c.x+ux*a+vx*b,c.y+uy*a+vy*b];
+  const a=pt(-span,-halfWidth),b=pt(span,-halfWidth*.82),d=pt(-span,halfWidth),e=pt(span,halfWidth*.82);
+  const lower=([x,y])=>[x,y+depth];
+  return `<g data-platform="${i}"><polygon points="${polygon([a,d,e,lower(e),lower(d),lower(a)])}" fill="url(#alpine-riser)" stroke="#503b32" stroke-width="1.5"/><polygon points="${polygon([a,b,e,d])}" fill="url(#alpine-gold)" stroke="#f4d18c" stroke-width="2"/><path d="M${d.join(' ')} L${e.join(' ')}" fill="none" stroke="#fff1bc" stroke-width="3"/><path d="M${(a[0]+d[0])/2} ${(a[1]+d[1])/2} L${(b[0]+e[0])/2} ${(b[1]+e[1])/2}" fill="none" stroke="#c9904d" stroke-opacity=".28" stroke-width="1"/></g>`;
+ }).reverse().join('');
+ return `<svg class="ty-adaptive-deck" viewBox="0 0 1600 900" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="alpine-gold" x2=".2" y2="1"><stop stop-color="#fff0b4"/><stop offset=".5" stop-color="#edc078"/><stop offset="1" stop-color="#b98145"/></linearGradient><linearGradient id="alpine-riser" x2="0" y2="1"><stop stop-color="#be9059"/><stop offset="1" stop-color="#67482f"/></linearGradient><pattern id="alpine-rock" patternUnits="userSpaceOnUse" width="172" height="155"><image href="/tyrolien-plateau.webp" x="-1010" y="-466" width="1600" height="900"/></pattern></defs><polygon points="${polygon(outline)}" fill="url(#alpine-rock)" stroke="#8194b2" stroke-width="3"/>${platforms}</svg>`;
+}
+
 function attackRoute(source,target,levels){
  const from=trackPoint(source.position,levels);
  const to=trackPoint(Math.max(0,target.position-1),levels);
@@ -34,7 +57,7 @@ export function alpineCinema(game,esc,animate){
  const cast=g.teams.filter(t=>!t.eliminated||t.id===team.id);
  const label=moment.kind==='fall'?'La chute !':moment.kind==='attack'?'Attaque !':'Un palier de plus !';
  return `<div class="ty-cinema" data-cinema-kind="${moment.kind}" style="--focus-x:${point.x}%;--focus-y:${100-point.y}%;--team:${color(team)}" aria-hidden="true">
- <div class="ty-cinema-suspense"><small>LE TYROLIEN · VERDICT</small><strong>Qui va monter ?</strong><div class="ty-cinema-cast">${cast.map(t=>`<div style="--team:${color(t)}">${alpineActor()}<b>${esc(t.name)}</b></div>`).join('')}</div></div>
+ <div class="ty-cinema-suspense"><small>LE TYROLIEN · VERDICT</small><strong>${moment.kind==='fall'?'Qui va tomber ?':'Qui va monter ?'}</strong><div class="ty-cinema-cast">${cast.map(t=>`<div style="--team:${color(t)}">${alpineActor()}<b>${esc(t.name)}</b></div>`).join('')}</div></div>
  <div class="ty-cinema-shot"><div class="ty-cinema-caption"><small>${label}</small><strong>${esc(team.name)}</strong><span>${moment.kind==='fall'?'Au-delà du dernier palier':`Palier ${team.position} / ${g.levels}`}</span></div></div></div>`;
 }
 
@@ -57,7 +80,7 @@ export function tyrolienMountain(g,esc,animate=true,puppet=false) {
   const source=puppet&&g.phase==='attack'&&g.teams.find(team=>team.id===g.beneficiary);
   const target=source&&g.teams.find(team=>team.id===g.target);
   const route=target?attackRoute(source,target,g.levels):'';
-  return `<div class="ty-mountain ty-set ${animate?'':'ty-still'}" aria-label="Positions sur la montagne">${steps}${route}${points}</div>`;
+  return `<div class="ty-mountain ty-set ${animate?'':'ty-still'}" aria-label="Positions sur la montagne">${alpineDeck(g.levels)}${steps}${route}${points}</div>`;
 }
 
 export function tyrolienScreen(g, role, esc, invite, code, draft={}, plan=null,teamManager='') {

@@ -2569,3 +2569,31 @@ html.cartoucheur-portrait .cartoucheur-divider { height: 1px; width: auto; flex:
  @keyframes alpine-real-fall{0%,35%{left:var(--x);bottom:var(--y);opacity:1;}44%{left:calc(var(--x) + 2%);bottom:calc(var(--y) + 1%);opacity:1;}78%,100%{left:94%;bottom:-15%;opacity:0;transform:rotate(160deg);}}
 }
 #app.no-show-animation .ty-set,#app.show-reduced .ty-set{animation:none!important;transform:none!important;}
+
+/* Clean public screen: presentation only, control via keyboard/host. */
+.tv-canvas #app[data-show-role="tv"] :is(.tv-toolbar .show-venue,.tv-quality-toggle,.tv-audio-toggle,.ty-full-show .ty-live-header,.ty-full-show>.ty-live-individual){display:none;}
+.tv-display:fullscreen .tv-display-fullscreen{display:none!important;}
+.tv-display-fullscreen{z-index:40;}
+.screen-work-poster{margin:8px auto;display:grid;justify-items:center;gap:4px;}
+.screen-work-poster[hidden]{display:none;}
+.screen-work-poster img{max-width:100%;width:auto;height:220px;object-fit:contain;display:block;}
+.ty-full-show .screen-work-poster img{height:250px;max-width:560px;}
+.screen-work-poster figcaption{font-size:.65em;opacity:.76;text-align:center;}
+.ty-adaptive-deck{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none;}
+@media(prefers-reduced-motion:no-preference){
+ .ty-full-show .ty-live-map:has(.ty-cinema) .ty-set:not(.ty-still) .climbing{animation-name:alpine-continuous-climb;animation-timing-function:linear;}
+ @keyframes alpine-continuous-climb{0%,32%{left:var(--from-x);bottom:var(--from-y);}73%,100%{left:var(--x);bottom:var(--y);}}
+ .ty-full-show .ty-live-map[data-moment="fall"]:has(.ty-cinema){animation:alpine-fall-plane 9s linear both;animation-delay:calc(-1 * var(--alpine-elapsed,0ms));}
+ .ty-full-show .ty-live-map[data-moment="fall"]:has(.ty-cinema) .ty-set:not(.ty-still){animation:none;transform:none;}
+ .ty-full-show .ty-live-map[data-moment="fall"]:has(.ty-cinema) .ty-set:not(.ty-still) .falling{animation-name:alpine-fall-to-floor;transform-origin:50% 100%;}
+ .ty-full-show .ty-live-map[data-moment="fall"] .ty-cinema-caption{bottom:8%;left:5%;right:auto;}
+ @keyframes alpine-fall-plane{0%,96%{z-index:18;}100%{z-index:0;}}
+ @keyframes alpine-fall-to-floor{
+ 0%,32%{left:var(--x);bottom:var(--y);opacity:1;transform:translateX(-50%) rotate(0) scale(1.3);}
+ 43%{left:84%;bottom:61%;opacity:1;transform:translateX(-50%) rotate(75deg) scale(1.5);}
+ 61%{left:89%;bottom:40%;opacity:1;transform:translateX(-50%) rotate(220deg) scale(1.6);}
+ 75%{left:92%;bottom:20%;opacity:1;transform:translateX(-50%) rotate(350deg) scale(1.7);}
+ 85%,91%{left:90%;bottom:15%;opacity:1;transform:translateX(-50%) rotate(435deg) scale(1.7);}
+ 100%{left:90%;bottom:15%;opacity:0;transform:translateX(-50%) rotate(435deg) scale(1.7);}
+ }
+}
