@@ -2495,7 +2495,12 @@ html.cartoucheur-portrait .cartoucheur-divider { height: 1px; width: auto; flex:
 .ty-full-show .mountain-tv .ty-teams small{font-size:16px;}
 .ty-full-show .mountain-tv .ty-teams meter{height:5px;}
 .ty-full-show .ty-live-message{position:absolute;z-index:3;right:60px;bottom:148px;max-width:900px;margin:0;background:#081726e8;font-size:30px;border-radius:0;}
-.ty-full-show>.scorebar,.ty-full-show>details{display:none;} /* Individual standings remain on the final screen and in the control desk. */
+.ty-full-show>.ty-live-individual{position:absolute;z-index:5;right:60px;top:151px;width:fit-content;max-width:640px;margin:0;color:#fff4db;text-align:right;}
+.ty-live-individual>summary{cursor:pointer;list-style:none;padding:7px 14px;background:#081726e8;border:1px solid #e8c68a88;font-size:19px;}
+.ty-live-individual>div{background:#081726f5;padding:12px;max-height:640px;overflow:auto;text-align:left;border:1px solid #e8c68a;}
+.ty-live-individual .scorebar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;width:100%;margin:0;}
+.ty-live-individual .scorecard{min-width:0;font-size:17px;}
+.ty-live-individual details{margin-top:8px;}
 .ty-full-show .ty-step{font-size:22px;}
 .ty-full-show .ty-set .ty-climber{font-size:21px;}
 .ty-full-show .ty-set .ty-climber b{font-size:18px;max-width:13ch;white-space:nowrap;text-overflow:ellipsis;background:#081726e6;}

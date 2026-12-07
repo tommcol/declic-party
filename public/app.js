@@ -461,6 +461,7 @@ function render(){
  }
  if(role==='tv'){
   const previousMap=a.querySelector('.ty-live-map');
+  const alpineScoresOpen=a.querySelector('.ty-live-individual')?.open;
   const previousTimeline=new Map([...a.querySelectorAll('[data-tv-timeline-card]')].map(node=>[
    node.dataset.tvTimelineCard,node.getBoundingClientRect()
   ]));
@@ -477,6 +478,7 @@ function render(){
   updateTVRound(a,game,roundNow());
   const nextMap=a.querySelector('.ty-live-map');
   if(previousMap&&nextMap&&previousMap.dataset.mapKey===nextMap.dataset.mapKey)nextMap.replaceWith(previousMap);
+  if(alpineScoresOpen){const panel=a.querySelector('.ty-live-individual');if(panel)panel.open=true;}
   playTVEntrance(a,game,presentation,reduced);
   if(game?.phase==='finished')playFinale(a,{key:'game:'+JSON.stringify([game.gameId,game.musicGame,game.index]),interrupted:game.finishReason==='interrupted',reduced});
   else clearFinale(a);
@@ -1704,8 +1706,10 @@ function tvScreen(){
  const presentation=tvLobbyPresentation();
  if(presentation)return lobbyScreen(presentation);
  const live=game?.phase==='playing';
- return `<main class="tv-shell${game?.mountain?.teams?.length&&['playing','ready','reveal','paused','buzzed'].includes(game.phase)?' ty-full-show':''}" data-ty-phase="${esc(game?.phase)}"><div class="row tv-toolbar">${brand()}<span class="right show-venue">GRAND SOIR · ${showVenue(game,wheel,ceremony)}</span><button class="btn" data-action="fullscreen">⛶ Plein écran</button>${tvAudioButton()}</div>${live?'<aside class="tv-live-round" aria-label="Suivi de la manche" data-tv-live-round></aside>':''}<section class="stage ${game?.mountain?'mountain-stage':''} ${game?.phase==='playing'?'playing':''}">${game?.mountain?mountainMarkup():''}${stage()}
- ${game?.phase==='lobby'?tvInvitation():''}</section>${mountainStats()} ${scorebar()}${eveningRanking()}</main>`;
+ const alpine=game?.mountain?.teams?.length&&['playing','ready','reveal','paused','buzzed'].includes(game.phase);
+ const scores=mountainStats()+scorebar()+eveningRanking();
+ return `<main class="tv-shell${alpine?' ty-full-show':''}" data-ty-phase="${esc(game?.phase)}"><div class="row tv-toolbar">${brand()}<span class="right show-venue">GRAND SOIR · ${showVenue(game,wheel,ceremony)}</span><button class="btn" data-action="fullscreen">⛶ Plein écran</button>${tvAudioButton()}</div>${live?'<aside class="tv-live-round" aria-label="Suivi de la manche" data-tv-live-round></aside>':''}<section class="stage ${game?.mountain?'mountain-stage':''} ${game?.phase==='playing'?'playing':''}">${game?.mountain?mountainMarkup():''}${stage()}
+ ${game?.phase==='lobby'?tvInvitation():''}</section>${alpine?`<details class="ty-live-individual"><summary>Classements et statistiques</summary><div>${scores}</div></details>`:scores}</main>`;
 }
 const avatarCollections=[
  ['Les icônes du studio',[
