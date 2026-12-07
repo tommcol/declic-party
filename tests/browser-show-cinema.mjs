@@ -81,5 +81,17 @@ try{
  assert.equal(await frame.locator('.show-cinema-plane').isVisible(),false);
  assert.equal(await frame.locator('.show-backdrop').getAttribute('data-artwork-live'),null);
  assert.deepEqual(errors,[]);
- console.log('WebGL: 10 rendus distincts, 9 ouvertures TV, captures et secours Canvas 2D.');
+ const overlay=await frame.locator('#app').evaluate(async root=>{
+  const {playWorldTransition,showBroadcastReward,clearBroadcastReward,clearWorldTransition}=await import('/show-broadcast.js');
+  const backdrop=root.previousElementSibling;
+  const transition=playWorldTransition(backdrop,'studio','cinema');
+  const style=backdrop.querySelector('.broadcast-transition')?.dataset.transition;
+  const reward=showBroadcastReward(root,{kind:'record',label:'Record de rapidité',detail:'Ambre · 1,25 s'},'test');
+  const detail=backdrop.querySelector('.broadcast-reward strong')?.textContent;
+  const repeated=showBroadcastReward(root,{kind:'record',label:'Record',detail:'Autre'},'test');
+  clearBroadcastReward(root);clearWorldTransition(backdrop);
+  return {transition,style,reward,detail,repeated,cleared:!backdrop.querySelector('.broadcast-reward,.broadcast-transition')};
+ });
+ assert.deepEqual(overlay,{transition:true,style:'film',reward:true,detail:'Ambre · 1,25 s',repeated:false,cleared:true});
+ console.log('WebGL: 10 rendus distincts, 9 ouvertures TV, captures, habillage de diffusion et secours Canvas 2D.');
 }finally{await browser?.close();await app.close();await rm(directory,{recursive:true,force:true});}

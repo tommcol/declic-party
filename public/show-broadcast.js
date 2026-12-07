@@ -29,7 +29,7 @@ export function playWorldTransition(backdrop,from,to,reduced=false){
  backdrop.append(layer);transitions.set(backdrop,layer);
  const cleanup=()=>{layer.remove();if(transitions.get(backdrop)===layer)transitions.delete(backdrop);};
  // Timeout is cleanup only, never blocks game rendering or controls.
- setTimeout(cleanup,plan.duration+100);
+ setTimeout(cleanup,plan.duration+240);
  return true;
 }
 export function clearWorldTransition(backdrop){transitions.get(backdrop)?.remove();transitions.delete(backdrop);}
@@ -39,7 +39,17 @@ export function rewardPlan(reaction,highlights=[]){
  const special=highlights.find(([id,card])=>['record','series','tie-lead'].includes(id)&&typeof card?.title==='string'&&typeof card?.detail==='string');
  if(special)return {kind:special[0],label:special[1].title,detail:special[1].detail.slice(0,180)};
  if(!Object.hasOwn(labels,reaction.kind)||!Array.isArray(reaction.players)||!reaction.players.length)return null;
- const names=reaction.players.map(p=>p?.name).filter(n=>typeof n==='string'&&n.trim());
+ let players=reaction.players;
+ if(reaction.kind==='leader')players=players.slice(0,1);
+ if(reaction.kind==='tie'){
+  const points=players[0]?.points;
+  if(!Number.isFinite(points))return null;
+  players=players.filter(p=>p.points===points);
+  if(players.length<2)return null;
+ }
+ if(reaction.kind==='streak')players=players.filter(p=>p.streak>=3);
+ if(reaction.kind==='correct'&&reaction.label!=='Bonne réponse')return null;
+ const names=players.map(p=>p?.name).filter(n=>typeof n==='string'&&n.trim());
  if(!names.length)return null;
  const shown=names.slice(0,2).join(' · ')+(names.length>2?' + '+(names.length-2):'');
  return {kind:reaction.kind,label:labels[reaction.kind],detail:shown.slice(0,180)};

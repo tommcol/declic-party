@@ -72,7 +72,7 @@ try{
   if(id==='tyrolien')extra.mountain={...context.mountain,teams:context.mountain.teams.map(row=>
    row.id==='b'?{...row,position:context.mountain.levels}:row)};
   const band=scene.locator(`[data-tv-live-round][data-game="${id}"]`);
-  display([id,question,{...extra,startAt:Date.now()+60000}],'playing');
+  display([id,question,{...extra,startAt:Date.now()+60000,endAt:Date.now()+90000}],'playing');
   await band.getByText(/^Départ dans /).waitFor();
   assert.equal(await band.locator('[data-tv-live-count]').textContent(),'');
   display([id,question,{...extra,endAt:Date.now()+4500}],'playing');

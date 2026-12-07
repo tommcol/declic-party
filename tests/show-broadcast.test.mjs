@@ -14,6 +14,12 @@ test('broadcast rewards only use confirmed reaction and existing highlights',()=
  assert.equal(rewardPlan({kind:'wrong',players:[{name:'A'}]}),null);
  assert.equal(rewardPlan({kind:'leader',players:[]}),null);
  const reaction={kind:'leader',players:[{name:'Ambre'},{name:'Bleu'},{name:'Ciel'}]};
- assert.deepEqual(rewardPlan(reaction),{kind:'leader',label:'NOUVEAU LEADER',detail:'Ambre · Bleu + 1'});
+ assert.deepEqual(rewardPlan(reaction),{kind:'leader',label:'NOUVEAU LEADER',detail:'Ambre'});
  assert.deepEqual(rewardPlan(reaction,[['record',{title:'Record de rapidité',detail:'Ambre · 1,25 s'}]]),{kind:'record',label:'Record de rapidité',detail:'Ambre · 1,25 s'});
+});
+
+test('reward highlights do not credit participants unrelated to the event',()=>{
+ assert.deepEqual(rewardPlan({kind:'tie',players:[{name:'A',points:100},{name:'B',points:100},{name:'C',points:60}]}),{kind:'tie',label:'EX ÆQUO',detail:'A · B'});
+ assert.equal(rewardPlan({kind:'correct',label:'Réponse partielle validée',players:[{name:'A'}]}),null);
+ assert.deepEqual(rewardPlan({kind:'streak',players:[{name:'A',streak:3},{name:'B',streak:1}]}),{kind:'streak',label:'SÉRIE DE BONNES RÉPONSES',detail:'A'});
 });
