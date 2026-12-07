@@ -1,0 +1,19 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {studioControlReasons} from '../public/music-studio.js';
+const ready={configured:true,indexed:12,stored:10,advancedConfigured:false,shareConfigured:true,busy:false,eveningActive:false};
+test('Music Studio explains unavailable controls without blocking normal JSON import',()=>{
+ const empty=studioControlReasons({...ready,configured:false,indexed:0,stored:0,shareConfigured:false});
+ assert.ok(empty.scan);assert.ok(empty.analyze);assert.equal(empty.import,null);assert.ok(empty.export);assert.ok(empty.receive);
+ const local=studioControlReasons(ready);
+ assert.equal(local.scan,null);assert.equal(local.analyze,null);assert.ok(local.advanced);assert.equal(local.publish,null);assert.ok(local.receive);
+ const receiver=studioControlReasons(ready,{mode:'receiver'});
+ assert.equal(receiver.scan,null);assert.ok(receiver.analyze);assert.equal(receiver.import,null);assert.equal(receiver.receive,null);
+ assert.ok(receiver.publish);
+});
+test('active party blocks mutations but does not prevent backup export',()=>{
+ const state=studioControlReasons({...ready,eveningActive:true});
+ for(const key of ['scan','analyze','advanced','publish','receive','import'])assert.match(state[key],/Clôturez/);
+ assert.equal(state.export,null);
+ assert.ok(studioControlReasons(ready,{running:true}).import);
+});

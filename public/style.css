@@ -688,3 +688,13 @@
   outline: 3px solid #532582;
   outline-offset: 3px;
 }
+
+/* Music Studio setup guide and explanations of disabled controls. */
+#official-music-studio .studio-help{margin:1rem 0;line-height:1.55;}
+#official-music-studio .studio-help summary{cursor:pointer;font-weight:700;}
+#official-music-studio .studio-help ol{padding-inline-start:1.5rem;}
+#official-music-studio .studio-help li{margin:.45rem 0;}
+#official-music-studio .studio-reasons{display:grid;gap:.45rem;margin-top:.7rem;font-size:.86rem;}
+#official-music-studio .studio-reasons p{padding:.45rem .65rem;border-left:2px solid #d5b888;color:#efdfc3;background:#25232a;}
+#official-music-studio [data-studio-file][hidden]{display:none!important;}
+#official-music-studio button:disabled{opacity:.6;cursor:not-allowed;}

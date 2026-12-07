@@ -80,9 +80,11 @@ test('Le serveur Node synchronise une manche et reprend ses données et alarmes 
  const musicStudio=await fetch(origin+'/music-studio.js');
  assert.equal(musicStudio.status,200);
  assert.equal((await request('/api/library/music-studio?action=status')).indexed,0);
+ assert.equal((await request('/api/library/music-studio?action=status')).eveningActive,false);
  assert.deepEqual(await request('/api/evening'),{active:null});
  const {active}=await request('/api/evening','POST',{expected:null,id:crypto.randomUUID()});
  const {code,token}=active;
+ assert.equal((await request('/api/library/music-studio?action=status')).eveningActive,true);
  const blocked=await fetch(origin+'/api/library/music-studio',{method:'POST',headers:{origin,authorization,'content-type':'application/json'},body:JSON.stringify({action:'analyze',offset:0})});
  assert.equal(blocked.status,409);
  const roomPath='/api/rooms/'+code;

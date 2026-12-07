@@ -130,7 +130,12 @@ async function libraryRoute(req,env,url){
    if(req.method==='GET'){
     const action=url.searchParams.get('action')||'status';
     if(!['status','list','export','advanced-status','sample'].includes(action))return json({error:'Action inconnue.'},400);
-    return json(await env.musicAssistant.studio(action,{offset:url.searchParams.get('offset')||0}));
+    const result=await env.musicAssistant.studio(action,{offset:url.searchParams.get('offset')||0});
+    if(action==='status'){
+     const evening=await env.ROOMS.getByName('host:'+await digest(credential)).evening('GET',{});
+     return json({...result,eveningActive:Boolean(evening.body?.active)});
+    }
+    return json(result);
    }
    if(req.method!=='POST'||req.headers.get('Origin')!==url.origin)return json({error:'Origine ou méthode refusée.'},403);
    const data=JSON.parse(await boundedText(req,32*1024*1024));

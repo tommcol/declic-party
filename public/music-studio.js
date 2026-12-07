@@ -1,4 +1,18 @@
 // Same user interface on the server or on a separate preparation PC.
+export function studioControlReasons(status,{mode='local',running=false,report=false}={}){
+ const waiting=!status?'Chargement de l’état du serveur.':running||status.busy?'Un traitement est en cours.':null;
+ const locked=waiting||(status?.eveningActive?'Clôturez la soirée active avant de modifier la bibliothèque.':null);
+ const local=locked||(mode==='receiver'?'Sélectionnez « Analyser ici » sur le PC de préparation.':null);
+ const indexed=local||(!status?.configured?'Dossier MP3 non configuré sur ce serveur.':!status?.indexed?'Cliquez d’abord sur « Indexer les MP3 ».':null);
+ const advanced=indexed||(!status?.advancedConfigured?'Installez et configurez le moteur facultatif All-In-One.':null);
+ const share=locked||(!status?.shareConfigured?'Configurez le dossier partagé sur ce serveur. Le transfert JSON manuel reste disponible.':null);
+ return {scan:locked||(!status?.configured?'Dossier MP3 non configuré sur ce serveur.':null),analyze:indexed,advanced,sample:indexed,'sample-advanced':advanced,
+  'sample-export':waiting||(!report?'Effectuez d’abord un test sur 50 MP3.':null),
+  export:waiting||(!status?.stored?'Aucune analyse enregistrée à exporter.':null),import:locked,
+  publish:share||(mode==='receiver'?'Sélectionnez « Analyser ici » sur l’ordinateur émetteur.':!status?.stored?'Aucune analyse à publier.':null),
+  receive:share||(mode!=='receiver'?'Sélectionnez le mode réception.':null),
+  autoShare:share};
+}
 export function openMusicStudio(root,request,escape){
  const route='/api/library/music-studio';
  let status,offset=0,running=false,stop=false,issues=[],sampleReport=null;
@@ -10,25 +24,27 @@ export function openMusicStudio(root,request,escape){
  try{mode=localStorage.getItem('declic.musicStudioMode')==='receiver'?'receiver':'local';}catch{}
  const get=action=>request(route+'?action='+action);
  const post=data=>request(route,'POST',data);
- root.innerHTML='<section class="music-library"><div class="row"><button class="btn ghost" data-action="settings">← Paramètres et outils</button><button class="btn ghost" data-action="music-library">Bibliothèque musicale</button></div><h1>Music Studio</h1><p>Préparer les extraits sans envoyer vos MP3 à une IA externe.</p><div data-studio-status role="status">Chargement…</div><div class="control"><label for="music-studio-mode">Utilisation de cet ordinateur</label><select id="music-studio-mode"><option value="local">Analyser ici (installation normale ou PC de préparation)</option><option value="receiver">Recevoir les analyses d’un autre ordinateur (serveur léger)</option></select><p data-studio-mode></p><div class="row"><button class="btn primary" data-music-studio="scan">Indexer les MP3</button><button class="btn primary" data-music-studio="analyze">Analyse rapide</button><button class="btn ghost" data-music-studio="advanced">Analyse approfondie · refrains et couplets</button><p data-studio-engine></p><div class="row"><button class="btn ghost" data-music-studio="sample">Test rapide sur 50 MP3</button><button class="btn ghost" data-music-studio="sample-advanced">Test approfondi sur 50 MP3</button><button class="btn ghost" data-music-studio="sample-export" disabled>Exporter le rapport de test</button></div><button class="btn ghost" data-music-studio="stop" disabled>Mettre en pause</button></div><p data-studio-progress role="status"></p><progress data-studio-progressbar max="1" value="0" style="width:100%"></progress></div><div class="control"><h2>Transférer les analyses</h2><p>Seules les empreintes des fichiers et leurs repères temporels sont transférés. Aucun MP3, mot de passe ou clé API.</p><div class="row"><button class="btn ghost" data-music-studio="export">Exporter le JSON</button><label>Importer le JSON <input type="file" accept=".json,application/json" data-studio-file></label></div><h3>Dossier partagé (facultatif)</h3><p data-studio-share></p><div class="row"><button class="btn ghost" data-music-studio="publish">Publier les analyses</button><button class="btn ghost" data-music-studio="receive">Récupérer les analyses</button><label><input type="checkbox" data-studio-auto-share> Transfert automatique</label></div></div><div class="row"><button class="btn ghost" data-music-studio="refresh">Actualiser</button><button class="btn ghost" data-music-studio="previous">Précédent</button><button class="btn ghost" data-music-studio="next">Suivant</button></div><div data-studio-list></div><p data-studio-issues></p><audio controls data-studio-audio hidden></audio></section>';
+ root.innerHTML='<section class="music-library"><div class="row"><button class="btn ghost" data-action="settings">← Paramètres et outils</button><button class="btn ghost" data-action="music-library">Bibliothèque musicale</button></div><h1>Music Studio</h1><p>Préparer les extraits sans envoyer vos MP3 à une IA externe.</p><details class="control studio-help" open><summary>Mode d’emploi · analyse et transfert</summary><ol><li>Sur le PC de préparation, lancez sa propre installation locale de Déclic Party. Ouvrir le serveur depuis un autre PC ne déplace pas les calculs.</li><li>Sélectionnez « Analyser ici », indexez les MP3, puis lancez l’analyse rapide. Le moteur approfondi est facultatif.</li><li>Exportez les analyses : <strong>declic-analyses-musicales.json</strong> est téléchargé sur votre ordinateur.</li><li>Ouvrez ensuite Déclic Party sur le serveur de jeu, choisissez le mode réception, indexez les mêmes MP3 et cliquez sur « Importer un JSON ».</li><li>Si les deux installations utilisent un dossier partagé configuré, activez le transfert automatique des deux côtés.</li></ol><p>Le JSON contient uniquement les empreintes des chansons et leurs repères. Ne le placez pas manuellement dans les données internes de l’application.</p></details><div data-studio-status role="status">Chargement…</div><div class="control"><label for="music-studio-mode">Utilisation de cet ordinateur</label><select id="music-studio-mode"><option value="local">Analyser ici (installation normale ou PC de préparation)</option><option value="receiver">Recevoir les analyses d’un autre ordinateur (serveur léger)</option></select><p data-studio-mode></p><div class="row"><button class="btn primary" data-music-studio="scan">Indexer les MP3</button><button class="btn primary" data-music-studio="analyze">Analyse rapide</button><button class="btn ghost" data-music-studio="advanced">Analyse approfondie · refrains et couplets</button><p data-studio-engine></p><div class="row"><button class="btn ghost" data-music-studio="sample">Test rapide sur 50 MP3</button><button class="btn ghost" data-music-studio="sample-advanced">Test approfondi sur 50 MP3</button><button class="btn ghost" data-music-studio="sample-export" disabled>Exporter le rapport de test</button></div><button class="btn ghost" data-music-studio="stop" disabled>Mettre en pause</button></div><p data-studio-progress role="status" aria-live="polite"></p><div data-studio-reasons class="studio-reasons" aria-live="polite"></div><progress data-studio-progressbar max="1" value="0" style="width:100%"></progress></div><div class="control"><h2>Transférer les analyses</h2><p>Seules les empreintes des fichiers et leurs repères temporels sont transférés. Aucun MP3, mot de passe ou clé API.</p><div class="row"><button class="btn ghost" data-music-studio="export">Exporter le JSON</button><button class="btn primary" data-music-studio="import">Importer un JSON…</button><input type="file" accept=".json,application/json" data-studio-file hidden></div><h3>Dossier partagé (facultatif)</h3><p data-studio-share></p><div class="row"><button class="btn ghost" data-music-studio="publish">Publier les analyses</button><button class="btn ghost" data-music-studio="receive">Récupérer les analyses</button><label><input type="checkbox" data-studio-auto-share> Transfert automatique</label></div></div><div class="row"><button class="btn ghost" data-music-studio="refresh">Actualiser</button><button class="btn ghost" data-music-studio="previous">Précédent</button><button class="btn ghost" data-music-studio="next">Suivant</button></div><div data-studio-list></div><p data-studio-issues></p><audio controls data-studio-audio hidden></audio></section>';
  const el=s=>root.querySelector(s),button=a=>el('[data-music-studio="'+a+'"]');
  const notice=s=>{el('[data-studio-progress]').textContent=s;};
  const refreshMode=()=>{
   el('#music-studio-mode').value=mode;
   el('[data-studio-mode]').textContent=mode==='local'?'Ce PC calcule les analyses. Vous pouvez les utiliser ici ou les exporter.':'Ce PC indexe les fichiers pour les associer aux analyses importées, sans effectuer de calcul acoustique.';
-  button('analyze').disabled=running||mode==='receiver'||!status?.configured||!status?.indexed;
-  button('advanced').disabled=running||mode==='receiver'||!status?.advancedConfigured||!status?.indexed;
+  const reasons=studioControlReasons(status,{mode,running,report:!!sampleReport});
+  const hints=new Map();
+  for(const [action,reason] of Object.entries(reasons)){
+   if(action==='autoShare')continue;
+   const node=button(action);if(!node)continue;
+   node.disabled=!!reason;node.title=reason||'';
+   if(reason){const names=hints.get(reason)||[];names.push(node.textContent.trim());hints.set(reason,names);}
+  }
+  el('[data-studio-reasons]').replaceChildren(...Array.from(hints,([reason,names])=>{const p=document.createElement('p');p.textContent=names.join(' / ')+' : '+reason;return p;}));
   el('[data-studio-engine]').textContent=status?.advancedConfigured?'Moteur All-In-One configuré. Le calcul peut prendre plusieurs minutes par titre.':'Moteur approfondi facultatif : All-In-One non configuré. L’analyse rapide reste disponible.';
-  button('sample').disabled=button('analyze').disabled;
-  button('sample-advanced').disabled=button('advanced').disabled;
-  button('sample-export').disabled=!sampleReport||running;
   el('[data-studio-share]').textContent=status?.shareConfigured?'Dossier partagé configuré. Le transfert automatique publie après analyse ou reçoit à l’ouverture du studio.':'Dossier partagé non configuré. Import et export JSON restent disponibles.';
-  button('publish').disabled=running||!status?.shareConfigured||mode==='receiver';
-  button('receive').disabled=running||!status?.shareConfigured||mode!=='receiver';
-  el('[data-studio-auto-share]').checked=autoShare;el('[data-studio-auto-share]').disabled=running||!status?.shareConfigured;
-  button('scan').disabled=running||!status?.configured;
+  el('[data-studio-auto-share]').checked=autoShare;el('[data-studio-auto-share]').disabled=!!reasons.autoShare;
+  el('[data-studio-auto-share]').title=reasons.autoShare||'';
   button('stop').disabled=!running;
-  el('[data-studio-file]').disabled=running;
+  el('[data-studio-file]').disabled=!!reasons.import;
   el('#music-studio-mode').disabled=running;
  };
  const fmt=t=>Math.floor(t/60)+':'+String(t%60).padStart(2,'0');
@@ -37,7 +53,7 @@ export function openMusicStudio(root,request,escape){
  const edit=(track,c)=>'<details><summary>Vérifier / corriger</summary><label>Section <select data-review-section>'+options({auto:'Automatique',unknown:'Non identifié',intro:'Intro',verse:'Couplet',chorus:'Refrain',bridge:'Pont',outro:'Fin',instrumental:'Instrumental',solo:'Solo',break:'Break','pre-chorus':'Pré-refrain'},c.review?.section||'auto')+'</select></label><label>Difficulté <select data-review-difficulty>'+options(difficultyNames,c.review?.difficulty||'auto')+'</select></label><label><input type="checkbox" data-review-risk '+(c.review?.titleRisk?'checked':'')+'> Le titre est prononcé dans cet extrait</label><button class="btn ghost" data-studio-review="'+escape(track.id+'/'+c.start)+'">Enregistrer</button>'+((track.observations||[]).filter(o=>o.start===c.start).map(o=>'<p>Blind test · '+escape(o.target)+' · '+escape(o.input)+' : '+Math.round(o.rate*100)+' % · '+o.total+' réponses · '+o.rounds+' manches</p>').join(''))+'</details>';
  async function refresh(){
   status=await get('status');
-  el('[data-studio-status]').textContent=status.indexed+' MP3 indexés · '+status.analyzed+' analysés et associés · '+status.stored+' analyses enregistrées · '+(status.advancedAnalyzed||0)+' structures approfondies'+(status.configured?'':' · Dossier MP3 non configuré (DECLIC_MP3_DIR).');
+  el('[data-studio-status]').textContent=status.indexed+' MP3 indexés · '+status.analyzed+' analysés et associés · '+status.stored+' analyses enregistrées · '+(status.advancedAnalyzed||0)+' structures approfondies'+(status.eveningActive?' · Soirée active : modifications bloquées.':'')+(status.configured?'':' · Dossier MP3 non configuré (DECLIC_MP3_DIR).');
   refreshMode();
   const data=await get('list&offset='+offset);
   button('previous').disabled=offset===0;
@@ -104,6 +120,7 @@ export function openMusicStudio(root,request,escape){
   const action=e.target.closest('[data-music-studio]')?.dataset.musicStudio;
   if(!action)return;
   if(action==='stop'){stop=true;notice('Pause après le fichier en cours…');return;}
+  if(action==='import'){el('[data-studio-file]').click();return;}
   if(action==='scan'||action==='analyze'||action==='advanced'){await process(action);return;}
   if(action==='sample'||action==='sample-advanced'){await process(action==='sample'?'analyze':'advanced',true);return;}
   try{
@@ -136,5 +153,5 @@ export function openMusicStudio(root,request,escape){
   finally{e.target.value='';}
  });
  refreshMode();
- refresh().then(async()=>{if(mode==='receiver'&&autoShare&&status?.shareConfigured&&root.isConnected){try{const result=await post({action:'sync-receive'});if(!result.unchanged){await refresh();notice(result.imported+' analyses récupérées automatiquement.');}}catch(e){notice('Synchronisation : '+e.message);}}}).catch(error=>{el('[data-studio-status]').textContent=error.message;});
+ refresh().then(async()=>{if(mode==='receiver'&&autoShare&&status?.shareConfigured&&!status.eveningActive&&!status.busy&&root.isConnected){try{const result=await post({action:'sync-receive'});if(!result.unchanged){await refresh();notice(result.imported+' analyses récupérées automatiquement.');}}catch(e){notice('Synchronisation : '+e.message);}}}).catch(error=>{el('[data-studio-status]').textContent=error.message;});
 }
