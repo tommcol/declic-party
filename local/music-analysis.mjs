@@ -119,6 +119,7 @@ export function chooseCandidate(analysis,history=[],difficulty='balanced'){
  const candidates=analysis?.candidates||[];
  if(!candidates.length)return null;
  const rank={easy:0,medium:1,hard:2},target=rank[difficulty];
- const last=c=>Math.max(-1,...history.map((h,i)=>h.start===c.start||h.group===c.group?i:-1));
- return [...candidates].sort((a,b)=>last(a)-last(b)||(target===undefined?0:Math.abs(rank[a.difficulty]-target)-Math.abs(rank[b.difficulty]-target))||b.activity-a.activity||a.start-b.start)[0];
+ const lastGroup=c=>Math.max(-1,...history.map((h,i)=>h.group===c.group?i:-1));
+ const lastExact=c=>Math.max(-1,...history.map((h,i)=>h.start===c.start?i:-1));
+ return [...candidates].sort((a,b)=>lastGroup(a)-lastGroup(b)||lastExact(a)-lastExact(b)||(target===undefined?0:Math.abs(rank[a.difficulty]-target)-Math.abs(rank[b.difficulty]-target))||b.activity-a.activity||a.start-b.start)[0];
 }

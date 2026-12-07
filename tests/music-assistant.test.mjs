@@ -1,4 +1,4 @@
-import {mkdtemp, mkdir, rm} from 'node:fs/promises';
+import {mkdtemp, mkdir, rm, copyFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {execFileSync} from 'node:child_process';
@@ -37,4 +37,41 @@ test('Un MP3 local est indexé, associé à un identifiant persistant et lu sans
  assert.ok(assistant.hasAudio(id));assert.ok((await assistant.excerpt(id)).length>1000);
  assert.equal((await createMusicAssistant(state,{root}).scan()).tracks[0].localId,id);
  await assert.rejects(assistant.excerpt('inconnu'));
+});
+
+test('Music Studio : même MP3 sur deux ordinateurs, export, import, lecture et historique',async t=>{
+ try{execFileSync('ffmpeg',['-version'],{stdio:'ignore'});execFileSync('ffprobe',['-version'],{stdio:'ignore'});}
+ catch{t.skip('FFmpeg non installé');return;}
+ const dir=await mkdtemp(join(tmpdir(),'declic-studio-'));
+ t.after(()=>rm(dir,{recursive:true,force:true}));
+ const root=join(dir,'source'),dest=join(dir,'receiver'),sourceState=join(dir,'source-state'),destState=join(dir,'receiver-state');
+ await mkdir(root);await mkdir(dest);
+ const path=join(root,'exemple.mp3');
+ execFileSync('ffmpeg',['-nostdin','-v','error','-f','lavfi','-i','sine=frequency=440:duration=65','-metadata','title=Exemple','-metadata','artist=Artiste','-y',path]);
+ await copyFile(path,join(dest,'nom différent.mp3'));
+ const source=createMusicAssistant(sourceState,{root});
+ const scan=await source.scan();
+ assert.equal(scan.tracks.length,1);
+ const result=await source.studio('analyze',{offset:0});
+ assert.equal(result.error,null);
+ assert.equal((await source.studio('status')).analyzed,1);
+ const bundle=await source.studio('export');
+ assert.ok(bundle.tracks[0].candidates.length>1);
+ const receiver=createMusicAssistant(destState,{root:dest});
+ const received=await receiver.scan(),localId=received.tracks[0].localId;
+ assert.notEqual(localId,scan.tracks[0].localId);
+ assert.equal((await receiver.studio('status')).analyzed,0);
+ await receiver.studio('import',{bundle});
+ assert.equal((await receiver.studio('status')).analyzed,1);
+ const request={difficulty:'balanced',questions:[{id:'question-1',localId}]};
+ const {choices:[first]}=await receiver.studio('select',request);
+ assert.ok((await receiver.excerpt(localId,first.start)).length>1000);
+ await receiver.studio('heard',{id:'question-1',localId,start:first.start});
+ await receiver.studio('heard',{id:'question-1',localId,start:first.start});
+ const restarted=createMusicAssistant(destState,{root:dest});
+ assert.equal((await restarted.studio('list')).tracks[0].heard,1);
+ const {choices:[second]}=await restarted.studio('select',{...request,questions:[{id:'question-2',localId}]});
+ assert.notEqual(first.start,second.start);
+ await assert.rejects(restarted.excerpt(localId,999));
+ assert.equal((await source.studio('analyze',{offset:0})).skipped,true);
 });

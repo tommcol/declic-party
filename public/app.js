@@ -2065,7 +2065,7 @@ async function playTimelineAnchor(){
 function questionPreview(q){
  const track=q.provider==='Deezer'&&q.link?.match(/\/track\/(\d+)(?:[/?#]|$)/)?.[1];
  const local=typeof q.trackId==='string'&&q.trackId.match(/^local-([a-f0-9]{32})$/)?.[1];
- return q.audioUrl||(local?'/api/music/local/'+local:track?'/api/music/preview/'+track:undefined);
+ return local&&Number.isInteger(q.clipStart)?'/api/music/local/'+local+'/'+q.clipStart:q.audioUrl||(local?'/api/music/local/'+local:track?'/api/music/preview/'+track:undefined);
 }
 let audioLoading;
 async function ensureAudio(q=currentQ()){
@@ -2151,7 +2151,7 @@ async function hostRequest(path,method='GET',data){
  return result;
 }
 async function checkPreview(path){
- if(!/^\/api\/music\/(?:preview\/\d{1,20}|local\/[a-f0-9]{32})$/.test(path||''))throw Error('Extrait invalide.');
+ if(!/^\/api\/music\/(?:preview\/\d{1,20}|local\/[a-f0-9]{32}(?:\/\d{1,3})?)$/.test(path||''))throw Error('Extrait invalide.');
  const response=await fetch(path,{cache:'no-store',signal:AbortSignal.timeout(24000)});
  if(!response.ok||!response.body||!response.headers.get('content-type')?.startsWith('audio/')){
   await response.body?.cancel();
@@ -2531,6 +2531,18 @@ async function launch(verifiedDuos){if(busy)return;busy=true;launchError='';cata
  await desk.unlock();
  const questions=qs.map(q=>({...q,id:randomUUID(),duration:bingo||special==='timeline'?30:Math.min(q.audioUrl?30:90,Math.max(config.duration,q.kind==='lyrics'?q.cutAt+5:0)),target:q.target,artwork:q.artwork}));
  if(!activeEvening)throw Error('Créez une soirée depuis l’accueil.');
+ const localQuestions=questions.flatMap(q=>{const localId=typeof q.trackId==='string'&&q.trackId.match(/^local-([a-f0-9]{32})$/)?.[1];return localId&&q.kind==='audio'?[{id:q.id,localId}]:[];});
+ if(localQuestions.length){
+  try{
+   const difficulty=['easy','medium','balanced','hard'].includes(config.excerptDifficulty)?config.excerptDifficulty:config.difficulty||'balanced';
+   const {choices}=await hostRequest('/api/library/music-studio','POST',{action:'select',questions:localQuestions,difficulty});
+   const starts=new Map(choices.map(c=>[c.id,c.start]));
+   for(const q of questions)if(starts.has(q.id)){
+    q.clipStart=starts.get(q.id);
+    q.audioUrl=questionPreview(q);
+   }
+  }catch(error){toast('Sélection variable indisponible : extraits habituels conservés. '+error.message);}
+ }
  const showTheme=playlistShowTheme(config.source==='catalog'?(catalogPool.playlistIds||[]):[]);
  if(config.mode==='usb'){
   const state=createGame(questions,config.teams,'usb','text',config.settings);
@@ -2790,6 +2802,13 @@ window.addEventListener('online',()=>{
  else if(room&&auth)connect();
 });
 setInterval(()=>{if(document.visibilityState==='visible')ws?.requestState?.();},25000);
+const recordedExcerpts=new Set();
+function rememberExcerpt(q){
+ if(!Number.isInteger(q?.clipStart)||typeof q.trackId!=='string'||!q.id||recordedExcerpts.has(q.id))return;
+ const localId=q.trackId.match(/^local-([a-f0-9]{32})$/)?.[1];if(!localId)return;
+ recordedExcerpts.add(q.id);if(recordedExcerpts.size>1000)recordedExcerpts.delete(recordedExcerpts.values().next().value);
+ void hostRequest('/api/library/music-studio','POST',{action:'heard',id:q.id,localId,start:q.clipStart}).catch(error=>{console.warn('Historique des extraits :',error.message);});
+}
 setInterval(()=>{
  const now=roundNow();
  const voteClock=$('[data-vote-clock]');
@@ -2806,7 +2825,7 @@ setInterval(()=>{
  if(mountainClock)mountainClock.textContent=Math.max(0,Math.ceil((game.nextAt-now)/1000))+' s';
  if(role==='host'&&game.mode==='usb'&&ph==='reveal'&&game.nextAt&&now>=game.nextAt){send({type:'next'});return;}
  if(ph==='playing'){
-  if(role==='host'&&now>=game.startAt&&now<game.endAt){const heard=currentQ()?.trackId;if(heard&&!eveningUsage.songs.includes(heard))rememberUsage('songs',[heard]);}
+  if(role==='host'&&now>=game.startAt&&now<game.endAt){const heard=currentQ()?.trackId;if(heard&&!eveningUsage.songs.includes(heard))rememberUsage('songs',[heard]);if(audioReady&&desk.id===currentQ()?.id||tvAudioOwner)rememberExcerpt(currentQ());}
   if(role==='host'){const next=game.questions?.[game.index+1];if(next)desk.prefetch(questionPreview(next));}
   const windowNow=roundWindow(now);
   if(renderedWindow!==windowNow){render();void prepareImage();}
@@ -4212,7 +4231,7 @@ function musicGameSettings(){
 
 function eveningSettings(){return `<div class="segmented"><button data-action="mode" data-value="usb" class="${config.mode==='usb'?'active':''}">◉ Buzzers USB</button><button data-action="mode" data-value="phone" class="${config.mode==='phone'?'active':''}">▯ Téléphones</button></div><p class="help">${config.mode==='usb'?'Les équipes buzzent. Vous validez leurs réponses.':'Les participants rejoignent la soirée avec un code.'}</p>${config.mode==='phone'?'':`<span class="field-label">Les équipes · touches personnalisables</span>${config.teams.map((t,i)=>`<div class="teamrow"><span class="avatar" style="--team:${colors[i]}">${icons[i]}</span><input aria-label="Nom de l’équipe ${i+1}" data-team="${i}" value="${esc(t.name)}" maxlength="24"><input class="customkey" aria-label="Touche de l’équipe ${i+1}" data-key="${i}" value="${esc(t.key)}" maxlength="1"><button class="iconbtn" aria-label="Retirer l’équipe ${i+1}" data-action="remove-team" data-value="${i}" ${config.teams.length<=2?'disabled':''}>×</button></div>`).join('')}<button class="textbtn" data-action="add-team" ${config.teams.length>=10?'disabled':''}>＋ Ajouter une équipe</button>`}`;}
 function inputSettings(){return `<label class="field-label" for="inputmode">Réponse sur téléphone</label><select id="inputmode">${config.musicGame==='tyrolien'?'':`<option value="buzzer" ${config.input==='buzzer'?'selected':''}>Buzzer · réponse orale</option>`}<option value="qcm" ${config.input==='qcm'?'selected':''}>QCM · 4 choix</option><option value="text" ${config.input==='text'?'selected':''}>Écrit · titre et artiste séparés</option></select>`;}
-function gameRules(flexible,fixedMusic){return `${config.musicGame==='survival'?'<label class="field-label">Vies au départ<input type="number" min="1" max="5" data-setting="survivalLives" value="'+config.settings.survivalLives+'"></label>':''}${fixedMusic||['bingo','progressive','chain'].includes(config.musicGame)?'':`<label class="field-label">Écoute<select aria-label="Écoute" data-setting="listening"><option value="continuous" ${config.settings.listening!=='progressive'?'selected':''}>Extrait continu</option><option value="progressive" ${config.settings.listening==='progressive'?'selected':''}>Progressive · 1, 2, 5 puis 10 s</option></select></label><p class="mini">En progressif : 100 %, 80 %, 60 %, 40 % des points de réponse. Pas de bonus de rapidité. Seuls les défis audio utilisent ces paliers.</p>`}${['timeline','bingo'].includes(config.musicGame)?'':`<div class="two-fields"><label>Durée<select data-config="duration">${[10,15,20,30].map(n=>`<option value="${n}" ${config.duration===n?'selected':''}>${n} s</option>`).join('')}</select></label></div>`}<label class="field-label" for="difficulty">Sélection des titres</label><select id="difficulty" data-config="difficulty"><option value="easy" ${config.difficulty==='easy'?'selected':''}>Les plus populaires</option><option value="balanced" ${config.difficulty==='balanced'?'selected':''}>Un mélange équilibré</option><option value="hard" ${config.difficulty==='hard'?'selected':''}>Des titres moins connus</option></select><details class="settings-details"><summary>⚙ Points et déroulement</summary><label class="checkboxline"><input type="checkbox" data-setting="jokers" ${config.settings.jokers?'checked':''}> Activer les jokers de ce jeu</label><div class="two-fields"><label>Points titre<input type="number" min="1" max="1000" data-setting="titlePoints" value="${config.settings.titlePoints}"></label><label>Points artiste<input type="number" min="1" max="1000" data-setting="artistPoints" value="${config.settings.artistPoints}"></label></div><label class="checkboxline"><input type="checkbox" data-setting="speed" ${config.settings.speed?'checked':''}> Bonus de rapidité · jusqu’à 50 pts</label><label class="checkboxline"><input type="checkbox" data-setting="streak" ${config.settings.streak?'checked':''}> Bonus de série · jusqu’à 50 pts</label>${config.mode==='usb'||config.input==='buzzer'?`<label class="field-label">Après une mauvaise réponse<select data-setting="rebuzz">${[['round','Bloqué pour cette question'],['none','Rebuzz immédiat'],['3','Rebuzz après 3 secondes'],['5','Rebuzz après 5 secondes'],['10','Rebuzz après 10 secondes']].map(([id,name])=>`<option value="${id}" ${config.settings.rebuzz===id?'selected':''}>${name}</option>`).join('')}</select></label><label class="field-label">Reprise de la musique<select data-setting="resume"><option value="auto" ${config.settings.resume==='auto'?'selected':''}>Automatique après validation</option><option value="manual" ${config.settings.resume==='manual'?'selected':''}>Manuelle · je garde la main</option></select></label>`:''}<label class="checkboxline"><input type="checkbox" data-setting="autoNext" ${config.settings.autoNext?'checked':''}> Passer automatiquement à la question suivante</label>${config.settings.autoNext?`<label class="field-label">Délai avant la question suivante (secondes)<input type="number" min="3" max="60" data-setting="autoNextSeconds" value="${config.settings.autoNextSeconds}"></label>`:''}</details>`;}
+function gameRules(flexible,fixedMusic){return `${config.musicGame==='survival'?'<label class="field-label">Vies au départ<input type="number" min="1" max="5" data-setting="survivalLives" value="'+config.settings.survivalLives+'"></label>':''}${fixedMusic||['bingo','progressive','chain'].includes(config.musicGame)?'':`<label class="field-label">Écoute<select aria-label="Écoute" data-setting="listening"><option value="continuous" ${config.settings.listening!=='progressive'?'selected':''}>Extrait continu</option><option value="progressive" ${config.settings.listening==='progressive'?'selected':''}>Progressive · 1, 2, 5 puis 10 s</option></select></label><p class="mini">En progressif : 100 %, 80 %, 60 %, 40 % des points de réponse. Pas de bonus de rapidité. Seuls les défis audio utilisent ces paliers.</p>`}${['timeline','bingo'].includes(config.musicGame)?'':`<div class="two-fields"><label>Durée<select data-config="duration">${[10,15,20,30].map(n=>`<option value="${n}" ${config.duration===n?'selected':''}>${n} s</option>`).join('')}</select></label></div>`}<label class="field-label" for="difficulty">Sélection des titres</label><select id="difficulty" data-config="difficulty"><option value="easy" ${config.difficulty==='easy'?'selected':''}>Les plus populaires</option><option value="balanced" ${config.difficulty==='balanced'?'selected':''}>Un mélange équilibré</option><option value="hard" ${config.difficulty==='hard'?'selected':''}>Des titres moins connus</option></select><label class="field-label">Difficulté des extraits MP3 analysés<select data-config="excerptDifficulty">${[['auto','Suivre la difficulté des titres'],['easy','Facile (estimée)'],['balanced','Variée'],['hard','Difficile (estimée)']].map(([id,name])=>`<option value="${id}" ${(config.excerptDifficulty||'auto')===id?'selected':''}>${name}</option>`).join('')}</select></label><details class="settings-details"><summary>⚙ Points et déroulement</summary><label class="checkboxline"><input type="checkbox" data-setting="jokers" ${config.settings.jokers?'checked':''}> Activer les jokers de ce jeu</label><div class="two-fields"><label>Points titre<input type="number" min="1" max="1000" data-setting="titlePoints" value="${config.settings.titlePoints}"></label><label>Points artiste<input type="number" min="1" max="1000" data-setting="artistPoints" value="${config.settings.artistPoints}"></label></div><label class="checkboxline"><input type="checkbox" data-setting="speed" ${config.settings.speed?'checked':''}> Bonus de rapidité · jusqu’à 50 pts</label><label class="checkboxline"><input type="checkbox" data-setting="streak" ${config.settings.streak?'checked':''}> Bonus de série · jusqu’à 50 pts</label>${config.mode==='usb'||config.input==='buzzer'?`<label class="field-label">Après une mauvaise réponse<select data-setting="rebuzz">${[['round','Bloqué pour cette question'],['none','Rebuzz immédiat'],['3','Rebuzz après 3 secondes'],['5','Rebuzz après 5 secondes'],['10','Rebuzz après 10 secondes']].map(([id,name])=>`<option value="${id}" ${config.settings.rebuzz===id?'selected':''}>${name}</option>`).join('')}</select></label><label class="field-label">Reprise de la musique<select data-setting="resume"><option value="auto" ${config.settings.resume==='auto'?'selected':''}>Automatique après validation</option><option value="manual" ${config.settings.resume==='manual'?'selected':''}>Manuelle · je garde la main</option></select></label>`:''}<label class="checkboxline"><input type="checkbox" data-setting="autoNext" ${config.settings.autoNext?'checked':''}> Passer automatiquement à la question suivante</label>${config.settings.autoNext?`<label class="field-label">Délai avant la question suivante (secondes)<input type="number" min="3" max="60" data-setting="autoNextSeconds" value="${config.settings.autoNextSeconds}"></label>`:''}</details>`;}
 
 const params=new URLSearchParams(location.search);
 if(location.pathname==='/cartoucheur'){

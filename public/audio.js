@@ -21,7 +21,7 @@ function lobbyInstrumental(context) {
 }
 
 async function fetchExcerpt(url){
- if(!/^\/api\/music\/(?:preview\/\d{1,20}|local\/[a-f0-9]{32})$/.test(url))throw Error('Source audio invalide');
+ if(!/^\/api\/music\/(?:preview\/\d{1,20}|local\/[a-f0-9]{32}(?:\/\d{1,3})?)$/.test(url))throw Error('Source audio invalide');
  const response=await fetch(url,{signal:AbortSignal.timeout(20000)});
  if(!response.ok||!response.body)throw Error('Cet extrait ne peut pas être chargé. Choisissez un autre titre.');
  const reader=response.body.getReader(),chunks=[];

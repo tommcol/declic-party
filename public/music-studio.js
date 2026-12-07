@@ -26,7 +26,7 @@ export function openMusicStudio(root,request,escape){
   const data=await get('list&offset='+offset);
   button('previous').disabled=offset===0;
   button('next').disabled=offset+30>=data.total;
-  el('[data-studio-list]').innerHTML=data.tracks.map(t=>'<details class="control"><summary>'+escape(t.artist+' — '+t.title)+(t.analysis?' · '+t.analysis.candidates.length+' passages':' · à analyser')+'</summary>'+(t.analysis?'<p>Repères acoustiques estimés, pas de reconnaissance certaine des paroles ou des refrains.</p>'+t.analysis.candidates.map(c=>'<div class="row"><span>'+fmt(c.start)+' – '+fmt(c.start+c.duration)+' · '+({easy:'Facile',medium:'Moyen',hard:'Difficile'}[c.difficulty])+' (estimé) · groupe '+(c.group+1)+'</span><button class="btn ghost" data-studio-preview="'+escape(t.id+'/'+c.start)+'">Écouter</button></div>').join(''):'<p>Analyse absente.</p>')+'</details>').join('')||'<p>Indexez les MP3 pour consulter les résultats.</p>';
+  el('[data-studio-list]').innerHTML=data.tracks.map(t=>'<details class="control"><summary>'+escape(t.artist+' — '+t.title)+(t.analysis?' · '+t.analysis.candidates.length+' passages · '+t.heard+' dernières utilisations enregistrées':' · à analyser')+'</summary>'+(t.analysis?'<p>Repères acoustiques estimés, pas de reconnaissance certaine des paroles ou des refrains.</p>'+t.analysis.candidates.map(c=>'<div class="row"><span>'+fmt(c.start)+' – '+fmt(c.start+c.duration)+' · '+({easy:'Facile',medium:'Moyen',hard:'Difficile'}[c.difficulty])+' (estimé) · groupe '+(c.group+1)+'</span><button class="btn ghost" data-studio-preview="'+escape(t.id+'/'+c.start)+'">Écouter</button></div>').join(''):'<p>Analyse absente.</p>')+'</details>').join('')||'<p>Indexez les MP3 pour consulter les résultats.</p>';
  }
  function showIssues(){el('[data-studio-issues]').textContent=issues.length?'Fichiers à vérifier ('+issues.length+') : '+issues.slice(0,15).join(' · '):'';}
  function progress(done,total){el('[data-studio-progressbar]').max=Math.max(total,1);el('[data-studio-progressbar]').value=done;}
@@ -36,7 +36,7 @@ export function openMusicStudio(root,request,escape){
   let next=0,done=0,analyzed=0;
   try{
    do{
-    const data=action==='scan'?await request('/api/library/assistant','POST',{action:'scan',offset:next}):await post({action:'analyze',offset:next});
+    const data=action==='scan'?await post({action:'index',offset:next}):await post({action:'analyze',offset:next});
     done=data.next??data.total;
     if(action==='scan'){
      issues.push(...(data.issues||[]).map(x=>x.file+' : '+x.reason),...(data.conflicts||[]).map(x=>x.artist+' — '+x.title+' : doublon'));
