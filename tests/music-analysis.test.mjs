@@ -1,0 +1,26 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtemp,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {extractCandidates,validateAnalysis,openAnalysisStore,chooseCandidate} from '../local/music-analysis.mjs';
+test('similar passages are grouped and silence excluded',()=>{
+ const frames=Array.from({length:120},(_,i)=>({energy:i<30?0:.5,chroma:Array.from({length:12},(_,k)=>k===Math.floor((i%30)/10)?1:0)}));
+ const c=extractCandidates(frames);
+ assert.ok(c.length);assert.ok(c.every(x=>x.activity>=.65));assert.ok(c.some(x=>x.repetition>.9));assert.ok(c.some((x,i)=>c.slice(0,i).some(y=>y.group===x.group)));
+});
+test('portable analysis validates ranges and survives restart',async()=>{
+ const folder=await mkdtemp(join(tmpdir(),'declic-analysis-'));
+ try{
+  const path=join(folder,'analysis.json'),store=await openAnalysisStore(path);
+  const row={fingerprint:'a'.repeat(64),version:1,engine:'ffmpeg-chroma-v1',duration:100,candidates:[{start:0,duration:30,group:0,energy:.5,activity:1,repetition:.2,difficulty:'hard'},{start:40,duration:30,group:1,energy:.8,activity:1,repetition:.9,difficulty:'easy'}]};
+  assert.equal(validateAnalysis({...row,duration:20}),null);
+  await store.merge({format:'declic-music-analysis',version:1,tracks:[row]});
+  const restored=await openAnalysisStore(path);
+  assert.deepEqual(restored.get(row.fingerprint),row);
+  assert.equal(chooseCandidate(row,[],'easy').start,40);
+  assert.equal(chooseCandidate(row,[row.candidates[1]],'easy').start,0);
+  await assert.rejects(async()=>restored.merge({format:'declic-music-analysis',version:1,tracks:[{...row,duration:10}]}));
+  assert.equal(restored.export().tracks.length,1);
+ }finally{await rm(folder,{recursive:true,force:true});}
+});

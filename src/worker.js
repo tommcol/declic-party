@@ -123,6 +123,20 @@ async function libraryRoute(req,env,url){
  const credential=req.headers.get('Authorization')?.match(/^Bearer ([0-9a-f]{64})$/)?.[1];
  if(!credential)return json({error:'Accès animateur refusé.'},403);
  const library=env.MUSIC_LIBRARY.getByName(await digest(credential));
+ if(url.pathname==='/api/library/music-studio'){
+  if(env.DECLIC_LOCAL!=='true'||!env.musicAssistant)return json({error:'Music Studio nécessite une installation locale.'},404);
+  try{
+   if(req.method==='GET')return json(await env.musicAssistant.studio(url.searchParams.get('action')||'status',{offset:url.searchParams.get('offset')||0}));
+   if(req.method!=='POST'||req.headers.get('Origin')!==url.origin)return json({error:'Origine ou méthode refusée.'},403);
+   const data=JSON.parse(await boundedText(req,32*1024*1024));
+   if(!['analyze','import'].includes(data?.action))return json({error:'Action inconnue.'},400);
+   if(data.action==='analyze'){
+    const evening=await env.ROOMS.getByName('host:'+await digest(credential)).evening('GET',{});
+    if(evening.body?.active)return json({error:'Clôturez la soirée avant de lancer une analyse sur ce serveur.'},409);
+   }
+   return json(await env.musicAssistant.studio(data.action,data));
+  }catch(error){return json({error:error.message},400);}
+ }
  if(req.method==='GET'){
   if(url.pathname==='/api/library')return json(await library.summary());
   if(url.pathname==='/api/library/candidates'||url.pathname==='/api/library/tracks'){

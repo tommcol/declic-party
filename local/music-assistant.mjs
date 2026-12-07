@@ -4,6 +4,7 @@ import {join,resolve,relative,isAbsolute} from 'node:path';
 import {randomBytes} from 'node:crypto';
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
+import {fileFingerprint,analyzeFile,openAnalysisStore} from './music-analysis.mjs';
 const run=promisify(execFile);
 const allowedTags=new Set(['fr','intl','var','pop','rock','disco','dance','rapfr','rapus','reggae','world','instrumental','party','summer','karaoke','duos','forgotten','alltime']);
 export function musicTags(value){
@@ -52,7 +53,9 @@ export function createMusicAssistant(directory,options={}){
  const aiEnabled=Boolean(key&&(options.freeOnly||process.env.DECLIC_GEMINI_FREE_ONLY==='true'));
  const model=process.env.DECLIC_GEMINI_MODEL||'gemini-3.1-flash-lite';
  const indexFile=join(directory,'music-files.json'),usageFile=join(directory,'music-ai-usage.json');
- let index=readJson(indexFile,[]),scanBusy=false,aiBusy=false;
+ let index=readJson(indexFile,[]),scanBusy=false,aiBusy=false,analysisBusy=false;
+ let storePromise;
+ const analysisStore=()=>storePromise??=openAnalysisStore(join(directory,'music-analysis.json'));
  const byId=new Map(index.map(row=>[row.localId,row]));
  const byPath=new Map(index.map(row=>[row.path,row]));
  const configured=()=>({mp3Configured:Boolean(root),geminiConfigured:aiEnabled});
@@ -89,14 +92,16 @@ export function createMusicAssistant(directory,options={}){
     try{
      const {actual,info}=await safePath(path);
      let row=byPath.get(actual);
-     if(!row||row.size!==info.size||row.mtime!==info.mtimeMs){
+     if(!row||row.size!==info.size||row.mtime!==info.mtimeMs||!row.fingerprint){
       const {stdout}=await run('ffprobe',['-v','error','-show_entries','format=duration:format_tags:stream=codec_type','-of','json',actual],{timeout:8000,maxBuffer:512000});
       const metadata=normalizeMusicProbe(JSON.parse(stdout));
       if(!metadata){issues.push({file:relative(root,path),reason:'Artiste, titre ou audio manquant'});continue;}
-      row={path:actual,size:info.size,mtime:info.mtimeMs,localId:row?.localId||randomBytes(16).toString('hex'),...metadata};
+      const fingerprint=await fileFingerprint(actual);
+      const verified=await stat(actual);if(verified.size!==info.size||verified.mtimeMs!==info.mtimeMs)throw Error('Fichier modifié pendant l’indexation.');
+      row={path:actual,size:info.size,mtime:info.mtimeMs,fingerprint,localId:row?.localId||randomBytes(16).toString('hex'),...metadata};
       byPath.set(actual,row);byId.set(row.localId,row);
      }
-     const {path:ignored,size,mtime,...metadata}=row;
+     const {path:ignored,size,mtime,fingerprint,...metadata}=row;
      tracks.push(metadata);
     }catch(error){
      if(error.code==='ENOENT'&&error.path==='ffprobe')throw Error('FFprobe est absent : installer FFmpeg sur le serveur Debian.');
@@ -122,6 +127,37 @@ export function createMusicAssistant(directory,options={}){
   if(!stdout.length)throw Error('Extrait vide.');
   return new Uint8Array(stdout);
  }
+ async function studio(action,data={}){
+  const store=await analysisStore();
+  if(action==='export')return store.export();
+  if(action==='import')return store.merge(data.bundle);
+  const rows=[...byId.values()].filter(row=>row.fingerprint&&hasAudio(row.localId));
+  if(action==='status')return {configured:Boolean(root),indexed:rows.length,analyzed:rows.filter(row=>store.get(row.fingerprint)).length,stored:store.export().tracks.length,busy:analysisBusy};
+  if(action==='list'){
+   const offset=Number(data.offset||0);
+   if(!Number.isSafeInteger(offset)||offset<0)throw Error('Position invalide.');
+   return {total:rows.length,tracks:rows.slice(offset,offset+30).map(row=>({id:row.localId,title:row.title,artist:row.artist,analysis:store.get(row.fingerprint)||null}))};
+  }
+  if(action!=='analyze')throw Error('Action inconnue.');
+  if(analysisBusy||scanBusy)throw Error('Un traitement musical est déjà en cours.');
+  const offset=data.offset??0;
+  if(!Number.isSafeInteger(offset)||offset<0)throw Error('Position invalide.');
+  analysisBusy=true;
+  try{
+   const row=rows[offset];
+   if(!row)return {next:null,total:rows.length};
+   let skipped=Boolean(store.get(row.fingerprint)),error=null;
+   if(!skipped){
+    try{
+     const {actual,info}=await safePath(row.path);
+     if(info.size!==row.size||info.mtimeMs!==row.mtime)throw Error('MP3 modifié : relancer l’indexation.');
+     const analysis=await analyzeFile(actual,row.fingerprint);
+     await store.merge({format:'declic-music-analysis',version:1,tracks:[analysis]});
+    }catch(e){error=e.message;}
+   }
+   return {next:offset+1<rows.length?offset+1:null,total:rows.length,title:row.title,artist:row.artist,skipped,error};
+  }finally{analysisBusy=false;}
+ }
  async function classify(tracks){
   if(!aiEnabled)throw Error('Gemini non configuré : utiliser une clé d’un projet sans facturation et activer DECLIC_GEMINI_FREE_ONLY.');
   if(aiBusy)throw Error('Un classement est déjà en cours.');
@@ -141,7 +177,7 @@ export function createMusicAssistant(directory,options={}){
    return validateMusicClassification(JSON.parse(raw),tracks);
   }finally{aiBusy=false;}
  }
- return {configured,scan,hasAudio,excerpt,classify,musicBrainzYear};
+ return {configured,scan,hasAudio,excerpt,classify,musicBrainzYear,studio};
 }
 export function validateMusicClassification(rows,tracks){
  if(!Array.isArray(rows))throw Error('Réponse Gemini invalide.');
