@@ -7,7 +7,7 @@ import { DurableObject } from 'cloudflare:workers';
 import {returnToLobby,createGame,applyAction,publicGame,publicRoundAnswer,normalizeQuizCredit,roundStatistics,BINGO_CARD_SIZE,competitionRanking,eveningTotals,eveningGameResult,saveGameSnapshot,playedTrackIds,eveningDistinctions,musicPerformance} from '../public/engine.js';
 import {MusicLibrary,libraryRouteParams} from './library.js';
 export {MusicLibrary};
-import {musicRoute,libraryPreviews,deezerLibraryPlaylist} from './catalog.js';
+import {musicRoute,libraryPreviews,deezerLibraryPlaylist,deezerLibraryMetadata} from './catalog.js';
 import {ASSETS} from './assets.generated.js';
 async function boundedText(req,max){const reader=req.body?.getReader();if(!reader)return '';const chunks=[];let size=0;try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>max){await reader.cancel();throw Error('Partie trop volumineuse');}chunks.push(value);}}finally{reader.releaseLock();}const bytes=new Uint8Array(size);let at=0;for(const c of chunks){bytes.set(c,at);at+=c.byteLength;}return new TextDecoder().decode(bytes);}
 async function boundedBytes(req,max){
@@ -148,6 +148,15 @@ async function libraryRoute(req,env,url){
      const batch=await env.musicAssistant.scan(data.offset??0);
      const result=await library.attachLocalMusic(batch.tracks);
      return result?json({...result,issues:batch.issues,total:batch.total,next:batch.next}):json({error:'Limite de la bibliothèque atteinte.'},409);
+    }
+    if(data?.action==='enrich'){
+     const pending=await library.metadataPending(),results=[];
+     for(const item of pending)results.push(await deezerLibraryMetadata(item));
+     const processed=await library.applyMusicMetadata(results);
+     return json({processed,remaining:(await library.metadataPending()).length});
+    }
+    if(data?.action==='choose-link'&&typeof data.id==='string'&&data.id.length<=360&&typeof data.providerId==='string'&&/^\d{1,20}$/.test(data.providerId)){
+     return await library.chooseMusicLink(data.id,data.providerId)?json({ok:true}):json({error:'Référence non proposée.'},400);
     }
     if(data?.action==='classify'){
      const pending=await library.musicPending();

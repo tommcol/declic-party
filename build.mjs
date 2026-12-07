@@ -11,7 +11,7 @@ for(const file of ['tyrolien-plateau.webp','jeux-plateaux.webp','grand-soir.webp
 await writeFile(new URL('src/assets.generated.js',import.meta.url),'export const ASSETS = '+JSON.stringify(assets)+';\n');
 // Deployable single-module bundle. No build dependency or secret is needed.
 let worker=await readFile(new URL('src/worker.js',import.meta.url),'utf8');
-worker=worker.replace(/^import .*from .*\/public\/engine\.js.*$/m,'').replace("import {musicRoute,libraryPreviews,deezerLibraryPlaylist} from './catalog.js';",'').replace("import {ASSETS} from './assets.generated.js';",'');
+worker=worker.replace(/^import .*from .*\/public\/engine\.js.*$/m,'').replace("import {musicRoute,libraryPreviews,deezerLibraryPlaylist,deezerLibraryMetadata} from './catalog.js';",'').replace("import {ASSETS} from './assets.generated.js';",'');
 worker=worker.replace("import {MusicLibrary,libraryRouteParams} from './library.js';",'').replace('export {MusicLibrary};','');
 const libraryMaster=(await readFile(new URL('src/library-master.js',import.meta.url),'utf8')).replace(/^export /gm,'');
 const libraryScreenWorks=(await readFile(new URL('src/library-screen-works.js',import.meta.url),'utf8')).replace(/^export /gm,'');

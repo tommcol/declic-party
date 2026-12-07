@@ -29,6 +29,25 @@ export async function libraryPreviews(queries){
  }
  return results;
 }
+function libraryArtwork(value){
+ try{const url=new URL(value);return url.protocol==='https:'&&url.hostname.endsWith('.dzcdn.net')&&url.href.length<=500?url.href:null;}catch{return null;}
+}
+const musicExact=value=>String(value||'').normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+export async function deezerLibraryMetadata(input){
+ let providerId=input.deezerId;
+ if(!providerId){
+  const found=await deezer('/search',{q:(input.artist+' '+input.title).slice(0,180),limit:40});
+  const matches=[...new Map((found.data||[]).filter(t=>musicExact(t.title)===musicExact(input.title)&&musicExact(t.artist?.name)===musicExact(input.artist)&&/^\d{1,20}$/.test(String(t.id))).map(t=>[String(t.id),t])).values()];
+  if(matches.length!==1)return {id:input.id,choices:matches.slice(0,8).map(t=>({providerId:String(t.id),album:String(t.album?.title||'').slice(0,120)}))};
+  providerId=String(matches[0].id);
+ }
+ if(!/^\d{1,20}$/.test(providerId))throw Error('Référence Deezer invalide.');
+ const t=await deezer('/track/'+providerId);
+ if(String(t.id)!==providerId||musicExact(t.title)!==musicExact(input.title)||musicExact(t.artist?.name)!==musicExact(input.artist))return {id:input.id,choices:[]};
+ const year=Number(String(t.release_date||'').match(/^\d{4}/)?.[0]);
+ return {id:input.id,providerId,artwork:libraryArtwork(t.album?.cover_medium||t.album?.cover_big),explicit:!!t.explicit_lyrics,
+  hasPreview:Boolean(track(t)),proposedYear:Number.isInteger(year)&&year>=1900&&year<=new Date().getFullYear()?year:0};
+}
 // Read all public playlist metadata, including recordings without previews.
 export async function deezerLibraryPlaylist(id){
  if(!/^\d{1,20}$/.test(id))throw Error('Identifiant Deezer invalide.');
@@ -41,7 +60,7 @@ export async function deezerLibraryPlaylist(id){
   for(const item of data.data){
    const providerId=String(item.id||''),title=String(item.title||'').trim().slice(0,180),artist=String(item.artist?.name||'').trim().slice(0,180);
    if(!/^\d{1,20}$/.test(providerId)||!title||!artist)throw Error('Référence Deezer incomplète.');
-   songs.set(providerId,{providerId,title,artist,explicit:!!item.explicit_lyrics});
+   songs.set(providerId,{providerId,title,artist,explicit:!!item.explicit_lyrics,artwork:libraryArtwork(item.album?.cover_medium||item.album?.cover_big),hasPreview:Boolean(track(item))});
   }
   offset+=data.data.length;
   if(!data.next&&(!Number.isFinite(Number(data.total))||offset>=Number(data.total))){
