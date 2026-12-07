@@ -151,7 +151,11 @@ async function libraryRoute(req,env,url){
     }
     if(data?.action==='enrich'){
      const pending=await library.metadataPending(),results=[];
-     for(const item of pending)results.push(await deezerLibraryMetadata(item));
+     for(const item of pending){
+      const metadata=await deezerLibraryMetadata(item);
+      if(!item.year&&metadata.isrc)metadata.verifiedYear=await env.musicAssistant.musicBrainzYear(metadata.isrc,item.title,item.artist);
+      results.push(metadata);
+     }
      const processed=await library.applyMusicMetadata(results);
      return json({processed,remaining:(await library.metadataPending()).length});
     }

@@ -46,7 +46,7 @@ export async function deezerLibraryMetadata(input){
  if(String(t.id)!==providerId||musicExact(t.title)!==musicExact(input.title)||musicExact(t.artist?.name)!==musicExact(input.artist))return {id:input.id,choices:[]};
  const year=Number(String(t.release_date||'').match(/^\d{4}/)?.[0]);
  return {id:input.id,providerId,artwork:libraryArtwork(t.album?.cover_medium||t.album?.cover_big),explicit:!!t.explicit_lyrics,
-  hasPreview:Boolean(track(t)),proposedYear:Number.isInteger(year)&&year>=1900&&year<=new Date().getFullYear()?year:0};
+  hasPreview:Boolean(track(t)),isrc:/^[A-Z]{2}[A-Z0-9]{3}\d{7}$/i.test(t.isrc||'')?String(t.isrc).toUpperCase():null,proposedYear:Number.isInteger(year)&&year>=1900&&year<=new Date().getFullYear()?year:0};
 }
 // Read all public playlist metadata, including recordings without previews.
 export async function deezerLibraryPlaylist(id){

@@ -261,7 +261,7 @@ export class MusicLibrary extends DurableObject {
  }
 
  metadataPending(){
-  return this.importState().tracks.filter(item=>!item.metadataChecked).slice(0,5).map(({id,title,artist,deezerId})=>({id,title,artist,deezerId}));
+  return this.importState().tracks.filter(item=>!item.metadataChecked).slice(0,5).map(({id,title,artist,deezerId,year})=>({id,title,artist,deezerId,year:tracksById.get(id)?.year||year}));
  }
  applyMusicMetadata(rows){
   const previous=this.importState(),next=structuredClone(previous),known=new Map(next.tracks.map(item=>[item.id,item]));
@@ -271,7 +271,12 @@ export class MusicLibrary extends DurableObject {
    if(!item||item.metadataChecked)continue;
    if(row.providerId&&(!item.deezerId||item.deezerId===row.providerId)){
     item.deezerId=row.providerId;item.artwork=row.artwork||item.artwork;item.explicit=row.explicit;item.hasPreview=row.hasPreview;
-    if(!tracksById.has(row.id)&&!item.year&&!item.proposedYear&&row.proposedYear)item.proposedYear=row.proposedYear;
+    if(!tracksById.has(row.id)&&!item.year){
+     if(Number.isInteger(row.verifiedYear)&&row.verifiedYear>=1900&&row.verifiedYear<=new Date().getFullYear()){
+      item.year=row.verifiedYear;item.proposedYear=0;item.yearSource='MusicBrainz · ISRC';
+      item.playlists=[...new Set([...item.playlists,decadeId(item.year-item.year%10),'year-'+item.year])];
+     }else if(!item.proposedYear&&row.proposedYear)item.proposedYear=row.proposedYear;
+    }
    }
    item.linkChoices=row.choices||[];
    item.metadataChecked=true;count++;
@@ -312,7 +317,7 @@ export class MusicLibrary extends DurableObject {
  confirmMusicYear(id,year){
   const previous=this.importState(),next=structuredClone(previous),item=next.tracks.find(track=>track.id===id);
   if(!item||tracksById.has(id)||!Number.isInteger(year)||year<1900||year>new Date().getFullYear())return false;
-  item.year=year;item.proposedYear=0;
+  item.year=year;item.proposedYear=0;item.yearSource='Validation manuelle';
   item.playlists=[...new Set([...item.playlists.filter(tag=>!validFilters.period.has(tag)),decadeId(year-year%10),'year-'+year])];
   this.writeImportState(next,previous);return true;
  }
@@ -400,8 +405,8 @@ export class MusicLibrary extends DurableObject {
   return {tracks,total:matches.length,next:offset+libraryPage<matches.length?offset+libraryPage:null,playable:null};
  }
 
- describe({id,title,artist,year,work,source,workSource,workUnconfirmed,playlists,deezerId,localId,proposedYear}) {
-  return {id,title,artist,year:year||null,proposedYear:proposedYear||null,localFile:Boolean(localId&&this.musicAssistant?.hasAudio(localId)),...(deezerId?{deezerId,deezerLink:'https://www.deezer.com/track/'+deezerId}:{}),work,workSource,workUnconfirmed,source:librarySources[source]??source??null,
+ describe({id,title,artist,year,work,source,workSource,workUnconfirmed,playlists,deezerId,localId,proposedYear,yearSource}) {
+  return {id,title,artist,year:year||null,proposedYear:proposedYear||null,yearSource:yearSource||null,localFile:Boolean(localId&&this.musicAssistant?.hasAudio(localId)),...(deezerId?{deezerId,deezerLink:'https://www.deezer.com/track/'+deezerId}:{}),work,workSource,workUnconfirmed,source:librarySources[source]??source??null,
    genres:playlists.filter(tag=>validFilters.genres.has(tag)),
    origins:playlists.filter(tag=>validFilters.origin.has(tag)),playlists};
  }

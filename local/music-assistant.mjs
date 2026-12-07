@@ -23,6 +23,29 @@ async function atomicJson(path,value){
  const temp=path+'.'+randomBytes(8).toString('hex')+'.tmp';
  await writeFile(temp,JSON.stringify(value),{mode:0o600});await rename(temp,path);
 }
+let musicBrainzTail=Promise.resolve(),musicBrainzLast=0;
+export function musicBrainzMatch(data,isrc,title,artist){
+ const exact=value=>String(value||'').normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+ if(!Array.isArray(data?.recordings)||Number(data.count)>25)return 0;
+ const matches=data.recordings.filter(r=>r.isrcs?.includes(isrc)&&exact(r.title)===exact(title)&&exact((r['artist-credit']||[]).map(a=>(a.name||a.artist?.name||'')+(a.joinphrase||'')).join(''))===exact(artist));
+ const years=matches.map(r=>Number(String(r['first-release-date']||'').match(/^\d{4}/)?.[0]));
+ if(!years.length||years.some(y=>!Number.isInteger(y)||y<1900||y>new Date().getFullYear()))return 0;
+ return new Set(years).size===1?years[0]:0;
+}
+export function musicBrainzYear(isrc,title,artist){
+ if(!isrc)return Promise.resolve(0);
+ const task=musicBrainzTail.then(async()=>{
+  await new Promise(resolve=>setTimeout(resolve,Math.max(0,1100-(Date.now()-musicBrainzLast))));
+  musicBrainzLast=Date.now();
+  const url=new URL('https://musicbrainz.org/ws/2/recording');
+  url.search=new URLSearchParams({query:'isrc:'+isrc,fmt:'json',limit:'25'});
+  const response=await fetch(url,{headers:{'User-Agent':'DeclicParty/0.8 (https://github.com/tommcol/declic-party)'},signal:AbortSignal.timeout(10000)});
+  if(!response.ok)return 0;
+  return musicBrainzMatch(await response.json(),isrc,title,artist);
+ });
+ musicBrainzTail=task.catch(()=>0);
+ return task.catch(()=>0);
+}
 export function createMusicAssistant(directory,options={}){
  const root=options.root||process.env.DECLIC_MP3_DIR||'';
  const key=options.key||process.env.DECLIC_GEMINI_KEY||'';
@@ -118,7 +141,7 @@ export function createMusicAssistant(directory,options={}){
    return validateMusicClassification(JSON.parse(raw),tracks);
   }finally{aiBusy=false;}
  }
- return {configured,scan,hasAudio,excerpt,classify};
+ return {configured,scan,hasAudio,excerpt,classify,musicBrainzYear};
 }
 export function validateMusicClassification(rows,tracks){
  if(!Array.isArray(rows))throw Error('Réponse Gemini invalide.');
