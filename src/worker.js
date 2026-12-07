@@ -272,6 +272,7 @@ export default {
     const text=await boundedText(req,150000);if(text.length>150000)return json({error:'Partie trop volumineuse'},413);
     const data=JSON.parse(text);
     if(!validCode(data?.room)||!hostToken(data.token))return json({error:'Accès animateur refusé.'},403);
+    if(data.musicGame==='soundtrack')return json({error:'Cinéma musical est archivé. Choisissez un autre jeu.'},400);
     const mountain=data.musicGame==='tyrolien';
     if(mountain){
      if(!Array.isArray(data.questions)||data.questions.some(q=>q?.kind!=='audio'||
@@ -711,6 +712,7 @@ export class PartyRoom extends DurableObject {
   const updated=await this.ctx.storage.transaction(async tx=>{
    const room=await tx.get('room');
    if(!room||!['lobby','finished'].includes(room.phase))throw Error('Terminez le jeu avant le tirage.');
+   if(action.type==='roulette-start'&&action.kind==='game'&&Array.isArray(action.options)&&action.options.some(option=>option?.id==='soundtrack'))throw Error('Cinéma musical est archivé. Relancez le tirage avec les jeux disponibles.');
    const previous=room.roulette;
    const next=changeRoulette(previous,action,identity,this.rouletteParticipants(room),room.roulettePlayers||[],now);
    if(next===previous)return null;

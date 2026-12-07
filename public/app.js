@@ -63,7 +63,7 @@ function previousTeamGames(){
  const entries=game?.teamResults||[];
  if(!entries.length)return '';
  return `<details class="qcard team-results"><summary>Résultats des jeux en équipes</summary>
- ${entries.map(entry=>`<h4>${esc(MUSIC_GAMES.find(([id])=>id===entry.game)?.[1]||'Jeu musical')}</h4>
+ ${entries.map(entry=>`<h4>${esc(gameName(entry.game)||'Jeu musical')}</h4>
  <ol>${entry.groups.map(group=>`<li>${esc(group.icon||'')} ${esc(group.name)} · ${group.score===undefined?`palier ${group.position}`:`${group.score} pts`}</li>`).join('')}</ol>`).join('')}</details>`;
 }
 function teamAdmin(){
@@ -88,12 +88,12 @@ const MUSIC_GAMES=[
  ['bingo','Bingo musical','Identifiez les extraits et cochez votre grille de 16 chansons.'],
  ['timeline','Frise musicale','Placez le titre entre les chansons déjà datées.'],
  ['coversQuiz','Les reprises','Reliez la version originale et la reprise.'],
- ['soundtrack','Cinéma musical','Retrouvez le film, la série ou le générique TV.'],
  ['blind','Blind test','Retrouvez le titre ou l’artiste.'],
  ['chain','Maillon faible','Sécurisez vos points et votez pour départager les joueurs.'],
  ['covers','La bonne pochette','Choisissez la pochette parmi quatre images.'],
  ['survival','Dernier survivant','Restez en jeu en répondant correctement. Deux participants minimum.']
 ];
+const gameName=id=>id==='soundtrack'?'Cinéma musical (archivé)':MUSIC_GAMES.find(([key])=>key===id)?.[1];
 const questionCount=value=>Math.max(5,Math.min(100,Math.trunc(Number(value)||5)));
 const newDefaults={themes:['fr'],count:10,duration:30,difficulty:'balanced',challenge:'title',explicit:false,settings:gameSettings()};
 for(const [key,value]of Object.entries(newDefaults))if(config[key]===undefined)config[key]=value;
@@ -105,6 +105,11 @@ config.settings=gameSettings(config.settings);if(config.version!==2||config.univ
 if(config.musicGame==='progressive'){
  config.musicGame='blind';
  config.settings=gameSettings({...config.settings,listening:'progressive'});
+ write('declic.config',config);
+}
+if(config.musicGame==='soundtrack'){
+ delete config.musicGame;
+ config.challenge='title';
  write('declic.config',config);
 }
 const desk=new SoundDesk();
@@ -181,7 +186,7 @@ if(!['light','standard','spectacular'].includes(showQuality))showQuality='specta
 
 let customQuestionCount=false;
 const quickQuestionCounts=[5,10,15,20,30,50];
-const wheelGameSelection=read('declic.wheelGames',[]).filter(id=>id!=='progressive');
+const wheelGameSelection=read('declic.wheelGames',[]).filter(id=>MUSIC_GAMES.some(([key])=>key===id));
 const wheelSettings={player:'',animation:true,...read('declic.wheelPreferences',{})};
 function playlistIndex(){
  return new Map((playlistGroups||[]).flatMap(group=>group.playlists).map(item=>[item.id,item]));
@@ -2312,7 +2317,7 @@ function resetEveningSetup(reused){
   ...structuredClone(newDefaults),version:2,universe:'music',mode:'phone',input:'qcm',effect:'normal',source:'catalog'
  };
  config.teams=defaultTeams();
- if(!reused)delete config.musicGame;
+ if(!reused||config.musicGame==='soundtrack')delete config.musicGame;
  gamePreferences=structuredClone(reused?.gamePreferences||{});
  selectedPlaylists=(reused?.playlists||[]).map(compatiblePlaylistId);
  write('declic.gamePreferences',gamePreferences);
@@ -2574,7 +2579,8 @@ async function verifyGameAudio(questions,reserves=[]){
   (unavailable.length>5?` · + ${unavailable.length-5} autres`:'')+'. Ajustez la sélection ou réessayez.');
  return {questions:chosen,substitutions};
 }
-async function launch(verifiedDuos){if(busy)return;busy=true;launchError='';catalogMessage='';audioError='';render();
+async function launch(verifiedDuos){if(busy)return;
+ if(config.musicGame==='soundtrack'){toast('Cinéma musical est archivé. Choisissez un autre jeu et une playlist cinéma/TV.');return;}busy=true;launchError='';catalogMessage='';audioError='';render();
  try{
  const blind=config.musicGame==='blind';
  const mountain=config.musicGame==='tyrolien';
@@ -3292,7 +3298,7 @@ addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(
   viewBeforeLibrary='setup';view='music-library';render();return;
  }
  if(act==='game-rules'){
-  const [,name,description]=MUSIC_GAMES.find(([id])=>id===config.musicGame)||MUSIC_GAMES[5];
+  const [,name,description]=MUSIC_GAMES.find(([id])=>id===config.musicGame)||MUSIC_GAMES.find(([id])=>id==='blind');
   const dialog=document.createElement('dialog');
   dialog.className='evening-dialog';
   dialog.setAttribute('aria-labelledby','setup-rules-title');
@@ -3489,7 +3495,7 @@ function archiveScreen(){
  ${Number.isFinite(saved.startedAt)?`<p>Durée · ${Math.round((saved.endedAt-saved.startedAt)/60000)} min</p>`:''}
  ${saved.participants?`<p>${saved.participants.length} inscrit(s) sur téléphone</p>`:''}
  ${standings(saved.ranking,'Classement sur téléphone')}${standings(saved.usbRanking,'Classement USB')}
- <h2>Jeux et playlists</h2>${saved.games.map(game=>`<details class="round-history"><summary>${esc(MUSIC_GAMES.find(([id])=>id===game.game)?.[1]||game.game)} · ${roundSummary(game)}</summary>
+ <h2>Jeux et playlists</h2>${saved.games.map(game=>`<details class="round-history"><summary>${esc(gameName(game.game)||game.game)} · ${roundSummary(game)}</summary>
  <p>${esc(game.playlist?.join(' · ')||'Sélection de la soirée')}</p>
  ${gameResultMarkup(game.result)}
  ${game.participants.slice().sort((a,b)=>b.score-a.score).map(player=>`<p>${esc(player.name)} · ${player.score} pts de jeu</p>`).join('')}
@@ -3923,10 +3929,10 @@ function rouletteMarkup(){
  ${role==='host'?`<div class="row">${wheel.result&&wheel.stage!=='category'?'<button class="btn primary" data-action="roulette-confirm">Continuer</button><button class="btn ghost" data-action="roulette-retry">Relancer</button>':''}<button class="btn ghost" data-action="roulette-dismiss">Fermer</button></div>`:''}</section>`;
 }
 function availableGame(id){
- return id!=='progressive'&&(config.mode==='phone'||id==='blind')&&!(rehearsal.active&&soloMode==='alone'&&['chain','survival','tyrolien'].includes(id));
+ return MUSIC_GAMES.some(([key])=>key===id)&&(config.mode==='phone'||id==='blind')&&!(rehearsal.active&&soloMode==='alone'&&['chain','survival','tyrolien'].includes(id));
 }
 function musicGames(){
- return `<section id="music-games"><h1 data-setup-heading tabindex="-1">On joue à quoi ?</h1>${rehearsal.active&&soloMode?`<p class="help">${soloMode==='alone'?'Solo individuel : six jeux. Pour les trois jeux compétitifs, choisissez le mode avec adversaires depuis l’accueil.':'Solo avec trois adversaires virtuels : les neuf jeux sont disponibles.'}</p>`:''}<div class="game-picker-grid">${MUSIC_GAMES.filter(([id])=>availableGame(id)).map(([id,name,description])=>
+ return `<section id="music-games"><h1 data-setup-heading tabindex="-1">On joue à quoi ?</h1>${rehearsal.active&&soloMode?`<p class="help">${soloMode==='alone'?'Solo individuel : cinq jeux. Pour les trois jeux compétitifs, choisissez le mode avec adversaires depuis l’accueil.':'Solo avec trois adversaires virtuels : les huit jeux sont disponibles.'}</p>`:''}<div class="game-picker-grid">${MUSIC_GAMES.filter(([id])=>availableGame(id)).map(([id,name,description])=>
  `<button class="game-picker-card" data-action="music-game" data-value="${id}" aria-pressed="${config.musicGame===id}">
  <span class="game-picker-icon">${homeIcon(id)}</span><strong>${name}</strong><small>${description}</small></button>`).join('')}<button class="game-picker-card" data-action="selection-panel" data-value="game" aria-expanded="${selectionPanel==='game'}"><span class="game-picker-icon">🎲</span><strong>Roulette / Vote</strong></button><button class="game-picker-card" data-action="surprise-total"><span class="game-picker-icon">✨</span><strong>Surprise totale</strong></button></div>${selectionPanel==='game'?selectionControls('game'):''}</section>`;
 }

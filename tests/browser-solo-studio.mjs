@@ -47,7 +47,9 @@ try{
  await page.locator('[data-action="solo-open"]').click();
  await page.locator('[data-action="solo-start"][data-value="bots"]').click();
  await page.locator('.game-picker-card[data-action="music-game"]').first().waitFor();
- assert.equal(await page.locator('.game-picker-card[data-action="music-game"]').count(),9);
+ assert.equal(await page.locator('.game-picker-card[data-action="music-game"]').count(),8);
+ assert.equal(await page.locator('.game-picker-card[data-value="soundtrack"]').count(),0);
+ assert.equal(await page.locator('.game-picker-card[data-value="progressive"]').count(),0);
  const player=page.getByRole('link',{name:'Mon écran joueur'});
  await player.waitFor();
  assert.match(await player.getAttribute('href'),/^\/join\?code=[A-Z2-9]{8}$/);
@@ -58,7 +60,7 @@ try{
  page.once('dialog',d=>d.accept());
  await page.locator('[data-action="solo-start"][data-value="alone"]').click();
  await page.locator('.game-picker-card[data-action="music-game"]').first().waitFor();
- assert.equal(await page.locator('.game-picker-card[data-action="music-game"]').count(),6);
+ assert.equal(await page.locator('.game-picker-card[data-action="music-game"]').count(),5);
  assert.deepEqual(await (await fetch(origin+'/api/evening',{headers:{authorization:'Bearer '+auth}})).json(),{active:null});
- console.log('Music Studio : dossiers mémorisés ; solo : six jeux ou neuf avec trois figurants, stockage séparé.');
+ console.log('Music Studio : dossiers mémorisés ; solo : cinq jeux ou huit avec trois figurants, stockage séparé.');
 }finally{await browser?.close();await live?.close();await practice?.close();await rm(dir,{recursive:true,force:true});}
