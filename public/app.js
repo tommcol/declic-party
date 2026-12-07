@@ -1,4 +1,5 @@
 import {returnToLobby,canCancelRound,canRestartRound} from './engine.js';
+import {gameStatus,hostBack,liveGameWarning,afterGameState} from './host-navigation.js';
 import {normalizeLobbyPreview,playlistShowTheme,showRoundSummary,roundHighlights,vinylVoteCounts,showScene,showVenue,stageReaction,playTVEntrance,playTVVerdict,updateTVRound,updateLobbyArrivals,updateShow,reactAvatars,regieLiveInstruction} from './show.js';
 import {teamCards,teamGather,teamHost} from './team-ui.js';
 import {changeRoulette,rouletteView,rouletteAdvanceAt,wheelChoices,wheelSector,wheelTurn} from './roulette.js';
@@ -270,7 +271,7 @@ function saveConfig(){
  }
 }
 function brand(){return '<button class="brand" data-action="home" aria-label="Déclic Party, accueil"><span>ϟ</span>Déclic Party</button>';}
-function header(){const deskActions=role==='host'&&['setup','studio','history'].includes(view);return `<header class="topbar">${brand()}<nav class="nav" aria-label="Navigation principale"><button class="${['home','setup','studio'].includes(view)?'active':''}" data-action="home">Accueil</button><button class="${view==='catalog'?'active':''}" data-action="v2-catalog">Les musiques</button><button class="${view==='archives'?'active':''}" data-action="evening-archives">Historique</button><button class="${view==='help'?'active':''}" data-action="help">Comment jouer</button></nav>${role==='host'&&!deskActions?'<div class="topbar-host-actions"><button class="btn ghost" data-action="app-back">← Retour</button><button class="btn ghost" data-action="screen">Écran TV</button><button class="btn ghost" data-action="cartoucheur-open">Cartoucheur</button></div>':''}</header>`;}
+function header(){const deskActions=role==='host'&&['salon','setup','studio','history'].includes(view);return `<header class="topbar">${brand()}<nav class="nav" aria-label="Navigation principale"><button class="${['home','setup','studio'].includes(view)?'active':''}" data-action="home">Accueil</button><button class="${view==='catalog'?'active':''}" data-action="v2-catalog">Les musiques</button><button class="${view==='archives'?'active':''}" data-action="evening-archives">Historique</button><button class="${view==='help'?'active':''}" data-action="help">Comment jouer</button></nav>${role==='host'&&!deskActions?'<div class="topbar-host-actions"><button class="btn ghost" data-action="app-back">← Retour</button><button class="btn ghost" data-action="screen">Écran TV</button><button class="btn ghost" data-action="cartoucheur-open">Cartoucheur</button></div>':''}</header>`;}
 function footer(){return '<footer class="footer"><span>De la musique et des déclics.</span><span>Déclic ! · Le studio de vos soirées · v0.5</span></footer>';}
 function savedMusicGame(key){
  const saved=read(key,null);
@@ -455,7 +456,7 @@ function render(){
  if(game?.tyrolien&&(role!=='host'||view==='studio')&&!presentation){
   const form=$('#ty-start-form');
   if(form)tyrolienDraft={...tyrolienDraft,...Object.fromEntries(new FormData(form)),bonuses:form.elements.bonuses.checked};
-  const markup=tyrolienScreen(game.tyrolien,role,esc,invitationMarkup(),room,tyrolienDraft,game.teamPlan,role==='host'?teamAdmin()+previousTeamGames():'')+eveningRanking()+(role==='host'?'<div class="row"><button class="btn bad" data-action="leave-game">Retour au salon</button></div>'+(game.phase==='finished'?nextGameActions():''):'');
+  const markup=tyrolienScreen(game.tyrolien,role,esc,invitationMarkup(),room,tyrolienDraft,game.teamPlan,role==='host'?teamAdmin()+previousTeamGames():'')+eveningRanking()+(role==='host'?'<div class="row"><button class="btn ghost" data-action="evening-salon">Retour au salon</button></div>'+(game.phase==='finished'?nextGameActions():''):'');
   if(role==='host')renderDesk(a,markup);else a.innerHTML=markup;
   return;
  }
@@ -501,8 +502,8 @@ function render(){
  const focusedSetupButton=a.querySelector('.game-setup button[data-action]:focus-visible');
  const priorSetupStep=a.querySelector('.game-setup')?.dataset.step;
  const focusedSetupHeading=a.querySelector('[data-setup-heading]:focus');
- if(role==='host'&&['setup','studio','history'].includes(view)){
-  renderDesk(a,view==='setup'?setupScreen():view==='history'?historyScreen():view==='archives'?archiveScreen():studio());
+ if(role==='host'&&['salon','setup','studio','history'].includes(view)){
+  renderDesk(a,view==='salon'?eveningSalon():view==='setup'?setupScreen():view==='history'?historyScreen():view==='archives'?archiveScreen():studio());
  }else{
   a.innerHTML=`<div class="shell">${header()}${view==='catalog'?catalogScreen():view==='history'?historyScreen():view==='archives'?archiveScreen():view==='library'?library():view==='help'?help():view==='settings'?settingsScreen():studio()}${footer()}</div>`;
  }
@@ -1054,6 +1055,27 @@ function timelineControls(phase){
  return answered===game.teams.length&&answered>0
   ?'<button class="btn primary full" data-action="reveal">Tout le monde a répondu · Révéler</button>':'';
 }
+function eveningSalon(){
+ const status=gameStatus(game),code=room||activeEvening?.code;
+ const title=game?.tyrolien?'Le Tyrolien':MUSIC_GAMES.find(([id])=>id===game?.musicGame)?.[1]||'Jeu musical';
+ const count=game?.tyrolien?.participants?.length??game?.teams?.length??0;
+ const connectedRoom=Boolean(game&&code&&(game.mode==='usb'||connected));
+ return `<main class="game-setup evening-salon" aria-label="Salon de la soirée">
+ <section class="qcard"><span class="eyebrow">${rehearsal.active?'RÉPÉTITION':'LE GRAND SOIR'} · SOIRÉE ACTIVE</span><h1>Salon de la soirée</h1>
+ <p>${count} participant(s) · ${connectedRoom?'Session conservée':'Connexion à vérifier'}</p>
+ ${code&&game?.mode!=='usb'?invitationMarkup(code):''}
+ <p class="help">Changer d’écran ne clôture ni le jeu, ni la soirée. Les joueurs et leurs points sont conservés.</p></section>
+ <section class="qcard"><h2>${status==='active'?esc(title)+' · Jeu en cours':status==='finished'?esc(title)+' · Jeu terminé':'Prêts pour le prochain jeu ?'}</h2>
+ ${status==='active'?'<p class="help">Revenez à la régie pour gérer la manche ou terminer le jeu. Une manche non mise en pause continue normalement.</p>':''}
+ <div class="row">
+ ${status==='active'?'<button class="btn primary" data-action="salon-resume">Reprendre le jeu</button>':status==='finished'?'<button class="btn primary" data-action="salon-choose">Choisir le prochain jeu</button><button class="btn ghost" data-action="salon-resume">Résultats du jeu précédent</button>':`<button class="btn primary" data-action="salon-choose" ${connectedRoom?'':'disabled'}>Choisir un jeu</button>`}
+ ${!connectedRoom?'<button class="btn ghost" data-action="resume-evening">Reconnecter la soirée</button>':''}
+ ${game&&status==='active'?'<button class="btn ghost" data-action="leave-game">Abandonner ce jeu</button>':''}
+ </div></section>
+ ${game?eveningRanking():''}
+ <section class="qcard"><div class="row"><button class="btn ghost" data-action="home">Accueil général</button><button class="btn ghost" data-action="end-evening">Clôturer la soirée entière</button></div></section></main>`;
+}
+
 function nextGameActions(){
  return `<section class="qcard next-game-actions"><h2>Fin de jeu</h2><p>${roundSummary(game)}</p><div class="row">
  <button class="btn primary" data-action="surprise-total">✨ Surprise totale</button>
@@ -1061,11 +1083,11 @@ function nextGameActions(){
  <button class="btn ghost" data-action="roulette-game" data-value="vote">Vote pour le prochain jeu</button>
  <button class="btn ghost" data-action="new-game">Choisir le prochain jeu</button>
  ${game?.tyrolien?'':'<button class="btn ghost" data-action="replay-playlist">Rejouer avec une autre playlist</button>'}
- <button class="btn ghost" data-action="leave-game">Revenir au salon</button>
+ <button class="btn ghost" data-action="evening-salon">Revenir au salon</button>
  <button class="btn ghost" data-action="game-podium">Podium du jeu · TV</button>
  <button class="btn ghost" data-action="ceremony" data-value="ranking">Classement général · TV</button>
  <button class="btn ghost" data-action="ceremony" data-value="podium">Podium général · TV</button>
- <button class="btn ghost" data-action="end-evening">Clôturer et archiver</button></div></section>`;
+ <button class="btn ghost" data-action="end-evening">Clôturer la soirée entière</button></div></section>`;
 }
 function hostRoundStatistics(){
  const stats=new Map((game.gameStatistics||roundStatistics(game.history,game.teams,game.archivedStats)).map(row=>[row.id,row]));
@@ -1995,6 +2017,7 @@ function broadcastTV(){
 }
 let lastShowLeader=null;
 async function receive(){
+ if(role==='host')view=afterGameState(view,game);
  if(role==='player'&&(game?.me?.attempts||game?.phase!=='playing'))pendingBingo=undefined;
  if(game?.tyrolien){
   render();
@@ -2322,7 +2345,7 @@ async function resumeEvening(){
   }catch(error){toast(error.message);}
   return;
  }
- if(game&&room===activeEvening.code){view=game.tyrolien||game.questions.length?'studio':'setup';render();return;}
+ if(game&&room===activeEvening.code){view=gameStatus(game)==='empty'?'salon':'studio';render();return;}
  const state=usbQueue.at(-1)?.state??activeEvening.usb?.state;
  if(state){openUSB(state);return;}
  const saved=read('declic.host',{});
@@ -2333,7 +2356,7 @@ function openUSB(state){
  clearTimeout(reconnect);
  if(ws){ws.onclose=null;ws.close();ws=null;}
  room=activeEvening.code;auth={type:'host',token:activeEvening.token};
- game=state;desk.id=null;audioReady=false;view=state.phase==='finished'?'setup':'studio';
+ game=state;desk.id=null;audioReady=false;view=gameStatus(state)==='empty'?'salon':'studio';
  if(game.phase==='playing')void ensureAudio().catch(error=>toast(error.message));
  void receive();
 }
@@ -2768,7 +2791,7 @@ function connect(){
      if(game.showPreview.game&&config.musicGame!==game.showPreview.game)selectGame(game.showPreview.game,false);
      setupStep={cast:'cast',world:'music',rules:'rules'}[game.showPreview.stage]||'game';
      view='setup';
-    }else if(!game.tyrolien&&!game.questions.length)view='setup';
+    }else if(gameStatus(game)==='empty')view='salon';
    }
    applyWheelResult(wheel);
    if(game.tyrolien){void receive();return;}
@@ -2918,12 +2941,21 @@ addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(
   try{await navigator.clipboard.writeText(field.value);}catch{field.focus();field.select();document.execCommand('copy');}
   toast('Adresse copiée.');return;
  }
- if(role==='host'&&act==='app-back'){
-  if(view==='music-library'){view=viewBeforeLibrary||'setup';}
-  else if(view==='setup'){
-   const previous={cast:'music',music:'rules',rules:'game'}[setupStep];
-   if(previous){setupStep=previous;publishSetupPreview();}else view='home';
-  }else view='home';
+ if(role==='host'&&['app-back','evening-salon','salon-resume','salon-choose'].includes(act)){
+  if(act==='salon-resume'){
+   if(gameStatus(game)==='empty')return;
+   view='studio';render();return;
+  }
+  if(act==='salon-choose'){
+   if(gameStatus(game)==='active'){toast('Terminez ou reprenez d’abord le jeu en cours.');return;}
+   if(!game||game.mode!=='usb'&&!connected){toast('Reconnectez d’abord la soirée.');return;}
+   desk.stop();setupStep='game';view='setup';publishLobbyPreview('welcome');render();return;
+  }
+  if(act==='app-back'&&view==='music-library'){view=viewBeforeLibrary||'setup';render();return;}
+  const next=act==='evening-salon'?{view:'salon',step:setupStep}:hostBack(view,setupStep,Boolean(activeEvening||room));
+  if(next.view==='salon'&&view==='studio'&&liveGameWarning(game)&&!window.confirm('La manche continue si elle n’est pas en pause. Revenir au salon sans quitter le jeu ?'))return;
+  view=next.view;setupStep=next.step;
+  if(next.preview)publishSetupPreview();
   render();return;
  }
  if(role==='host'&&['audio-output','audio-system','audio-device','audio-picker','audio-test'].includes(act)){
@@ -3023,7 +3055,7 @@ addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(
   return;
  }
  if(act.startsWith('ty-')){
-  if(act==='ty-home'){view='home';render();return;}
+  if(act==='ty-home'){view='salon';render();return;}
   if(act==='ty-new-game'){setupStep='game';view='setup';publishLobbyPreview('welcome');render();return;}
   if(act==='ty-replay'){await playTyrolienClip();return;}
   if(act==='ty-resume')await desk.unlock();
@@ -3043,7 +3075,9 @@ addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(
   send({type:act,bingoLine:v==='bingo-line',questionId:currentQ()?.id});return;
  }
  if(act==='leave-game'){
-  if(!window.confirm(game.phase==='finished'?'Revenir au salon de la soirée ?':'Quitter ce jeu ? La partie en cours sera abandonnée. Les participants et les résultats précédents seront conservés.'))return;
+  if(gameStatus(game)==='finished'){view='salon';render();return;}
+  if(!game||!window.confirm('Abandonner ce jeu ? Les participants et les résultats précédents seront conservés.'))return;
+  if(game.mode==='phone'&&ws?.readyState!==WebSocket.OPEN){toast('Connexion interrompue. Attendez la reconnexion.');return;}
   send({type:'leave-game',gameId:game.questions?.[0]?.id||null});
   return;
  }
@@ -4032,7 +4066,7 @@ function home(){
   </main>
   <footer class="host-join">
    <span>Vous êtes participant ? <a class="host-link" href="/join">Rejoindre une soirée ${homeIcon('arrow')}</a></span>
-   ${ready&&activeEvening?'<button type="button" class="host-link host-end" data-action="end-evening">Clôturer et archiver</button>':''}
+   ${ready&&activeEvening?'<button type="button" class="host-link host-end" data-action="end-evening">Clôturer la soirée entière</button>':''}
   </footer>
  </div>`;
 }
