@@ -126,7 +126,11 @@ async function libraryRoute(req,env,url){
  if(url.pathname==='/api/library/music-studio'){
   if(env.DECLIC_LOCAL!=='true'||!env.musicAssistant)return json({error:'Music Studio nécessite une installation locale.'},404);
   try{
-   if(req.method==='GET')return json(await env.musicAssistant.studio(url.searchParams.get('action')||'status',{offset:url.searchParams.get('offset')||0}));
+   if(req.method==='GET'){
+    const action=url.searchParams.get('action')||'status';
+    if(!['status','list','export'].includes(action))return json({error:'Action inconnue.'},400);
+    return json(await env.musicAssistant.studio(action,{offset:url.searchParams.get('offset')||0}));
+   }
    if(req.method!=='POST'||req.headers.get('Origin')!==url.origin)return json({error:'Origine ou méthode refusée.'},403);
    const data=JSON.parse(await boundedText(req,32*1024*1024));
    if(!['analyze','import'].includes(data?.action))return json({error:'Action inconnue.'},400);
@@ -310,7 +314,7 @@ export default {
    const path=['/','/join','/tv','/cartoucheur'].includes(url.pathname)?'/index.html':url.pathname;
    const asset=ASSETS[path];if(!asset)return new Response('Introuvable',{status:404});
    const body=req.method==='HEAD'?null:asset.base64?Uint8Array.from(atob(asset.body), char=>char.charCodeAt(0)):asset.body;
-   return new Response(body,{headers:{'Content-Type':asset.type,'Cache-Control':env.DECLIC_LOCAL==='true'?'no-store':'no-cache','X-Content-Type-Options':'nosniff','Referrer-Policy':'same-origin','Permissions-Policy':'camera=(), microphone=(), geolocation=()','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https://*.dzcdn.net https://*.deezer.com; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'self'; base-uri 'self'; form-action 'self'"}});
+   return new Response(body,{headers:{'Content-Type':asset.type,'Cache-Control':env.DECLIC_LOCAL==='true'?'no-store':'no-cache','X-Content-Type-Options':'nosniff','Referrer-Policy':'same-origin','Permissions-Policy':'camera=(), microphone=(), geolocation=()','Content-Security-Policy':"default-src 'self'; script-src 'self'"+(asset.scriptHashes?.length?' '+asset.scriptHashes.join(' '):'')+"; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https://*.dzcdn.net https://*.deezer.com; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'self'; base-uri 'self'; form-action 'self'"}});
   }catch(e){console.error(JSON.stringify({event:'request_error',message:e.message}));return json({error:'Impossible de traiter cette demande.'},500);}
  }
 };

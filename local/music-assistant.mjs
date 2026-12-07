@@ -1,5 +1,5 @@
 import {readdir,realpath,stat,readFile,writeFile,rename,mkdir} from 'node:fs/promises';
-import {existsSync,readFileSync} from 'node:fs';
+import {statSync,readFileSync} from 'node:fs';
 import {join,resolve,relative,isAbsolute} from 'node:path';
 import {randomBytes} from 'node:crypto';
 import {execFile} from 'node:child_process';
@@ -62,7 +62,7 @@ export function createMusicAssistant(directory,options={}){
  async function safePath(path){
   if(!root)throw Error('Dossier MP3 non configuré.');
   const folder=await realpath(root),actual=await realpath(path),rel=relative(folder,actual);
-  if(!rel||rel==='..'||rel.startsWith('../')||isAbsolute(rel)||!/\.mp3$/i.test(actual))throw Error('Fichier hors du dossier musical.');
+  if(!rel||rel==='..'||/^\.\.[\\/]/.test(rel)||isAbsolute(rel)||!/\.mp3$/i.test(actual))throw Error('Fichier hors du dossier musical.');
   const info=await stat(actual);
   if(!info.isFile())throw Error('Fichier invalide.');
   return {actual,info};
@@ -115,15 +115,20 @@ export function createMusicAssistant(directory,options={}){
  }
  function hasAudio(id){
   const row=byId.get(id);
-  return Boolean(row&&root&&existsSync(row.path));
+  if(!row||!root)return false;
+  try{const info=statSync(row.path);return info.isFile()&&info.size===row.size&&info.mtimeMs===row.mtime;}catch{return false;}
  }
- async function excerpt(id){
+ async function excerpt(id,start){
   const row=byId.get(id);
   if(!row)throw Error('MP3 non référencé.');
   const {actual,info}=await safePath(row.path);
   if(info.size!==row.size||info.mtimeMs!==row.mtime)throw Error('Le fichier a changé : relancer l’analyse.');
+  if(start!==undefined){
+   const analysis=row.fingerprint&&(await analysisStore()).get(row.fingerprint);
+   if(!analysis?.candidates.some(c=>c.start===start))throw Error('Repère audio non enregistré.');
+  }
   // Never send the full original file. Generate a short, bounded excerpt locally.
-  const {stdout}=await run('ffmpeg',['-nostdin','-v','error','-i',actual,'-t','30','-vn','-map','0:a:0','-ac','2','-ar','44100','-b:a','128k','-f','mp3','pipe:1'],{encoding:'buffer',timeout:15000,maxBuffer:1024*1024});
+  const {stdout}=await run('ffmpeg',['-nostdin','-v','error',...(start===undefined?[]:['-ss',String(start)]),'-i',actual,'-t','30','-vn','-map','0:a:0','-ac','2','-ar','44100','-b:a','128k','-f','mp3','pipe:1'],{encoding:'buffer',timeout:15000,maxBuffer:1024*1024});
   if(!stdout.length)throw Error('Extrait vide.');
   return new Uint8Array(stdout);
  }

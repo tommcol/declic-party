@@ -120,10 +120,10 @@ export function createLocalServer({worker, PartyRoom, MusicLibrary}, directory, 
         }
         return;
       }
-      const localClip=req.method==='GET'&&req.url?.match(/^\/api\/music\/local\/([a-f0-9]{32})$/);
+      const localClip=req.method==='GET'&&req.url?.match(/^\/api\/music\/local\/([a-f0-9]{32})(?:\/(\d{1,3}))?$/);
       if(localClip){
         try{
-          const bytes=await musicAssistant.excerpt(localClip[1]);
+          const bytes=await musicAssistant.excerpt(localClip[1],localClip[2]===undefined?undefined:Number(localClip[2]));
           res.writeHead(200,{'Content-Type':'audio/mpeg','Content-Length':bytes.length,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}).end(bytes);
         }catch(error){res.writeHead(404,{'Cache-Control':'no-store'}).end();}
         return;

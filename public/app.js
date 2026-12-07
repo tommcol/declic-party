@@ -4,6 +4,7 @@ import {teamCards,teamGather,teamHost} from './team-ui.js';
 import {changeRoulette,rouletteView,rouletteAdvanceAt,wheelChoices,wheelSector,wheelTurn} from './roulette.js';
 import {tyrolienScreen,mountainPanel,mountainMoment,mountainExplanation} from './tyrolien-ui.js';
 import {openMusicLibrary} from './music-library.js';
+import {openMusicStudio} from './music-studio.js';
 import {THEMES,CHALLENGES,musicQuestions,shuffle,SPECIAL_TRACKS,matchSpecialTrack,specialQuestions,screenTitle} from './catalog.js';
 import {randomUUID,createGame,applyAction,publicGame,DEMO,targets,gameSettings,isBuzzer,isProgressive,LISTEN_STEPS,audioRemaining,listeningLimit,roundOutcome,responseElapsed,roundStatistics,roundSuccessRates,bingoProgress,bingoGrandWinners,BINGO_CARD_SIZE,competitionRanking,compareTimeline,eveningGameResult,eveningTotals,roundProgress,playedTrackIds,musicPerformance,eveningDistinctions,saveGameSnapshot} from './engine.js';
 import qrcode from './qrcode.js';
@@ -410,6 +411,12 @@ function render(){
   }
  a.classList.toggle('party-interface',role!=='host'||view!=='home');
  if($('#catalog-player'))desk.stop();
+ if(role==='host'&&view==='music-studio'){
+  if($('#official-music-studio'))return;
+  a.innerHTML='<div class="shell"><main id="official-music-studio"></main></div>';
+  openMusicStudio($('#official-music-studio'),hostRequest,esc);
+  return;
+ }
  if(view==='music-library'){
   if($('#official-music-library'))return;
   a.innerHTML=`<div class="shell"><main id="official-music-library"></main></div>`;
@@ -2137,7 +2144,7 @@ async function hostRequest(path,method='GET',data){
  const credential=read('declic.hostKey',null)??(navigator.locks?await navigator.locks.request('declic.hostKey',hostCredential):hostCredential());
  const response=await fetch(path,{
   method,headers:{Authorization:'Bearer '+credential,'Content-Type':'application/json'},
-  body:data===undefined?undefined:JSON.stringify(data),cache:'no-store',signal:AbortSignal.timeout(path.startsWith('/api/library/deezer-import')||path.startsWith('/api/library/assistant')?180000:path.startsWith('/api/library/previews?')?25000:12000)
+  body:data===undefined?undefined:JSON.stringify(data),cache:'no-store',signal:AbortSignal.timeout(path.startsWith('/api/library/deezer-import')||path.startsWith('/api/library/assistant')||path.startsWith('/api/library/music-studio')?180000:path.startsWith('/api/library/previews?')?25000:12000)
  });
  const result=await response.json();
  if(!response.ok)throw Object.assign(Error(result.error),{status:response.status});
@@ -3024,6 +3031,7 @@ addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(
  if(act==='retry-evening'){await loadEvening();return;}
  if(act==='resume-evening'){await resumeEvening();return;}
  if(act==='settings'){view='settings';render();return;}
+ if(role==='host'&&act==='music-studio'){view='music-studio';render();return;}
  if(act==='home'){if(role!=='host'&&game)return;view='home';void loadEvening();return;}
  if(act==='library'||act==='help'){view=act;render();return;}
  if(act==='teams-config'){send({type:act,count:Number(v)});return;}
@@ -3928,7 +3936,7 @@ function home(){
    <div class="host-secondary">
     ${homeCard('music-library','music','Bibliothèque musicale','',{disabled:changingEvening})}
     ${homeCard('evening-archives','history','Historique des soirées','',{disabled:changingEvening})}
-    ${homeCard('settings','gear','Paramètres','',{disabled:changingEvening})}
+    ${homeCard('settings','gear','Paramètres et outils','Music Studio, Motion Studio et réglages',{disabled:changingEvening})}
    </div>
   </main>
   <footer class="host-join">
@@ -3938,8 +3946,15 @@ function home(){
  </div>`;
 }
 function settingsScreen(){
- return `<main class="library"><h1>Paramètres</h1>
+ return `<main class="library"><h1>Paramètres et outils</h1>
+  <div class="host-secondary">
+   ${homeCard('music-library','music','Bibliothèque musicale','MP3, Deezer et playlists')}
+   ${homeCard('music-studio','music','Music Studio','Analyse musicale locale et transfert des résultats')}
+   <a class="btn ghost" href="/motion-studio/" target="_blank" rel="noopener">Motion Studio · Animations et décors ↗</a>
+  </div>
+  <h2>Audio et animations</h2>
   ${audioOutputButton()}${arrivalSoundButton()}<button class="btn ghost" data-action="sound" aria-pressed="${!desk.muted}">${desk.muted?'♪ Jingles coupés':'♫ Jingles actifs'}</button>
+  <button class="btn ghost" data-action="cartoucheur-open">Cartoucheur</button>
  </main>`;
 }
 function automaticChoicesAvailable(){
