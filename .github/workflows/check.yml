@@ -26,3 +26,28 @@ jobs:
         run: npm test
       - name: Vérifier la compilation du serveur local
         run: node --input-type=module -e "import { buildLocal } from './build.mjs'; await buildLocal();"
+
+  tv-browser:
+    if: github.ref_name == 'show-experience' || github.base_ref == 'show-experience'
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --omit=dev
+      - name: Installer Chromium de test
+        run: |
+          npm install --no-save --package-lock=false playwright@1.58.2
+          npx playwright install --with-deps chromium
+      - name: Vérifier les neuf jeux sur écran TV
+        run: node tests/browser-tv-verdicts.mjs
+      - name: Vérifier le GPU et le secours 2D
+        run: node tests/browser-show-cinema.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: grand-soir-tv-visuals
+          path: .tv-visuals/
+          if-no-files-found: ignore

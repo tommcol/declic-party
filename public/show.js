@@ -443,12 +443,18 @@ export function playTVVerdict(root, game, previousTimeline=new Map()) {
    node.animate(frames,{duration,delay:delay+stagger*position,fill:'backwards',easing:'cubic-bezier(.18,.74,.28,1)'});
   }
  };
+ const stage=root.querySelector('.tv-shell .stage');
+ if(stage){
+  // Brief controlled camera push on the existing content plane; no layout reflow.
+  stage.animate([{filter:'brightness(.94)'},{filter:'brightness(1.09)',offset:.28},{filter:'none'}],{duration:900,easing:'ease-out'});
+ }
  const up=(distance,scale=1)=>[
   {opacity:0,transform:`translateY(${distance}px) scale(${scale})`},
   {opacity:1,transform:'none'}
  ];
  switch(musicGame){
   case 'blind':
+   enter('.blind-choice-breakdown li',up(12,.97),340,450,65);
    enter('.blind-reveal > div:first-child',[
     {opacity:.2,clipPath:'inset(0 100% 0 0)'},{opacity:1,clipPath:'inset(0)'}
    ],360);
@@ -482,6 +488,7 @@ export function playTVVerdict(root, game, previousTimeline=new Map()) {
     {transform:'none'}
    ],620,170);
    enter('.chronoscope-placement,.stage-content > h2',up(12),360,760);
+   enter('.chronoscope-revealed .chronoscope-year',[{transform:'scale(.72)',opacity:.2},{transform:'scale(1.09)',offset:.7},{transform:'none',opacity:1}],540,240);
    break;
   case 'coversQuiz':
    enter('.battle-heard',[{opacity:0,transform:'translateX(-48px)'},{opacity:1,transform:'none'}],480);
@@ -497,6 +504,7 @@ export function playTVVerdict(root, game, previousTimeline=new Map()) {
     {opacity:1,clipPath:'inset(0)',transform:'none'}
    ],620,110);
    enter('.cinema-reveal p',up(12),350,710);
+   enter('.cinema-reveal small',[{opacity:0,letterSpacing:'.3em'},{opacity:1,letterSpacing:'.08em'}],380);
    break;
   case 'covers':
    enter('.vinyl-stage .vinyl-choice:not(.is-correct)',[{opacity:1},{opacity:.42,offset:.6},{opacity:1}],850);
@@ -523,6 +531,7 @@ export function playTVVerdict(root, game, previousTimeline=new Map()) {
     {opacity:1,transform:'none'},{opacity:.25,transform:'translateX(25px)'},{opacity:1,transform:'none'}
    ],620,300,75);
    enter('.arena-roster [data-outcome="shield"]',up(12,.95),400);
+   enter('.arena-roster [data-outcome="eliminated"] .arena-life-lamp',[{opacity:1,filter:'brightness(1.8)'},{opacity:.2,filter:'brightness(.7)'},{opacity:1,filter:'none'}],580,380,70);
    break;
   case 'chain':
    if(elimination){
@@ -544,6 +553,7 @@ export function playTVVerdict(root, game, previousTimeline=new Map()) {
    break;
   default:
    // The persistent Tyrolien map animates the climber when its confirmed position changes.
+   if(musicGame==='tyrolien')enter('.ty-live-message',up(18,.96),500,200);
    break;
  }
 }

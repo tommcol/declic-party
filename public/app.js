@@ -1638,7 +1638,7 @@ function showTVReaction(reaction){
 function tvAudioButton(){
  if(role!=='tv')return '';
  const enabled=tvAudioEnabled&&tvAudioOwner===tvInstanceId;
- return `<button class="btn ghost tv-audio-toggle" data-action="tv-audio" aria-pressed="${enabled}">${enabled?'Son TV activé':'Activer le son TV'}</button>`;
+ return `<button class="btn ghost tv-quality-toggle" data-action="tv-quality" title="Modifier la qualité graphique de cet écran">${{light:'Léger',standard:'Standard',spectacular:'Spectacle'}[showQuality]}</button><button class="btn ghost tv-audio-toggle" data-action="tv-audio" aria-pressed="${enabled}">${enabled?'Son TV activé':'Activer le son TV'}</button>`;
 }
 function tvLobbyPresentation(){
  const phase=game?.phase;
@@ -3020,6 +3020,9 @@ addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(
   render();return;
  }
  if(act==='fullscreen'){if(!document.fullscreenElement)await document.documentElement.requestFullscreen();else await document.exitFullscreen();return;}
+ if(act==='tv-quality'&&role==='tv'){
+  const levels=['spectacular','standard','light'];showQuality=levels[(levels.indexOf(showQuality)+1)%levels.length];write('declic.showQuality',showQuality);render();return;
+ }
  if(act==='toggle-show'){
   showAnimations=!showAnimations;write('declic.showAnimations',showAnimations);
   if(view==='setup')publishSetupPreview();

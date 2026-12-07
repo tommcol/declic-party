@@ -2365,3 +2365,17 @@ html.cartoucheur-portrait .cartoucheur-divider { height: 1px; width: auto; flex:
 .show-event-plane[hidden]{display:none!important;}
 .show-backdrop[data-alpine-motion]>.show-event-plane:not([hidden]){display:block;}
 @media(prefers-reduced-motion:reduce){.show-event-plane{display:none!important;}}
+
+/* Cinematic finishing: no geometry changes to the fixed canvas or game widgets. */
+.tv-canvas #app[data-show-role="tv"] .stage-content h1 {text-shadow:0 .06em .12em #000a,0 0 .45em #0005;}
+.tv-canvas #app[data-show-role="tv"] .stage-content .eyebrow {letter-spacing:.13em;text-shadow:0 2px 6px #000;}
+.tv-canvas #app[data-show-role="tv"] .tv-quality-toggle{font-size:.76rem;white-space:nowrap;opacity:.78;}
+.tv-canvas #app[data-show-role="tv"][data-show-scene="studio"] .blind-studio-desk{background:linear-gradient(150deg,#333d46,#111820 48%,#594432);box-shadow:0 18px 30px #0009,inset 0 1px 2px #e2c99d88;border:1px solid #dcbf8866;}
+.tv-canvas #app[data-show-role="tv"][data-show-scene="disco"] .bingo-tv-console{background:linear-gradient(135deg,#2c2029,#181820);box-shadow:0 12px 28px #0008,inset 0 1px 0 #f7d39155;}
+.tv-canvas #app[data-show-role="tv"][data-show-scene="chronology"] .chronoscope-revealed{box-shadow:0 10px 24px #0009,0 0 18px #f4c98555;}
+.tv-canvas #app[data-show-role="tv"][data-show-scene="duel"] .battle-duo>div{box-shadow:0 14px 30px #000a,inset 0 1px 1px #fff3;}
+.tv-canvas #app[data-show-role="tv"][data-show-scene="cinema"] .cinema-reveal{box-shadow:0 16px 35px #000b,inset 0 0 32px #0008;}
+.tv-canvas #app[data-show-role="tv"][data-show-scene="gallery"] .vinyl-sleeve{box-shadow:0 12px 20px #000b,inset 0 1px 1px #fff5;}
+.tv-canvas #app[data-show-role="tv"][data-show-scene="arena"] .arena-roster [data-outcome="eliminated"]{box-shadow:inset 4px 0 #ca6254,0 7px 17px #0006;}
+.tv-canvas #app[data-show-role="tv"][data-show-scene="chain"] .chain-tv-locked{box-shadow:0 12px 28px #0009,inset 0 1px 0 #ecd3aa88;}
+.tv-canvas .mountain-tv .ty-live-map{filter:drop-shadow(0 10px 20px #0008);}

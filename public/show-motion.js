@@ -233,7 +233,7 @@ export function updateStageMotion(backdrop,scene,game,now,reduced,quality='spect
  }
  const level=graphicsLevel(quality),profile=GRAPHICS_LEVELS[level];
  if(unit.level!==level){
-  unit.level=level;unit.profile=profile;unit.canvas.width=profile.width;unit.canvas.height=profile.height;
+  unit.level=level;unit.profile=profile;unit.canvas.width=profile.gpu?Math.min(profile.width,1280):profile.width;unit.canvas.height=Math.round(unit.canvas.width*9/16);
   if(profile.gpu&&!unit.gpuCanvas){
    const canvas=document.createElement('canvas');canvas.className='show-cinema-plane';canvas.hidden=true;backdrop.insertBefore(canvas,unit.canvas);
    unit.gpuCanvas=canvas;unit.gpu=createCinemaRenderer(canvas);
@@ -241,8 +241,10 @@ export function updateStageMotion(backdrop,scene,game,now,reduced,quality='spect
    canvas.addEventListener('webglcontextrestored',()=>{unit.gpu=createCinemaRenderer(canvas);});
   }
   if(unit.gpuCanvas){unit.gpuCanvas.width=profile.width;unit.gpuCanvas.height=profile.height;}
+  unit.slowFrames=0;unit.fastFrames=0;unit.last=0;unit.lastDraw=0;
  }
  backdrop.dataset.quality=level;backdrop.dataset.renderer=profile.gpu&&unit.gpu?'webgl':'canvas2d';
+ if(!unit.gpu&&profile.gpu&&unit.canvas.width!==profile.width){unit.canvas.width=profile.width;unit.canvas.height=profile.height;}
  const old=unit.current;
  const next=snapshot(scene,game,now);
  const stamp=next.sampled;
@@ -265,6 +267,13 @@ function paint(unit,time){
  if(reduce?.matches||document.hidden){unit.canvas.hidden=true;if(unit.gpuCanvas)unit.gpuCanvas.hidden=true;unit.frame=requestAnimationFrame(next=>paint(unit,next));return;}
  unit.canvas.hidden=false;
  if(time-unit.last>=1000/unit.profile.fps-1){
+  const interval=unit.lastDraw?time-unit.lastDraw:0;unit.lastDraw=time;
+  if(unit.profile.gpu&&unit.gpu&&interval>0&&interval<250){
+   unit.slowFrames=interval>1000/unit.profile.fps*1.6?(unit.slowFrames||0)+1:Math.max(0,(unit.slowFrames||0)-1);
+   if(unit.slowFrames>=36&&unit.gpuCanvas.width>960){
+    const w=Math.max(960,Math.floor(unit.gpuCanvas.width*.8/16)*16);unit.gpuCanvas.width=w;unit.gpuCanvas.height=w*9/16;unit.slowFrames=0;
+   }
+  }
   unit.last=time;
   const {context:c}=unit,[a,b]=palettes[state.scene];
   const elapsed=(time-unit.opened)/1000;
@@ -280,7 +289,7 @@ function paint(unit,time){
   if(unit.gpuCanvas){
    let drawn=false;
    if(unit.profile.gpu&&unit.gpu)try{drawn=unit.gpu.draw({scene:state.scene,time:elapsed,a,b,signals});}catch{unit.gpu=null;}
-   unit.gpuCanvas.hidden=!drawn;unit.canvas.parentElement.dataset.renderer=drawn?'webgl':'canvas2d';
+   unit.gpuCanvas.hidden=!drawn;unit.canvas.parentElement.dataset.renderer=drawn?'webgl':'canvas2d';unit.canvas.parentElement.dataset.renderWidth=String(drawn?unit.gpuCanvas.width:unit.canvas.width);
   }
   c.setTransform(unit.canvas.width/W,0,0,unit.canvas.height/H,0,0);c.clearRect(0,0,W,H);
   c.globalAlpha=(unit.gpuCanvas&&!unit.gpuCanvas.hidden?.34:.64)+k*.24;
