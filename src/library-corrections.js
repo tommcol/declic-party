@@ -373,7 +373,7 @@ export const LIBRARY_CORRECTED_TRACKS = [
  ["Fort Boyard (Générique)","Paul Koulak",["fr","instrumental","alltime","tv","shows"],"Fort Boyard",null],
  ["Tendre Rêve","Paulette Rollin",["fr","var","cartoons","films","disney"],"Cendrillon",null],
  ["A Whole New World","Peabo Bryson & Regina Belle",["intl","pop","duos","cartoons","films","disney"],"Aladdin",null],
- ["Bella Notte","Peggy Lee",["intl","pop","cartoons","disney"],"La Belle et le Clochard",null],
+ ["Bella Notte","Peggy Lee",["intl","pop","cartoons","films","disney"],"La Belle et le Clochard","https://www.peggylee.com/original-vinyl-releases/the-decca-records-period-1952-1957/"],
  ["Tu t'envoles","Peter Pan",["fr","var","cartoons","films","disney"],"Peter Pan",null],
  ["Newport Beach (California)","Phantom Planet",["intl","rock","series","tv"],"Newport Beach",null],
  ["Enfant de l'homme","Phil Collins",["fr","pop","cartoons","films","disney"],"Tarzan",null],
@@ -867,6 +867,6 @@ export const LIBRARY_UNCONFIRMED_WORKS = [
  ["Intervilles (Allez Hop)","Générique TV"],
  ["Histoire éternelle (La Belle et la Bête)","Mélanie Cohl / VF"],
  ["Les Mystérieuses Cités d'or","Noam Kaniel"],
- ["Bella Notte","Peggy Lee"],
+
  ["Je suis ton meilleur ami (Toy Story)","Richard Darbois / VF"],
 ];
