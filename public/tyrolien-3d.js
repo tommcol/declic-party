@@ -131,13 +131,13 @@ function rebuild(){
 }
 function overview(){const w=path.levels*path.span;return {pos:V(0,path.levels*.65/2+5.9,w*.96+5.8),look:V(0,path.levels*.65*.48,0)}}
 function selected(){return teams[Number($('team').value)]||teams[0]}
-function lane(t){const same=teams.filter(x=>!x.out&&x.pos===t.pos),i=same.indexOf(t);return (i-(same.length-1)/2)*.24}
+function lane(t){const same=teams.filter(x=>!x.out&&x.pos===t.pos),i=Math.max(0,same.indexOf(t));const columns=Math.min(3,same.length||1),row=Math.floor(i/3),count=Math.min(columns,same.length-row*3)||1;return {x:(i%3-(count-1)/2)*.27,z:.40-row*.62};}
 function updateScore(){
  const selectedId=selected()?.id;
  $('score').replaceChildren(...teams.map(t=>{const a=document.createElement('article');a.style.setProperty('--team','#'+COLORS[t.id].toString(16).padStart(6,'0'));a.classList.toggle('selected',t.id===selectedId);const b=document.createElement('b');b.textContent=NAMES[t.id];const s=document.createElement('span');s.textContent=t.out?'Éliminée':'Palier '+t.pos+' / '+path.levels;a.append(b,s);return a}));
 }
 function message(phase,title){$('phase').textContent=phase;$('message').textContent=title}
-function updateControls(){for(const id of ['levels','count','team','climb','fall','relief'])$(id).disabled=!!sequence;$('auto').textContent=auto?'Arrêter la démo':'Démo automatique';$('closeup').textContent=close?'Vue générale':'Gros plan';$('player').textContent=playerMode?'Vue TV':'Vue joueur';}
+function updateControls(){for(const id of ['levels','count','climb','fall','relief'])$(id).disabled=!!sequence;$('auto').textContent=auto?'Arrêter la démo':'Démo automatique';$('closeup').textContent=close?'Vue générale':'Gros plan';$('player').textContent=playerMode?'Vue TV':'Vue joueur';}
 function begin(type,target=selected()){
  if(sequence||!target||target.out)return;
  if(type==='fall'&&target.pos!==path.levels){target.pos=path.levels;updateScore()}
@@ -149,7 +149,7 @@ function finish(s,now){
  const t=teams[s.id];if(s.type==='fall'){t.out=true;message('ÉLIMINATION',NAMES[t.id]+' chute !')}else if(s.type==='climb'){t.pos=s.from+1;message('UN PALIER DE PLUS',NAMES[t.id]+' · '+t.pos+' / '+path.levels)}else message('SOULAGEMENT','Ouf ! Personne ne monte.');
  sequence=null;lastAuto=now;updateScore();updateControls();
 }
-function renderStatic(){if(!renderer||!path)return;for(const t of teams){const a=actors[t.id],p=path.platforms[t.pos];a.root.position.set(p.x+lane(t),p.y,.22+(t.id%2)*.24);a.root.rotation.set(0,0,0);a.root.visible=!t.out;pose(a,t,0)}renderer.render(scene,camera)}
+function renderStatic(){if(!renderer||!path)return;for(const t of teams){const a=actors[t.id],p=path.platforms[t.pos];a.root.position.set(p.x+lane(t).x,p.y,lane(t).z);a.root.rotation.set(0,0,0);a.root.visible=!t.out;pose(a,t,0)}renderer.render(scene,camera)}
 function tick(now){
  if(stopped)return;
  if(!lastFPS)lastFPS=now;frames++;
@@ -157,7 +157,7 @@ function tick(now){
  const seconds=now/1000,s=sequence,t=s?teams[s.id]:null,elapsed=s?now-s.start:0,u=s?clamp(elapsed/s.duration,0,1):0;
  let wanted=overview();let focus=selected(),reveal=s&&elapsed>=2000;
  for(const team of teams){
-  const a=actors[team.id],p=path.platforms[team.pos];a.root.visible=!team.out;a.root.position.set(p.x+lane(team),p.y,.22+(team.id%2)*.24);a.root.rotation.set(0,0,0);
+  const a=actors[team.id],p=path.platforms[team.pos];a.root.visible=!team.out;a.root.position.set(p.x+lane(team).x,p.y,lane(team).z);a.root.rotation.set(0,0,0);
   let kind='idle',contact=null;
   if(s&&reveal&&team.id===s.id&&s.type!=='relief'){
    if(s.type==='climb'){
@@ -177,13 +177,23 @@ function tick(now){
   const displayTeam=kind==='fear'&&s?.type==='climb'&&team.id===s.id&&elapsed>=7000?{...team,pos:s.from+1}:team;
   pose(a,displayTeam,seconds,kind,contact);
  }
- if(s&&reveal){focus=t;if(s.type==='climb')message('VERDICT',NAMES[t.id]+' monte !');else if(s.type==='fall')message('LA CHUTE',NAMES[t.id]+' dévale la montagne !');else message('SOULAGEMENT','Ouf ! Tout le monde reste sur place.')}
+ if(s&&reveal){
+  if(playerMode){
+   focus=selected();const outcome=s.type==='relief'?'relief':verdict(focus,s.id);
+   if(outcome==='out')message('CLASSEMENT INDIVIDUEL','Vous continuez à jouer !');
+   else if(outcome==='relief')message('VOTRE ÉQUIPE','Ouf ! Vous restez sur votre palier.');
+   else if(s.type==='fall')message('VOTRE ÉQUIPE','Aaaaaah !');
+   else message('VOTRE ÉQUIPE','Oh non, on monte !');
+  }else{
+   focus=t;if(s.type==='climb')message('VERDICT',NAMES[t.id]+' monte !');else if(s.type==='fall')message('LA CHUTE',NAMES[t.id]+' dévale la montagne !');else message('SOULAGEMENT','Ouf ! Tout le monde reste sur place.');
+  }
+ }
  if((close||playerMode||s&&elapsed>2100&&elapsed<8100)&&focus){
   const a=actors[focus.id];const p=a.root.position,falling=s?.type==='fall';
-  const z=playerMode?3.7:falling?7:4.7;
+  const z=playerMode?4.8:falling?7:4.7;
   wanted={pos:V(p.x+(falling?1.1:1.4),p.y+1.9,z),look:V(p.x,p.y+.78,p.z)};
  }
- if(s&&elapsed>=s.duration){finish(s,now)}
+ if(s&&elapsed>=s.duration){const outcome=playerMode&&selected().id!==s.id?'relief':null;finish(s,now);if(outcome)message('VOTRE ÉQUIPE','Ouf ! Vous restez sur votre palier.');}
  if(!sequence&&auto&&now-lastAuto>1900){const alive=teams.filter(t=>!t.out);if(alive.length<=1){auto=false;message('FIN DE DÉMONSTRATION','Le dernier Tyrolien est encore en course !');updateControls()}else begin('climb',alive[Math.floor(Math.random()*alive.length)])}
  const factor=reduced?1:1-Math.exp(-Math.max(0,Math.min(100,now-lastFrame))*.005);lastFrame=now;
  camera.position.lerp(wanted.pos,factor);camera.userData.look.lerp(wanted.look,factor);camera.lookAt(camera.userData.look);
@@ -191,7 +201,7 @@ function tick(now){
 }
 function resize(){if(!renderer)return;const w=Math.max(1,view.clientWidth),h=Math.max(1,view.clientHeight);camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setPixelRatio(quality==='light'?.7:Math.min(devicePixelRatio||1,quality==='high'?1.5:1));renderer.setSize(w,h,false)}
 function applyQuality(){quality=$('quality').value;renderer.shadowMap.enabled=quality==='high';resize()}
-function fail(error){stopped=true;renderer?.setAnimationLoop(null);$('fallback').hidden=false;$('diagnostic').textContent='Rendu 3D indisponible · '+(error?.message||'WebGL');for(const b of document.querySelectorAll('.controls button,.controls select'))b.disabled=true;}
+function fail(error){stopped=true;renderer?.setAnimationLoop(null);if(renderer?.domElement)renderer.domElement.hidden=true;$('fallback').hidden=false;$('diagnostic').textContent='Rendu 3D indisponible · '+(error?.message||'WebGL');for(const b of document.querySelectorAll('.controls button,.controls select'))b.disabled=true;}
 try{
  renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setClearColor(0x102948);renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.25;renderer.shadowMap.type=T.PCFSoftShadowMap;view.append(renderer.domElement);
  scene=new T.Scene();scene.background=new T.Color(0x102947);scene.fog=new T.Fog(0x284560,19,49);camera=new T.PerspectiveCamera(42,16/9,.1,100);scene.add(new T.HemisphereLight(0xc4e4ff,0x4c3a36,2.0));
