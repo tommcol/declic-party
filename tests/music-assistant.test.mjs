@@ -23,7 +23,7 @@ test('MusicBrainz ne valide une année que sur un ISRC et une attribution exacts
 
 test('Un MP3 local est indexé, associé à un identifiant persistant et lu sans déplacer le fichier',async t=>{
  try{execFileSync('ffmpeg',['-version'],{stdio:'ignore'});execFileSync('ffprobe',['-version'],{stdio:'ignore'});}
- catch{t.skip('FFmpeg non installé dans cet environnement');return;}
+ catch{if(process.env.CI)throw Error('FFmpeg obligatoire dans les tests CI');t.skip('FFmpeg non installé dans cet environnement');return;}
  const directory=await mkdtemp(join(tmpdir(),'declic-mp3-'));
  t.after(()=>rm(directory,{recursive:true,force:true}));
  const root=join(directory,'MP3'),state=join(directory,'state');
@@ -41,7 +41,7 @@ test('Un MP3 local est indexé, associé à un identifiant persistant et lu sans
 
 test('Music Studio : même MP3 sur deux ordinateurs, export, import, lecture et historique',async t=>{
  try{execFileSync('ffmpeg',['-version'],{stdio:'ignore'});execFileSync('ffprobe',['-version'],{stdio:'ignore'});}
- catch{t.skip('FFmpeg non installé');return;}
+ catch{if(process.env.CI)throw Error('FFmpeg obligatoire dans les tests CI');t.skip('FFmpeg non installé');return;}
  const dir=await mkdtemp(join(tmpdir(),'declic-studio-'));
  t.after(()=>rm(dir,{recursive:true,force:true}));
  const root=join(dir,'source'),dest=join(dir,'receiver'),sourceState=join(dir,'source-state'),destState=join(dir,'receiver-state');
