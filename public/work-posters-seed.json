@@ -1,1 +1,42 @@
-{}
+{
+  "friends": {
+    "url": "https://static.tvmaze.com/uploads/images/medium_portrait/41/104565.jpg",
+    "source": "TVmaze · Friends · CC BY-SA (données)",
+    "reference": "https://www.tvmaze.com/shows/431/friends"
+  },
+  "strangerthings": {
+    "url": "https://static.tvmaze.com/uploads/images/medium_portrait/595/1489169.jpg",
+    "source": "TVmaze · Stranger Things · CC BY-SA (données)",
+    "reference": "https://www.tvmaze.com/shows/2993/stranger-things"
+  },
+  "gameofthrones": {
+    "url": "https://static.tvmaze.com/uploads/images/medium_portrait/498/1245274.jpg",
+    "source": "TVmaze · Game of Thrones · CC BY-SA (données)",
+    "reference": "https://www.tvmaze.com/shows/82/game-of-thrones"
+  },
+  "lessimpson": {
+    "url": "https://static.tvmaze.com/uploads/images/medium_portrait/588/1471731.jpg",
+    "source": "TVmaze · The Simpsons · CC BY-SA (données)",
+    "reference": "https://www.tvmaze.com/shows/83/the-simpsons"
+  },
+  "breakingbad": {
+    "url": "https://static.tvmaze.com/uploads/images/medium_portrait/501/1253519.jpg",
+    "source": "TVmaze · Breaking Bad · CC BY-SA (données)",
+    "reference": "https://www.tvmaze.com/shows/169/breaking-bad"
+  },
+  "lemagiciendoz": {
+    "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/6/69/Wizard_of_oz_movie_poster.jpg/500px-Wizard_of_oz_movie_poster.jpg",
+    "source": "Wikimedia Commons · MGM, 1939 · statut indiqué sur la source",
+    "reference": "https://commons.wikimedia.org/wiki/File:Wizard_of_oz_movie_poster.jpg"
+  },
+  "casablanca": {
+    "url": "https://upload.wikimedia.org/wikipedia/commons/b/b3/CasablancaPoster-Gold.jpg",
+    "source": "Wikimedia Commons · Warner Bros. / Bill Gold, 1942 · domaine public aux États-Unis",
+    "reference": "https://commons.wikimedia.org/wiki/File:CasablancaPoster-Gold.jpg"
+  },
+  "leshommespreferentlesblondes": {
+    "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/da/Gentlemen_Prefer_Blondes_1953_magazine_poster.jpg/500px-Gentlemen_Prefer_Blondes_1953_magazine_poster.jpg",
+    "source": "Wikimedia Commons · 20th Century Fox, publicité de 1953 · domaine public aux États-Unis",
+    "reference": "https://commons.wikimedia.org/wiki/File:Gentlemen_Prefer_Blondes_1953_magazine_poster.jpg"
+  }
+}

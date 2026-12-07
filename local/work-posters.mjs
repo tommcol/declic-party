@@ -8,7 +8,7 @@ const aliases={
   'amourgloireetbeaute':['The Bold and the Beautiful'],'bobleponge':['SpongeBob SquarePants'],'buffycontrelesvampires':['Buffy the Vampire Slayer'],
   'capitainefurillo':['Hill Street Blues'],'chapeaumelonetbottesdecuir':['The Avengers'],'dawson':["Dawson's Creek"],
   'deuxflicsamiami':['Miami Vice'],'drhouse':['House'],'k2000':['Knight Rider'],'lagencetousrisques':['The A-Team'],
-  'lacasedepapel':['Money Heist','La casa de papel'],'lafamilleaddams':['The Addams Family'],'lapetitemaisondanslaprairie':['Little House on the Prairie'],
+  'lacasadepapel':['Money Heist','La casa de papel'],'lafamilleaddams':['The Addams Family'],'lapetitemaisondanslaprairie':['Little House on the Prairie'],
   'leprincebelair':['The Fresh Prince of Bel-Air'],'leprincedebelair':['The Fresh Prince of Bel-Air'],'lescraquantes':['The Golden Girls'],
   'lesexperts':['CSI: Crime Scene Investigation'],'lesfeuxdelamour':['The Young and the Restless'],'lesfreresscott':['One Tree Hill'],
   'lessimpson':['The Simpsons'],'malcolm':['Malcolm in the Middle'],'masorcierebienaimee':['Bewitched'],'newportbeach':['The O.C.'],
@@ -28,13 +28,13 @@ function unique(items){return items.length===1?items[0]:null;}
 function imdb(w){return typeof w.imdb==='string'&&/^tt\d{7,10}$/.test(w.imdb)?w.imdb:null;}
 function clean(s){return String(s??'').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim();}
 export function selectTVPoster(work,rows){
- const candidates=rows.filter(s=>s&&matches(work,s.name,...(s.akas||[]))&&s.image?.original);
+ const candidates=rows.filter(s=>s&&matches(work,s.name,...(s.akas||[])));
  const show=unique(candidates);
- return show?normalizePoster({url:show.image.original,source:'TVmaze · '+show.name+' · CC BY-SA (données)',reference:show.url}):null;
+ return show?.image?.original?normalizePoster({url:show.image.original,source:'TVmaze · '+show.name+' · CC BY-SA (données)',reference:show.url}):null;
 }
 export function selectTMDBPoster(work,rows){
- const exact=rows.filter(s=>s&&matches(work,s.title,s.original_title,s.name,s.original_name)&&/^\/[A-Za-z0-9_-]+\.(?:jpg|png|webp)$/i.test(s.poster_path||''));
- const show=unique(exact);if(!show)return null;
+ const exact=rows.filter(s=>s&&matches(work,s.title,s.original_title,s.name,s.original_name));
+ const show=unique(exact);if(!show||!/^\/[A-Za-z0-9_-]+\.(?:jpg|png|webp)$/i.test(show.poster_path||''))return null;
  return normalizePoster({url:'https://image.tmdb.org/t/p/w500'+show.poster_path,source:'TMDB · '+(show.title||show.name),reference:'https://www.themoviedb.org/'+(show.title?'movie':'tv')+'/'+show.id});
 }
 export function createWorkPosterService(directory,{fetcher=fetch,seed={}}={}){
