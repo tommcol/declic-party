@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {mountainMoment, mountainPanel, mountainExplanation, alpineCinema, trackPoint, ALPINE_ART, alpineBackdrop, stairRoute, fearStage, mountainReaction} from '../public/tyrolien-ui.js';
+import {mountainMoment, mountainPanel, mountainExplanation, alpineCinema, trackPoint, ALPINE_ART, alpineBackdrop, stairRoute, fearStage, fearIntensity, mountainReaction} from '../public/tyrolien-ui.js';
 
 const team=(id,name,position,eliminated=false)=>({id,name,position,eliminated,color:'#ac8056',icon:'◆'});
 const teams=[team('a','A <Nord>',0),team('b','B',5),team('c','C',6)];
@@ -84,3 +84,5 @@ test('Le téléphone distingue montée, soulagement, attaque, chute et équipe d
  assert.match(mountainReaction(at({team:'b'}),escape,false,1200),/data-wait="false"/);
  assert.equal(fearStage(0,6),0);assert.ok(fearStage(2,6)<fearStage(5,6));assert.equal(fearStage(7,6),4);
 });
+
+test('La peur augmente à chaque palier, même à neuf paliers',()=>{for(const n of [5,6,7,8,9])for(let i=1;i<=n;i++)assert.ok(fearIntensity(i,n)>fearIntensity(i-1,n));});
