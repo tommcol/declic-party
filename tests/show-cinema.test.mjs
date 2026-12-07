@@ -46,3 +46,25 @@ test('the production paintings cover all ten worlds with distinct atlas quadrant
   assert.match(path,/^\/[^/]+\.webp$/);assert.ok(x>=0&&y>=0&&x+w<=1&&y+h<=1);
  }
 });
+
+import {PROP_WORLDS,drawStageProps,sphereMesh,torusMesh,projectPoint} from '../public/show-props.js';
+test('independent scene objects have valid 3D meshes and a distinct animation for every world',()=>{
+ assert.deepEqual(Object.keys(PROP_WORLDS).sort(),Object.keys(CINEMA_WORLDS).sort());
+ for(const mesh of [sphereMesh(),torusMesh()]){
+  assert.ok(mesh.vertices.some(v=>Math.abs(v[2])>.1));
+  assert.ok(mesh.faces.every(f=>f.length===4&&f.every(i=>i>=0&&i<mesh.vertices.length)));
+ }
+ assert.ok(projectPoint([100,0,100])[0]>projectPoint([100,0,-100])[0]);
+ const captures=[];
+ for(const scene of Object.keys(PROP_WORLDS)){
+  const frames=[];
+  for(const time of [1,3]){
+   let hash=0,draws=0;const g={addColorStop(){}};
+   const c=new Proxy({createLinearGradient:()=>g,createRadialGradient:()=>g,fill:()=>draws++},{get(o,k){return o[k]??((...args)=>{for(const n of args)if(typeof n==='number'){assert.ok(Number.isFinite(n));hash=(hash+Math.round(n*100))|0;}});}});
+   drawStageProps(c,{scene,time,signals:{energy:.5,impact:.3,deadline:.2,opening:.1},a:'#ffc880',b:'#80cfff',quality:'light'});
+   assert.ok(draws>0,scene);frames.push(hash);
+  }
+  assert.notEqual(frames[0],frames[1],scene);captures.push(frames[0]);
+ }
+ assert.ok(new Set(captures).size>=9);
+});

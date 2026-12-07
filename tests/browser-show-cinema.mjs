@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
-import {mkdir,mkdtemp,rm} from 'node:fs/promises';
+import {mkdir,mkdtemp,rm,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {chromium} from 'playwright';
@@ -17,6 +17,7 @@ try{
  browser=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  const page=await browser.newPage({viewport:{width:1280,height:720}});
  await page.goto(origin+'/');
+ await mkdir('.tv-visuals',{recursive:true});
  const results=await page.evaluate(async()=>{
   const {createCinemaRenderer,CINEMA_WORLDS}=await import('/show-cinema.js');
   const canvas=document.createElement('canvas');canvas.width=640;canvas.height=360;
@@ -30,12 +31,27 @@ try{
    for(let i=0;i<pixels.length;i+=4){hash=Math.imul(hash^pixels[i]^pixels[i+1]<<8^pixels[i+2]<<16,16777619);total+=pixels[i]+pixels[i+1]+pixels[i+2];}
    hashes.push({scene,hash,total,error:gl.getError()});
   }
-  renderer.dispose();return {hashes};
+  const paintings=[];
+  for(const scene of Object.keys(CINEMA_WORLDS)){
+   const args={scene,time:3,a:'#ffc880',b:'#80cfff',signals:{impact:.5,opening:.2,deadline:.4,share:.7,energy:.6},artwork:true};
+   renderer.draw(args);
+   for(let i=0;i<150&&!renderer.artworkReady;i++){renderer.draw(args);await new Promise(r=>setTimeout(r,40));}
+   renderer.draw(args);
+   if(!renderer.artworkReady)return {error:'Texture non chargée : '+scene};
+   const image=canvas.toDataURL('image/png');
+   renderer.draw({...args,time:8});
+   paintings.push({scene,image,animated:image!==canvas.toDataURL('image/png')});
+  }
+  renderer.dispose();return {hashes,paintings};
  });
  assert.ok(!results.error,results.error);
  assert.equal(new Set(results.hashes.map(x=>x.hash)).size,10);
  assert.ok(results.hashes.every(x=>x.total>1000&&x.error===0));
- const tv=await browser.newPage({viewport:{width:1920,height:1080}});
+ assert.ok(results.paintings.every(p=>p.animated));
+ for(const {scene,image} of results.paintings)await writeFile('.tv-visuals/'+scene+'-gpu-background.png',Buffer.from(image.split(',')[1],'base64'));
+ await page.close();
+ const tv=await browser.newPage({viewport:{width:960,height:540}});
+ await tv.addInitScript(()=>localStorage.setItem('declic.showQuality',JSON.stringify('standard')));
  const errors=[];tv.on('pageerror',e=>errors.push(e.message));
  let attach;const connected=new Promise(r=>attach=r);
  await tv.routeWebSocket('**/api/rooms/ABCDEFGH',attach);
@@ -51,7 +67,10 @@ try{
   await frame.locator('.show-motion-plane[data-world="'+expected[index]+'"]').waitFor({state:'visible'});
   await frame.locator('.show-backdrop[data-renderer="webgl"][data-artwork-live="true"]').waitFor();
   assert.equal(await frame.locator('.show-artwork').evaluate(n=>getComputedStyle(n).visibility),'hidden');
-  await tv.screenshot({path:'.tv-visuals/'+musicGame+'-opening.png'});
+  await frame.locator('.show-backdrop[data-props-world="'+expected[index]+'"]').waitFor();
+  console.log('TV validée : '+musicGame);
+  // The actual GPU backgrounds were captured synchronously above. Avoid full-page
+  // screenshots of continuous software GPU animation (CI timeout, not a game failure).
  }
  await frame.locator('.show-backdrop').evaluate(async backdrop=>{
   const {updateStageMotion}=await import('/show-motion.js');

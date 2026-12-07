@@ -1,5 +1,6 @@
 import {GRAPHICS_LEVELS,graphicsLevel,createCinemaRenderer,stageSignals,eventSignature} from './show-cinema.js';
 import {triggerStageEvent,stopStageEvent} from './show-events.js';
+import {drawStageProps} from './show-props.js';
 // Fixed 16:9 staging, driven by the public game state. Drawn behind live UI.
 const W=1920,H=1080,TAU=Math.PI*2;
 const units=new WeakMap();
@@ -219,7 +220,7 @@ export function updateStageMotion(backdrop,scene,game,now,reduced,quality='spect
  let unit=units.get(backdrop);
  const enabled=Object.hasOwn(scenes,scene)&&!reduced&&!reduce?.matches&&!backdrop.hidden;
  if(!enabled){
-  delete backdrop.dataset.artworkLive;
+  delete backdrop.dataset.artworkLive;delete backdrop.dataset.propsWorld;
   if(unit){cancelAnimationFrame(unit.frame);unit.frame=0;unit.canvas.hidden=true;if(unit.gpuCanvas)unit.gpuCanvas.hidden=true;unit.current=null;}
   stopStageEvent(backdrop);
   return;
@@ -299,6 +300,8 @@ function paint(unit,time){
   c.globalAlpha=(unit.gpuCanvas&&!unit.gpuCanvas.hidden?.34:.64)+k*.24;
   scenes[state.scene](c,{...state,a,b,k:Math.max(k,signals.energy*.25),intro,t:Math.max(0,elapsed)});
   c.globalAlpha=1;
+  drawStageProps(c,{scene:state.scene,time:elapsed,signals,a,b,quality:unit.level});
+  unit.canvas.parentElement.dataset.propsWorld=state.scene;
   if(intro)opening(c,state.scene,intro,a,b);
  }
  unit.frame=requestAnimationFrame(next=>paint(unit,next));
