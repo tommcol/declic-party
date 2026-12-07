@@ -162,7 +162,7 @@ export function musicQuestions(tracks,config){
   if(target==='both'&&config.mode==='phone'&&config.input==='qcm')target='title';
    if(screenMode){
     const answer=frenchScreenTitle(t.work),title=cleanTitle(t.title),artist=t.artist;
-    const works=pool.flatMap(v=>[frenchScreenTitle(v.work),...(v.screenOptions||[])]);
+    const works=pool.flatMap(v=>[v.work,...(v.screenOptions||[])]).map(frenchScreenTitle);
     const wrong=fairWrongChoices(works,answer,3,usage,recent);if(wrong.length<3)continue;recent=wrong;
     const poster=screenPoster(answer);
     out.push({id:randomUUID(),trackId:t.id,genre:t.genre,year:t.year,universe:'music',kind:'audio',target:'screenWork',prompt:'De quel film, dessin animé, série ou émission vient cet extrait ?',title,artist,answer,aliases:[screenTitle(t.work)],options:shuffle([answer,...wrong]),duration:Math.min(30,Number(config.duration)||30),points:Number(config.settings?.titlePoints)||100,workPoster:poster?.url,workPosterSource:poster?.source,audioUrl:t.preview,provider:t.provider||'Deezer',link:t.link});
