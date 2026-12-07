@@ -2,6 +2,15 @@ import {applyAction, interruptedRound, roundStatistics, targets} from '../public
 import {rouletteIndex} from '../public/roulette.js';
 import {resolveTyrolienRound, resolveTyrolienAttack} from './tyrolien.js';
 
+export const ALPINE_SHOW_MS=10000;
+function markAlpineShow(room,now,actor){
+ const mountain=room.mountain;
+ delete mountain.showStartedAt;delete mountain.showUntil;
+ if(actor==null||room.showAnimations===false)return;
+ mountain.showStartedAt=now;mountain.showUntil=now+ALPINE_SHOW_MS;
+ if(room.nextAt)room.nextAt=Math.max(room.nextAt,mountain.showUntil);
+}
+
 export function mountainSettings(input) {
   return {
     levels: Math.min(15, Math.max(4, Math.trunc(Number(input?.levels) || 6))),
@@ -34,6 +43,7 @@ function attackMountain(room, now) {
   mountain.target = result.target;
   mountain.phase = 'attack';
   room.nextAt = result.winner || room.settings.autoHost || room.settings.autoNext ? now + 2300 : 0;
+  markAlpineShow(room,now,result.target);
 }
 
 function nextMountainQuestion(room) {
@@ -51,6 +61,7 @@ function nextMountainQuestion(room) {
       [questions[0], questions[1]] = [questions[1], questions[0]];
     }
   }
+  delete mountain.showStartedAt;delete mountain.showUntil;
   const question = questions[index];
   const sourceId = question.sourceId || question.id;
   questions[index] = {...question, sourceId, id:crypto.randomUUID()};
@@ -75,6 +86,7 @@ export function applyMountain(game, action, now) {
     }
   }
   if (game.mountain.pausedReveal !== undefined && type !== 'stop') return game;
+  if(['next','ty-tick'].includes(type)&&game.phase==='reveal'&&now<(game.mountain.showUntil||0))return game;
   if (type === 'ty-vote') {
     const mountain = game.mountain;
     if (game.phase !== 'reveal' || mountain.phase !== 'vote' || now >= game.nextAt ||
@@ -100,6 +112,7 @@ export function applyMountain(game, action, now) {
         mountain.teams.filter(team => !team.eliminated).length === 2) {
       attackMountain(room, now);
     } else if (mountain.phase === 'result' && mountain.beneficiary) {
+      delete mountain.showStartedAt;delete mountain.showUntil;
       mountain.phase = 'vote';
       room.nextAt = now + 10000;
     } else {
@@ -126,6 +139,7 @@ export function applyMountain(game, action, now) {
     room.archivedStats = Object.fromEntries(roundStatistics(compacted, room.teams, room.archivedStats).map(row => [row.id,row]));
   }
   if (result.winner || result.bonus) room.nextAt ||= now + 5600;
+  markAlpineShow(room,now,result.loser);
   return room;
 }
 

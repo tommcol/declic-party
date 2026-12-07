@@ -326,7 +326,7 @@ export function playShowCue(context,type,destination=context.destination){
   };
   for(const [note,delay,length] of cues[type]||[]){
    const oscillator=context.createOscillator(),gain=context.createGain();
-   const at=context.currentTime+delay;
+   const at=context.currentTime+(type.startsWith('alpine-')?delay*(delay<1.2?1.6:2):delay);
    oscillator.type=type.startsWith('alpine-')&&delay>=1.2?'triangle':['wrong','buzz','start'].includes(type)?'triangle':'sine';
    oscillator.frequency.value=440*2**((note-69)/12);
    gain.gain.setValueAtTime(.0001,at);

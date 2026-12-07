@@ -252,6 +252,18 @@ channel.onmessage=e=>{
  if(data.type==='request'&&game&&role==='host'){broadcastTV();return;}
  if(data.type==='state'&&role==='tv'){
   const publicState=data.state;
+  // A connected TV follows the authoritative server state. Local messages only enrich audio.
+  if(room&&publicState.mode==='phone'&&publicState.roomCode===room){
+   if(publicState.question?.id&&publicState.question.id===currentQ()?.id){
+    const {audioUrl,mediaKey,notes,imageUrl,mediaKind}=publicState.question;
+    if(game?.question&&(audioUrl||mediaKey||notes||imageUrl)){
+     const patch=Object.fromEntries(Object.entries({audioUrl,mediaKey,notes,imageUrl,mediaKind}).filter(([,v])=>v!==undefined));
+     const changed=Object.keys(patch).some(k=>JSON.stringify(game.question[k])!==JSON.stringify(patch[k]));
+     if(changed){game={...game,question:{...game.question,...patch}};void receive();}
+    }
+   }
+   return;
+  }
   if(publicState.mode==='phone'&&publicState.roomCode){
    if(room&&room!==publicState.roomCode)return;
    if(!room){room=publicState.roomCode;auth={type:'tv'};connect();return;}
@@ -478,7 +490,7 @@ function render(){
   lastTvRoot=a.firstElementChild;
   updateTVRound(a,game,roundNow());
   const nextMap=a.querySelector('.ty-live-map');
-  if(previousMap&&nextMap&&previousMap.dataset.mapKey===nextMap.dataset.mapKey)nextMap.replaceWith(previousMap);
+  if(previousMap&&nextMap&&!nextMap.querySelector('.ty-cinema')&&previousMap.dataset.mapKey===nextMap.dataset.mapKey)nextMap.replaceWith(previousMap);
   if(alpineScoresOpen){const panel=a.querySelector('.ty-live-individual');if(panel)panel.open=true;}
   playTVEntrance(a,game,presentation,reduced);
   if(game?.phase==='finished')playFinale(a,{key:'game:'+JSON.stringify([game.gameId,game.musicGame,game.index]),interrupted:game.finishReason==='interrupted',reduced});
@@ -1129,7 +1141,7 @@ function mountainStats(){
  ${row.average==null?'':`· ${(row.average/1000).toFixed(2)} s en moyenne`}</p>`).join('')}</details>`:'';
 }
 function mountainMarkup(){
- return mountainPanel(game,role,esc,showAnimations&&game.showAnimations!==false);
+ return mountainPanel(game,role,esc,showAnimations&&game.showAnimations!==false,roundNow());
 }
 function showControlStatus(){
  const phase=game.phase;
@@ -2059,7 +2071,7 @@ async function receive(){
     game.phase==='reveal'&&currentQ()?.target==='coverChoice'?'vinyl':reaction?.kind||(scored?'correct':ev.type));
    const special=game.phase==='finished'&&game.finishReason!=='interrupted'&&ev.type==='podium'?'victory':game.phase==='reveal'&&game.musicGame==='chain'&&game.chainResult?.eliminated?'elimination':game.phase==='reveal'&&game.musicGame==='chain'&&game.chainBankedTotal>0?'bank':game.phase==='reveal'&&game.musicGame==='survival'&&game.survivalRound?.outcomes?.some(row=>row.status==='eliminated')?'elimination':game.phase==='reveal'&&!alpine&&!milestone?'reveal':null;
    if(game.phase!=='playing'||reaction)playOnAirCue(special&&worldCue(game.musicGame,special)||cue);
-   if(showAuto&&lastEvent&&game.phase==='reveal'){
+   if(showAuto&&lastEvent&&game.phase==='reveal'&&!alpine){
     const cards=new Map(deskBroadcastCards());
     const card=cards.get('fastest')||cards.get('round');
     if(card)publishShowCue('card',card);
@@ -2093,7 +2105,7 @@ async function receive(){
  if(role==='tv'){
   const root=$('#app');
   if(game.phase!=='reveal'||game.showAnimations===false)clearBroadcastReward(root);
-  else if(freshEvent&&reaction&&game.showAnimations!==false){
+  else if(freshEvent&&reaction&&game.showAnimations!==false&&!game.mountain){
    const highlights=roundHighlights(game.history||[],game.teams||[]);
    const reward=rewardPlan(reaction,highlights);
    showBroadcastReward(root,reward,JSON.stringify([game.gameId,game.index,ev.id]),false);
@@ -2907,6 +2919,12 @@ setInterval(()=>{
   if(clock)clock.textContent=Math.max(0,Math.ceil((game.tyrolien.nextAt-now)/1000))+' s';
   return;
  }
+ if(role==='host'&&game.mountain&&ph==='reveal'){
+  const button=$('[data-action="next"]');
+  if(button){const wait=Math.max(0,Math.ceil(((game.mountain.showUntil||0)-now)/1000));
+   if(wait){button.dataset.alpineLabel??=button.textContent;button.disabled=true;button.textContent='Animation en cours · '+wait+' s';}
+   else if(button.dataset.alpineLabel){button.textContent=button.dataset.alpineLabel;delete button.dataset.alpineLabel;button.disabled=false;}}
+ }
  const mountainClock=$('[data-ty-clock]');
  if(mountainClock)mountainClock.textContent=Math.max(0,Math.ceil((game.nextAt-now)/1000))+' s';
  if(role==='host'&&game.mode==='usb'&&ph==='reveal'&&game.nextAt&&now>=game.nextAt){send({type:'next'});return;}
@@ -3352,6 +3370,7 @@ addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(
  if(act==='answer'){if(roundNow()>=game.endAt){toast('Le temps est écoulé !');return;}send({type:'answer',answer:v});return;}
  if(act==='play'){await startStudioRound();return;}
  if(['pause','resume','good','bad','reveal','next','listen-more'].includes(act)){
+  if(act==='next'&&game.mountain?.showUntil>roundNow()){toast('Laissez le Tyrolien atteindre son palier.');return;}
   if(act==='pause'&&game.phase==='playing'&&roundNow()<game.startAt)return;
   const round=currentQ()?.id, phase=game.phase;
   if(act==='reveal'&&(game?.musicGame==='blind'||game?.settings?.bingo||game?.settings?.survival||game?.settings?.chain||game?.mountain||['coverChoice','coversQuiz','soundtrack'].includes(currentQ()?.target))&&roundNow()<game.startAt)return;

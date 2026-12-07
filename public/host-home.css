@@ -230,3 +230,14 @@
 @media (prefers-reduced-motion: reduce) {
   .host-card { transition: none; }
 }
+
+/* Rehearsal controls use the same dark surface and contrast as the home cards. */
+.host-home .host-main>section.control{margin-top:12px;padding:20px 24px;background:#11182cf2;color:#f8f5ff;border:1px solid #a68d616b;border-radius:12px;box-shadow:0 6px 20px #0005;}
+.host-home .host-main>section.control :is(h2,label){color:#fff3dc;}
+.host-home .host-main>section.control :is(p,.mini,.help){color:#c9c5df;}
+.host-home .host-main>section.control .row{margin-top:12px;gap:10px;}
+.host-home .host-main :is(.btn.ghost,a.btn.ghost){background:#17243a;color:#fff3dc;border:1px solid #bca77d;font-weight:700;}
+.host-home .host-main>section.control .btn.primary{background:linear-gradient(115deg,#fff0c5,#ffcd78);color:#231c22;border:1px solid #fff0c5;box-shadow:none;}
+.host-home .host-main>section.control select{background:#101b2c;color:#fff3dc;border:1px solid #bca77d;min-height:44px;}
+.host-home .host-main>section.control select option{background:#101b2c;color:#fff3dc;}
+.host-home .host-main>section.control .btn:disabled{opacity:.55;}

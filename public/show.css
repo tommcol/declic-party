@@ -2541,3 +2541,31 @@ html.cartoucheur-portrait .cartoucheur-divider { height: 1px; width: auto; flex:
  @keyframes alpine-tumble{0%,32%{transform:translate(-20%,-8%) rotate(-5deg);}47%{transform:translate(0,-15%) rotate(25deg);}85%,100%{transform:translate(55%,130%) rotate(220deg);}}
 }
 #app.no-show-animation .ty-cinema,#app.show-reduced .ty-cinema{display:none!important;}
+
+/* Broadcast fallback: a question never covers the entire scenic painting. */
+#app[data-show-role="tv"] .tv-shell:not(.ty-full-show):not(.evening-ceremony)>.stage{background:radial-gradient(ellipse at center,#091a2bc9 0%,#091a2b9e 39%,transparent 78%);border:0;box-shadow:none;}
+#app[data-show-role="tv"] .tv-shell .stage .options .option{background:#0b1b2ce8;color:#fff4dc;border-color:#c3a77888;}
+/* No fake stairs: the camera follows the real actor on the original artwork. */
+.tv-canvas .ty-full-show .ty-live-map .ty-set{transform-origin:var(--camera-x,50%) var(--camera-y,50%);}
+.ty-full-show .ty-set .ty-climber{transform:translateX(calc(-50% + var(--lane) * 14px));}
+.ty-full-show .ty-climber .ty-puppet{width:3.1em;height:4.26em;}
+.ty-full-show .ty-climber b{position:absolute;top:100%;left:50%;transform:translateX(-50%);white-space:nowrap;overflow:hidden;}
+.ty-full-show .ty-step{z-index:2;transform:translate(-50%,50%);font-size:19px;}
+.ty-full-show .ty-climber{z-index:3;}
+.ty-full-show .ty-climber:is(.climbing,.falling){z-index:4;}
+@media(prefers-reduced-motion:no-preference){
+ .ty-full-show .ty-live-map:has(.ty-cinema) .ty-set:not(.ty-still){animation:alpine-real-camera 9s linear both;animation-delay:calc(-1 * var(--alpine-elapsed,0ms));}
+ .ty-full-show .ty-live-map:has(.ty-cinema) .ty-set:not(.ty-still) .climbing{animation:alpine-real-climb 9s linear both;animation-delay:calc(-1 * var(--alpine-elapsed,0ms));}
+ .ty-full-show .ty-live-map:has(.ty-cinema) .ty-set:not(.ty-still) .falling{animation:alpine-real-fall 9s linear both;animation-delay:calc(-1 * var(--alpine-elapsed,0ms));}
+ .ty-full-show .ty-live-map:has(.ty-cinema) .climbing .ty-actor :is(.ty-arm,.ty-leg){animation-duration:.46s;animation-iteration-count:9;animation-delay:calc(2900ms - var(--alpine-elapsed,0ms));}
+ .ty-full-show:not(.no-show-animation) .ty-live-map:not(:has(.ty-still)) .ty-cinema{background:transparent;animation:alpine-film 9s linear both;animation-delay:calc(-1 * var(--alpine-elapsed,0ms));}
+ .ty-cinema-suspense{animation:alpine-real-suspense 9s linear both;animation-delay:calc(-1 * var(--alpine-elapsed,0ms));}
+ .ty-cinema-shot{background:none;animation:alpine-real-caption 9s linear both;animation-delay:calc(-1 * var(--alpine-elapsed,0ms));}
+ .ty-cinema-caption{bottom:24%;right:4%;max-width:540px;font-size:30px;}
+ @keyframes alpine-real-camera{0%,21%{transform:scale(1);}32%,79%{transform:scale(2.35);}96%,100%{transform:scale(1);}}
+ @keyframes alpine-real-suspense{0%,19%{opacity:1;visibility:visible;}23%,100%{opacity:0;visibility:hidden;}}
+ @keyframes alpine-real-caption{0%,23%{opacity:0;visibility:hidden;}27%,83%{opacity:1;visibility:visible;}95%,100%{opacity:0;visibility:hidden;}}
+ @keyframes alpine-real-climb{0%,32%{left:var(--from-x);bottom:var(--from-y);}45%{left:calc(var(--from-x)*.72 + var(--x)*.28);bottom:calc(var(--from-y)*.68 + var(--y)*.32);}53%{left:calc(var(--from-x)*.77 + var(--x)*.23);bottom:calc(var(--from-y)*.72 + var(--y)*.28);}73%,100%{left:var(--x);bottom:var(--y);}}
+ @keyframes alpine-real-fall{0%,35%{left:var(--x);bottom:var(--y);opacity:1;}44%{left:calc(var(--x) + 2%);bottom:calc(var(--y) + 1%);opacity:1;}78%,100%{left:94%;bottom:-15%;opacity:0;transform:rotate(160deg);}}
+}
+#app.no-show-animation .ty-set,#app.show-reduced .ty-set{animation:none!important;transform:none!important;}

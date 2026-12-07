@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {mountainMoment, mountainPanel, mountainExplanation, alpineCinema} from '../public/tyrolien-ui.js';
+import {mountainMoment, mountainPanel, mountainExplanation, alpineCinema, trackPoint} from '../public/tyrolien-ui.js';
 
 const team=(id,name,position,eliminated=false)=>({id,name,position,eliminated,color:'#ac8056',icon:'◆'});
 const teams=[team('a','A <Nord>',0),team('b','B',5),team('c','C',6)];
@@ -56,4 +56,10 @@ test('Le gros plan utilise uniquement la véritable équipe désignée et respec
  const attack={...base,mountain:{...base.mountain,phase:'attack',target:'c'}};
  assert.match(alpineCinema(attack,escape,true),/<strong>C<\/strong>/);
  assert.doesNotMatch(mountainPanel(base,'host',escape,true),/class="ty-cinema"/);
+});
+
+test('Les six paliers et le départ coïncident avec les plateformes physiques',()=>{
+ const physical=[[16.9,22.7],[26.3,31.1],[36.6,40.6],[46.3,48.2],[54.4,54.6],[61.6,60.6],[68.4,65.9],[74.7,70.4],[80,74.1]];
+ for(let i=0;i<=6;i++){const {x,y}=trackPoint(i,6);assert.ok(physical.some(([px,py])=>px===x&&py===y));}
+ assert.deepEqual(trackPoint(6,6),{x:80,y:74.1});
 });

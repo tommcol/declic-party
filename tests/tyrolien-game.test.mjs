@@ -52,12 +52,12 @@ test('Série collective, attaque votée et participation après élimination',()
   room=answer(room,'p1',true,200);
   room=answer(room,'p2',false,200);
   room=applyMountain(room,{type:'reveal'},room.startAt+500);
-  if(i<3)room=playReady(applyMountain(room,{type:'next'},room.startAt+600),room.startAt+600);
+  if(i<3)room=playReady(applyMountain(room,{type:'next'},room.mountain.showUntil||room.startAt+600),room.mountain.showUntil||room.startAt+600);
  }
  assert.equal(room.mountain.beneficiary,'0');
  assert.ok(room.teams[0].joker.held);
  assert.ok(room.answers.p0.breakdown.streak>0);
- room=applyMountain(room,{type:'next'},room.startAt+1000);
+ room=applyMountain(room,{type:'next'},room.mountain.showUntil||room.startAt+1000);
  assert.equal(room.mountain.phase,'vote');
  assert.equal(mountainView(room,'player','p0').tallies,undefined);
  assert.equal(applyMountain(room,{type:'ty-vote',player:'p2',value:'1'},room.nextAt-5000),room);
@@ -68,7 +68,7 @@ test('Série collective, attaque votée et participation après élimination',()
  assert.deepEqual(room.mountain.eliminated,['2']);
  assert.equal(room.mountain.teams[0].streak,0);
  assert.equal(room.nextAt,0);
- room=playReady(applyMountain(room,{type:'next'},room.startAt+17000),room.startAt+17000);
+ room=playReady(applyMountain(room,{type:'next'},Math.max(room.startAt+17000,room.mountain.showUntil||0)),Math.max(room.startAt+17000,room.mountain.showUntil||0));
  assert.equal(mountainView(room,'player','p2').team,'2');
  room=answer(room,'p2',true,10);
  room=answer(room,'p0',true,100);
@@ -119,7 +119,7 @@ test('Deux équipes, attaque directe, victoire et arrêt du moteur',()=>{
   room=answer(room,'p0',true,100);
   room=answer(room,'p3',true,100);
   room=applyMountain(room,{type:'reveal'},room.startAt+500);
-  if(i<3)room=playReady(applyMountain(room,{type:'next'},room.startAt+600),room.startAt+600);
+  if(i<3)room=playReady(applyMountain(room,{type:'next'},room.mountain.showUntil||room.startAt+600),room.mountain.showUntil||room.startAt+600);
  }
  room=applyMountain(room,{type:'ty-tick'},room.nextAt);
  assert.equal(room.mountain.phase,'attack');
@@ -128,4 +128,16 @@ test('Deux équipes, attaque directe, victoire et arrêt du moteur',()=>{
  assert.equal(room.phase,'finished');
  assert.equal(room.nextAt,0);
  assert.equal(applyMountain(room,{type:'next'},100000),room);
+});
+
+test('Une montée ne peut pas être interrompue par une avance automatique ou manuelle',()=>{
+ let room=fixture(2,{autoNext:true,autoNextSeconds:3});
+ room=answer(room,'p0',true,100);room=answer(room,'p2',true,110);
+ room=applyMountain(room,{type:'reveal'},room.startAt+500);
+ assert.equal(room.mountain.loser,'1');
+ assert.equal(room.mountain.showUntil-room.mountain.showStartedAt,10000);
+ assert.ok(room.nextAt>=room.mountain.showUntil);
+ assert.equal(applyMountain(room,{type:'next'},room.mountain.showUntil-1),room);
+ assert.equal(applyMountain(room,{type:'ty-tick'},room.mountain.showUntil-1),room);
+ assert.equal(applyMountain(room,{type:'next'},room.mountain.showUntil).phase,'ready');
 });
