@@ -57,6 +57,7 @@ export function openMusicStudio(root,request,escape){
    if(target.hasAttribute('data-folder-path'))await browseFolders(target.dataset.folderPath);
    if(target.hasAttribute('data-folder-go'))await browseFolders(el('[data-folder-path]').value.trim());
    if(target.hasAttribute('data-folder-save')){
+    if(running||status?.busy||status?.eveningActive)throw Error('Clôturez la soirée ou attendez la fin du traitement.');
     target.disabled=true;folderKind=el('[data-folder-kind]').value;
     const path=el('[data-folder-path]').value.trim();
     if(!path)throw Error('Sélectionnez un dossier.');
@@ -85,6 +86,7 @@ export function openMusicStudio(root,request,escape){
   button('stop').disabled=!running;
   el('[data-studio-file]').disabled=!!reasons.import;
   el('#music-studio-mode').disabled=running;
+  if(el('[data-folder-save]'))el('[data-folder-save]').disabled=!!reasons.folders;
  };
  const fmt=t=>Math.floor(t/60)+':'+String(t%60).padStart(2,'0');
  const difficultyNames={auto:'Automatique',easy:'Facile',medium:'Moyen',hard:'Difficile'};

@@ -78,6 +78,11 @@ test('Music Studio : même MP3 sur deux ordinateurs, export, import, lecture et 
  assert.notEqual(first.start,second.start);
  await assert.rejects(restarted.excerpt(localId,999));
  assert.equal((await source.studio('analyze',{offset:0})).skipped,true);
+ await source.studio('folder-save',{kind:'root',path:dest});
+ const moved=await source.scan();
+ assert.ok(source.sameAudio(scan.tracks[0].localId,moved.tracks[0].localId));
+ assert.equal(source.hasAudio(scan.tracks[0].localId),false);
+ assert.equal((await source.studio('status')).analyzed,1);
 });
 
 test('folder chooser persists local settings and rejects invalid paths',async t=>{

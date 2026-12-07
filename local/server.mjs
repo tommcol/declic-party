@@ -16,7 +16,7 @@ export function createLocalServer({worker, PartyRoom, MusicLibrary}, directory, 
   const actors=rehearsal.active?rehearsalPlayers(storage.room('rehearsal-actors')):null;
   const musicAssistant=createMusicAssistant(directory);
   const folderCode=process.env.DECLIC_FOLDER_CODE||randomBytes(8).toString('hex');
-  if(!rehearsal.active)console.log('Music Studio — code de configuration distante : '+folderCode);
+  console.log('Music Studio'+(rehearsal.active?' (solo / répétition)':'')+' — code de configuration distante : '+folderCode);
   const folderAuthorized=code=>typeof code==='string'&&Buffer.byteLength(code)===Buffer.byteLength(folderCode)&&timingSafeEqual(Buffer.from(code),Buffer.from(folderCode));
   const env={
     musicAssistant,

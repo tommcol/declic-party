@@ -322,7 +322,7 @@ export function createMusicAssistant(directory,options={}){
    return validateMusicClassification(JSON.parse(raw),tracks);
   }finally{aiBusy=false;}
  }
- return {configured,scan,hasAudio,excerpt,classify,musicBrainzYear,studio,isProcessing:busy};
+ return {configured,scan,hasAudio,excerpt,classify,musicBrainzYear,studio,isProcessing:busy,sameAudio:(a,b)=>{const first=byId.get(a),second=byId.get(b);return Boolean(first?.fingerprint&&first.fingerprint===second?.fingerprint);}};
 }
 export function validateMusicClassification(rows,tracks){
  if(!Array.isArray(rows))throw Error('Réponse Gemini invalide.');

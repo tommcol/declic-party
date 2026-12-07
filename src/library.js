@@ -247,7 +247,7 @@ export class MusicLibrary extends DurableObject {
   for(const song of tracks){
    const id=normalizeLibraryText(song.artist)+'|'+normalizeLibraryText(song.title);
    const item=known.get(id),seed=tracksById.get(id);
-   if(item?.localId&&item.localId!==song.localId){conflicts.push({title:song.title,artist:song.artist});continue;}
+   if(item?.localId&&item.localId!==song.localId&&!(this.musicAssistant?.sameAudio?.(item.localId,song.localId)&&!this.musicAssistant.hasAudio(item.localId))){conflicts.push({title:song.title,artist:song.artist});continue;}
    if(item){if(item.localId!==song.localId){item.localId=song.localId;changed=true;}if(!item.proposedYear&&!item.year&&song.year){item.proposedYear=song.year;changed=true;}matched++;continue;}
    const tag=artistTags.get(normalizeLibraryText(song.artist));
    // MP3 dates are proposals, not verified dates of first publication.
