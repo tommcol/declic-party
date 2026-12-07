@@ -12,6 +12,7 @@ import {SoundDesk,storeBlob,getBlob} from './audio.js';
 import {normalizeShowCue,SHOW_EFFECTS} from './spectacle.js';
 import {triggerStageEvent} from './show-events.js';
 import {worldCue} from './show-sound.js';
+import {playFinale,clearFinale} from './show-finale.js';
 const $=s=>document.querySelector(s), esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const publicMonitor=location.pathname==='/tv'&&new URLSearchParams(location.search).has('monitor');
 if(publicMonitor)document.documentElement.classList.add('public-monitor');
@@ -414,6 +415,9 @@ function render(){
    if(a.ceremonyMarkup!==markup||!a.querySelector('.evening-ceremony')){
     a.innerHTML=markup;
     a.ceremonyMarkup=markup;
+    if(ceremonyDisplay!=='ranking'&&playFinale(a,{key:'evening:'+markup,overall:true,reduced})){
+     const backdrop=a.previousElementSibling;if(backdrop?.classList.contains('show-backdrop'))triggerStageEvent(backdrop,'plateau','podium',showQuality);
+    }
    }
    return;
   }
@@ -473,6 +477,8 @@ function render(){
   const nextMap=a.querySelector('.ty-live-map');
   if(previousMap&&nextMap&&previousMap.dataset.mapKey===nextMap.dataset.mapKey)nextMap.replaceWith(previousMap);
   playTVEntrance(a,game,presentation,reduced);
+  if(game?.phase==='finished')playFinale(a,{key:'game:'+JSON.stringify([game.gameId,game.musicGame,game.index]),interrupted:game.finishReason==='interrupted',reduced});
+  else clearFinale(a);
   if(!reduced)playTVVerdict(a,game,previousTimeline);
   if(!reduced&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
    for(const node of a.querySelectorAll('[data-score-id]')){

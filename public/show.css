@@ -2422,3 +2422,22 @@ html.cartoucheur-portrait .cartoucheur-divider { height: 1px; width: auto; flex:
 .show-props-plane[hidden]{display:none!important;}
 .show-backdrop[data-alpine-motion]>.show-props-plane:not([hidden]){display:block;}
 @media(prefers-reduced-motion:reduce){.show-props-plane{display:none!important;}}
+
+/* Finals are a broadcast ceremony, not a second game or a different ranking. */
+.tv-canvas .show-champions{position:relative;isolation:isolate;perspective:1200px;}
+.tv-canvas .show-champions .show-medalist{
+ position:relative;isolation:isolate;
+ background:linear-gradient(145deg,#5b4b37b0,#151820eb 40%,#10141cfa);
+ border:1px solid #ddbd775e;box-shadow:0 12px 26px #000b,inset 0 1px 1px #fff3;
+}
+.tv-canvas .show-champions .show-medalist-first{
+ border-color:#ffdc91;box-shadow:0 14px 36px #000c,0 0 30px #e6b76c3d,inset 0 1px 1px #ffecd599;
+}
+.tv-canvas .show-champions .show-medalist::before{
+ content:"";position:absolute;inset:0;pointer-events:none;z-index:-1;
+ background:linear-gradient(120deg,transparent 30%,#f7d8a31c 50%,transparent 70%);border-radius:inherit;
+}
+.tv-canvas .show-champions-overall .show-medalist-first{background:linear-gradient(155deg,#80623f,#24221e 47%,#14161c);}
+.show-backdrop[data-clock-cue="suspense"] .show-wash{opacity:.13;}
+.show-backdrop[data-clock-cue="closed"] .show-wash{opacity:.28;}
+@media(prefers-reduced-motion:reduce){.show-champions .show-medalist{animation:none!important;}}

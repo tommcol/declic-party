@@ -75,3 +75,22 @@ test('chain cues distinguish actual bank, vote and elimination',()=>{
  assert.equal(eventSignature('chain',{phase:'reveal',chainVoting:true}).kind,'vote');
  assert.equal(eventSignature('chain',{phase:'reveal',chainResult:{eliminated:'a'}}).kind,'elimination');
 });
+
+import {clockStageCue} from '../public/show-events.js';
+import {finalePlan} from '../public/show-finale.js';
+test('suspense is driven by actual answer window, with no delay before reveal',()=>{
+ const state={active:true,before:1000,until:15000};
+ assert.equal(clockStageCue(state,999),null);
+ assert.equal(clockStageCue(state,9999),null);
+ assert.equal(clockStageCue(state,10000),'suspense');
+ assert.equal(clockStageCue(state,15000),'closed');
+ assert.equal(clockStageCue({...state,active:false},15000),null);
+ assert.equal(clockStageCue({...state,until:Infinity},999999),null);
+});
+test('finale sequences the existing podium without reordering or inferring ranks',()=>{
+ assert.deepEqual(finalePlan(0),[]);
+ const plan=finalePlan(3,{overall:true});
+ assert.deepEqual(plan.map(p=>p.index),[0,1,2]);
+ assert.ok(plan[0].delay>plan[1].delay&&plan[1].delay>plan[2].delay);
+ assert.equal(finalePlan(300).length,6);
+});

@@ -1,7 +1,7 @@
 import {createHash,randomUUID} from 'node:crypto';
 import {pathToFileURL} from 'node:url';
 import {readFile,writeFile,mkdir,rename} from 'node:fs/promises';
-const files=['index.html','style.css','screen.js','app.js','engine.js','audio.js','catalog.js','qrcode.js','music-library.js','music-studio.js','tyrolien-ui.js','roulette.js','teams.js','team-ui.js','show.js','show-motion.js','show-cinema.js','show-events.js','show-props.js','show-sound.js','spectacle.js','show.css','host-home.css'];
+const files=['index.html','style.css','screen.js','app.js','engine.js','audio.js','catalog.js','qrcode.js','music-library.js','music-studio.js','tyrolien-ui.js','roulette.js','teams.js','team-ui.js','show.js','show-motion.js','show-cinema.js','show-events.js','show-props.js','show-sound.js','show-finale.js','spectacle.js','show.css','host-home.css'];
 const types={html:'text/html; charset=utf-8',css:'text/css; charset=utf-8',js:'text/javascript; charset=utf-8'};
 const assets={};for(const f of files)assets['/'+f]={body:await readFile(new URL('public/'+f,import.meta.url),'utf8'),type:types[f.split('.').pop()]};
 for(const file of ['tyrolien-plateau.webp','jeux-plateaux.webp','grand-soir.webp','grand-soir-salon.webp','grand-soir-univers.webp','une-seconde-plateau.webp','studio-tv.webp','fonts/barlow.woff','fonts/dm.woff'])assets['/'+file]={

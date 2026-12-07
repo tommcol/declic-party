@@ -1,5 +1,5 @@
 import {GRAPHICS_LEVELS,graphicsLevel,createCinemaRenderer,stageSignals,eventSignature} from './show-cinema.js';
-import {triggerStageEvent,stopStageEvent} from './show-events.js';
+import {triggerStageEvent,stopStageEvent,clockStageCue} from './show-events.js';
 import {drawStageProps} from './show-props.js';
 // Fixed 16:9 staging, driven by the public game state. Drawn behind live UI.
 const W=1920,H=1080,TAU=Math.PI*2;
@@ -220,7 +220,7 @@ export function updateStageMotion(backdrop,scene,game,now,reduced,quality='spect
  let unit=units.get(backdrop);
  const enabled=Object.hasOwn(scenes,scene)&&!reduced&&!reduce?.matches&&!backdrop.hidden;
  if(!enabled){
-  delete backdrop.dataset.artworkLive;delete backdrop.dataset.propsWorld;
+  delete backdrop.dataset.artworkLive;delete backdrop.dataset.propsWorld;delete backdrop.dataset.clockCue;
   if(unit){cancelAnimationFrame(unit.frame);unit.frame=0;unit.canvas.hidden=true;if(unit.gpuCanvas)unit.gpuCanvas.hidden=true;if(unit.propsCanvas)unit.propsCanvas.hidden=true;unit.current=null;}
   stopStageEvent(backdrop);
   return;
@@ -253,6 +253,7 @@ export function updateStageMotion(backdrop,scene,game,now,reduced,quality='spect
  if(!unit.gpu&&profile.gpu&&unit.canvas.width!==profile.width){unit.canvas.width=profile.width;unit.canvas.height=profile.height;}
  const old=unit.current;
  const next=snapshot(scene,game,now);
+ if(next.roundKey!==old?.roundKey||next.phase!==old?.phase){unit.clockKey=null;delete backdrop.dataset.clockCue;}
  if(old?.scene!==scene||!profile.gpu)delete backdrop.dataset.artworkLive;
  if(old?.scene!==scene){delete backdrop.dataset.propsWorld;unit.lastProps=0;if(unit.propsCanvas)unit.propsCanvas.hidden=true;}
  const stamp=next.sampled;
@@ -287,6 +288,11 @@ function paint(unit,time){
   const elapsed=(time-unit.opened)/1000;
   const sinceVerdict=unit.verdict?(time-unit.verdict)/1000:10;
   const clock=state.now+time-state.sampled;
+  const clockCue=clockStageCue(state,clock);
+  if(clockCue){
+   const key=state.roundKey+':clock:'+clockCue+':'+state.until;
+   if(unit.clockKey!==key){unit.clockKey=key;unit.canvas.parentElement.dataset.clockCue=clockCue;triggerStageEvent(unit.canvas.parentElement,state.scene,clockCue,unit.level,key);}
+  }else if(unit.clockKey){unit.clockKey=null;delete unit.canvas.parentElement.dataset.clockCue;}
   const deadline=state.active&&clock>=state.before&&clock<state.until?1-clamp((state.until-clock)/4800):0;
   const intro=elapsed<1.6?Math.max(.001,elapsed/1.6):0;
   const impact=sinceVerdict<1.6?Math.sin(Math.PI*clamp(sinceVerdict/.24)/2)*(1-clamp(sinceVerdict/1.6))**1.5:0;

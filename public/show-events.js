@@ -39,7 +39,42 @@ const scenes={
  'alpine-preview'(c,p,a,b,n,kind){const q=ease(p);for(let i=0;i<n;i++){const x=rand(i*3+1)*W,y=(rand(i*7+2)*H+q*(kind==='fall'?540:210))%H;c.globalAlpha=fade(p)*(.2+rand(i*8)*.7);stroke(c,x,y,x+(kind==='attack'?35:10),y+9+q*24,a,1+i%3);}c.globalAlpha=1;for(let side of [-1,1]){const x=960+side*780;beam(c,x,0,960+side*(kind==='attack'?80:540),H,200,(kind==='fall'?b:a)+'87');}if(kind==='victory')sparks(c,p,n,a,b);},
  plateau(c,p,a,b,n){scenes.studio(c,p,a,b,n);}
 };
-export function eventDuration(kind){return kind==='victory'?3.2:['fall','attack','elimination','bingo'].includes(kind)?2.5:1.75;}
+export function eventDuration(kind){return ['victory','podium'].includes(kind)?4.2:kind==='closed'?.9:kind==='suspense'?4.5:['fall','attack','elimination','bingo'].includes(kind)?2.5:1.75;}
+// Only authoritative clocks determine whether the answer window is ending.
+export function clockStageCue(state,now){
+ if(!state?.active||!Number.isFinite(state.until)||now<state.before)return null;
+ if(now>=state.until)return 'closed';
+ if(state.until-now<=5000)return 'suspense';
+ return null;
+}
+function suspenseFrame(c,p,a,b,scene,closed){
+ const spread=closed?ease(p):clamp(p*1.5),alpha=closed?fade(p):Math.sin(PI*clamp(p));
+ c.globalAlpha=alpha*.85;
+ const col=closed?b:a;
+ for(const side of [-1,1]){
+  const x=960+side*904;
+  stroke(c,x,95,x,985,col+'a0',5+spread*8);
+  const reach=105+spread*130;
+  stroke(c,x,95,x-side*reach,95,col+'d0',5);
+  stroke(c,x,985,x-side*reach,985,col+'d0',5);
+  if(!closed)beam(c,x,60,x-side*(110+spread*320),H,90,col+'55');
+ }
+ if(scene==='arena'||scene==='chain'||scene==='alpine-preview'){
+  for(let i=0;i<5;i++)ring(c,960,1035,590+spread*380+i*32,col+'56',3,95+i*15);
+ }else{
+  for(let i=0;i<14;i++){const x=205+i*116;const lit=closed||i/14>=p;c.globalAlpha=alpha*(lit?.75:.14);stroke(c,x,1010,x+78,1010,col,5);}
+ }
+}
+function championLights(c,p,a,b,count){
+ const q=ease(p);
+ c.globalAlpha=fade(p)*.85;
+ for(let i=0;i<8;i++){const x=95+i*248;beam(c,x,0,960+(i-3.5)*225*(1-q*.5),H,120,(i%3?a:b)+'90');}
+ for(let i=0;i<4;i++){const r=330+q*750+i*35;ring(c,960,1040,r,a+'a0',3,55+q*125+i*12);}
+ for(let side of [-1,1])for(let i=0;i<4;i++){
+  const y=120+i*230;light(c,960+side*(860-110*q),y,120,a+'40');
+ }
+ sparks(c,p,count,a,b,'rise');
+}
 export function paintEvent(c,{scene,kind,progress,count=64}){
  const p=clamp(progress);
  if(p>=1||p<=0)return;
@@ -47,10 +82,11 @@ export function paintEvent(c,{scene,kind,progress,count=64}){
  c.save();
  c.globalAlpha=fade(p)*.75;
  // Keep central text unobscured: compositing masks the center using CSS.
- scenes[scene]?.(c,p,a,b,count,kind);
+ if(kind==='suspense'||kind==='closed')suspenseFrame(c,p,a,b,scene,kind==='closed');
+ else {scenes[scene]?.(c,p,a,b,count,kind);if(kind==='victory'||kind==='podium')championLights(c,p,a,b,count);}
  c.restore();
 }
-export function eventAllowed(kind){return ['opening','reveal','bank','bingo','elimination','climb','attack','fall','vote','victory','spotlight','suspense','celebration','applause','podium'].includes(kind);}
+export function eventAllowed(kind){return ['opening','reveal','bank','bingo','elimination','climb','attack','fall','vote','victory','spotlight','suspense','closed','celebration','applause','podium'].includes(kind);}
 export function triggerStageEvent(backdrop,scene,kind,quality,key){
  if(!backdrop||!eventAllowed(kind)||backdrop.hidden)return;
  if(typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches)return;
