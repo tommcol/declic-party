@@ -9,7 +9,7 @@ export function openMusicLibrary(root, request, escape, options={}) {
  let generation=0, timer;
  const previews=new Map();
  let scanning=false, pauseScan=false;
- const previewFor=track=>previews.get(track.id)??(track.preview?{url:track.preview.preview,message:'Extrait enregistré'}:null);
+ const previewFor=track=>previews.get(track.id)??(track.preview?{url:track.preview.preview,message:track.localFile?'MP3 local disponible':'Extrait enregistré'}:null);
  const favorites=options.favorites;
  const button=(label,action,value='',attributes='')=>
   `<button type="button" class="btn ghost" data-library="${action}" value="${escape(value)}" ${attributes}>${label}</button>`;
@@ -220,7 +220,35 @@ export function openMusicLibrary(root, request, escape, options={}) {
   try{
    if(action==='assistant'){
     generation++;clearTimeout(timer);
-    root.innerHTML='<section class="music-library"><div class="music-library-actions">'+button('← Bibliothèque','home')+'</div><h1>Assistant musical</h1><p>Importer une playlist Deezer publique, comparer les références et actualiser les playlists locales.</p><div class="row"><input data-deezer-link placeholder="Lien Deezer complet ou identifiant" maxlength="250" aria-label="Playlist Deezer">'+button('Analyser','deezer-inspect')+button('Annuler le dernier import','deezer-undo')+'</div><h2>Playlists synchronisées</h2>'+((summary.deezerSources||[]).map(source=>'<div class="row">'+escape(source.name)+' · '+source.count+' titres '+button('Actualiser','deezer-sync',source.sourceId)+'</div>').join('')||'<p>Aucun import enregistré.</p>')+'<div data-deezer-report></div><p data-library-message role="status"></p></section>';
+    root.innerHTML='<section class="music-library"><div class="music-library-actions">'+button('← Bibliothèque','home')+'</div><h1>Assistant musical</h1><p>Importer une playlist Deezer publique, comparer les références et actualiser les playlists locales.</p><div class="row"><input data-deezer-link placeholder="Lien Deezer complet ou identifiant" maxlength="250" aria-label="Playlist Deezer">'+button('Analyser','deezer-inspect')+button('Annuler le dernier import','deezer-undo')+'</div><h2>MP3 et classement</h2><p>'+ (summary.assistant?.mp3Configured?'Dossier MP3 configuré.':'Dossier MP3 à configurer sur le serveur.')+' · '+(summary.assistant?.geminiConfigured?'Gemini activé.':'Gemini non configuré.')+'</p><div class="row">'+button('Analyser les MP3','mp3-scan','',summary.assistant?.mp3Configured?'':'disabled')+button('Classer les nouveaux titres','ai-classify','',summary.assistant?.geminiConfigured?'':'disabled')+'</div><p>Années de sortie à confirmer : '+(summary.yearProposals||[]).length+'</p><div>'+((summary.yearProposals||[]).map(row=>'<div class="row">'+escape(row.artist+' — '+row.title)+' <input type="number" min="1900" max="'+new Date().getFullYear()+'" value="'+row.year+'" aria-label="Année de sortie">'+button('Valider l’année','confirm-year',row.id)+'</div>').join(''))+'</div><h2>Playlists synchronisées</h2>'+((summary.deezerSources||[]).map(source=>'<div class="row">'+escape(source.name)+' · '+source.count+' titres '+button('Actualiser','deezer-sync',source.sourceId)+'</div>').join('')||'<p>Aucun import enregistré.</p>')+'<div data-deezer-report></div><p data-library-message role="status"></p></section>';
+    return;
+   }
+   if(['mp3-scan','ai-classify','confirm-year'].includes(action)){
+    target.disabled=true;
+    if(action==='confirm-year'){
+     const year=Number(target.parentElement.querySelector('input').value);
+     await request('/api/library/assistant','POST',{action:'confirm-year',id:value,year});
+     options.invalidate();await loadSummary();target.parentElement.remove();message('Année confirmée.');return;
+    }
+    if(action==='mp3-scan'){
+     let offset=0,added=0,matched=0,issues=[],conflicts=[];
+     do{
+      const data=await request('/api/library/assistant','POST',{action:'scan',offset});
+      added+=data.added;matched+=data.matched;issues.push(...data.issues);conflicts.push(...data.conflicts);offset=data.next;
+      message('Analyse MP3 : '+(offset??data.total)+' / '+data.total+' · '+added+' nouveaux · '+matched+' associés');
+     }while(offset!==null&&root.isConnected&&root.querySelector('[data-deezer-report]'));
+     const panel=root.querySelector('[data-deezer-report]');
+     if(panel)panel.innerHTML='<h2>Analyse MP3</h2><p>'+added+' nouveaux titres · '+matched+' associations · '+issues.length+' fichiers à vérifier · '+conflicts.length+' doublons possibles</p><textarea readonly rows="6" aria-label="Fichiers à vérifier">'+escape([...issues.map(row=>row.file+' — '+row.reason),...conflicts.map(row=>row.artist+' — '+row.title+' : plusieurs fichiers')].join('\n'))+'</textarea>';
+    }else{
+     let count=0;
+     for(let batch=0;batch<10;batch++){
+      const data=await request('/api/library/assistant','POST',{action:'classify'});
+      count+=data.classified;message(count+' titres classés.');
+      if(!data.remaining||!root.isConnected||!root.querySelector('[data-deezer-report]'))break;
+     }
+    }
+    options.invalidate();await loadSummary();
+    message('Mise à jour enregistrée. Rouvrez l’assistant pour voir les années à confirmer.');
     return;
    }
    if(['deezer-inspect','deezer-sync','deezer-apply','deezer-undo'].includes(action)){

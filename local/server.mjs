@@ -4,6 +4,7 @@ import {pipeline} from 'node:stream/promises';
 import {WebSocketServer} from 'ws';
 import {openStorage} from './storage.mjs';
 import {rehearsalPlayers} from './rehearsal.mjs';
+import {createMusicAssistant} from './music-assistant.mjs';
 
 export function createLocalServer({worker, PartyRoom, MusicLibrary}, directory, rehearsal = {}) {
   const rooms=new Map();
@@ -12,13 +13,15 @@ export function createLocalServer({worker, PartyRoom, MusicLibrary}, directory, 
   const sockets=new WebSocketServer({noServer:true,maxPayload:80000});
   const storage=openStorage(directory,(name,deliver)=>runRoom(name,room=>deliver(()=>room.alarm())));
   const actors=rehearsal.active?rehearsalPlayers(storage.room('rehearsal-actors')):null;
+  const musicAssistant=createMusicAssistant(directory);
   const env={
+    musicAssistant,
     DECLIC_LOCAL:'true',
     ROOMS:{getByName:name=>new Proxy({},{
       get:(_,method)=>(...args)=>runRoom(name,room=>room[method](...args))
     })},
     MUSIC_LIBRARY:{getByName:name=>new Proxy({},{
-      get:(_,method)=>(...args)=>storage.library(name,['setExcluded','savePlaylist','savePreview','importDeezer','undoImport','saveCartoucheurAsset','deleteCartoucheurAsset'].includes(method),state=>
+      get:(_,method)=>(...args)=>storage.library(name,['setExcluded','savePlaylist','savePreview','importDeezer','undoImport','attachLocalMusic','applyMusicClassification','confirmMusicYear','saveCartoucheurAsset','deleteCartoucheurAsset'].includes(method),state=>
         new MusicLibrary({storage:state},env)[method](...args))
     })}
   };
@@ -115,6 +118,14 @@ export function createLocalServer({worker, PartyRoom, MusicLibrary}, directory, 
         }catch(error){
           res.writeHead(400,{'Content-Type':'application/json','Cache-Control':'no-store'}).end(JSON.stringify({error:error.message}));
         }
+        return;
+      }
+      const localClip=req.method==='GET'&&req.url?.match(/^\/api\/music\/local\/([a-f0-9]{32})$/);
+      if(localClip){
+        try{
+          const bytes=await musicAssistant.excerpt(localClip[1]);
+          res.writeHead(200,{'Content-Type':'audio/mpeg','Content-Length':bytes.length,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}).end(bytes);
+        }catch(error){res.writeHead(404,{'Cache-Control':'no-store'}).end();}
         return;
       }
       const response=await worker.fetch(asRequest(req),env);

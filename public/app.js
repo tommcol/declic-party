@@ -2057,7 +2057,8 @@ async function playTimelineAnchor(){
 }
 function questionPreview(q){
  const track=q.provider==='Deezer'&&q.link?.match(/\/track\/(\d+)(?:[/?#]|$)/)?.[1];
- return q.audioUrl||(track?'/api/music/preview/'+track:undefined);
+ const local=typeof q.trackId==='string'&&q.trackId.match(/^local-([a-f0-9]{32})$/)?.[1];
+ return q.audioUrl||(local?'/api/music/local/'+local:track?'/api/music/preview/'+track:undefined);
 }
 let audioLoading;
 async function ensureAudio(q=currentQ()){
@@ -2136,14 +2137,14 @@ async function hostRequest(path,method='GET',data){
  const credential=read('declic.hostKey',null)??(navigator.locks?await navigator.locks.request('declic.hostKey',hostCredential):hostCredential());
  const response=await fetch(path,{
   method,headers:{Authorization:'Bearer '+credential,'Content-Type':'application/json'},
-  body:data===undefined?undefined:JSON.stringify(data),cache:'no-store',signal:AbortSignal.timeout(path.startsWith('/api/library/previews?')?25000:12000)
+  body:data===undefined?undefined:JSON.stringify(data),cache:'no-store',signal:AbortSignal.timeout(path.startsWith('/api/library/deezer-import')||path.startsWith('/api/library/assistant')?180000:path.startsWith('/api/library/previews?')?25000:12000)
  });
  const result=await response.json();
  if(!response.ok)throw Object.assign(Error(result.error),{status:response.status});
  return result;
 }
 async function checkPreview(path){
- if(!/^\/api\/music\/preview\/\d{1,20}$/.test(path||''))throw Error('Extrait invalide.');
+ if(!/^\/api\/music\/(?:preview\/\d{1,20}|local\/[a-f0-9]{32})$/.test(path||''))throw Error('Extrait invalide.');
  const response=await fetch(path,{cache:'no-store',signal:AbortSignal.timeout(24000)});
  if(!response.ok||!response.body||!response.headers.get('content-type')?.startsWith('audio/')){
   await response.body?.cancel();
