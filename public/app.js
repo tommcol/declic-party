@@ -3901,17 +3901,18 @@ function wheelVisual(){
  const design=roulettePresentation(wheel);
  const revealed=Boolean(wheel.result);
  const heading=`<div class="wheel-show-title">${wheelTitles[design]}</div>`;
+ const phase=wheel.preview?'preview':revealed?'reveal':wheel.stopAt===null?'spin':'brake';
  if(role==='player')return `<div class="phone-draw" data-phone-draw><p class="phone-draw-current" data-wheel-pointer-label></p><details class="draw-choice-list" ${wheel.preview?'open':''}><summary>Voir les ${choices.length} choix</summary><ol>${choices.map((item,index)=>`<li data-draw-choice="${index}">${esc(item.name)}</li>`).join('')}</ol></details></div>`;
  if(design==='jukebox'){
-  return `<div class="wheel-visual show-draw draw-jukebox" data-revealed="${revealed}" aria-hidden="true">
+  return `<div class="wheel-visual show-draw draw-jukebox" data-draw-phase="${phase}" data-revealed="${revealed}" aria-hidden="true">
    <div class="jukebox-shell"><div class="jukebox-crown"><b class="show-draw-equalizer"><i></i><i></i><i></i><i></i><i></i></b>${heading}<small>SÉLECTION MUSICALE</small></div>
-    <div class="jukebox-column left"></div><div class="jukebox-column right"></div>
+    <div class="jukebox-column left"></div><div class="jukebox-column right"></div><div class="jukebox-arch" aria-hidden="true"></div>
     <div class="jukebox-window"><div class="jukebox-reel" data-jukebox-reel>${Array.from({length:7},()=>'<div class="jukebox-line"><span>♪</span><strong></strong></div>').join('')}</div>
      <div class="jukebox-target"><i>▶</i><i>◀</i></div></div>
     <div class="jukebox-grille"><b></b><span>LE GRAND SOIR</span><b></b></div></div>
     <p class="wheel-pointer-label" data-wheel-pointer-label></p></div>`;
  }
- const compact=design==='vinyl'||choices.length>10||choices.some(({name})=>name.length>34);
+ const compact=choices.length>10||choices.some(({name})=>name.length>34);
  const resolved=wheel.result?choices.findIndex(item=>item.id===wheel.result.id):-1;
  const step=360/choices.length;
  const stops=choices.map((item,index)=>{
@@ -3919,10 +3920,10 @@ function wheelVisual(){
   const edge=Math.min(.65,step/12);
   return `#f5cb80 ${index*step}deg ${index*step+edge}deg, ${color} ${index*step+edge}deg ${(index+1)*step-edge}deg, #67401c ${(index+1)*step-edge}deg ${(index+1)*step}deg`;
  });
- return `<div class="wheel-visual show-draw draw-${design}" data-revealed="${revealed}" aria-hidden="true">
+ return `<div class="wheel-visual show-draw draw-${design}" data-draw-phase="${phase}" data-revealed="${revealed}" aria-hidden="true">
   ${heading}<div class="draw-wheel-layout"><div class="draw-disc"><div class="wheel-frame"><div class="wheel-face" data-wheel-face style="--segments:conic-gradient(${stops.join(',')})">
   ${compact?'':choices.map((item,index)=>`<div class="wheel-label" style="--angle:${(index+.5)*step}deg;--counter:${-(index+.5)*step}deg"><span><i class="wheel-symbol">${wheelIcon(item,wheel.kind)}</i>${esc(item.name)}</span></div>`).join('')}
-  <b class="wheel-hub"><b class="show-draw-equalizer"><i></i><i></i><i></i><i></i><i></i></b></b></div>
+  <div class="draw-sector-art" aria-hidden="true">${design==='imperial'&&role==='tv'?choices.map((item,index)=>`<i class="draw-sector-image" style="--sector-start:${index*step}deg;--sector-end:${(index+1)*step}deg;--sector-image:url('/motion-studio/media/${({tyrolien:'tyrolien',bingo:'disco',timeline:'chrono',coversQuiz:'duel',blind:'blind',chain:'chain',covers:'vinyl',survival:'arena'})[item.id]||'grand'}.webp')"></i>`).join(''):''}</div><b class="wheel-hub"><b class="show-draw-equalizer"><i></i><i></i><i></i><i></i><i></i></b></b></div>
   ${design==='vinyl'?'<div class="vinyl-tonearm"><b></b><i></i></div>':''}</div>
   <div class="wheel-pedestal"></div></div>${design==='vinyl'?`<div class="vinyl-track-panel"><small>PLAYLISTS EN JEU · ${choices.length}</small><div class="vinyl-track-list">${Array.from({length:5},(_,i)=>`<div class="vinyl-track${i===2?' vinyl-track-center':''}" data-vinyl-track><b>${i+1}</b><span></span></div>`).join('')}</div></div>`:''}</div><p class="wheel-pointer-label" data-wheel-pointer-label></p></div>`;
 }
@@ -3957,7 +3958,7 @@ function animateWheel(root){
   if(index!==previousIndex){
    if(caption)caption.textContent=choices[index].name;
    if(phone){phone.querySelector('[aria-current]')?.removeAttribute('aria-current');phone.querySelector('[data-draw-choice="'+index+'"]')?.setAttribute('aria-current','true');}
-   tracks.forEach((row,i)=>{const j=((index+i-2)%choices.length+choices.length)%choices.length;row.hidden=choices.length<5&&Math.abs(i-2)>Math.floor((choices.length-1)/2)&&i<2||choices.length<5&&i-2>Math.ceil((choices.length-1)/2);row.querySelector('b').textContent=String(j+1).padStart(2,'0');row.querySelector('span').textContent=choices[j].name;});
+   tracks.forEach((row,i)=>{const offset=i-2;const j=((index+offset)%choices.length+choices.length)%choices.length;row.hidden=offset< -Math.floor((choices.length-1)/2)||offset>Math.ceil((choices.length-1)/2);row.querySelector('b').textContent=String(j+1).padStart(2,'0');row.querySelector('span').textContent=choices[j].name;});
    if(role==='host'&&state.animation&&!state.result&&previousIndex!==-1&&now-lastTick>=42){
     desk.jingle('wheel-tick');lastTick=now;
    }
