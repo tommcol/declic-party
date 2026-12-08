@@ -9,6 +9,19 @@ export function posterTitle(value){
  .replace(/\s+(?:BO\s*\/\s*.*|BO|OST)\s*$/iu,'').trim();
 }
 export const posterKey=value=>posterTitle(value).normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'');
+// Same work, different catalogue spelling; do not merge remakes or films with series.
+export const POSTER_EQUIVALENTS=Object.freeze({
+ rocky3:'rockyiii',questionpourunchampion:'questionspourunchampion',
+ vaianalalegendeduboutdumonde:'vaiana',pocahontas:'pocahontasunelegendeindienne',
+ encantolafantastiquefamillemadrigal:'encanto',starwarslempirecontreattaque:'lempirecontreattaque'
+});
+export function equivalentPoster(rows,key){
+ const canonical=POSTER_EQUIVALENTS[key]||key;
+ for(const k of [canonical,key,...Object.keys(POSTER_EQUIVALENTS).filter(k=>POSTER_EQUIVALENTS[k]===canonical)]){
+  if(Object.hasOwn(rows,k)&&normalizePoster(rows[k]))return rows[k];
+ }
+ return undefined;
+}
 export function validPosterURL(value){
  if(typeof value!=='string'||value.length>500)return false;
  try{const u=new URL(value);if(u.protocol!=='https:'||u.username||u.password||u.port)return false;
@@ -27,9 +40,9 @@ export function setWorkPosters(rows){
  registry={...LEGACY_POSTERS};
  for(const [key,value] of Object.entries(rows||{})){const item=normalizePoster(value);if(item&&key.length<=200)registry[key]=item;}
 }
-export function lookupWorkPoster(work){const key=posterKey(work);return Object.hasOwn(registry,key)?registry[key]:undefined;}
+export function lookupWorkPoster(work){return equivalentPoster(registry,posterKey(work));}
 export function openWorkPosters(root,request){
- root.innerHTML='<section class="music-library"><button class="btn ghost" data-action="settings">← Paramètres et outils</button><h1>Affiches cinéma & télévision</h1><p>Une affiche vérifiée par œuvre. Les affiches sont visibles uniquement après la réponse.</p><p>Recherche sans clé : TVmaze et Wikimedia Commons. Pour compléter les films récents, une clé TMDB gratuite pour un usage non commercial est facultative.</p><label>Clé API ou jeton de lecture TMDB (facultatif)<input type="password" data-poster-token autocomplete="off"></label><p class="mini">La clé n’est pas enregistrée. <a href="https://developer.themoviedb.org/docs/faq" target="_blank" rel="noopener">Conditions et accès TMDB</a>.</p><div class="row"><button class="btn primary" data-poster-run>Récupérer toutes les affiches</button><button class="btn ghost" data-poster-stop disabled>Mettre en pause</button><button class="btn ghost" data-poster-export disabled>Exporter le rapport</button></div><p data-poster-status role="status">Inventaire…</p><progress data-poster-progress max="1" value="0" style="width:100%"></progress><label><input type="checkbox" data-poster-missing> Afficher uniquement les œuvres sans affiche</label><div data-poster-list class="work-poster-list"></div><p class="mini">Données de TVmaze (CC BY-SA) : <a href="https://www.tvmaze.com/api" target="_blank" rel="noopener">source</a>. Les visuels Wikimedia conservent leurs crédits. This product uses the TMDB API but is not endorsed or certified by TMDB.</p></section>';
+ root.innerHTML='<section class="music-library"><button class="btn ghost" data-action="settings">← Paramètres et outils</button><h1>Affiches cinéma & télévision</h1><p>Une référence d’affiche par œuvre. Les affiches sont visibles uniquement après la réponse. Les recherches suivantes reprennent les œuvres manquantes sans effacer les résultats conservés.</p><p>Recherche sans clé : TVmaze et Wikimedia Commons. Pour compléter les films récents, une clé TMDB gratuite pour un usage non commercial est facultative.</p><label>Clé API ou jeton de lecture TMDB (facultatif)<input type="password" data-poster-token autocomplete="off"></label><p class="mini">La clé n’est pas enregistrée. <a href="https://developer.themoviedb.org/docs/faq" target="_blank" rel="noopener">Conditions et accès TMDB</a>.</p><div class="row"><button class="btn primary" data-poster-run>Récupérer toutes les affiches</button><button class="btn ghost" data-poster-stop disabled>Mettre en pause</button><button class="btn ghost" data-poster-export disabled>Exporter le rapport</button></div><p data-poster-status role="status">Inventaire…</p><progress data-poster-progress max="1" value="0" style="width:100%"></progress><label><input type="checkbox" data-poster-missing> Afficher uniquement les œuvres sans affiche</label><div data-poster-list class="work-poster-list"></div><p class="mini">Données de TVmaze (CC BY-SA) : <a href="https://www.tvmaze.com/api" target="_blank" rel="noopener">source</a>. Les visuels Wikimedia conservent leurs crédits. This product uses the TMDB API but is not endorsed or certified by TMDB.</p></section>';
  const el=s=>root.querySelector(s);let report=null,running=false,stop=false;
  function draw(){
   if(!root.isConnected||!report)return;
@@ -42,7 +55,7 @@ export function openWorkPosters(root,request){
   for(const w of works){
    const poster=posters[w.key];if(poster&&el('[data-poster-missing]').checked)continue;
    const article=document.createElement('article');
-   if(poster){const img=document.createElement('img');img.src=poster.url;img.alt='Visuel de '+w.title;img.loading='lazy';img.onerror=()=>{img.hidden=true;};article.append(img);}
+   if(poster){const img=document.createElement('img');img.src=poster.url;img.alt='Visuel de '+w.title;img.loading='lazy';img.onerror=()=>{img.hidden=true;const warning=document.createElement('small');warning.textContent='Image inaccessible — référence conservée';article.prepend(warning);};article.append(img);}
    const h=document.createElement('strong');h.textContent=w.title;article.append(h);
    const p=document.createElement('small');p.textContent=poster?poster.source:attempts[w.key]?.message||'À rechercher';article.append(p);
    if(poster?.reference){const a=document.createElement('a');a.textContent='Source';a.href=poster.reference;a.target='_blank';a.rel='noopener noreferrer';article.append(a);}

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {posterKey,validPosterURL,setWorkPosters,lookupWorkPoster} from '../public/work-posters.js';
 import {selectTVPoster,selectTMDBPoster,createWorkPosterService} from '../local/work-posters.mjs';
-import {mkdtemp,rm} from 'node:fs/promises';
+import {mkdtemp,rm,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 test('variants éditoriales et adaptations différentes',()=>{
@@ -40,4 +40,23 @@ test('la version de 1987 de La Bande à Picsou est distinguée du remake',()=>{
  const base={name:'DuckTales',image:{original:'https://static.tvmaze.com/uploads/images/original_untouched/1/2.jpg'},url:'https://www.tvmaze.com/shows/1/ducktales'};
  assert.ok(selectTVPoster(work,[{...base,premiered:'1987-09-18'},{...base,premiered:'2017-08-12'}]));
  assert.equal(selectTVPoster(work,[{...base,premiered:'2017-08-12'}]),null);
+});
+
+test('un rapport existant conserve ses affiches et répare les équivalences et le mauvais film',async t=>{
+ const dir=await mkdtemp(join(tmpdir(),'declic-affiches-repair-'));t.after(()=>rm(dir,{recursive:true,force:true}));
+ const poster={url:'https://image.tmdb.org/t/p/w500/a.jpg',source:'TMDB · Rocky III',reference:'https://www.themoviedb.org/movie/1371'};
+ await writeFile(join(dir,'work-posters.json'),JSON.stringify({posters:{rockyiii:poster,lesbronzesfontduski:{...poster,source:'TMDB · Chromosome 3',reference:'https://www.themoviedb.org/movie/28942'}},attempts:{rocky3:{message:'Absent'}}}));
+ const works=[{key:'rocky3',title:'Rocky 3',tags:['films']},{key:'lesbronzesfontduski',title:'Film Les Bronzés font du ski',tags:['films'],imdb:'tt0078908'}];
+ const fetched=[];
+ const service=createWorkPosterService(dir,{fetcher:async url=>{
+  fetched.push(url);
+  return {ok:true,json:async()=>({movie_results:[{id:33701,title:'Les Bronzés font du ski',release_date:'1979-11-22',poster_path:'/b.jpg'}]})};
+ }});
+ const first=await service.status(works);assert.deepEqual(first.posters.rocky3,poster);assert.equal(first.posters.lesbronzesfontduski,undefined);
+ const result=await service.refresh(works,0,'token');assert.ok(fetched.some(u=>u.includes('find/tt0078907')));
+ assert.equal(result.posters.lesbronzesfontduski.reference,'https://www.themoviedb.org/movie/33701');
+ assert.deepEqual(result.posters.rockyiii,poster);
+});
+test('les séries et films de même nom conservent leur année originale',()=>{
+ assert.equal(selectTMDBPoster({title:'Charmed'},[{id:1,name:'Charmed',first_air_date:'1998-10-07',poster_path:'/a.jpg'},{id:2,name:'Charmed',first_air_date:'2018-10-14',poster_path:'/b.jpg'}]).reference,'https://www.themoviedb.org/tv/1');
 });

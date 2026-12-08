@@ -1,9 +1,22 @@
 import {readFile,mkdir,writeFile,rename} from 'node:fs/promises';
 import {join} from 'node:path';
 import {randomUUID} from 'node:crypto';
-import {LEGACY_POSTERS,posterKey,posterTitle,normalizePoster} from '../public/work-posters.js';
+import {LEGACY_POSTERS,posterKey,posterTitle,normalizePoster,equivalentPoster} from '../public/work-posters.js';
 
 const aliases={
+  asterixetobelixmissioncleopatre:['Astérix & Obélix : Mission Cléopâtre','Astérix et Obélix : Mission Cléopâtre','Asterix & Obelix: Mission Cleopatra'],
+  lacitedelapeur:['La Cité de la peur','Fear City: A Family-Style Comedy'],
+  labelleauboisdormant:['Sleeping Beauty'],lareinedesneiges2:['Frozen II','La Reine des Neiges II'],
+  hercule:['Hercules'],leparrain:['The Godfather'],peaudane:['Donkey Skin'],blancheneigeetlesseptnains:['Snow White and the Seven Dwarfs'],
+  labamba:['La Bamba'],marchealombre:['Marche à l’ombre'],mourirdaimer:["Mourir d'aimer"],robindesbois:['Robin Hood'],
+  supermariobroslefilm:['The Super Mario Bros. Movie','Super Mario Bros. le film'],
+  candy:['Candy Candy'],cobra:['Space Cobra','Cobra the Animation','Cobra'],inspecteurgadget:['Inspector Gadget'],
+  undostres:['Un paso adelante'],embrassemoilucile:['Ai Shite Night','Lucile, Amour et Rock’n Roll'],
+  mayalabeille:['Maya the Bee','Mitsubachi Māya no Bōken'],nordetsud:['North and South'],
+  pawpatrollapatpatrouille:['PAW Patrol'],digimon:['Digimon Adventure'],ranma12:['Ranma ½','Ranma 1/2'],
+  scoobydoo:['Scooby-Doo, Where Are You!'],tortuesninja:['Teenage Mutant Ninja Turtles'],
+  tomsawyer:['The Adventures of Tom Sawyer'],magnum:['Magnum, P.I.'],
+
   'oliveettom':['Captain Tsubasa'],'jeanneetserge':['Attacker You!'],'nickylarson':['City Hunter'],
   'leschevaliersduzodiaque':['Saint Seiya'],'albator78':['Space Pirate Captain Harlock'],'lesentrechats':['Heathcliff'],
   'remisansfamille':['Nobody’s Boy Remi','Ie Naki Ko'],'bouba':['Monarch: The Big Bear of Tallac','Seton Dōbutsuki: Kuma no Ko Jacky'],
@@ -40,16 +53,33 @@ const reviewedTVIds={catseyes:1927,lesschtroumpfs:4583,ulysse31:19318,goldorak:1
 const withheldTV=new Set(['staracademy','bonnenuitlespetits']);
 // Film release years are editorial metadata, not the song recording year.
 const posterYears={aladdin:1992,leroilion:1994,labelleetlabete:1991,lapetitesirene:1989,lareinedesneiges:2013,lareinedesneiges2:2019,coco:2017,encanto:2021,vaiana:2016,raiponce:2010,cendrillon:1950,lelivredelajungle:1967,peterpan:1953,mulan:1998,tarzan:1999,pocahontas:1995,blancheneigeetlesseptnains:1937,lesaristochats:1970,les101dalmatiens:1961,lesindestructibles:2004,ratatouille:2007,toystory:1995,toystory2:1999,lahaut:2009,lebuslesbleusengreve:2026,titanic:1997,retourverslefutur:1985,pulpfiction:1994,dirtydancing:1987,flashdance:1983,footloose:1984,grease:1978,topgun:1986,topgunmaverick:2022,bodyguard:1992,sosfantomes:1984,shrek:2001,rocky:1976,rockyiii:1982,rocky3:1982,mammamia:2008,leschoristes:2004,ledinerdecons:1998,asterixetobelixmissioncleopatre:2002,lefabuleuxdestindameliepoulain:2001,laboum:1980,laboum2:1982,lesbronzésfontduski:1979,lesbronzesfontduski:1979};
+Object.assign(posterYears,{armageddon:1998,peaudane:1970,gladiator:2000,help:1965,hercule:1997,highlander:1986,labamba:1987,labelleauboisdormant:1959,lacitedelapeur:1994,leparrain:1972,marchealombre:1984,mourirdaimer:1971,pinocchio:1940,robindesbois:1973,supermariobroslefilm:2023,superman:1978,yellowsubmarine:1968,starwarslempirecontreattaque:1980,lempirecontreattaque:1980});
 const expectedYear=w=>posterYears[posterKey(w.title)];
 const sameYear=(w,value)=>!expectedYear(w)||Number(String(value||'').slice(0,4))===expectedYear(w);
 const tvYears={oliveettom:1983,jeanneetserge:1984,nickylarson:1987,leschevaliersduzodiaque:1986,albator78:1978,lesentrechats:1984,denverledernierdinosaure:1988,superbaloo:1990,mystermask:1991,labandeapicsou:1987,ticettaclesrangersdurisque:1989,lespierrafeu:1960,lesrazmoket:1991,sailormoon:1992,aladdinserieanimee:1994,lesaventuresdetintin:1991,lenferdudevoir:1987,lenferdudevoirtourofduty:1987};
+Object.assign(tvYears,{ '13reasonswhy':2017,candy:1976,cobra:1982,charmed:1998,dallas:1978,digimon:1999,inspecteurgadget:1983,undostres:2002,macgyver:1985,magnum:1980,lafamilleaddams:1964,nordetsud:1985,mayalabeille:1975,pawpatrollapatpatrouille:2013,ranma12:1989,scoobydoo:1969,tomsawyer:1980,tortuesninja:1987,embrassemoilucile:1983});
 const sameTVYear=(w,value)=>!tvYears[posterKey(w.title)]||Number(String(value||'').slice(0,4))===tvYears[posterKey(w.title)];
 const aliasKeys=w=>new Set([posterKey(w.title),...(aliases[posterKey(w.title)]||[]).map(posterKey)]);
 const matches=(w,...values)=>values.some(s=>typeof s==='string'&&aliasKeys(w).has(posterKey(s)));
-const isTV=w=>w.tags.some(t=>['series','shows','tv'].includes(t))&&!w.tags.includes('films');
-const isMovie=w=>w.tags.includes('films')||w.tags.includes('disney')&&!isTV(w);
+const isTV=w=>Boolean(tvYears[posterKey(w.title)])||(!expectedYear(w)&&w.tags.some(t=>['series','shows','tv'].includes(t))&&!w.tags.includes('films'));
+const isMovie=w=>!isTV(w)&&(Boolean(expectedYear(w))||w.tags.includes('films')||w.tags.includes('disney'));
 function unique(items){return items.length===1?items[0]:null;}
-function imdb(w){return typeof w.imdb==='string'&&/^tt\d{7,10}$/.test(w.imdb)?w.imdb:null;}
+function imdb(w){
+ if(posterKey(w.title)==='lesbronzesfontduski')return 'tt0078907';
+ // An episode soundtrack reference is not a series identifier.
+ if(posterKey(w.title)==='lessimpson')return null;
+ return typeof w.imdb==='string'&&/^tt\d{7,10}$/.test(w.imdb)?w.imdb:null;
+}
+function isRejectedPoster(key,p){
+ return key==='lesbronzesfontduski'&&(/\/movie\/28942(?:\/|$)/.test(p.reference||'')||/chromosome 3/i.test(p.source));
+}
+function restoreEquivalents(s,works){
+ for(const w of works){
+  if(s.posters[w.key])continue;
+  const p=equivalentPoster(s.posters,w.key);
+  if(p){s.posters[w.key]=p;delete s.attempts[w.key];}
+ }
+}
 function clean(s){return String(s??'').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim();}
 export function selectTVPoster(work,rows){
  const candidates=rows.filter(s=>s&&matches(work,s.name,...(s.akas||[]))&&sameTVYear(work,s.premiered));
@@ -58,13 +88,19 @@ export function selectTVPoster(work,rows){
 }
 export function selectTMDBPoster(work,rows){
  const exact=rows.filter(s=>s&&matches(work,s.title,s.original_title,s.name,s.original_name)&&sameYear(work,s.release_date||s.first_air_date));
- const show=unique(exact);if(!show||!/^\/[A-Za-z0-9_-]+\.(?:jpg|png|webp)$/i.test(show.poster_path||''))return null;
+ const show=unique(exact.filter(s=>sameTVYear(work,s.first_air_date||s.release_date)));if(!show||!/^\/[A-Za-z0-9_-]+\.(?:jpg|png|webp)$/i.test(show.poster_path||''))return null;
  return normalizePoster({url:'https://image.tmdb.org/t/p/w500'+show.poster_path,source:'TMDB · '+(show.title||show.name),reference:'https://www.themoviedb.org/'+(show.title?'movie':'tv')+'/'+show.id});
 }
 export function createWorkPosterService(directory,{fetcher=fetch,seed={}}={}){
- const file=join(directory,'work-posters.json');let cached=null,busy=false;
+ const file=join(directory,'work-posters.json');let cached=null,busy=false;const cooldown=new Map();
  const fetchJSON=async(url,headers={})=>{
+  const host=new URL(url).hostname;
+  if((cooldown.get(host)||0)>Date.now())throw Error('HTTP 429 : nouvelle tentative ultérieure');
   const response=await fetcher(url,{headers:{'Accept':'application/json','User-Agent':'DeclicParty/1.0 (personal local music quiz; artwork metadata)',...headers},signal:AbortSignal.timeout(9000)});
+  if(response.status===429){
+   const seconds=Number(response.headers?.get?.('retry-after'))||60;
+   cooldown.set(host,Date.now()+Math.max(1000,Math.min(3600000,seconds*1000)));
+  }
   if(!response.ok)throw Error('HTTP '+response.status);
   return response.json();
  };
@@ -72,8 +108,8 @@ export function createWorkPosterService(directory,{fetcher=fetch,seed={}}={}){
   if(cached)return cached;
   let previous={};try{previous=JSON.parse(await readFile(file,'utf8'));}catch(e){if(e.code!=='ENOENT')throw e;}
   const posters={...LEGACY_POSTERS};
-  for(const [key,v] of Object.entries({...seed,...previous.posters})){const p=normalizePoster(v);if(p&&!withheldTV.has(key))posters[key]=p;}
-  cached={posters,attempts:previous.attempts||{}};return cached;
+  for(const [key,v] of Object.entries({...seed,...previous.posters})){const p=normalizePoster(v);if(p&&!withheldTV.has(key)&&!isRejectedPoster(key,p))posters[key]=p;}
+  cached={posters,attempts:previous.attempts||{}};if(previous.posters?.lesbronzesfontduski&&isRejectedPoster('lesbronzesfontduski',previous.posters.lesbronzesfontduski))cached.attempts.lesbronzesfontduski={message:'Association erronée supprimée : relancer la recherche.'};return cached;
  }
  async function save(s){await mkdir(directory,{recursive:true});const tmp=file+'.'+randomUUID()+'.tmp';await writeFile(tmp,JSON.stringify(s,null,2));await rename(tmp,file);}
  async function tv(work){
@@ -103,12 +139,16 @@ export function createWorkPosterService(directory,{fetcher=fetch,seed={}}={}){
    const r=await get('find/'+imdb(work)+'?external_source=imdb_id&language=fr-FR');
    const rows=isMovie(work)?r.movie_results:r.tv_results;
    // An exact external identifier is stronger than an ambiguous translated title.
-   const chosen=unique((rows||[]).filter(s=>sameYear(work,s.release_date||s.first_air_date)));
+   const chosen=unique((rows||[]).filter(s=>matches(work,s.title,s.original_title,s.name,s.original_name)&&sameYear(work,s.release_date||s.first_air_date)&&sameTVYear(work,s.first_air_date||s.release_date)));
    if(chosen?.poster_path)return normalizePoster({url:'https://image.tmdb.org/t/p/w500'+chosen.poster_path,source:'TMDB · '+(chosen.title||chosen.name),reference:'https://www.themoviedb.org/'+(chosen.title?'movie':'tv')+'/'+chosen.id});
   }
   const type=isMovie(work)?'movie':'tv';
-  const r=await get('search/'+type+'?language=fr-FR&include_adult=false&query='+encodeURIComponent(posterTitle(work.title))+(expectedYear(work)&&type==='movie'?'&year='+expectedYear(work):''));
-  return selectTMDBPoster(work,r.results||[]);
+  const found=new Map(),year=type==='movie'?expectedYear(work):tvYears[posterKey(work.title)];
+  for(const title of new Set([posterTitle(work.title),...(aliases[work.key]||[])])){
+   const r=await get('search/'+type+'?language=fr-FR&include_adult=false&query='+encodeURIComponent(title)+(year?'&'+(type==='movie'?'year':'first_air_date_year')+'='+year:''));
+   for(const row of r.results||[])found.set(row.id,row);
+  }
+  return selectTMDBPoster(work,[...found.values()]);
  }
  async function commons(work){
   if(!isMovie(work))return null;
@@ -128,20 +168,20 @@ export function createWorkPosterService(directory,{fetcher=fetch,seed={}}={}){
   if(!/^(?:CC BY(?:-SA)? [1-4]\.\d|CC0|Public domain)$/i.test(license))return null;
   return normalizePoster({url:image.thumburl||image.url,source:('Wikimedia Commons · '+license+' · '+clean(meta.Artist?.value)).slice(0,150),reference:'https://commons.wikimedia.org/wiki/File:'+encodeURIComponent(filename.replace(/ /g,'_'))});
  }
- async function status(works){const s=await state();return {works,posters:s.posters,attempts:s.attempts,busy};}
+ async function status(works){const s=await state();restoreEquivalents(s,works);return {works,posters:s.posters,attempts:s.attempts,busy};}
  async function refresh(works,offset,token=''){
   if(busy)throw Error('Une recherche d’affiches est déjà en cours.');
   if(!Number.isSafeInteger(offset)||offset<0||offset>works.length||typeof token!=='string'||token.length>512||/[\r\n]/.test(token))throw Error('Paramètres invalides.');
   busy=true;
   try{
-   const s=await state(),batch=works.slice(offset,offset+3);
+   const s=await state(),batch=works.slice(offset,offset+3);restoreEquivalents(s,works);
    for(const work of batch){
     if(s.posters[work.key])continue;
     const errors=[];let poster=null;
     for(const [name,fn] of [['TVmaze',()=>tv(work)],['TMDB',()=>tmdb(work,token)],['Wikimedia',()=>commons(work)]]){
      try{poster=await fn();if(poster)break;}catch(e){errors.push(name+' : '+e.message);}
     }
-    if(poster){s.posters[work.key]=poster;delete s.attempts[work.key];}
+    if(poster){s.posters[work.key]=poster;delete s.attempts[work.key];restoreEquivalents(s,works);}
     else s.attempts[work.key]={message:errors.length?errors.join(' · ').slice(0,250):'Aucune correspondance unique avec affiche vérifiée.'};
    }
    await save(s);return {...await status(works),next:offset+batch.length,busy:false};

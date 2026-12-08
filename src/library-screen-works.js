@@ -37,7 +37,7 @@ export const SCREEN_WORKS = [
   ['Pour moi la vie va commencer','Johnny Hallyday']
  ]],
  ['Les Parisiennes', ['films'], 'https://hallyday.com/Image/Dvd/parisiennes.html', [['Retiens la nuit','Johnny Hallyday']]],
- ['Les Bronzés font du ski', ['films'], 'https://www.imdb.com/title/tt0078908/soundtrack/', [
+ ['Les Bronzés font du ski', ['films'], 'https://www.imdb.com/title/tt0078907/soundtrack/', [
   ['Les Bronzés font du ski (Étoile des neiges)','Générique / Film']
  ]],
  ['Le Dîner de cons', ['films'], 'https://www.e.leclerc/fp/le-diner-de-cons-3596973945662', [
