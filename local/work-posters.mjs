@@ -23,6 +23,10 @@ const aliases={
 // Explicit editorial corrections: these names have misleading homonyms or remakes.
 const reviewedTVIds={catseyes:1927,lesschtroumpfs:4583,ulysse31:19318,goldorak:19607};
 const withheldTV=new Set(['staracademy','bonnenuitlespetits']);
+// Film release years are editorial metadata, not the song recording year.
+const posterYears={aladdin:1992,leroilion:1994,labelleetlabete:1991,lapetitesirene:1989,lareinedesneiges:2013,lareinedesneiges2:2019,coco:2017,encanto:2021,vaiana:2016,raiponce:2010,cendrillon:1950,lelivredelajungle:1967,peterpan:1953,mulan:1998,tarzan:1999,pocahontas:1995,blancheneigeetlesseptnains:1937,lesaristochats:1970,les101dalmatiens:1961,lesindestructibles:2004,ratatouille:2007,toystory:1995,toystory2:1999,lahaut:2009,lebuslesbleusengreve:2026,titanic:1997,retourverslefutur:1985,pulpfiction:1994,dirtydancing:1987,flashdance:1983,footloose:1984,grease:1978,topgun:1986,topgunmaverick:2022,bodyguard:1992,sosfantomes:1984,shrek:2001,rocky:1976,rockyiii:1982,rocky3:1982,mammamia:2008,leschoristes:2004,ledinerdecons:1998,asterixetobelixmissioncleopatre:2002,lefabuleuxdestindameliepoulain:2001,laboum:1980,laboum2:1982,lesbronzésfontduski:1979,lesbronzesfontduski:1979};
+const expectedYear=w=>posterYears[posterKey(w.title)];
+const sameYear=(w,value)=>!expectedYear(w)||Number(String(value||'').slice(0,4))===expectedYear(w);
 const aliasKeys=w=>new Set([posterKey(w.title),...(aliases[posterKey(w.title)]||[]).map(posterKey)]);
 const matches=(w,...values)=>values.some(s=>typeof s==='string'&&aliasKeys(w).has(posterKey(s)));
 const isTV=w=>w.tags.some(t=>['series','shows','tv'].includes(t))&&!w.tags.includes('films');
@@ -36,7 +40,7 @@ export function selectTVPoster(work,rows){
  return show?.image?.original?normalizePoster({url:show.image.original,source:'TVmaze · '+show.name+' · CC BY-SA (données)',reference:show.url}):null;
 }
 export function selectTMDBPoster(work,rows){
- const exact=rows.filter(s=>s&&matches(work,s.title,s.original_title,s.name,s.original_name));
+ const exact=rows.filter(s=>s&&matches(work,s.title,s.original_title,s.name,s.original_name)&&sameYear(work,s.release_date||s.first_air_date));
  const show=unique(exact);if(!show||!/^\/[A-Za-z0-9_-]+\.(?:jpg|png|webp)$/i.test(show.poster_path||''))return null;
  return normalizePoster({url:'https://image.tmdb.org/t/p/w500'+show.poster_path,source:'TMDB · '+(show.title||show.name),reference:'https://www.themoviedb.org/'+(show.title?'movie':'tv')+'/'+show.id});
 }
@@ -70,10 +74,8 @@ export function createWorkPosterService(directory,{fetcher=fetch,seed={}}={}){
    const results=await fetchJSON('https://api.tvmaze.com/search/shows?q='+encodeURIComponent(title));
    const candidates=(Array.isArray(results)?results:[]).map(x=>x.show);
    list.push(...candidates);
-   const p=selectTVPoster(work,[...new Map(list.filter(Boolean).map(s=>[s.id,s])).values()]);
-   if(p)return p;
   }
-  return null;
+  return selectTVPoster(work,[...new Map(list.filter(Boolean).map(s=>[s.id,s])).values()]);
  }
  async function tmdb(work,token){
   if(!token||!isTV(work)&&!isMovie(work)||withheldTV.has(work.key))return null;
@@ -84,11 +86,11 @@ export function createWorkPosterService(directory,{fetcher=fetch,seed={}}={}){
    const r=await get('find/'+imdb(work)+'?external_source=imdb_id&language=fr-FR');
    const rows=isMovie(work)?r.movie_results:r.tv_results;
    // An exact external identifier is stronger than an ambiguous translated title.
-   const chosen=unique((rows||[]).filter(s=>s.poster_path));
-   if(chosen)return normalizePoster({url:'https://image.tmdb.org/t/p/w500'+chosen.poster_path,source:'TMDB · '+(chosen.title||chosen.name),reference:'https://www.themoviedb.org/'+(chosen.title?'movie':'tv')+'/'+chosen.id});
+   const chosen=unique((rows||[]).filter(s=>sameYear(work,s.release_date||s.first_air_date)));
+   if(chosen?.poster_path)return normalizePoster({url:'https://image.tmdb.org/t/p/w500'+chosen.poster_path,source:'TMDB · '+(chosen.title||chosen.name),reference:'https://www.themoviedb.org/'+(chosen.title?'movie':'tv')+'/'+chosen.id});
   }
   const type=isMovie(work)?'movie':'tv';
-  const r=await get('search/'+type+'?language=fr-FR&include_adult=false&query='+encodeURIComponent(posterTitle(work.title)));
+  const r=await get('search/'+type+'?language=fr-FR&include_adult=false&query='+encodeURIComponent(posterTitle(work.title))+(expectedYear(work)&&type==='movie'?'&year='+expectedYear(work):''));
   return selectTMDBPoster(work,r.results||[]);
  }
  async function commons(work){

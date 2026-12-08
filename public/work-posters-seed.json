@@ -393,5 +393,30 @@
     "url": "https://static.tvmaze.com/uploads/images/medium_portrait/69/173229.jpg",
     "source": "TVmaze · UFO Robot Grendizer (1975) · CC BY-SA (données)",
     "reference": "https://www.tvmaze.com/shows/19607/ufo-robot-grendizer"
+  },
+  "titanic": {
+    "url": "https://www.originalfilmart.com/cdn/shop/products/titanic_1997_original_film_art_c6c3332c-ed9e-4247-bae7-5393c7b924a4_5000x.jpg?v=1617376443",
+    "source": "Original Film Art · Titanic (1997) · droits réservés",
+    "reference": "https://www.originalfilmart.com/products/titanic-1997"
+  },
+  "leroilion": {
+    "url": "https://www.originalfilmart.com/cdn/shop/files/LionKing_1994_original_film_art_5000x.webp?v=1759519641",
+    "source": "Original Film Art · Le Roi Lion (1994) · droits réservés",
+    "reference": "https://www.originalfilmart.com/products/lion-king-1994"
+  },
+  "retourverslefutur": {
+    "url": "https://www.originalfilmart.com/cdn/shop/products/back_to_the_future_1985_french_small_original_film_art_aa_5000x.jpg?v=1575925144",
+    "source": "Original Film Art · Retour vers le futur (1985) · droits réservés",
+    "reference": "https://www.originalfilmart.com/products/back-to-the-future-fr"
+  },
+  "labelleetlabete": {
+    "url": "https://www.originalfilmart.com/cdn/shop/files/beauty_and_the_beast_1991_original_film_art_5000x.webp?v=1687284506",
+    "source": "Original Film Art · La Belle et la Bête (1991) · droits réservés",
+    "reference": "https://www.originalfilmart.com/products/beauty-and-the-beast-91"
+  },
+  "pulpfiction": {
+    "url": "https://www.originalfilmart.com/cdn/shop/products/pulp_fiction_1994_original_film_art_2cc3e3fd-c015-4e37-a280-d4a5ab385b0a_5000x.webp?v=1656096517",
+    "source": "Original Film Art · Pulp Fiction (1994) · droits réservés",
+    "reference": "https://www.originalfilmart.com/products/pulp-fiction-1994-one-sheet"
   }
 }

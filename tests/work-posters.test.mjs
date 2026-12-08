@@ -27,3 +27,10 @@ test('récupération et conservation d’une affiche de série par API simulée'
  const restored=await createWorkPosterService(dir).status(works);
  setWorkPosters(restored.posters);assert.ok(lookupWorkPoster('Friends'));assert.ok(lookupWorkPoster('Toy Story (Pixar)'));
 });
+
+test('la version Disney de 1992 est distinguée de celle de 2019',()=>{
+ const work={title:'Aladdin'};
+ const rows=[{title:'Aladdin',id:1,release_date:'1992-11-25',poster_path:'/a.jpg'},{title:'Aladdin',id:2,release_date:'2019-05-22',poster_path:'/b.jpg'}];
+ assert.equal(selectTMDBPoster(work,rows)?.url,'https://image.tmdb.org/t/p/w500/a.jpg');
+ assert.equal(selectTMDBPoster(work,[rows[1]]),null);
+});
