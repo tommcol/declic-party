@@ -1,0 +1,22 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {musicQuestions,timelineEntry,isChronologyPlaylist,coverPair,orientCoverEntries,specialQuestions} from '../public/catalog.js';
+const image=i=>'https://cdn-images.dzcdn.net/images/cover/'+i+'/500x500.jpg';
+const track=(i)=>({id:String(i),title:'Titre '+i,artist:'Artiste '+i,year:1980+i,preview:'/api/music/preview/'+i,artwork:image(i)});
+test('Vinyl : les distracteurs ne deviennent jamais des extraits de la playlist',()=>{
+ const qs=musicQuestions([track(1),track(2)],{challenge:'coverChoice',count:2,artworkPool:[track(3),track(4),track(5)]});
+ assert.equal(qs.length,2);assert.ok(qs.every(q=>['1','2'].includes(q.trackId)&&new Set(q.optionArtwork).size===4&&q.optionArtwork[q.options.indexOf(q.answer)]===q.artwork));
+});
+test('Frise cinéma : date de sortie, pas année de la chanson',()=>{
+ assert.deepEqual(timelineEntry({...track(1),work:'Le Roi Lion'},true),['Le Roi Lion','Titre 1 · Artiste 1',1994]);
+ assert.equal(timelineEntry({...track(1),work:'Œuvre inconnue'},true),null);
+ assert.ok(isChronologyPlaylist('year-1980')&&isChronologyPlaylist('1980')&&isChronologyPlaylist('decade-2020'));
+ assert.equal(isChronologyPlaylist('films'),false);
+});
+test('Reprises : inverse et mélangé à partir des mêmes paires',()=>{
+ const pair=coverPair('Hallelujah','Jeff Buckley');assert.equal(pair[2],'Leonard Cohen');
+ const rows=[{entry:pair,track:{...track(1),artist:'Jeff Buckley'},originalTrack:{...track(2),artist:'Leonard Cohen'}},{entry:['Respect','Aretha Franklin','Otis Redding'],track:track(3),originalTrack:track(4)}];
+ const inverse=orientCoverEntries(rows,'original');assert.ok(inverse.every(row=>row.coverDirection==='original'));
+ const mixed=orientCoverEntries(rows,'mixed');assert.deepEqual(mixed.map(row=>row.coverDirection),['cover','original']);
+ const qs=specialQuestions('coversQuiz',mixed,{count:2,duration:30,coversDirection:'mixed'});assert.equal(qs.length,2);assert.match(qs[0].prompt,/version originale/);assert.match(qs[1].prompt,/reprise/);
+});

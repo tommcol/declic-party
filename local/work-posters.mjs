@@ -100,12 +100,12 @@ function clean(s){return String(s??'').replace(/<[^>]*>/g,' ').replace(/\s+/g,' 
 export function selectTVPoster(work,rows){
  const candidates=rows.filter(s=>s&&matches(work,s.name,...(s.akas||[]))&&sameTVYear(work,s.premiered));
  const show=unique(candidates);
- return show?.image?.original?normalizePoster({url:show.image.original,source:'TVmaze · '+show.name+' · CC BY-SA (données)',reference:show.url}):null;
+ return show?.image?.original?normalizePoster({url:show.image.original,source:'TVmaze · '+show.name+' · CC BY-SA (données)',reference:show.url,year:Number(String(show.premiered||'').slice(0,4))}):null;
 }
 export function selectTMDBPoster(work,rows){
  const exact=rows.filter(s=>s&&matches(work,s.title,s.original_title,s.name,s.original_name)&&sameYear(work,s.release_date||s.first_air_date));
  const show=unique(exact.filter(s=>sameTVYear(work,s.first_air_date||s.release_date)));if(!show||!/^\/[A-Za-z0-9_-]+\.(?:jpg|png|webp)$/i.test(show.poster_path||''))return null;
- return normalizePoster({url:'https://image.tmdb.org/t/p/w500'+show.poster_path,source:'TMDB · '+(show.title||show.name),reference:'https://www.themoviedb.org/'+(show.title?'movie':'tv')+'/'+show.id});
+ return normalizePoster({url:'https://image.tmdb.org/t/p/w500'+show.poster_path,source:'TMDB · '+(show.title||show.name),reference:'https://www.themoviedb.org/'+(show.title?'movie':'tv')+'/'+show.id,year:Number(String(show.release_date||show.first_air_date||'').slice(0,4))});
 }
 export function createWorkPosterService(directory,{fetcher=fetch,seed={}}={}){
  const file=join(directory,'work-posters.json');let cached=null,busy=false;const cooldown=new Map();
@@ -131,12 +131,12 @@ export function createWorkPosterService(directory,{fetcher=fetch,seed={}}={}){
  async function tv(work){
   if(!isTV(work)||withheldTV.has(work.key))return null;
   const reviewed=reviewedTVIds[work.key];
-  if(reviewed){const show=await fetchJSON('https://api.tvmaze.com/shows/'+reviewed);return show?.id===reviewed&&show.image?.original?normalizePoster({url:show.image.original,source:'TVmaze · '+show.name+' · CC BY-SA (données)',reference:show.url}):null;}
+  if(reviewed){const show=await fetchJSON('https://api.tvmaze.com/shows/'+reviewed);return show?.id===reviewed&&show.image?.original?normalizePoster({url:show.image.original,source:'TVmaze · '+show.name+' · CC BY-SA (données)',reference:show.url,year:Number(String(show.premiered||'').slice(0,4))}):null;}
   let list=[];
   if(imdb(work)){
    try{const show=await fetchJSON('https://api.tvmaze.com/lookup/shows?imdb='+imdb(work));if(show?.externals?.imdb===imdb(work)&&show.image?.original){
     // IMDb ids belong to explicit curated work references; title may be translated.
-    const exact=normalizePoster({url:show.image.original,source:'TVmaze · '+show.name+' · CC BY-SA (données)',reference:show.url});if(exact)return exact;
+    const exact=normalizePoster({url:show.image.original,source:'TVmaze · '+show.name+' · CC BY-SA (données)',reference:show.url,year:Number(String(show.premiered||'').slice(0,4))});if(exact)return exact;
    }}catch(e){if(e.message!=='HTTP 404')throw e;}
   }
   for(const title of [posterTitle(work.title),...(aliases[work.key]||[])]){
@@ -157,7 +157,7 @@ export function createWorkPosterService(directory,{fetcher=fetch,seed={}}={}){
    // An exact external identifier is stronger than an ambiguous translated title.
    const editorialId=Object.hasOwn(verifiedImdb,posterKey(work.title));
    const chosen=unique((rows||[]).filter(s=>(editorialId||matches(work,s.title,s.original_title,s.name,s.original_name))&&sameYear(work,s.release_date||s.first_air_date)&&sameTVYear(work,s.first_air_date||s.release_date)));
-   if(chosen?.poster_path)return normalizePoster({url:'https://image.tmdb.org/t/p/w500'+chosen.poster_path,source:'TMDB · '+(chosen.title||chosen.name),reference:'https://www.themoviedb.org/'+(chosen.title?'movie':'tv')+'/'+chosen.id});
+   if(chosen?.poster_path)return normalizePoster({url:'https://image.tmdb.org/t/p/w500'+chosen.poster_path,source:'TMDB · '+(chosen.title||chosen.name),reference:'https://www.themoviedb.org/'+(chosen.title?'movie':'tv')+'/'+chosen.id,year:Number(String(chosen.release_date||chosen.first_air_date||'').slice(0,4))});
   }
   const type=isMovie(work)?'movie':'tv';
   const found=new Map(),year=type==='movie'?expectedYear(work):tvYears[posterKey(work.title)];
