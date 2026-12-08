@@ -160,6 +160,11 @@ export function canCancelRound(state,question){
   !state.mountain&&!settings.bingo&&!settings.chain&&!settings.survival&&(!settings.timelineMode||state.musicGame==='timeline')&&
   ['ready','playing','paused','buzzed'].includes(state.phase));
 }
+export function bingoQuestionId(state){return `bingo-round-${state.index}${state.bingoDrawSerial?'-'+state.bingoDrawSerial:''}`;}
+export function canSkipRound(state,question){
+ if(!question||!['ready','playing','paused','buzzed'].includes(state.phase)||state.mountain?.pausedReveal!==undefined)return false;
+ return !state.settings?.bingo||state.index+1<(state.questions?.length||state.total||0);
+}
 export function canRestartRound(state,question){
  return canCancelRound(state,question)&&state.input!=='buzzer'&&['playing','paused'].includes(state.phase);
 }
@@ -462,7 +467,7 @@ export function applyAction(game, action, now=Date.now()) {
  if(action.questionId&&action.questionId!==q?.id)return game;
  const emit=(type,extra={})=>{s.event={type,id:randomUUID(),...extra};};
  const roundResult=id=>s.answers[id]??={parts:[],breakdown:{title:0,artist:0,answer:0,speed:0,streak:0},total:0,attempts:0};
- const award=(id,part)=>{const r=roundResult(id);if(r.parts.includes(part))return;r.parts.push(part);const factor=isProgressive(s,q)?[1,.8,.6,.4][s.listenStep||0]:1;const fixedChain=s.settings.chain&&s.settings.chainCycle===6;const points=fixedChain?80+10*(s.index%6):Math.round(factor*(part==='title'?s.settings.titlePoints:part==='artist'?s.settings.artistPoints:(q.points||100)));r.breakdown[part]=points;r.total+=points;if(r.parts.length===1){const speed=!fixedChain&&s.settings.speed&&!isProgressive(s,q)?Math.round(50*Math.max(0,Math.min(1,(s.phase==='buzzed'?s.remaining:s.endAt-now)/((q.duration||s.settings.duration)*1000)))):0;const streak=!fixedChain&&s.settings.streak&&!(s.settings.bingo&&s.questions.length===BINGO_DRAW_SIZE)?Math.min(5,s.teams.find(t=>t.id===id)?.streak||0)*10:0;r.breakdown.speed=speed;r.breakdown.streak=streak;r.total+=speed+streak;}s.pending[id]=r.total;};
+ const award=(id,part)=>{const r=roundResult(id);if(r.parts.includes(part))return;r.parts.push(part);const factor=isProgressive(s,q)?[1,.8,.6,.4][s.listenStep||0]:1;const fixedChain=s.settings.chain&&s.settings.chainCycle===6;const points=fixedChain?80+10*(s.history.length%6):Math.round(factor*(part==='title'?s.settings.titlePoints:part==='artist'?s.settings.artistPoints:(q.points||100)));r.breakdown[part]=points;r.total+=points;if(r.parts.length===1){const speed=!fixedChain&&s.settings.speed&&!isProgressive(s,q)?Math.round(50*Math.max(0,Math.min(1,(s.phase==='buzzed'?s.remaining:s.endAt-now)/((q.duration||s.settings.duration)*1000)))):0;const streak=!fixedChain&&s.settings.streak&&!(s.settings.bingo&&s.questions.length===BINGO_DRAW_SIZE)?Math.min(5,s.teams.find(t=>t.id===id)?.streak||0)*10:0;r.breakdown.speed=speed;r.breakdown.streak=streak;r.total+=speed+streak;}s.pending[id]=r.total;};
  const bingo=s.settings.bingo&&s.mode==='phone'&&s.input==='qcm';
  const chain=s.settings.chain&&s.mode==='phone'&&s.input==='qcm';
  const timeline=s.settings.timelineMode;
@@ -554,7 +559,7 @@ export function applyAction(game, action, now=Date.now()) {
      team.score+=team.unbanked;team.unbanked=0;
     }
    }
-   s.chainVote=!lastRound&&(s.index+1)%s.settings.chainCycle===0&&active.length>2?{}:null;
+   s.chainVote=!lastRound&&(s.settings.chainCycle===6?s.history.length+1:s.index+1)%s.settings.chainCycle===0&&active.length>2?{}:null;
   }
   for(const t of s.teams){
    const points=s.pending[t.id]||0;
@@ -676,7 +681,7 @@ export function applyAction(game, action, now=Date.now()) {
   const [part]=targets(q);
   const expected=part==='title'?q.title:part==='artist'?q.artist:q.answer;
   const correct=normalize(action.answer)===normalize(expected);
-  const points=chain&&s.settings.chainCycle===6?80+10*(s.index%6):part==='title'?s.settings.titlePoints:part==='artist'?s.settings.artistPoints:q.points||100;
+  const points=chain&&s.settings.chainCycle===6?80+10*(s.history.length%6):part==='title'?s.settings.titlePoints:part==='artist'?s.settings.artistPoints:q.points||100;
   s.spectatorAnswers={...s.spectatorAnswers,[action.team]:{attempts:1,correct,selectedChoice:action.answer,total:correct?points:0}};
  }
  else if(!bingo&&action.type==='answer'&&s.mode==='phone'&&['text','qcm'].includes(s.input)&&s.phase==='playing'&&now>=s.startAt&&now<s.endAt&&s.teams.some(t=>t.id===action.team&&(!(chain||survival)||!t.eliminated))){
@@ -703,9 +708,9 @@ export function applyAction(game, action, now=Date.now()) {
      now<s.endAt&&(!s.teams.length||!s.teams.every(team=>s.answers[team.id]?.attempts))))return game;
   reveal();
  }
- else if(action.type==='cancel-round'||action.type==='restart-round'){
-  const restarting=action.type==='restart-round';
-  if(!(restarting?canRestartRound(s,q):canCancelRound(s,q))||action.questionId!==q.id)return game;
+ else if(['cancel-round','restart-round','skip'].includes(action.type)){
+  const restarting=action.type==='restart-round',skipping=action.type==='skip';
+  if(!(restarting?canRestartRound(s,q):skipping?canSkipRound(s,q):canCancelRound(s,q))||action.questionId!==q.id)return game;
   const interrupted=interruptedRound(s,now);
   (s.interruptedRounds??=[]).push({...interrupted,index:s.index,status:restarting?'restarted':'cancelled'});
   for(const {joker} of s.teams){
@@ -719,13 +724,15 @@ export function applyAction(game, action, now=Date.now()) {
    if(joker.used?.at(-1)===refunded)joker.used.pop();
   }
   if(restarting)s.questions[s.index]={...q,sourceId:q.sourceId||q.id,id:randomUUID()};
+  else if(skipping&&bingo){s.questions.push(...s.questions.splice(s.index,1));s.bingoDrawSerial=(s.bingoDrawSerial||0)+1;}
   else s.index++;
   s.phase=s.index<s.questions.length?'ready':'finished';
   if(s.phase==='finished'){
    s.finishReason=s.history.length?'completed':'interrupted';
+   if(chain)for(const team of s.teams){if(team.unbanked){s.chainFinalBank??={};s.chainFinalBank[team.id]=team.unbanked;team.score+=team.unbanked;team.unbanked=0;}}
    if(timeline)s.teams.sort(compareTimeline);
   }
-  Object.assign(s,{timelinePlacements:undefined,answers:{},pending:{},claimed:{},blocked:[],cooldowns:{},buzz:null,startAt:0,endAt:0,nextAt:0,remaining:0,audioElapsed:0,listenStep:0});
+  Object.assign(s,{timelinePlacements:undefined,spectatorAnswers:undefined,answers:{},pending:{},claimed:{},blocked:[],cooldowns:{},buzz:null,startAt:0,endAt:0,nextAt:0,remaining:0,audioElapsed:0,listenStep:0});
   emit(s.phase==='finished'?'podium':'next');
  }
  else if(action.type==='stop'&&['ready','playing','buzzed','paused','reveal'].includes(s.phase)){
@@ -833,7 +840,7 @@ export function publicGame(s,teamId){
  const distribution=timeMode==='individual'&&!teamId&&(revealed||s.phase==='finished')?Object.entries(
   s.teams.reduce((counts,team)=>(counts[team.score]=(counts[team.score]||0)+1,counts),{})
  ).map(([correct,players])=>({correct:Number(correct),players})).reverse():undefined;
- const question=q?{id:s.settings?.bingo&&!revealed?`bingo-round-${s.index}`:q.id,universe:q.universe,kind:q.kind,prompt:timeMode?'Où placer cette chanson sur la frise ?':q.prompt,timeline:timeMode?undefined:q.timeline,options:timeMode?[]:s.input==='qcm'&&(!s.settings?.bingo||s.settings?.bingoQcm)?(q.options||[]).filter(option=>(revealed&&q.target==='coverChoice')||!myJoker?.hidden?.includes(option)):[],optionArtwork:s.input==='qcm'&&q.optionArtwork?q.optionArtwork.filter((_,index)=>(revealed&&q.target==='coverChoice')||!myJoker?.hidden?.includes(q.options[index])):undefined,emoji:q.emoji,duration:q.duration,cutAt:q.kind==='lyrics'?q.cutAt:undefined,points:q.points,target:q.target,musical:targets(q)[0]!=='answer',displayArtist:q.target==='artistTitle'?q.artist:undefined,artwork:q.target==='cover'||q.target!=='coverChoice'&&s.effect==='image'||revealed?q.artwork:undefined,...(revealed?{answer:q.answer,title:q.title,artist:q.artist,workPoster:q.workPoster,workPosterSource:q.workPosterSource,provider:q.provider,link:q.link,explanation:q.explanation,credit:q.credit,theme:q.theme,year:q.year}: {})}:null;
+ const question=q?{id:s.settings?.bingo&&!revealed?bingoQuestionId(s):q.id,universe:q.universe,kind:q.kind,prompt:timeMode?'Où placer cette chanson sur la frise ?':q.prompt,timeline:timeMode?undefined:q.timeline,options:timeMode?[]:s.input==='qcm'&&(!s.settings?.bingo||s.settings?.bingoQcm)?(q.options||[]).filter(option=>(revealed&&q.target==='coverChoice')||!myJoker?.hidden?.includes(option)):[],optionArtwork:s.input==='qcm'&&q.optionArtwork?q.optionArtwork.filter((_,index)=>(revealed&&q.target==='coverChoice')||!myJoker?.hidden?.includes(q.options[index])):undefined,emoji:q.emoji,duration:q.duration,cutAt:q.kind==='lyrics'?q.cutAt:undefined,points:q.points,target:q.target,musical:targets(q)[0]!=='answer',displayArtist:q.target==='artistTitle'?q.artist:undefined,artwork:q.target==='cover'||q.target!=='coverChoice'&&s.effect==='image'||revealed?q.artwork:undefined,...(revealed?{answer:q.answer,title:q.title,artist:q.artist,workPoster:q.workPoster,workPosterSource:q.workPosterSource,provider:q.provider,link:q.link,explanation:q.explanation,credit:q.credit,theme:q.theme,year:q.year}: {})}:null;
  return {audienceRound:teamId?undefined:audienceRoundStats(s),joker:teamId&&q&&!(s.settings?.survival&&timelineTeam?.eliminated)&&compatibleJokers(s,q).length&&s.phase!=='finished'?
  {held:myJoker?.held,correct:myJoker?.correct||0,fastest:myJoker?.fastest||0,
   decade:myJoker?.decade,shield:s.settings?.survival&&myJoker?.armed==='shield'||undefined,retry:myJoker?.extraAttempt===true,

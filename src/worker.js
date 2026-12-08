@@ -4,7 +4,7 @@ import {changeRoulette,rouletteView,rouletteIndex,rouletteAdvanceAt} from '../pu
 import {normalizeShowCue} from '../public/spectacle.js';
 import {applyTyrolien,tyrolienView} from './tyrolien-room.js';
 import { DurableObject } from 'cloudflare:workers';
-import {returnToLobby,hostPlayerControl,createGame,applyAction,publicGame,publicRoundAnswer,normalizeQuizCredit,roundStatistics,BINGO_CARD_SIZE,BINGO_DRAW_SIZE,competitionRanking,eveningTotals,eveningGameResult,saveGameSnapshot,playedTrackIds,eveningDistinctions,musicPerformance} from '../public/engine.js';
+import {returnToLobby,hostPlayerControl,bingoQuestionId,createGame,applyAction,publicGame,publicRoundAnswer,normalizeQuizCredit,roundStatistics,BINGO_CARD_SIZE,BINGO_DRAW_SIZE,competitionRanking,eveningTotals,eveningGameResult,saveGameSnapshot,playedTrackIds,eveningDistinctions,musicPerformance} from '../public/engine.js';
 import {MusicLibrary,libraryRouteParams} from './library.js';
 export {MusicLibrary};
 import {musicRoute,libraryPreviews,deezerLibraryPlaylist,deezerLibraryMetadata} from './catalog.js';
@@ -713,7 +713,7 @@ export class PartyRoom extends DurableObject {
  }
  displayQuestionId(room){
   if(room.phase!=='playing')return null;
-  return room.settings?.bingo?'bingo-round-'+room.index:room.questions[room.index]?.id;
+  return room.settings?.bingo?bingoQuestionId(room):room.questions[room.index]?.id;
  }
  publishPresence(room){
   const connectedPlayers=this.rouletteParticipants(room).map(player=>player.id);
@@ -1027,7 +1027,7 @@ export class PartyRoom extends DurableObject {
     const act=(action)=>s.mountain?applyMountain(s,action,now):applyAction(s,action,now);
     if(m.type==='host-player-advance'&&a.role==='player'){
      const control=hostPlayerControl(s,a.team,now);
-     const expected=s.settings?.bingo&&s.phase==='playing'?`bingo-round-${s.index}`:s.questions[s.index]?.id;
+     const expected=s.settings?.bingo&&s.phase==='playing'?bingoQuestionId(s):s.questions[s.index]?.id;
      if(!control||m.questionId!==expected||now<control.notBefore)throw Error('Commande indisponible : attendez la fin des réponses ou du verdict.');
      s=act({type:control.action==='reveal'?'reveal':'next',closeVote:control.action==='close-vote'});
     }
@@ -1037,14 +1037,14 @@ export class PartyRoom extends DurableObject {
      s=act({type:m.type,team:a.team,candidate:m.candidate});
     }
     else if(m.type==='bingo-mark'&&a.role==='player'&&s.settings?.bingo){
-     if(m.questionId!==`bingo-round-${s.index}`)throw Error('Cet extrait est terminé.');
+     if(m.questionId!==bingoQuestionId(s))throw Error('Cet extrait est terminé.');
      s=act({type:m.type,team:a.team,song:m.song});
     }
     else if(m.type==='joker'&&a.role==='player'){
      if(m.questionId!==s.questions[s.index]?.id)throw Error('Cette manche est terminée.');
      s=act({type:'joker',team:a.team});
     }
-    else if(m.type==='answer'&&a.role==='player'&&s.input!=='buzzer'){if(m.questionId!==(s.settings?.bingoQcm?`bingo-round-${s.index}`:s.questions[s.index]?.id))throw Error('Cette question est terminée');s=act({type:'answer',team:a.team,answer:m.answer,title:m.title,artist:m.artist});}
+    else if(m.type==='answer'&&a.role==='player'&&s.input!=='buzzer'){if(m.questionId!==(s.settings?.bingoQcm?bingoQuestionId(s):s.questions[s.index]?.id))throw Error('Cette question est terminée');s=act({type:'answer',team:a.team,answer:m.answer,title:m.title,artist:m.artist});}
     else if(m.type==='timeline-next'&&a.role==='host'&&s.settings?.timelineMode&&s.phase==='reveal'){
      s=act({type:'next'});
      if(s.phase==='ready')s=act({type:'play'});
@@ -1053,7 +1053,7 @@ export class PartyRoom extends DurableObject {
      if(m.questionId!==s.questions[s.index]?.id)throw Error('Ce vote est terminé.');
      s=act({type:m.type,player:a.team,value:m.value});
     }
-    else if(a.role==='host'&&(['play','pause','resume','reveal','next','adjust','judge','listen-more','stop','cancel-round','restart-round'].includes(m.type)||
+    else if(a.role==='host'&&(['play','pause','resume','reveal','next','adjust','judge','listen-more','stop','cancel-round','restart-round','skip'].includes(m.type)||
        s.mountain&&['skip','stop'].includes(m.type)))s=act(m);
     else throw Error('Action non autorisée');
 

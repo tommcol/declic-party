@@ -1,5 +1,5 @@
 import {WebSocket} from 'ws';
-import {publicGame} from '../public/engine.js';
+import {publicGame,bingoQuestionId} from '../public/engine.js';
 
 export const rehearsalSizes=[1,2,3,10,20,30,50,100,200,300];
 export function soloBotDecision(questionId,index,step=0){
@@ -77,11 +77,11 @@ export function rehearsalPlayers(storage){
 
  function answerAction(room,question,team,correct,partial){
   const questionId=question.id;
-  if(room.settings?.bingoQcm&&room.settings?.bingo){return {type:'answer',questionId:'bingo-round-'+room.index,answer:correct?question.answer:question.options.find(option=>option!==question.answer)};}
+  if(room.settings?.bingoQcm&&room.settings?.bingo){return {type:'answer',questionId:bingoQuestionId(room),answer:correct?question.answer:question.options.find(option=>option!==question.answer)};}
   if(room.settings?.bingo){
    const card=team.bingo;
    const song=card?.card.find(row=>!card.marked.includes(row.id)&&(row.id===questionId)===correct);
-   return song?{type:'bingo-mark',questionId:'bingo-round-'+room.index,song:song.id}:null;
+   return song?{type:'bingo-mark',questionId:bingoQuestionId(room),song:song.id}:null;
   }
   if(room.settings?.timelineMode){
    const {timelineSlots,timelineCards}=publicGame(room,team.id);
