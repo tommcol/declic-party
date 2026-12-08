@@ -87,6 +87,11 @@ export function screenTitle(value){return cleanScreenWorkTitle(value);}
 const frenchWorks={ladyandthetramp:'La Belle et le Clochard',thelionking:'Le Roi Lion',beautyandthebeast:'La Belle et la Bête',thelittlemermaid:'La Petite Sirène',tangled:'Raiponce',frozen:'La Reine des neiges',moana:'Vaiana, la légende du bout du monde',thejunglebook:'Le Livre de la jungle',snowwhiteandthesevendwarfs:'Blanche-Neige et les Sept Nains',sleepingbeauty:'La Belle au bois dormant',cinderella:'Cendrillon',despicableme:'Moi, moche et méchant',despicableme2:'Moi, moche et méchant 2',thearistocats:'Les Aristochats',thehunchbackofnotredame:'Le Bossu de Notre-Dame',theprincessandthefrog:'La Princesse et la Grenouille',theincredibles:'Les Indestructibles',findingnemo:'Le Monde de Nemo',findingdory:'Le Monde de Dory',ghostbusters:'SOS Fantômes',thebodyguard:'Bodyguard',backtothefuture:'Retour vers le futur',thepinkpanther:'La Panthère rose',thefreshprinceofbelair:'Le Prince de Bel-Air',thesimpsons:'Les Simpson'};
 export const SCREEN_PLAYLISTS=['cartoons','films','series','tv','shows','disney'];
 export function isScreenSelection(ids){return !!ids?.length&&ids.every(id=>SCREEN_PLAYLISTS.includes(id));}
+export function screenQuestionPrompt(ids){
+ const types=new Set((ids||[]).map(id=>id==='films'?'film':id==='cartoons'?'cartoon':id==='series'?'series':['tv','shows'].includes(id)?'tv':'mixed'));
+ if(types.size===1){const type=[...types][0];return ({film:'De quel film vient cet extrait ?',cartoon:'De quel dessin animé vient cet extrait ?',series:'De quelle série vient cet extrait ?',tv:'De quelle émission vient cet extrait ?'})[type]||'De quelle œuvre vient cet extrait ?';}
+ return 'De quel film, dessin animé, série ou émission vient cet extrait ?';
+}
 export function frenchScreenTitle(value){const title=screenTitle(value);return frenchWorks[normalize(title)]||title;}
 export function screenChoiceWorks(references,ids){
  if(!isScreenSelection(ids))return [];
@@ -179,7 +184,7 @@ export function musicQuestions(tracks,config){
     const works=pool.flatMap(v=>[v.work,...(v.screenOptions||[])]).map(frenchScreenTitle);
     const wrong=fairWrongChoices(works,answer,3,usage,recent);if(wrong.length<3)continue;recent=wrong;
     const poster=screenPoster(t.work)||screenPoster(answer);
-    out.push({id:randomUUID(),trackId:t.id,genre:t.genre,year:t.year,universe:'music',kind:'audio',target:'screenWork',prompt:'De quel film, dessin animé, série ou émission vient cet extrait ?',title,artist,answer,aliases:[screenTitle(t.work)],options:shuffle([answer,...wrong]),duration:Math.min(30,Number(config.duration)||30),points:Number(config.settings?.titlePoints)||100,workPoster:poster?.url,workPosterSource:poster?.source,audioUrl:t.preview,provider:t.provider||'Deezer',link:t.link});
+    out.push({id:randomUUID(),trackId:t.id,genre:t.genre,year:t.year,universe:'music',kind:'audio',target:'screenWork',prompt:screenQuestionPrompt(t.screenPlaylists),title,artist,answer,aliases:[screenTitle(t.work)],options:shuffle([answer,...wrong]),duration:Math.min(30,Number(config.duration)||30),points:Number(config.settings?.titlePoints)||100,workPoster:poster?.url,workPosterSource:poster?.source,audioUrl:t.preview,provider:t.provider||'Deezer',link:t.link});
     continue;
    }
   if(target==='coverChoice'){

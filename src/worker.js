@@ -325,7 +325,7 @@ export default {
     const randomTeamCount=Number.isInteger(data.randomTeamCount)&&data.randomTeamCount>=2&&data.randomTeamCount<=MAX_PARTICIPANTS&&
      !data.settings?.bingo&&!data.settings?.survival&&!data.settings?.timelineMode&&!data.settings?.chain&&data.input!=='buzzer'?data.randomTeamCount:0;
     const musicGame=MUSIC_GAME_IDS.includes(data.musicGame)?data.musicGame:undefined;
-    const setup={playlist:Array.isArray(data.playlist)?data.playlist.filter(value=>typeof value==='string').slice(0,30).map(value=>value.slice(0,160)):[],mountain:mountain?mountainSettings(data.mountain):undefined,teamPlay:mountain||data.teamPlay===true&&Boolean(randomTeamCount),musicGame,showTheme:typeof data.showTheme==='string'&&/^[a-z-]{1,20}$/.test(data.showTheme)?data.showTheme:undefined,showAnimations:data.showAnimations!==false,randomTeamCount,questions:data.questions,input:['text','buzzer'].includes(data.input)?data.input:'qcm',settings:data.settings&&typeof data.settings==='object'?data.settings:{},effect:['normal','fast','slow','chipmunk','reverse','image'].includes(data.effect)?data.effect:'normal'};
+    const setup={playlist:Array.isArray(data.playlist)?data.playlist.filter(value=>typeof value==='string').slice(0,30).map(value=>value.slice(0,160)):[],mountain:mountain?mountainSettings(data.mountain):undefined,teamPlay:mountain?!data.mountain?.individual:data.teamPlay===true&&Boolean(randomTeamCount),musicGame,showTheme:typeof data.showTheme==='string'&&/^[a-z-]{1,20}$/.test(data.showTheme)?data.showTheme:undefined,showAnimations:data.showAnimations!==false,randomTeamCount,questions:data.questions,input:['text','buzzer'].includes(data.input)?data.input:'qcm',settings:data.settings&&typeof data.settings==='object'?data.settings:{},effect:['normal','fast','slow','chipmunk','reverse','image'].includes(data.effect)?data.effect:'normal'};
     const status=await env.ROOMS.getByName(data.room).prepare(setup,await digest(data.token));
     return status===200?json({code:data.room,token:data.token}):json({error:status===404?'Cette soirée a expiré. Créez une nouvelle soirée.':status===403?'Accès animateur refusé.':'Terminez le jeu en cours avant de changer de jeu.'},status);
    }
@@ -808,7 +808,12 @@ export class PartyRoom extends DurableObject {
    const minimum=latest.settings?.chain?3:latest.settings?.survival&&latest.input==='qcm'?2:1;
    if(latest.teams.length<minimum)throw Error(`Attendez au moins ${minimum} participant(s).`);
    if(latest.mountain){
-    startMountain(latest,startTeamPlan(latest,TYROLIEN_TEAMS));
+    if(latest.mountain.individual){
+     if(latest.teams.length<2||latest.teams.length>TYROLIEN_TEAMS)throw Error('Le Tyrolien individuel accepte 2 à 6 joueurs.');
+     const groups=latest.teams.map((player,index)=>({...teamIdentity(index),name:player.name}));
+     const assignments=Object.fromEntries(latest.teams.map((player,index)=>[player.id,groups[index].id]));
+     startMountain(latest,{groups,assignments});
+    }else startMountain(latest,startTeamPlan(latest,TYROLIEN_TEAMS));
    }else if(latest.teamPlay){
     const plan=startTeamPlan(latest);
     latest.randomTeamCount=plan.groups.length;

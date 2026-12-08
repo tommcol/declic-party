@@ -429,7 +429,7 @@ function applyJoker(state,question,team){
  return true;
 }
 
-export function gameSettings(input={}){return {chain:input.chain===true,jokers:input.jokers===true,bingo:input.bingo===true,survival:input.survival===true,timelineMode:timelineMode(input.timelineMode),timelineAnchor:timelineMode(input.timelineMode)?input.timelineAnchor:undefined,survivalLives:Math.max(1,Math.min(5,Math.trunc(Number(input.survivalLives)||3))),listening:input.listening==='progressive'?'progressive':'continuous',duration:Math.max(5,Math.min(90,Number(input.duration)||30)),titlePoints:Math.max(1,Math.min(1000,Number(input.titlePoints)||50)),artistPoints:Math.max(1,Math.min(1000,Number(input.artistPoints)||50)),speed:input.speed!==false,streak:input.streak!==false,rebuzz:['round','none','3','5','10'].includes(String(input.rebuzz))?String(input.rebuzz):'round',resume:input.resume==='manual'?'manual':'auto',autoHost:input.autoHost===true,autoNext:input.autoNext===true,autoNextSeconds:Math.max(3,Math.min(60,Math.trunc(Number(input.autoNextSeconds)||8)))};}
+export function gameSettings(input={}){return {chain:input.chain===true,chainCycle:input.chainCycle===6?6:3,jokers:input.jokers===true,bingo:input.bingo===true,survival:input.survival===true,timelineMode:timelineMode(input.timelineMode),timelineAnchor:timelineMode(input.timelineMode)?input.timelineAnchor:undefined,survivalLives:Math.max(1,Math.min(5,Math.trunc(Number(input.survivalLives)||3))),listening:input.listening==='progressive'?'progressive':'continuous',duration:Math.max(5,Math.min(90,Number(input.duration)||30)),titlePoints:Math.max(1,Math.min(1000,Number(input.titlePoints)||50)),artistPoints:Math.max(1,Math.min(1000,Number(input.artistPoints)||50)),speed:input.speed!==false,streak:input.streak!==false,rebuzz:['round','none','3','5','10'].includes(String(input.rebuzz))?String(input.rebuzz):'round',resume:input.resume==='manual'?'manual':'auto',autoHost:input.autoHost===true,autoNext:input.autoNext===true,autoNextSeconds:Math.max(3,Math.min(60,Math.trunc(Number(input.autoNextSeconds)||8)))};}
 export function createGame(questions, teams=[], mode='usb', input='qcm', settings={}) {
  return {version:2,gameId:randomUUID(),questions:structuredClone(questions),teams:teams.map((t,i)=>({id:t.id||String(i),name:t.name||t,score:0,key:t.key||String(i+1),streak:0})),mode,input,settings:gameSettings(settings),index:0,phase:'lobby',buzz:null,blocked:[],cooldowns:{},claimed:{},answers:{},pending:{},startAt:0,endAt:0,remaining:0,event:null,revision:0,history:[],listenStep:0,audioElapsed:0};
 }
@@ -453,7 +453,7 @@ export function applyAction(game, action, now=Date.now()) {
  if(action.questionId&&action.questionId!==q?.id)return game;
  const emit=(type,extra={})=>{s.event={type,id:randomUUID(),...extra};};
  const roundResult=id=>s.answers[id]??={parts:[],breakdown:{title:0,artist:0,answer:0,speed:0,streak:0},total:0,attempts:0};
- const award=(id,part)=>{const r=roundResult(id);if(r.parts.includes(part))return;r.parts.push(part);const factor=isProgressive(s,q)?[1,.8,.6,.4][s.listenStep||0]:1;const points=Math.round(factor*(part==='title'?s.settings.titlePoints:part==='artist'?s.settings.artistPoints:(q.points||100)));r.breakdown[part]=points;r.total+=points;if(r.parts.length===1){const speed=s.settings.speed&&!isProgressive(s,q)?Math.round(50*Math.max(0,Math.min(1,(s.phase==='buzzed'?s.remaining:s.endAt-now)/((q.duration||s.settings.duration)*1000)))):0;const streak=s.settings.streak&&!(s.settings.bingo&&s.questions.length===BINGO_DRAW_SIZE)?Math.min(5,s.teams.find(t=>t.id===id)?.streak||0)*10:0;r.breakdown.speed=speed;r.breakdown.streak=streak;r.total+=speed+streak;}s.pending[id]=r.total;};
+ const award=(id,part)=>{const r=roundResult(id);if(r.parts.includes(part))return;r.parts.push(part);const factor=isProgressive(s,q)?[1,.8,.6,.4][s.listenStep||0]:1;const fixedChain=s.settings.chain&&s.settings.chainCycle===6;const points=fixedChain?80+10*(s.index%6):Math.round(factor*(part==='title'?s.settings.titlePoints:part==='artist'?s.settings.artistPoints:(q.points||100)));r.breakdown[part]=points;r.total+=points;if(r.parts.length===1){const speed=!fixedChain&&s.settings.speed&&!isProgressive(s,q)?Math.round(50*Math.max(0,Math.min(1,(s.phase==='buzzed'?s.remaining:s.endAt-now)/((q.duration||s.settings.duration)*1000)))):0;const streak=!fixedChain&&s.settings.streak&&!(s.settings.bingo&&s.questions.length===BINGO_DRAW_SIZE)?Math.min(5,s.teams.find(t=>t.id===id)?.streak||0)*10:0;r.breakdown.speed=speed;r.breakdown.streak=streak;r.total+=speed+streak;}s.pending[id]=r.total;};
  const bingo=s.settings.bingo&&s.mode==='phone'&&s.input==='qcm';
  const chain=s.settings.chain&&s.mode==='phone'&&s.input==='qcm';
  const timeline=s.settings.timelineMode;
@@ -545,7 +545,7 @@ export function applyAction(game, action, now=Date.now()) {
      team.score+=team.unbanked;team.unbanked=0;
     }
    }
-   s.chainVote=!lastRound&&(s.index+1)%3===0&&active.length>2?{}:null;
+   s.chainVote=!lastRound&&(s.index+1)%s.settings.chainCycle===0&&active.length>2?{}:null;
   }
   for(const t of s.teams){
    const points=s.pending[t.id]||0;
@@ -615,11 +615,11 @@ export function applyAction(game, action, now=Date.now()) {
   result.correct=action.song===q.id;
   if(result.correct)award(action.team,q.target==='artist'?'artist':'title');
  }
- else if(chain&&action.type==='chain-bank'&&s.phase==='playing'&&now>=s.startAt&&now<s.endAt){
+ else if(chain&&action.type==='chain-bank'&&(s.settings.chainCycle===6?s.phase==='reveal':s.phase==='playing'&&now>=s.startAt&&now<s.endAt)){
   const team=s.teams.find(t=>t.id===action.team&&!t.eliminated);
-  if(!team?.unbanked||s.answers[team.id])return game;
+  if(!team?.unbanked||(s.settings.chainCycle!==6&&s.answers[team.id]))return game;
   s.chainBanked??={};
-  s.chainBanked[team.id]=team.unbanked;
+  s.chainBanked[team.id]=(s.chainBanked[team.id]||0)+team.unbanked;
   team.score+=team.unbanked;
   team.unbanked=0;
  }
@@ -655,8 +655,8 @@ export function applyAction(game, action, now=Date.now()) {
   const [part]=targets(q);
   const expected=part==='title'?q.title:part==='artist'?q.artist:q.answer;
   const correct=normalize(action.answer)===normalize(expected);
-  const points=part==='title'?s.settings.titlePoints:part==='artist'?s.settings.artistPoints:q.points||100;
-  s.spectatorAnswers={...s.spectatorAnswers,[action.team]:{attempts:1,correct,total:correct?points:0}};
+  const points=chain&&s.settings.chainCycle===6?80+10*(s.index%6):part==='title'?s.settings.titlePoints:part==='artist'?s.settings.artistPoints:q.points||100;
+  s.spectatorAnswers={...s.spectatorAnswers,[action.team]:{attempts:1,correct,selectedChoice:action.answer,total:correct?points:0}};
  }
  else if(!bingo&&action.type==='answer'&&s.mode==='phone'&&['text','qcm'].includes(s.input)&&s.phase==='playing'&&now>=s.startAt&&now<s.endAt&&s.teams.some(t=>t.id===action.team&&(!(chain||survival)||!t.eliminated))){
   const id=action.team,r=roundResult(id),wanted=targets(q);
@@ -774,7 +774,7 @@ export function publicRoundAnswer(game,teamId){
  return {
   attempts:answer.attempts,
   ...(answer.selectedChoice!==undefined?{selectedChoice:answer.selectedChoice}:{}),
-  ...(revealed&&timeline==='collective'?{correct:answer.correct}:{}),
+  ...(revealed&&timeline?{correct:answer.correct,total:answer.total}:{}),
   ...(game.settings?.bingo?{selectedSong:answer.selectedSong}:{}),
   ...(target==='coverChoice'?{selectedCover:answer.selectedCover}:{}),
   ...(['coversQuiz','soundtrack'].includes(target)?{selectedArtist:answer.selectedArtist}:{})
@@ -804,6 +804,7 @@ export function publicGame(s,teamId){
  const myJoker=timelineTeam?.joker;
  const cards=timeMode?(s.phase==='lobby'&&s.settings.timelineAnchor?[timelineSong(s.settings.timelineAnchor)]:timelineCards(s,timelineTeam)):undefined;
  const visibleCards=timeMode==='individual'&&teamId&&revealed?cards.filter(card=>card.id!==q.id):cards;
+ const timelineReview=timeMode&&teamId&&s.phase==='finished'?[...(s.settings.timelineAnchor?[{...timelineSong(s.settings.timelineAnchor),status:'reference'}]:[]),...(s.history||[]).map(round=>({...timelineSong(round.question),status:round.results.find(row=>row.id===teamId)?.result?.correct?'correct':'wrong'}))].sort((a,b)=>a.year-b.year):undefined;
  const timelineResult=timeMode&&s.phase==='finished'&&timelineTeam?{
   rank:1+s.teams.filter(team=>compareTimeline(team,timelineTeam)<0).length,
   correct:timelineTeam.score,total:s.history?.length??0
@@ -816,7 +817,7 @@ export function publicGame(s,teamId){
  {held:myJoker?.held,correct:myJoker?.correct||0,fastest:myJoker?.fastest||0,
   decade:myJoker?.decade,shield:s.settings?.survival&&myJoker?.armed==='shield'||undefined,retry:myJoker?.extraAttempt===true,
   canRetry:myJoker?.held==='retry'&&!!s.answers[teamId]?.attempts&&!s.answers[teamId]?.correct}:undefined,
- jokerAwards:revealed?s.jokerAwards:undefined,timelineMode:timeMode,timelineCards:visibleCards,timelineSlots:q&&cards&&teamId&&!revealed?timelineSlots(cards,q):undefined,timelineResult,distribution,collectivePlacements:timeMode==='collective'&&revealed&&s.timelinePlacements?.index===s.index?s.timelinePlacements.counts:undefined,musicGame:s.musicGame,showTheme:s.showTheme,showAnimations:s.showAnimations,version:2,mode:s.mode,input:s.input,index:s.index,total:s.questions.length,phase:s.phase,finishReason:s.phase==='finished'?s.finishReason:undefined,buzz:s.buzz,blocked:s.blocked,claimed:s.claimed,cooldowns:s.cooldowns,answered:Object.keys(s.answers),remaining:s.remaining,settings:{listening:s.settings?.listening||'continuous',survival:s.settings?.survival===true,survivalLives:s.settings?.survival?s.settings.survivalLives:undefined,bingo:s.settings?.bingo===true,bingoTarget:s.questions[0]?.target,chain:s.settings?.chain===true},chainVoting:!!s.chainVote,chainVoteCount:s.chainVote?Object.keys(s.chainVote).length:undefined,chainResult:revealed?s.chainResult:undefined,chainFinalBank:s.phase==='finished'?s.chainFinalBank:undefined,chainBankedTotal:revealed&&!teamId&&s.settings?.chain?Object.values(s.chainBanked||{}).reduce((sum,points)=>sum+points,0):undefined,chainBanked:teamId?s.chainBanked?.[teamId]:undefined,chainMyVote:teamId?s.chainVote?.[teamId]:undefined,spectatorPoints:teamId&&s.teams.some(team=>team.id===teamId&&team.eliminated)?s.spectatorPoints?.[teamId]??0:undefined,chainUnbanked:teamId?s.teams.find(t=>t.id===teamId)?.unbanked:undefined,bingoFinal:s.settings?.bingo&&s.phase==='finished'?roundStatistics(s.history,teamId?s.teams.filter(t=>t.id===teamId):s.teams):undefined,bingoProgressions:revealed?s.bingoProgressions:undefined,bingoFastest:revealed?s.bingoFastest:undefined,bingoMilestones:s.bingoMilestones,bingoFinishRows:s.bingoFinishRows,bingoCard:teamId?s.teams.find(t=>t.id===teamId)?.bingo:undefined,survivalWinner:s.survivalWinner,survivalRound:revealed&&s.settings?.survival?s.survivalRound:undefined,listenStep:s.listenStep||0,audioElapsed:s.audioElapsed||0,teams:s.teams.map(({id,name,avatar,score,key,streak,eliminated,lives,timelineElapsed})=>({id,name,avatar,timelineElapsed:timeMode&&s.phase==='finished'?timelineElapsed:undefined,score:timeMode&&teamId&&s.phase!=='finished'?undefined:score,key,streak:timeMode&&teamId?undefined:streak,eliminated,lives})),startAt:s.startAt,endAt:s.endAt,nextAt:s.nextAt,event:s.event,revision:s.revision,question,effect:s.effect,history:timeMode&&teamId&&s.phase!=='finished'?[]:s.history,me:publicRoundAnswer(s,teamId)};
+ jokerAwards:revealed?s.jokerAwards:undefined,timelineMode:timeMode,timelineCards:visibleCards,timelineReview,timelineSlots:q&&cards&&teamId&&!revealed?timelineSlots(cards,q):undefined,timelineResult,distribution,collectivePlacements:timeMode==='collective'&&revealed&&s.timelinePlacements?.index===s.index?s.timelinePlacements.counts:undefined,musicGame:s.musicGame,showTheme:s.showTheme,showAnimations:s.showAnimations,version:2,mode:s.mode,input:s.input,index:s.index,total:s.questions.length,phase:s.phase,finishReason:s.phase==='finished'?s.finishReason:undefined,buzz:s.buzz,blocked:s.blocked,claimed:s.claimed,cooldowns:s.cooldowns,answered:Object.keys(s.answers),remaining:s.remaining,settings:{listening:s.settings?.listening||'continuous',survival:s.settings?.survival===true,survivalLives:s.settings?.survival?s.settings.survivalLives:undefined,bingo:s.settings?.bingo===true,bingoTarget:s.questions[0]?.target,chain:s.settings?.chain===true,chainCycle:s.settings?.chainCycle===6?6:3},chainVoting:!!s.chainVote,chainVoteCount:s.chainVote?Object.keys(s.chainVote).length:undefined,chainResult:revealed?s.chainResult:undefined,chainFinalBank:s.phase==='finished'?s.chainFinalBank:undefined,chainBankedTotal:revealed&&!teamId&&s.settings?.chain?Object.values(s.chainBanked||{}).reduce((sum,points)=>sum+points,0):undefined,chainBanked:teamId?s.chainBanked?.[teamId]:undefined,chainMyVote:teamId?s.chainVote?.[teamId]:undefined,spectatorPoints:teamId&&s.teams.some(team=>team.id===teamId&&team.eliminated)?s.spectatorPoints?.[teamId]??0:undefined,chainUnbanked:teamId?s.teams.find(t=>t.id===teamId)?.unbanked:undefined,bingoFinal:s.settings?.bingo&&s.phase==='finished'?roundStatistics(s.history,teamId?s.teams.filter(t=>t.id===teamId):s.teams):undefined,bingoProgressions:revealed?s.bingoProgressions:undefined,bingoFastest:revealed?s.bingoFastest:undefined,bingoMilestones:s.bingoMilestones,bingoFinishRows:s.bingoFinishRows,bingoCard:teamId?s.teams.find(t=>t.id===teamId)?.bingo:undefined,survivalWinner:s.survivalWinner,survivalRound:revealed&&s.settings?.survival?s.survivalRound:undefined,listenStep:s.listenStep||0,audioElapsed:s.audioElapsed||0,teams:s.teams.map(({id,name,avatar,score,key,streak,eliminated,lives,timelineElapsed})=>({id,name,avatar,timelineElapsed:timeMode&&s.phase==='finished'?timelineElapsed:undefined,score:timeMode&&teamId&&s.phase!=='finished'?undefined:score,key,streak:timeMode&&teamId?undefined:streak,eliminated,lives})),startAt:s.startAt,endAt:s.endAt,nextAt:s.nextAt,event:s.event,revision:s.revision,question,effect:s.effect,history:timeMode&&teamId&&s.phase!=='finished'?[]:s.history,me:publicRoundAnswer(s,teamId)};
 }
 export const DEMO=[
 {id:'m1',universe:'music',kind:'audio',prompt:'Quel est le titre de cette mélodie ?',answer:'Frère Jacques',aliases:['frere jacques'],options:['Frère Jacques','Au clair de la lune','Sur le pont d’Avignon','Une souris verte'],notes:[[60,.4],[62,.4],[64,.4],[60,.4],[60,.4],[62,.4],[64,.4],[60,.4],[64,.4],[65,.4],[67,.8],[64,.4],[65,.4],[67,.8]],hint:'Une mélodie qui traverse les générations.',duration:25,points:100},

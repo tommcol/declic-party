@@ -30,7 +30,8 @@ export function resolveTyrolienRound(teams, roster, answers, { levels, bonuses }
   const first = ranking[0];
   const last = ranking.at(-1);
   const winner = ranking.length > 1 && compareTeams(first, ranking[1]) !== 0 ? first.id : null;
-  const loser = ranking.length > 1 && compareTeams(ranking.at(-2), last) !== 0 ? last.id : null;
+  const allCorrect=ranking.length>1&&ranking.every(row=>row.players>0&&row.correct===row.players);
+  const loser = !allCorrect && ranking.length > 1 && compareTeams(ranking.at(-2), last) !== 0 ? last.id : null;
   const moved = teams.map(team => team.id === loser ? moveTyrolien(team, levels) : team);
   const active = moved.filter(team => !team.eliminated);
   if (active.length <= 1) {
@@ -38,7 +39,7 @@ export function resolveTyrolienRound(teams, roster, answers, { levels, bonuses }
   }
   const updated = moved.map(team => ({
     ...team,
-    streak: bonuses && !team.eliminated && team.id === winner ? (team.streak || 0) + 1 : 0
+    streak: bonuses && !allCorrect && !team.eliminated && team.id === winner ? (team.streak || 0) + 1 : 0
   }));
   return { teams: updated, ranking, loser, winner: null, bonus: updated.find(team => team.streak === 4)?.id ?? null };
 }
