@@ -1,5 +1,6 @@
 import {normalize,randomUUID} from './engine.js';
 import {lookupWorkPoster} from './work-posters.js';
+import {cleanScreenWorkTitle} from './screen-titles.js';
 export const THEMES=[['fr','🇫🇷','Variété française','Des classiques aux refrains récents'],['pop','🎸','Pop & rock','Les voix et les riffs incontournables'],['dance','🪩','Disco & dance','De quoi faire danser la salle'],['rap','🎤','Rap français','Flow, refrains et générations'],['eighties','📼','Les années 80','Une sélection de titres de cette décennie'],['family','🌈','En famille','Petits et grands dans la même équipe']];
 export const CHALLENGES=[['title','🎵','Le titre'],['artist','🎤','L’artiste'],['both','⚡','Titre + artiste'],['cover','🖼️','Pochette mystère'],['artistTitle','💿','Parmi ses titres'],['mix','🎲','Surprise !']];
 export function shuffle(values){const a=[...values];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
@@ -60,12 +61,7 @@ export function matchSpecialTrack(tracks,title,artist,alternateTitle,{exactArtis
  const artistKey=normalize(artist);
  return tracks.find(t=>t.preview&&titles.includes(normalize(cleanTitle(t.title)))&&(exactArtist?normalize(t.artist)===artistKey:normalize(t.artist).startsWith(artistKey)));
 }
-export function screenTitle(value){
- return String(value??'').trim()
-  .replace(/\s*[([{]\s*(?:BO|B\.O\.|OST|bande originale|original soundtrack|générique)\s*[)\]}]\s*$/iu,'')
-  .replace(/(?:\s*[-–—:/]\s*|\s+)(?:BO|B\.O\.|OST|bande originale|original soundtrack)\s*$/iu,'')
-  .replace(/\s{2,}/g,' ').trim();
-}
+export function screenTitle(value){return cleanScreenWorkTitle(value);}
 
 const frenchWorks={ladyandthetramp:'La Belle et le Clochard',thelionking:'Le Roi Lion',beautyandthebeast:'La Belle et la Bête',thelittlemermaid:'La Petite Sirène',tangled:'Raiponce',frozen:'La Reine des neiges',moana:'Vaiana, la légende du bout du monde',thejunglebook:'Le Livre de la jungle',snowwhiteandthesevendwarfs:'Blanche-Neige et les Sept Nains',sleepingbeauty:'La Belle au bois dormant',cinderella:'Cendrillon',despicableme:'Moi, moche et méchant',despicableme2:'Moi, moche et méchant 2',thearistocats:'Les Aristochats',thehunchbackofnotredame:'Le Bossu de Notre-Dame',theprincessandthefrog:'La Princesse et la Grenouille',theincredibles:'Les Indestructibles',findingnemo:'Le Monde de Nemo',findingdory:'Le Monde de Dory',ghostbusters:'SOS Fantômes',thebodyguard:'Bodyguard',backtothefuture:'Retour vers le futur',thepinkpanther:'La Panthère rose',thefreshprinceofbelair:'Le Prince de Bel-Air',thesimpsons:'Les Simpson'};
 export const SCREEN_PLAYLISTS=['cartoons','films','series','tv','shows','disney'];

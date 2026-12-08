@@ -3,6 +3,7 @@ import { LIBRARY_ARTISTS, LIBRARY_MASTER } from './library-master.js';
 
 import {LIBRARY_CORRECTED_TRACKS,LIBRARY_ADDED_TRACKS,LIBRARY_ADDED_ARTISTS,LIBRARY_UNCONFIRMED_WORKS} from './library-corrections.js';
 import {screenWorkByRecording,SCREEN_WORKS} from './library-screen-works.js';
+import {cleanScreenWorkTitle,screenWorkKey} from '../public/screen-titles.js';
 
 const catalogueArtists=[...LIBRARY_ARTISTS,...LIBRARY_ADDED_ARTISTS];
 const screenPlaylistTags=new Set(['films','series','cartoons','tv','shows','disney','ads']);
@@ -407,20 +408,20 @@ export class MusicLibrary extends DurableObject {
 
  screenPosterInventory(){
   // Same normalization as the browser; keep different adaptations distinct.
-  const keyOf=value=>String(value??'').trim().replace(/^(?:BO\s+Film|Film|Générique\s+(?:dessin animé|série|émission))\s+/iu,'').replace(/\s*\((?:Disney|Pixar|Antenne 2)\)\s*$/iu,'').replace(/\s+(?:BO\s*\/\s*.*|BO|OST)\s*$/iu,'').trim().normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'');
+  const keyOf=screenWorkKey;
   const rows=new Map(),explicit=new Map();
   for(const [work,tags,source] of SCREEN_WORKS){const id=source?.match(/^https:\/\/www\.imdb\.com\/title\/(tt\d{7,10})\//)?.[1];if(id)explicit.set(keyOf(work),id);}
   for(const track of this.allTracks()){
    if(!track.work||track.workUnconfirmed||!track.playlists.some(t=>screenPlaylistTags.has(t)&&t!=='ads'))continue;
    const key=keyOf(track.work);if(!key||key.length>200)continue;
-   const old=rows.get(key)||{key,title:track.work,tags:[],references:0,imdb:explicit.get(key)||null};
+   const old=rows.get(key)||{key,title:cleanScreenWorkTitle(track.work),tags:[],references:0,imdb:explicit.get(key)||null};
    old.tags=[...new Set([...old.tags,...track.playlists.filter(t=>screenPlaylistTags.has(t)&&t!=='ads')])];old.references++;
    rows.set(key,old);
   }
   return [...rows.values()].sort((a,b)=>a.title.localeCompare(b.title,'fr'));
  }
  describe({id,title,artist,year,work,source,workSource,workUnconfirmed,playlists,deezerId,localId,proposedYear,yearSource}) {
-  return {id,title,artist,year:year||null,proposedYear:proposedYear||null,yearSource:yearSource||null,localFile:Boolean(localId&&this.musicAssistant?.hasAudio(localId)),...(deezerId?{deezerId,deezerLink:'https://www.deezer.com/track/'+deezerId}:{}),work,workSource,workUnconfirmed,source:librarySources[source]??source??null,
+  return {id,title,artist,year:year||null,proposedYear:proposedYear||null,yearSource:yearSource||null,localFile:Boolean(localId&&this.musicAssistant?.hasAudio(localId)),...(deezerId?{deezerId,deezerLink:'https://www.deezer.com/track/'+deezerId}:{}),work:work?cleanScreenWorkTitle(work):work,workSource,workUnconfirmed,source:librarySources[source]??source??null,
    genres:playlists.filter(tag=>validFilters.genres.has(tag)),
    origins:playlists.filter(tag=>validFilters.origin.has(tag)),playlists};
  }

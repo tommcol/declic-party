@@ -1,14 +1,11 @@
+import {cleanScreenWorkTitle,screenWorkKey} from './screen-titles.js';
 // Artwork registry: exact works, never a record sleeve presented as a film poster.
 export const LEGACY_POSTERS=Object.freeze({
  labelleetleclochard:{url:'https://www.originalfilmart.com/cdn/shop/products/lady_and_the_tramp_1955_linen_original_film_art_1800x.jpg?v=1551891263',source:'Original Film Art · affiche originale de 1955'},
  toystory:{url:'https://printedoriginals.com/cdn/shop/files/toys4_1fd96847-52f2-4d65-b68c-b32190c03718_1024x1024%402x.jpg?v=1686942919',source:'Printed Originals · affiche de 1995'}
 });
-export function posterTitle(value){
- return String(value??'').trim().replace(/^(?:BO\s+Film|Film|Générique\s+(?:dessin animé|série|émission))\s+/iu,'')
- .replace(/\s*\((?:Disney|Pixar|Antenne 2)\)\s*$/iu,'')
- .replace(/\s+(?:BO\s*\/\s*.*|BO|OST)\s*$/iu,'').trim();
-}
-export const posterKey=value=>posterTitle(value).normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'');
+export const posterTitle=cleanScreenWorkTitle;
+export const posterKey=screenWorkKey;
 // Same work, different catalogue spelling; do not merge remakes or films with series.
 export const POSTER_EQUIVALENTS=Object.freeze({
  rocky3:'rockyiii',questionpourunchampion:'questionspourunchampion',
@@ -55,8 +52,8 @@ export function openWorkPosters(root,request){
   for(const w of works){
    const poster=posters[w.key];if(poster&&el('[data-poster-missing]').checked)continue;
    const article=document.createElement('article');
-   if(poster){const img=document.createElement('img');img.src=poster.url;img.alt='Visuel de '+w.title;img.loading='lazy';img.onerror=()=>{img.hidden=true;const warning=document.createElement('small');warning.textContent='Image inaccessible — référence conservée';article.prepend(warning);};article.append(img);}
-   const h=document.createElement('strong');h.textContent=w.title;article.append(h);
+   if(poster){const img=document.createElement('img');img.src=poster.url;img.alt='Visuel de '+posterTitle(w.title);img.loading='lazy';img.onerror=()=>{img.hidden=true;const warning=document.createElement('small');warning.textContent='Image inaccessible — référence conservée';article.prepend(warning);};article.append(img);}
+   const h=document.createElement('strong');h.textContent=posterTitle(w.title);article.append(h);
    const p=document.createElement('small');p.textContent=poster?poster.source:attempts[w.key]?.message||'À rechercher';article.append(p);
    if(poster?.reference){const a=document.createElement('a');a.textContent='Source';a.href=poster.reference;a.target='_blank';a.rel='noopener noreferrer';article.append(a);}
    list.append(article);

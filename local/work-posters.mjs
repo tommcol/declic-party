@@ -4,6 +4,13 @@ import {randomUUID} from 'node:crypto';
 import {LEGACY_POSTERS,posterKey,posterTitle,normalizePoster,equivalentPoster} from '../public/work-posters.js';
 
 const aliases={
+  astarisborn:['A Star Is Born'],
+  laffairethomascrown:['The Thomas Crown Affair'],
+  piratesdescaraibes:['Pirates des Caraïbes : La Malédiction du Black Pearl','Pirates des Caraïbes : La Malédiction de la Perle Noire','Pirates of the Caribbean: The Curse of the Black Pearl'],
+  heidi:['Heidi, Girl of the Alps','Alps no Shōjo Heidi','Heidi'],
+  ungarsunefille:['Un gars, une fille'],
+  digimon:['Digimon Adventure','Dejimon adobenchâ','Digimon'],
+
   asterixetobelixmissioncleopatre:['Astérix & Obélix : Mission Cléopâtre','Astérix et Obélix : Mission Cléopâtre','Asterix & Obelix: Mission Cleopatra'],
   lacitedelapeur:['La Cité de la peur','Fear City: A Family-Style Comedy'],
   labelleauboisdormant:['Sleeping Beauty'],lareinedesneiges2:['Frozen II','La Reine des Neiges II'],
@@ -54,17 +61,26 @@ const withheldTV=new Set(['staracademy','bonnenuitlespetits']);
 // Film release years are editorial metadata, not the song recording year.
 const posterYears={aladdin:1992,leroilion:1994,labelleetlabete:1991,lapetitesirene:1989,lareinedesneiges:2013,lareinedesneiges2:2019,coco:2017,encanto:2021,vaiana:2016,raiponce:2010,cendrillon:1950,lelivredelajungle:1967,peterpan:1953,mulan:1998,tarzan:1999,pocahontas:1995,blancheneigeetlesseptnains:1937,lesaristochats:1970,les101dalmatiens:1961,lesindestructibles:2004,ratatouille:2007,toystory:1995,toystory2:1999,lahaut:2009,lebuslesbleusengreve:2026,titanic:1997,retourverslefutur:1985,pulpfiction:1994,dirtydancing:1987,flashdance:1983,footloose:1984,grease:1978,topgun:1986,topgunmaverick:2022,bodyguard:1992,sosfantomes:1984,shrek:2001,rocky:1976,rockyiii:1982,rocky3:1982,mammamia:2008,leschoristes:2004,ledinerdecons:1998,asterixetobelixmissioncleopatre:2002,lefabuleuxdestindameliepoulain:2001,laboum:1980,laboum2:1982,lesbronzésfontduski:1979,lesbronzesfontduski:1979};
 Object.assign(posterYears,{armageddon:1998,peaudane:1970,gladiator:2000,help:1965,hercule:1997,highlander:1986,labamba:1987,labelleauboisdormant:1959,lacitedelapeur:1994,leparrain:1972,marchealombre:1984,mourirdaimer:1971,pinocchio:1940,robindesbois:1973,supermariobroslefilm:2023,superman:1978,yellowsubmarine:1968,starwarslempirecontreattaque:1980,lempirecontreattaque:1980});
+Object.assign(posterYears,{astarisborn:2018,laffairethomascrown:1968,lebossudenotredame:1996,piratesdescaraibes:2003,taxi:1998});
 const expectedYear=w=>posterYears[posterKey(w.title)];
 const sameYear=(w,value)=>!expectedYear(w)||Number(String(value||'').slice(0,4))===expectedYear(w);
 const tvYears={oliveettom:1983,jeanneetserge:1984,nickylarson:1987,leschevaliersduzodiaque:1986,albator78:1978,lesentrechats:1984,denverledernierdinosaure:1988,superbaloo:1990,mystermask:1991,labandeapicsou:1987,ticettaclesrangersdurisque:1989,lespierrafeu:1960,lesrazmoket:1991,sailormoon:1992,aladdinserieanimee:1994,lesaventuresdetintin:1991,lenferdudevoir:1987,lenferdudevoirtourofduty:1987};
 Object.assign(tvYears,{ '13reasonswhy':2017,candy:1976,cobra:1982,charmed:1998,dallas:1978,digimon:1999,inspecteurgadget:1983,undostres:2002,macgyver:1985,magnum:1980,lafamilleaddams:1964,nordetsud:1985,mayalabeille:1975,pawpatrollapatpatrouille:2013,ranma12:1989,scoobydoo:1969,tomsawyer:1980,tortuesninja:1987,embrassemoilucile:1983});
+Object.assign(tvYears,{heidi:1974,ungarsunefille:1999});
 const sameTVYear=(w,value)=>!tvYears[posterKey(w.title)]||Number(String(value||'').slice(0,4))===tvYears[posterKey(w.title)];
 const aliasKeys=w=>new Set([posterKey(w.title),...(aliases[posterKey(w.title)]||[]).map(posterKey)]);
 const matches=(w,...values)=>values.some(s=>typeof s==='string'&&aliasKeys(w).has(posterKey(s)));
 const isTV=w=>Boolean(tvYears[posterKey(w.title)])||(!expectedYear(w)&&w.tags.some(t=>['series','shows','tv'].includes(t))&&!w.tags.includes('films'));
 const isMovie=w=>!isTV(w)&&(Boolean(expectedYear(w))||w.tags.includes('films')||w.tags.includes('disney'));
 function unique(items){return items.length===1?items[0]:null;}
+// Editorial identifiers checked against the actual original adaptations.
+const verifiedImdb=Object.freeze({
+ aladdin:'tt0103639',blancheneigeetlesseptnains:'tt0029583',hercule:'tt0119282',mulan:'tt0120762',
+ astarisborn:'tt1517451',laffairethomascrown:'tt0063688',peaudane:'tt0066207',lebossudenotredame:'tt0116583',
+ rocky:'tt0075148',piratesdescaraibes:'tt0325980',taxi:'tt0152930',heidi:'tt0070968',digimon:'tt0211145'
+});
 function imdb(w){
+ if(Object.hasOwn(verifiedImdb,posterKey(w.title)))return verifiedImdb[posterKey(w.title)];
  if(posterKey(w.title)==='lesbronzesfontduski')return 'tt0078907';
  // An episode soundtrack reference is not a series identifier.
  if(posterKey(w.title)==='lessimpson')return null;
@@ -139,7 +155,8 @@ export function createWorkPosterService(directory,{fetcher=fetch,seed={}}={}){
    const r=await get('find/'+imdb(work)+'?external_source=imdb_id&language=fr-FR');
    const rows=isMovie(work)?r.movie_results:r.tv_results;
    // An exact external identifier is stronger than an ambiguous translated title.
-   const chosen=unique((rows||[]).filter(s=>matches(work,s.title,s.original_title,s.name,s.original_name)&&sameYear(work,s.release_date||s.first_air_date)&&sameTVYear(work,s.first_air_date||s.release_date)));
+   const editorialId=Object.hasOwn(verifiedImdb,posterKey(work.title));
+   const chosen=unique((rows||[]).filter(s=>(editorialId||matches(work,s.title,s.original_title,s.name,s.original_name))&&sameYear(work,s.release_date||s.first_air_date)&&sameTVYear(work,s.first_air_date||s.release_date)));
    if(chosen?.poster_path)return normalizePoster({url:'https://image.tmdb.org/t/p/w500'+chosen.poster_path,source:'TMDB · '+(chosen.title||chosen.name),reference:'https://www.themoviedb.org/'+(chosen.title?'movie':'tv')+'/'+chosen.id});
   }
   const type=isMovie(work)?'movie':'tv';

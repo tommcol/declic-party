@@ -60,3 +60,31 @@ test('un rapport existant conserve ses affiches et répare les équivalences et 
 test('les séries et films de même nom conservent leur année originale',()=>{
  assert.equal(selectTMDBPoster({title:'Charmed'},[{id:1,name:'Charmed',first_air_date:'1998-10-07',poster_path:'/a.jpg'},{id:2,name:'Charmed',first_air_date:'2018-10-14',poster_path:'/b.jpg'}]).reference,'https://www.themoviedb.org/tv/1');
 });
+
+test('nettoyage commun du catalogue, des questions et des affiches',async()=>{
+ const {cleanScreenWorkTitle,screenWorkKey}=await import('../public/screen-titles.js');
+ const {frenchScreenTitle}=await import('../public/catalog.js');
+ for(const [raw,clean] of [
+ ['BO Film La Boum','La Boum'],['Skyfall BO / SNEP 2012','Skyfall'],
+ ['Générique série Bioman','Bioman'],['Toy Story (Pixar)','Toy Story'],
+ ['Taxi BO / IAM','Taxi'],['Film Les Bronzés font du ski','Les Bronzés font du ski'],
+ ['Aladdin (série animée)','Aladdin (série animée)'],['Eurovision 2024','Eurovision 2024'],
+ ['Taxi / Pulp Fiction','Taxi / Pulp Fiction'],['Super Mario Bros. Le Film BO / SNEP 2023','Super Mario Bros. Le Film']
+ ]){
+  assert.equal(cleanScreenWorkTitle(raw),clean);
+  assert.equal(frenchScreenTitle(raw),clean);
+  assert.equal(screenWorkKey(raw),screenWorkKey(clean));
+ }
+});
+test('un identifiant éditorial vérifié permet une affiche malgré un titre localisé',async t=>{
+ const dir=await mkdtemp(join(tmpdir(),'declic-affiches-id-'));t.after(()=>rm(dir,{recursive:true,force:true}));
+ const works=[{key:'piratesdescaraibes',title:'Pirates des Caraïbes',tags:['films']}];
+ const fetched=[];
+ const service=createWorkPosterService(dir,{fetcher:async url=>{
+  fetched.push(url);
+  return {ok:true,json:async()=>({movie_results:[{id:22,title:'Pirates des Caraïbes : La Malédiction du Black Pearl',release_date:'2003-07-09',poster_path:'/p.jpg'}]})};
+ }});
+ const result=await service.refresh(works,0,'token');
+ assert.ok(fetched.some(u=>u.includes('find/tt0325980')));
+ assert.equal(result.posters.piratesdescaraibes.reference,'https://www.themoviedb.org/movie/22');
+});

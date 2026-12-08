@@ -1,7 +1,7 @@
 import {createHash,randomUUID} from 'node:crypto';
 import {pathToFileURL} from 'node:url';
 import {readFile,writeFile,mkdir,rename} from 'node:fs/promises';
-const files=['index.html','style.css','screen.js','app.js','host-navigation.js','engine.js','audio.js','catalog.js','qrcode.js','music-library.js','music-studio.js','work-posters.js','tyrolien-ui.js','roulette.js','teams.js','team-ui.js','show.js','show-motion.js','show-cinema.js','show-events.js','show-props.js','show-sound.js','show-finale.js','show-broadcast.js','spectacle.js','show.css','host-home.css','tyrolien-3d.html','tyrolien-3d.css','tyrolien-3d.js','tyrolien-3d-motion.js','vendor/three.module.min.js'];
+const files=['index.html','style.css','screen.js','app.js','host-navigation.js','engine.js','audio.js','catalog.js','qrcode.js','music-library.js','music-studio.js','work-posters.js','screen-titles.js','tyrolien-ui.js','roulette.js','teams.js','team-ui.js','show.js','show-motion.js','show-cinema.js','show-events.js','show-props.js','show-sound.js','show-finale.js','show-broadcast.js','spectacle.js','show.css','host-home.css','tyrolien-3d.html','tyrolien-3d.css','tyrolien-3d.js','tyrolien-3d-motion.js','vendor/three.module.min.js'];
 const types={html:'text/html; charset=utf-8',css:'text/css; charset=utf-8',js:'text/javascript; charset=utf-8'};
 const assets={};for(const f of files)assets['/'+f]={body:await readFile(new URL('public/'+f,import.meta.url),'utf8'),type:types[f.split('.').pop()]};
 for(const file of ['tyrolien-plateau.webp','jeux-plateaux.webp','grand-soir.webp','grand-soir-salon.webp','grand-soir-univers.webp','une-seconde-plateau.webp','studio-tv.webp','fonts/barlow.woff','fonts/dm.woff'])assets['/'+file]={
@@ -24,6 +24,7 @@ await writeFile(new URL('src/assets.generated.js',import.meta.url),'export const
 let worker=await readFile(new URL('src/worker.js',import.meta.url),'utf8');
 worker=worker.replace(/^import .*from .*\/public\/engine\.js.*$/m,'').replace("import {musicRoute,libraryPreviews,deezerLibraryPlaylist,deezerLibraryMetadata} from './catalog.js';",'').replace("import {ASSETS} from './assets.generated.js';",'');
 worker=worker.replace("import {MusicLibrary,libraryRouteParams} from './library.js';",'').replace('export {MusicLibrary};','');
+const screenTitles=(await readFile(new URL('public/screen-titles.js',import.meta.url),'utf8')).replace(/^export /gm,'');
 const libraryMaster=(await readFile(new URL('src/library-master.js',import.meta.url),'utf8')).replace(/^export /gm,'');
 const libraryScreenWorks=(await readFile(new URL('src/library-screen-works.js',import.meta.url),'utf8')).replace(/^export /gm,'');
 const libraryCorrections=(await readFile(new URL('src/library-corrections.js',import.meta.url),'utf8')).replace(/^export /gm,'');
@@ -37,7 +38,7 @@ const tyrolien=(await Promise.all(['public/roulette.js','public/teams.js','publi
 const catalog=(await readFile(new URL('src/catalog.js',import.meta.url),'utf8')).replaceAll('export ','');
 const engine=(await readFile(new URL('public/engine.js',import.meta.url),'utf8')).split('export const DEMO=')[0].replaceAll('export ','');
 await mkdir(new URL('dist/',import.meta.url),{recursive:true});
-const bundle='const ASSETS='+JSON.stringify(assets)+';\n'+engine+'\n'+catalog+'\n'+tyrolien+'\nconst LIBRARY_REVISION='+JSON.stringify(createHash('sha256').update(libraryMaster).update(libraryScreenWorks).update(libraryCorrections).digest('hex').slice(0,12))+';\n'+libraryMaster+'\n'+libraryScreenWorks+'\n'+libraryCorrections+'\n'+library+'\n'+worker;
+const bundle='const ASSETS='+JSON.stringify(assets)+';\n'+engine+'\n'+catalog+'\n'+tyrolien+'\nconst LIBRARY_REVISION='+JSON.stringify(createHash('sha256').update(libraryMaster).update(libraryScreenWorks).update(libraryCorrections).digest('hex').slice(0,12))+';\n'+screenTitles+'\n'+libraryMaster+'\n'+libraryScreenWorks+'\n'+libraryCorrections+'\n'+library+'\n'+worker;
 export async function buildLocal(){
  const localBundle=bundle.replace("import { DurableObject } from 'cloudflare:workers';",
   "import { DurableObject, WebSocketRequestResponsePair } from '../local/runtime.mjs';");
