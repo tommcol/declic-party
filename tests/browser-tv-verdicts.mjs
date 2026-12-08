@@ -142,6 +142,9 @@ try{
   'Le podium des Reprises','Le podium du Ciné Palace','Les champions du déclic !','Ambre',
   '🏆 Ambre','Les champions du déclic !'];
  for(const [index,[id,question,context]] of scenes.entries()){
+  // Cinéma musical est archivé : les anciens verdicts restent testés ci-dessus,
+  // mais le salon ne propose plus d’introduction pour ce jeu.
+  if(id==='soundtrack')continue;
   display([id,question,{...context,showPreview:{stage:'world',game:id}}],'lobby');
   await scene.locator('[data-lobby-moment="world"] h1').getByText(openings[index],{exact:true}).waitFor();
   const layer=scene.locator('.show-motion-plane');
@@ -175,7 +178,7 @@ try{
   await scene.locator('.tv-shell .stage').getByRole('heading',{name:endings[index],exact:true}).waitFor();
  }
 
- assert.equal(decorSignatures.size,9);
+ assert.equal(decorSignatures.size,8);
  const [chain,chainQuestion,chainContext]=scenes[7];
  display([chain,chainQuestion,{...chainContext,chainResult:{eliminated:'b',votes:2}}]);
  const eliminated=scene.locator('[data-chain-verdict="elimination"]');
@@ -217,7 +220,7 @@ try{
   assert.deepEqual(await television.evaluate(()=>[document.documentElement.scrollWidth,document.documentElement.scrollHeight]),[width,height]);
  }
  assert.deepEqual(errors,[]);
- console.log('Chromium : entrée, suivi en direct, verdicts et résultats des neuf jeux, entractes hors Tyrolien, Bingo ex æquo, mouvement réduit et cadre fixe sur quatre résolutions.');
+ console.log('Chromium : entrée et résultats des huit jeux actifs, suivi et verdicts des neuf univers, entractes hors Tyrolien, Bingo ex æquo, mouvement réduit et cadre fixe sur quatre résolutions.');
 }finally{
  await browser?.close();
  await app.close();
