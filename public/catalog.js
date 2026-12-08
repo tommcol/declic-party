@@ -43,8 +43,24 @@ export const SPECIAL_TRACKS={
   ["Mon amant de Saint-Jean","Patrick Bruel","Lucienne Delyle"],
   ["Only You","The Flying Pickets","Yazoo"],
   ["I'm Every Woman","Whitney Houston","Chaka Khan"],
-  ["Killing Me Softly","Fugees","Lori Lieberman"],
-  ["On écrit sur les murs","Kids United","Demis Roussos"]
+  ["Killing Me Softly","Fugees","Lori Lieberman","Killing Me Softly With His Song"],
+  ["On écrit sur les murs","Kids United","Demis Roussos"],
+  // Adaptations : le titre de la première version peut être différent.
+  ["Belinda","Claude François","Boulevard","Miss Belinda"],
+  ["Belles ! Belles ! Belles !","Claude François","The Everly Brothers","Made to Love"],
+  ["Cette année-là","Claude François","The Four Seasons","December, 1963 (Oh, What a Night)"],
+  ["Gabrielle","Johnny Hallyday","Tony Cole","The King Is Dead"],
+  ["L'Idole des jeunes","Johnny Hallyday","Ricky Nelson","Teenage Idol"],
+  ["Noir c'est noir","Johnny Hallyday","Los Bravos","Black Is Black"],
+  ["À présent tu peux t’en aller","Les Surfs","Dusty Springfield","I Only Want to Be with You"],
+  ["Le Premier Jour (du reste de ta vie)","Étienne Daho","Sarah Cracknell","Ready or Not"],
+  ["My Way","Frank Sinatra","Claude François","Comme d'habitude"],
+  ["I Will Survive (Version Coupe du Monde 98)","Hermes House Band","Gloria Gaynor","I Will Survive","I Will Survive (La La La)"],
+  ["Popcorn (Générique / Pub)","Hot Butter","Gershon Kingsley","Popcorn","Popcorn"],
+  ["The Good, the Bad and the Ugly","Hugo Montenegro","Ennio Morricone","The Good, the Bad and the Ugly"],
+  ["Charmed (How Soon Is Now?)","Love Spit Love","The Smiths","How Soon Is Now?","How Soon Is Now?"],
+  ["I'm a Believer (Shrek / Smash Mouth)","Smash Mouth","The Monkees","I'm a Believer","I'm a Believer"],
+  ["Tu m’oublieras","Larusso","Irma Jackson","You Will Forget"]
  ],
  tvThemes:[
   ['I’ll Be There for You','The Rembrandts','Friends'],
@@ -80,23 +96,26 @@ export const SPECIAL_TRACKS={
 export function matchSpecialTrack(tracks,title,artist,alternateTitle,{exactArtist=false}={}){
  const titles=[title,alternateTitle].filter(Boolean).map(normalize);
  const artistKey=normalize(artist);
- return tracks.find(t=>t.preview&&titles.includes(normalize(cleanTitle(t.title)))&&(exactArtist?normalize(t.artist)===artistKey:normalize(t.artist).startsWith(artistKey)));
+ return tracks.find(t=>t.preview&&titles.includes(normalize(cleanTitle(t.title)))&&(exactArtist?exactCoverArtist(t.artist,artist):normalize(t.artist).startsWith(artistKey)));
 }
 export function isChronologyPlaylist(id){return /^(?:year-|decade-)\d{4}$|^\d{4}$/.test(String(id));}
 export function timelineEntry(track,screen=false){
  if(screen){if(!track.work||track.workUnconfirmed)return null;const title=frenchScreenTitle(track.work),year=workReleaseYear(track.work)||workReleaseYear(title);return year?[title,cleanTitle(track.title)+' · '+track.artist,year]:null;}
  return Number.isInteger(track.year)&&track.year>=1900?[track.title,track.artist,track.year]:null;
 }
+const COVER_ARTIST_ALIASES=[['The Four Seasons','Frankie Valli & The Four Seasons','Frankie Valli and The Four Seasons'],['The Everly Brothers','Everly Brothers'],['Hugo Montenegro','Hugo Montenegro and His Orchestra'],['Suprême NTM','NTM'],['M. Pokora','Matt Pokora'],['Fredericks Goldman Jones','Fredericks, Goldman, Jones'],['The Monkees','Monkees'],['Ricky Nelson','Rick Nelson'],['Fugees','The Fugees']];
+function exactCoverArtist(a,b){const left=normalize(a),right=normalize(b);return left===right||COVER_ARTIST_ALIASES.some(group=>{const keys=group.map(normalize);return keys.includes(left)&&keys.includes(right);});}
 export function coverPair(title,artist){
  const key=value=>normalize(cleanTitle(value));
- return SPECIAL_TRACKS.coversQuiz.find(([name,cover])=>key(name)===key(title)&&key(cover)===key(artist))||null;
+ return SPECIAL_TRACKS.coversQuiz.find(([name,cover,,,providerTitle])=>[name,providerTitle].filter(Boolean).some(value=>key(value)===key(title))&&exactCoverArtist(cover,artist))||null;
 }
+export function coverEntry(title,artist){const pair=coverPair(title,artist);return pair?[title,artist,pair[2],pair[3]||pair[0],pair[4]||pair[0]]:null;}
 export function orientCoverEntries(entries,direction='cover'){
  const ordered=shuffle(entries),out=[];
  for(const row of ordered){
   const reverse=direction==='original'||direction==='mixed'&&out.length%2===1;
-  if(reverse&&row.originalTrack)out.push({entry:[row.entry[0],row.entry[2],row.entry[1]],track:row.originalTrack,coverDirection:'original',otherTrack:row.track});
-  else if(direction!=='original')out.push({...row,coverDirection:'cover',otherTrack:row.originalTrack});
+  if(reverse&&row.originalTrack)out.push({entry:[row.originalTrack.title||row.entry[3]||row.entry[0],row.entry[2],row.entry[1]],track:row.originalTrack,coverDirection:'original',otherTrack:row.track,otherTitle:row.entry[4]||row.entry[0]});
+  else if(direction!=='original')out.push({...row,coverDirection:'cover',otherTrack:row.originalTrack,otherTitle:row.entry[3]||row.entry[0]});
  }
  return out;
 }
@@ -132,7 +151,7 @@ export function specialQuestions(mode,entries,config){
  const worksOptions=soundtrack?[...new Map((config.screenOptions?.length?config.screenOptions:values).map(frenchScreenTitle).filter(Boolean).map(title=>[normalize(title),title])).values()]:[];
  const usage=new Map();let recent=[];
  const out=[],works=new Set(),duos=new Set(),timelineWorks=new Set();
- for(const {track,entry,coverDirection,otherTrack} of (mode==='coversQuiz'&&config.coversDirection==='mixed'?entries:shuffle(entries))){
+ for(const {track,entry,coverDirection,otherTrack,otherTitle} of (mode==='coversQuiz'&&config.coversDirection==='mixed'?entries:shuffle(entries))){
   if(soundtrack){
    const work=normalize(frenchScreenTitle(entry[2]));
    if(!work||works.has(work))continue;
@@ -167,7 +186,7 @@ export function specialQuestions(mode,entries,config){
   out.push({id:randomUUID(),universe:soundtrack?'film':'music',kind:'audio',
    target:soundtrack?'soundtrack':mode,prompt,answer,options,timeline,title,artist,year:mode==='timeline'?value:(soundtrack||mode==='coversQuiz')&&Number.isInteger(track.year)&&track.year>=1900&&track.year<=2100?track.year:undefined,
    explanation:mode==='timeline'?title+' — '+artist+' ('+value+').':(soundtrack?screenTitle(title):title)+' — '+artist+'.',
-   trackId:track.id,genre:track.genre,audioUrl:track.preview,duration:config.duration,points:100,provider:track.provider||'Deezer',link:track.link,artwork:track.artwork,otherArtwork:otherTrack?.artwork,otherYear:otherTrack?.year,timelineWork:mode==='timeline'&&track.timelineWork===true,...(soundtrack?{workPoster:screenPoster(answer)?.url,workPosterSource:screenPoster(answer)?.source}: {})});
+   trackId:track.id,genre:track.genre,audioUrl:track.preview,duration:config.duration,points:100,provider:track.provider||'Deezer',link:track.link,artwork:track.artwork,otherArtwork:otherTrack?.artwork,otherYear:otherTrack?.year,otherTitle:mode==='coversQuiz'?otherTitle:undefined,timelineWork:mode==='timeline'&&track.timelineWork===true,...(soundtrack?{workPoster:screenPoster(answer)?.url,workPosterSource:screenPoster(answer)?.source}: {})});
  }
  return out.slice(0,config.count);
 }

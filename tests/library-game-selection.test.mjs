@@ -20,3 +20,12 @@ test('Reprises : inverse et mélangé à partir des mêmes paires',()=>{
  const mixed=orientCoverEntries(rows,'mixed');assert.deepEqual(mixed.map(row=>row.coverDirection),['cover','original']);
  const qs=specialQuestions('coversQuiz',mixed,{count:2,duration:30,coversDirection:'mixed'});assert.equal(qs.length,2);assert.match(qs[0].prompt,/version originale/);assert.match(qs[1].prompt,/reprise/);
 });
+
+test('Une adaptation avec un autre titre retrouve la première version',()=>{
+ const pair=coverPair('Gabrielle','Johnny Hallyday');assert.deepEqual(pair.slice(2,4),['Tony Cole','The King Is Dead']);
+ const row={entry:pair,track:{...track(1),title:'Gabrielle'},originalTrack:{...track(2),title:'The King Is Dead'}};
+ const [reverse]=orientCoverEntries([row],'original');assert.equal(reverse.entry[0],'The King Is Dead');assert.equal(reverse.otherTitle,'Gabrielle');
+ const [forward]=orientCoverEntries([row],'cover');assert.equal(forward.otherTitle,'The King Is Dead');
+ assert.equal(coverPair("I'm a Believer",'Smash Mouth')[2],'The Monkees');
+ assert.equal(coverPair("Tu m'oublieras",'Larusso')[2],'Irma Jackson');
+});

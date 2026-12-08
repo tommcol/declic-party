@@ -9,7 +9,7 @@ import {tyrolienScreen,mountainPanel,mountainMoment,mountainExplanation,mountain
 import {openMusicLibrary} from './music-library.js';
 import {openMusicStudio} from './music-studio.js';
 import {openWorkPosters,setWorkPosters} from './work-posters.js';
-import {THEMES,CHALLENGES,musicQuestions,shuffle,SPECIAL_TRACKS,matchSpecialTrack,specialQuestions,screenTitle,frenchScreenTitle,isScreenSelection,screenChoiceWorks,isChronologyPlaylist,timelineEntry,coverPair,orientCoverEntries} from './catalog.js';
+import {THEMES,CHALLENGES,musicQuestions,shuffle,SPECIAL_TRACKS,matchSpecialTrack,specialQuestions,screenTitle,frenchScreenTitle,isScreenSelection,screenChoiceWorks,isChronologyPlaylist,timelineEntry,coverPair,coverEntry,orientCoverEntries} from './catalog.js';
 import {randomUUID,createGame,applyAction,publicGame,DEMO,targets,gameSettings,isBuzzer,isProgressive,LISTEN_STEPS,audioRemaining,listeningLimit,roundOutcome,responseElapsed,roundStatistics,roundSuccessRates,bingoProgress,bingoGrandWinners,BINGO_CARD_SIZE,BINGO_DRAW_SIZE,competitionRanking,compareTimeline,eveningGameResult,eveningTotals,roundProgress,playedTrackIds,musicPerformance,eveningDistinctions,saveGameSnapshot} from './engine.js';
 import qrcode from './qrcode.js';
 import {SoundDesk,storeBlob,getBlob} from './audio.js';
@@ -867,7 +867,7 @@ function battleDuo(q){
  const original=battleIsOriginal(q);
  return `<div class="battle-duo">${['Version originale','Reprise'].map((label,i)=>{
   const heard=original===(i===0);
-  return `<div class="${heard?'battle-heard':'battle-answer'}">${role==='tv'?battleTurntable():''}${(heard?q.artwork:q.otherArtwork)?`<img class="battle-sleeve" src="${esc(heard?q.artwork:q.otherArtwork)}" alt="Pochette">`:''}<small>${label} · ${heard?'Version diffusée':'Réponse attendue'}</small><strong>${esc(heard?q.artist:q.answer)}</strong>${Number.isInteger(heard?q.year:q.otherYear)?`<p>${heard?q.year:q.otherYear} · année de l’enregistrement</p>`:''}</div>`;
+  return `<div class="${heard?'battle-heard':'battle-answer'}">${role==='tv'?battleTurntable():''}${(heard?q.artwork:q.otherArtwork)?`<img class="battle-sleeve" src="${esc(heard?q.artwork:q.otherArtwork)}" alt="Pochette">`:''}<small>${label} · ${heard?'Version diffusée':'Réponse attendue'}</small><strong>${esc(heard?q.artist:q.answer)}</strong>${heard&&q.title||!heard&&q.otherTitle?`<p>${esc(heard?q.title:q.otherTitle)}</p>`:''}${Number.isInteger(heard?q.year:q.otherYear)?`<p>${heard?q.year:q.otherYear} · année de l’enregistrement</p>`:''}</div>`;
  }).join('')}</div>`;
 }
 function workVisual(q){
@@ -3697,18 +3697,18 @@ async function resolvePlaylistSelection(selection,{allowPartial=false}={}){
  for(let offset=0;offset<limit&&!enough(fresh);offset+=8){
   const batch=ordered.slice(offset,offset+8);
   const missing=batch.filter(candidate=>!known.has(candidate.id));
-  const queries=new URLSearchParams(missing.map(({title,artist})=>['q',(title+' '+artist).slice(0,180)]));
+  const queries=new URLSearchParams(missing.map(({title,artist})=>['q',((settings.musicGame==='coversQuiz'?coverPair(title,artist)?.[4]||title:title)+' '+artist).slice(0,180)]));
   const preview=missing.length?await hostRequest('/api/library/previews?'+queries):null;
   if(preview){
    failedBatches=preview.results.every(result=>result===null)?failedBatches+1:0;
    if(failedBatches>=2)throw Error('Le fournisseur d’extraits est indisponible. Réessayez dans quelques instants.');
   }
   const matches=new Map(missing.map((candidate,index)=>[candidate.id,
-   matchSpecialTrack(preview?.results[index]||[],candidate.title,candidate.artist,undefined,{exactArtist:settings.musicGame==='coversQuiz'})]));
+   matchSpecialTrack(preview?.results[index]||[],candidate.title,candidate.artist,settings.musicGame==='coversQuiz'?coverPair(candidate.title,candidate.artist)?.[4]:undefined,{exactArtist:settings.musicGame==='coversQuiz'})]));
   const checked=await Promise.allSettled(batch.map(async candidate=>{
    const hit=known.get(candidate.id)||matches.get(candidate.id);
    if(!hit||!config.explicit&&hit.explicit)return null;
-   if(settings.musicGame==='coversQuiz'&&!matchSpecialTrack([hit],candidate.title,candidate.artist,undefined,{exactArtist:true}))return null;
+   if(settings.musicGame==='coversQuiz'&&!matchSpecialTrack([hit],candidate.title,candidate.artist,coverPair(candidate.title,candidate.artist)?.[4],{exactArtist:true}))return null;
    let artwork=hit.artwork||candidate.artwork;
    if(settings.musicGame==='covers'&&!artwork){const lookup=await hostRequest('/api/library/previews?'+new URLSearchParams([['q',(candidate.title+' '+candidate.artist).slice(0,180)]]));artwork=matchSpecialTrack(lookup.results?.[0]||[],candidate.title,candidate.artist,undefined,{exactArtist:true})?.artwork;}
    if(settings.musicGame==='covers')await checkVinylImage(artwork);
@@ -3750,8 +3750,7 @@ function specialEntry(candidate){
    return work&&!workUnconfirmed&&tags.some(tag=>playlists?.includes(tag))?[title,artist,frenchScreenTitle(work)]:null;
   }
   case 'coversQuiz':{
-   const pair=coverPair(title,artist);
-   return pair?[title,artist,pair[2]]:null;
+   return coverEntry(title,artist);
   }
   default:return [];
  }
@@ -3760,9 +3759,9 @@ async function completeCoverEntries(entries){
  const completed=[];
  for(let offset=0;offset<entries.length;offset+=6){
   const batch=entries.slice(offset,offset+6);
-  const queries=new URLSearchParams(batch.map(({entry})=>['q',(entry[0]+' '+entry[2]).slice(0,180)]));
+  const queries=new URLSearchParams(batch.map(({entry})=>['q',((entry[3]||entry[0])+' '+entry[2]).slice(0,180)]));
   let results=[];try{results=(await hostRequest('/api/library/previews?'+queries)).results||[];}catch{}
-  const checked=await Promise.all(batch.map(async (row,i)=>{const originalTrack=matchSpecialTrack(results[i]||[],row.entry[0],row.entry[2],undefined,{exactArtist:true});if(originalTrack&&(config.explicit||!originalTrack.explicit)){try{await checkPreview(originalTrack.preview);return {...row,originalTrack};}catch{}}return row;}));
+  const checked=await Promise.all(batch.map(async (row,i)=>{const originalTrack=matchSpecialTrack(results[i]||[],row.entry[3]||row.entry[0],row.entry[2],undefined,{exactArtist:true});if(originalTrack&&(config.explicit||!originalTrack.explicit)){try{await checkPreview(originalTrack.preview);return {...row,originalTrack};}catch{}}return row;}));
   completed.push(...checked);
  }
  return orientCoverEntries(completed,config.coversDirection);
@@ -3793,9 +3792,9 @@ async function loadSpecialQuestions(mode,fromLibrary=false){
  const needed=mode==='timeline'?Math.max(6,Number(config.timelineCount||5)+1):config.count;
  for(let i=0;i<seeds.length&&entries.length<(mode==='coversQuiz'&&config.coversDirection!=='cover'?needed*2:needed);i+=3){
   const batch=await Promise.allSettled(seeds.slice(i,i+3).map(async entry=>{
-   const [title,artist,,alternateTitle]=entry;
-   const data=await apiJSON('/api/music/search?q='+encodeURIComponent(title+' '+artist));
-   const track=matchSpecialTrack(data.tracks||[],title,artist,alternateTitle,{exactArtist:mode==='coversQuiz'});
+   const [title,artist,,alternateTitle,providerTitle]=entry;
+   const data=await apiJSON('/api/music/search?q='+encodeURIComponent((mode==='coversQuiz'?providerTitle||title:title)+' '+artist));
+   const track=matchSpecialTrack(data.tracks||[],title,artist,mode==='coversQuiz'?providerTitle:alternateTitle,{exactArtist:mode==='coversQuiz'});
    if(track&&(mode==='coversQuiz'||isCinema(mode))){
     if(!config.explicit&&track.explicit)return null;
     await checkPreview(track.preview);
