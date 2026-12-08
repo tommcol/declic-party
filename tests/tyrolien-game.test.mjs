@@ -74,7 +74,10 @@ test('Série collective, attaque votée et participation après élimination',()
  room=answer(room,'p2',true,10);
  room=answer(room,'p0',true,100);
  room=applyMountain(room,{type:'reveal'},room.startAt+500);
- assert.ok(room.teams[2].score>0);
+ assert.equal(room.teams[2].score,0);
+ assert.ok(room.spectatorPoints.p2>0);
+ assert.equal(publicGame(room,'p2').spectatorPoints,room.spectatorPoints.p2);
+ assert.ok(!room.history.at(-1).results.some(row=>row.id==='p2'));
  assert.ok(!room.mountain.results.some(team=>team.id==='2'));
  assert.equal(room.mountain.loser,'1');
 });

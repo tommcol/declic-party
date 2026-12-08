@@ -66,7 +66,7 @@ export function mountainReaction(game,esc,animate=true,now=Date.now()){
  const index=mascotIndex(team,g.teams);
  const key=JSON.stringify([game.gameId||'',g.round||g.roundsPlayed||game.index||0,g.phase,actor,team.id,team.position,team.eliminated,g.showStartedAt||0]);
  const headline=outcome==='relief'?'Ouf !':outcome==='fall'?'Aaaaaah !':'Oh non, on monte !';
- const message=outcome==='relief'?'Votre équipe reste sur son palier.':outcome==='fall'?'Votre équipe quitte la course. Continuez à jouer pour votre classement individuel !':fearMessages[fear];
+ const message=outcome==='relief'?'Votre équipe reste sur son palier.':outcome==='fall'?'Votre équipe quitte la course. Continuez à jouer hors compétition !':fearMessages[fear];
  const color=/^#[0-9a-f]{6}$/i.test(team.color||'')?team.color:'#d39b58';
  return `<aside class="ty-phone-reaction" data-ty-reaction-key="${esc(key)}" data-outcome="${outcome}" data-fear="${fear}" data-animate="${animate}" data-wait="${wait>0}" style="--team:${color};--reveal-wait:${wait}ms;${fearStyle(fearIntensity(team.position,g.levels))}" role="status"><div class="ty-phone-wait">Qui va monter ?</div><div class="ty-phone-reaction-content"><img src="${faceUrl(index,outcome==='relief'?'relief':'fear')}" alt="" draggable="false"><div><small>${esc(team.name)}</small><strong>${headline}</strong><span>${message}</span><b>${team.eliminated?'Hors course':`Palier ${team.position} / ${g.levels}`}</b></div></div></aside>`;
 }
@@ -256,7 +256,7 @@ export function mountainPanel(game, role, esc, animate, now=Date.now()) {
     ${clock?vote:''}
     ${host&&best&&game.phase==='reveal'?`<p class="ty-round-leader">Meilleure performance · <b>${best}</b></p>`:''}
     ${team?`<p class="ty-player-team" style="--team:${team.color}">${esc(team.icon)} ${teamName(team.id)} · ${position(team)}
-    ${team.eliminated?' · Vous continuez pour le classement individuel !':''}</p>`:''}
+    ${team.eliminated?' · Vous continuez hors compétition !':''}</p>`:''}
     ${host||tv&&!finished||finished&&!tv?`<div class="ty-teams">${g.teams.map(item=>{
       const row=g.results.find(result=>result.id===item.id);
       const percent=row?Math.round(row.correct/Math.max(1,row.players)*100):null;

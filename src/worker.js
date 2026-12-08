@@ -590,6 +590,7 @@ export class PartyRoom extends DurableObject {
   state.hostPlayer=s.hostPlayer||null;
   if(a.role==='player')state.hostPlayerControl=hostPlayerControl(s,a.team);
   if(a.role!=='player')delete state.spectatorPoints;
+  if(a.role==='host'&&s.phase==='finished')state.spectatorTotals=s.spectatorPoints||{};
   if(a.role==='host'&&s.phase==='finished')state.eveningGameResult=eveningGameResult(s);
   if(a.role==='host'&&s.phase==='finished')state.eveningAwards=awards||this.distinctions(s,eveningRanking||this.eveningRanking(s));
   if(s.mountain){

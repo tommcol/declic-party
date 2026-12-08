@@ -17,6 +17,7 @@ export function mountainSettings(input) {
     levels: Math.min(9, Math.max(5, Math.trunc(Number(input?.levels) || 6))),
     bonuses: input?.bonuses !== false,
     individual: input?.individual===true,
+    separateSpectatorPoints:true,
     teams: [],
     eliminated: [],
     results: [],

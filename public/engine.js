@@ -101,7 +101,8 @@ export function eveningGameResult(state, statistics=roundStatistics(state.histor
   if(row.group==null)continue;
   groups.set(row.group,(groups.get(row.group)||0)+row.score);
  }
- const order=alpine?[alpine.winner,...(alpine.eliminated||[]).slice().reverse()].filter(id=>id!=null):[];
+ const standing=alpine?alpine.teams.filter(t=>!t.eliminated&&!(alpine.eliminated||[]).includes(t.id)).sort((a,b)=>(a.position||0)-(b.position||0)).map(t=>t.id):[];
+ const order=alpine?[...new Set([alpine.winner,...standing,...(alpine.eliminated||[]).slice().reverse()].filter(id=>id!=null))]:[];
  const alpineScores=new Map(order.map((id,index)=>[id,order.length-index]));
  const board=alpine?competitionRanking(alpine.teams,team=>alpineScores.get(team.id)||0)
   :assignments?competitionRanking([...groups].map(([id,score])=>({id,score})))
@@ -183,7 +184,7 @@ export function snapshotGame(state){
   roundsPlayed:state.mountain?.roundsPlayed??rounds.length,
   scoreCorrections:state.scoreCorrections||[],
   interruptedRounds:[...(state.interruptedRounds||[]),...([interruptedRound(state)].filter(Boolean))],result,
-  participants:state.teams.map(({id,name,avatar,score,eliminated})=>({id,name,avatar,score,eliminated})),
+  participants:state.teams.map(({id,name,avatar,score,eliminated})=>({id,name,avatar,score,eliminated,spectatorPoints:state.spectatorPoints?.[id]})),
   teams:state.mountain?.teams||state.tyrolien?.teams||state.roundTeamIdentities||[],
   assignments:state.mountain?Object.fromEntries((state.mountain.roster||[]).map(row=>[row.id,row.team]))
    :state.tyrolien?.assignments||state.randomTeamAssignments,
@@ -434,13 +435,25 @@ function applyJoker(state,question,team){
  return true;
 }
 
-export function gameSettings(input={}){return {chain:input.chain===true,chainCycle:input.chainCycle===6?6:3,jokers:input.jokers===true,bingo:input.bingo===true,bingoQcm:input.bingoQcm===true,survival:input.survival===true,timelineMode:timelineMode(input.timelineMode),timelineAnchor:timelineMode(input.timelineMode)?input.timelineAnchor:undefined,survivalLives:Math.max(1,Math.min(5,Math.trunc(Number(input.survivalLives)||3))),listening:input.listening==='progressive'?'progressive':'continuous',duration:Math.max(5,Math.min(90,Number(input.duration)||30)),titlePoints:Math.max(1,Math.min(1000,Number(input.titlePoints)||50)),artistPoints:Math.max(1,Math.min(1000,Number(input.artistPoints)||50)),speed:input.speed!==false,streak:input.streak!==false,rebuzz:['round','none','3','5','10'].includes(String(input.rebuzz))?String(input.rebuzz):'round',resume:input.resume==='manual'?'manual':'auto',autoHost:input.autoHost===true,autoNext:input.autoNext===true,autoNextSeconds:Math.max(3,Math.min(60,Math.trunc(Number(input.autoNextSeconds)||8)))};}
+export function gameSettings(input={}){return {chain:input.chain===true,chainCycle:input.chainCycle===6?6:3,jokers:input.jokers===true,bingo:input.bingo===true,bingoQcm:input.bingoQcm===true,survival:input.survival===true,survivalSuddenDeath:input.survivalSuddenDeath===true,timelineMode:timelineMode(input.timelineMode),timelineAnchor:timelineMode(input.timelineMode)?input.timelineAnchor:undefined,survivalLives:Math.max(1,Math.min(5,Math.trunc(Number(input.survivalLives)||3))),listening:input.listening==='progressive'?'progressive':'continuous',duration:Math.max(5,Math.min(90,Number(input.duration)||30)),titlePoints:Math.max(1,Math.min(1000,Number(input.titlePoints)||50)),artistPoints:Math.max(1,Math.min(1000,Number(input.artistPoints)||50)),speed:input.speed!==false,streak:input.streak!==false,rebuzz:['round','none','3','5','10'].includes(String(input.rebuzz))?String(input.rebuzz):'round',resume:input.resume==='manual'?'manual':'auto',autoHost:input.autoHost===true,autoNext:input.autoNext===true,autoNextSeconds:Math.max(3,Math.min(60,Math.trunc(Number(input.autoNextSeconds)||8)))};}
 export function createGame(questions, teams=[], mode='usb', input='qcm', settings={}) {
  return {version:2,gameId:randomUUID(),questions:structuredClone(questions),teams:teams.map((t,i)=>({id:t.id||String(i),name:t.name||t,score:0,key:t.key||String(i+1),streak:0})),mode,input,settings:gameSettings(settings),index:0,phase:'lobby',buzz:null,blocked:[],cooldowns:{},claimed:{},answers:{},pending:{},startAt:0,endAt:0,remaining:0,event:null,revision:0,history:[],listenStep:0,audioElapsed:0};
 }
+export function isOutOfCompetition(room,id){
+ if(room.teams?.some(t=>t.id===id&&t.eliminated))return true;
+ const mountain=room.mountain;
+ if(!mountain?.separateSpectatorPoints)return false;
+ const group=mountain.roster?.find(row=>row.id===id)?.team??(room.teams?.some(t=>t.id===id)&&mountain.team);
+ return mountain.teams.some(t=>t.id===group&&t.eliminated);
+}
+export function chainVoteStatistics(room){
+ if(!room.settings?.chain||room.phase!=='reveal'||!room.chainVote)return undefined;
+ const recent=(room.history||[]).slice(-(room.settings.chainCycle===6?6:3));
+ return room.teams.filter(t=>!t.eliminated).map(t=>{const rows=recent.flatMap(round=>round.results.filter(row=>row.id===t.id));const good=rows.filter(row=>row.result.correct);const times=good.map(row=>responseElapsed(row.result)).filter(Number.isFinite);return {id:t.id,score:t.score,correct:good.length,total:recent.length,average:times.length?times.reduce((a,b)=>a+b,0)/times.length:null};});
+}
 export function hostPlayerControl(room,playerId,now=Date.now()){
  if(!room.hostPlayer||room.hostPlayer!==playerId||room.mode!=='phone'||room.input==='buzzer'||!room.questions?.[room.index])return null;
- const active=room.teams.filter(t=>!t.eliminated);
+ const active=room.teams.filter(t=>!isOutOfCompetition(room,t.id));
  if(room.phase==='playing'&&now>=room.startAt&&now<room.endAt&&active.length&&active.every(t=>room.answers?.[t.id]?.attempts>0))return {action:'reveal',notBefore:room.startAt};
  if(room.phase!=='reveal')return null;
  if(room.chainVote)return active.every(t=>Object.hasOwn(room.chainVote,t.id))?{action:'close-vote',notBefore:0}:null;
@@ -547,7 +560,16 @@ export function applyAction(game, action, now=Date.now()) {
    if(replay){
     for(const team of active){team.lives=1;team.eliminated=false;}
    }
-   s.survivalRound={replay,outcomes};
+   if(s.settings.survivalSuddenDeath&&!s.survivalWinner&&(s.history.length+1>=15||s.index===s.questions.length-1||s.survivalTieBreak)){
+    s.survivalTieBreak=true;
+    const candidates=active.filter(t=>!t.eliminated&&s.answers[t.id]?.correct).sort((a,b)=>(responseElapsed(s.answers[a.id])??Infinity)-(responseElapsed(s.answers[b.id])??Infinity));
+    const first=candidates[0],second=candidates[1];
+    if(first&&(!second||responseElapsed(s.answers[first.id])<responseElapsed(s.answers[second.id]))){
+     s.survivalWinner=first.id;
+     for(const t of active)if(t.id!==first.id&&!t.eliminated){t.eliminated=true;t.lives=0;const outcome=outcomes.find(row=>row.id===t.id);outcome.status='eliminated';outcome.tiebreak=true;}
+    }
+   }
+   s.survivalRound={replay,outcomes,tiebreak:s.survivalTieBreak||undefined};
   }
   if(chain){
    const active=s.teams.filter(t=>!t.eliminated);
@@ -578,7 +600,7 @@ export function applyAction(game, action, now=Date.now()) {
    t.streak=roundOutcome(q,s.answers[t.id])==='complete'?(t.streak||0)+1:0;
   }
   jokerProgress(s,q);
-  const eligible=survival?new Set(s.survivalRound.outcomes.map(row=>row.id)):null;
+  const eligible=survival?new Set(s.survivalRound.outcomes.map(row=>row.id)):s.mountain?.separateSpectatorPoints?new Set(s.teams.filter(t=>!isOutOfCompetition(s,t.id)).map(t=>t.id)):null;
   const inChain=chain?new Set(s.teams.filter(team=>!team.eliminated).map(team=>team.id)):null;
   s.pending={};s.phase='reveal';s.buzz=null;s.history.push({index:s.index,bingoProgressions:bingo?s.bingoProgressions:undefined,survivalRound:survival?s.survivalRound:undefined,question:{id:q.id,trackId:q.trackId,clipStart:q.clipStart,year:q.year,genre:q.genre,target:q.target,duration:q.duration,prompt:q.prompt,title:q.title,artist:q.artist,answer:q.answer,options:q.options,provider:q.provider,link:q.link,explanation:q.explanation,credit:q.credit,theme:q.theme},results:s.teams.filter(t=>(!eligible||eligible.has(t.id))&&(!inChain||inChain.has(t.id))).map(t=>({id:t.id,name:t.name,score:t.score,result:s.answers[t.id]||{parts:[],total:0,breakdown:{}}}))});emit('reveal');s.nextAt=s.chainVote?(s.settings.autoHost?now+30000:0):(s.settings.autoHost||s.settings.autoNext)?now+1000*Math.max(q.target==='soundtrack'?6:0,s.settings.autoNextSeconds||8):0;};
  const continueRound=()=>{s.buzz=null;if(s.settings.resume==='manual'){s.phase='paused';}else{s.phase='playing';s.startAt=now;s.endAt=now+s.remaining;}};
@@ -610,6 +632,7 @@ export function applyAction(game, action, now=Date.now()) {
    q.duration=Math.min(30,Math.max(.25,action.sourceDuration));
   }
   if(chain){s.chainResult=null;s.chainBanked={};}
+  if(survival&&s.settings.survivalSuddenDeath){const n=s.history.length+1;q.duration=Math.min(q.duration||s.settings.duration,s.survivalTieBreak||n>15?5:n>10?10:n>5?20:30);}
   s.phase='playing';s.listenStep=0;s.audioElapsed=0;s.startAt=now+3000;s.endAt=s.startAt+(q.duration||s.settings.duration)*1000;s.buzz=null;s.blocked=[];s.cooldowns={};s.claimed={};s.answers={};s.spectatorAnswers=undefined;s.pending={};emit('start');}
  else if(action.type==='pause'&&s.phase==='playing'&&now>=s.startAt){s.remaining=Math.max(0,s.endAt-now);s.audioElapsed=(s.audioElapsed||0)+Math.max(0,now-s.startAt);s.phase='paused';emit('pause');}
  else if(action.type==='resume'&&s.phase==='paused'){s.phase='playing';s.startAt=now;s.endAt=now+s.remaining;emit('resume');}
@@ -676,13 +699,23 @@ export function applyAction(game, action, now=Date.now()) {
    result.breakdown.answer=result.total=s.pending[team.id]=1;
   }
  }
- else if((chain||survival)&&action.type==='answer'&&s.phase==='playing'&&now>=s.startAt&&now<s.endAt&&s.teams.some(team=>team.id===action.team&&team.eliminated)){
+ else if((chain||survival||s.mountain?.separateSpectatorPoints)&&action.type==='answer'&&s.phase==='playing'&&now>=s.startAt&&now<s.endAt&&isOutOfCompetition(s,action.team)){
+  if(s.input==='text'){
+   const id=action.team,wanted=targets(q),prior=s.spectatorAnswers?.[id];
+   if((prior?.attempts||0)>=5||prior&&wanted.every(p=>prior.parts?.includes(p)))return game;
+   const values=wanted[0]!=='answer'&&q.title&&q.artist?{title:action.title,artist:action.artist}:{[wanted[0]]:action.answer};
+   if(!Object.values(values).some(v=>typeof v==='string'&&v.trim()))return game;
+   const result={attempts:(prior?.attempts||0)+1,parts:[...(prior?.parts||[])],total:prior?.total||0};
+   for(const part of wanted){if(result.parts.includes(part))continue;const expected=part==='title'?q.title:part==='artist'?q.artist:q.answer;const aliases=part==='artist'?(q.artistAliases||[]):part==='title'?(q.titleAliases||[]):(q.aliases||[]);if(matches(String(values[part]||'').trim().slice(0,180),expected,aliases)){result.parts.push(part);result.total+=part==='title'?s.settings.titlePoints:part==='artist'?s.settings.artistPoints:q.points||100;}}
+   result.correct=result.parts.length>0;s.spectatorAnswers={...s.spectatorAnswers,[id]:result};
+  }else{
   if(s.spectatorAnswers?.[action.team]||!q.options?.includes(action.answer))return game;
   const [part]=targets(q);
   const expected=part==='title'?q.title:part==='artist'?q.artist:q.answer;
   const correct=normalize(action.answer)===normalize(expected);
   const points=chain&&s.settings.chainCycle===6?80+10*(s.history.length%6):part==='title'?s.settings.titlePoints:part==='artist'?s.settings.artistPoints:q.points||100;
   s.spectatorAnswers={...s.spectatorAnswers,[action.team]:{attempts:1,correct,selectedChoice:action.answer,total:correct?points:0}};
+  }
  }
  else if(!bingo&&action.type==='answer'&&s.mode==='phone'&&['text','qcm'].includes(s.input)&&s.phase==='playing'&&now>=s.startAt&&now<s.endAt&&s.teams.some(t=>t.id===action.team&&(!(chain||survival)||!t.eliminated))){
   const id=action.team,r=roundResult(id),wanted=targets(q);
@@ -770,6 +803,11 @@ export function applyAction(game, action, now=Date.now()) {
    s.revision++;
    return s;
   }
+  if(survival&&s.settings.survivalSuddenDeath&&s.survivalTieBreak&&!s.survivalWinner&&s.index===s.questions.length-1){
+   const choices=s.questions.filter(item=>(item.sourceId||item.id)!==(q.sourceId||q.id));
+   const source=choices[(s.history.length-1)%Math.max(1,choices.length)]||q;
+   s.questions.push({...source,sourceId:source.sourceId||source.id,id:randomUUID(),duration:Math.min(source.duration||5,5)});
+  }
   s.index++;s.phase=s.survivalWinner||s.index>=s.questions.length?'finished':'ready';s.buzz=null;s.blocked=[];s.answers={};s.pending={};s.claimed={};s.cooldowns={};s.nextAt=0;
   if(s.phase==='finished')s.finishReason='completed';
   if(timeline&&s.phase==='finished')s.teams.sort(compareTimeline);
@@ -845,7 +883,7 @@ export function publicGame(s,teamId){
  {held:myJoker?.held,correct:myJoker?.correct||0,fastest:myJoker?.fastest||0,
   decade:myJoker?.decade,shield:s.settings?.survival&&myJoker?.armed==='shield'||undefined,retry:myJoker?.extraAttempt===true,
   canRetry:myJoker?.held==='retry'&&!!s.answers[teamId]?.attempts&&!s.answers[teamId]?.correct}:undefined,
- jokerAwards:revealed?s.jokerAwards:undefined,timelineMode:timeMode,timelineCards:visibleCards,timelineReview,timelineSlots:q&&cards&&teamId&&!revealed?timelineSlots(cards,q):undefined,timelineResult,distribution,collectivePlacements:timeMode==='collective'&&revealed&&s.timelinePlacements?.index===s.index?s.timelinePlacements.counts:undefined,musicGame:s.musicGame,showTheme:s.showTheme,showAnimations:s.showAnimations,version:2,mode:s.mode,input:s.input,index:s.index,total:s.questions.length,phase:s.phase,finishReason:s.phase==='finished'?s.finishReason:undefined,buzz:s.buzz,blocked:s.blocked,claimed:s.claimed,cooldowns:s.cooldowns,answered:Object.keys(s.answers),remaining:s.remaining,settings:{listening:s.settings?.listening||'continuous',survival:s.settings?.survival===true,survivalLives:s.settings?.survival?s.settings.survivalLives:undefined,bingo:s.settings?.bingo===true,bingoQcm:s.settings?.bingoQcm===true,bingoTarget:s.questions[0]?.target,chain:s.settings?.chain===true,chainCycle:s.settings?.chainCycle===6?6:3},chainVoting:!!s.chainVote,chainVoteCount:s.chainVote?Object.keys(s.chainVote).length:undefined,chainResult:revealed?s.chainResult:undefined,chainFinalBank:s.phase==='finished'?s.chainFinalBank:undefined,chainBankedTotal:revealed&&!teamId&&s.settings?.chain?Object.values(s.chainBanked||{}).reduce((sum,points)=>sum+points,0):undefined,chainBanked:teamId?s.chainBanked?.[teamId]:undefined,chainMyVote:teamId?s.chainVote?.[teamId]:undefined,spectatorPoints:teamId&&s.teams.some(team=>team.id===teamId&&team.eliminated)?s.spectatorPoints?.[teamId]??0:undefined,chainUnbanked:teamId?s.teams.find(t=>t.id===teamId)?.unbanked:undefined,bingoFinal:s.settings?.bingo&&s.phase==='finished'?roundStatistics(s.history,teamId?s.teams.filter(t=>t.id===teamId):s.teams):undefined,bingoProgressions:revealed?s.bingoProgressions:undefined,bingoFastest:revealed?s.bingoFastest:undefined,bingoMilestones:s.bingoMilestones,bingoFinishRows:s.bingoFinishRows,bingoCard:teamId?s.teams.find(t=>t.id===teamId)?.bingo:undefined,survivalWinner:s.survivalWinner,survivalRound:revealed&&s.settings?.survival?s.survivalRound:undefined,listenStep:s.listenStep||0,audioElapsed:s.audioElapsed||0,teams:s.teams.map(({id,name,avatar,score,key,streak,eliminated,lives,timelineElapsed})=>({id,name,avatar,timelineElapsed:timeMode&&s.phase==='finished'?timelineElapsed:undefined,score:timeMode&&teamId&&s.phase!=='finished'?undefined:score,key,streak:timeMode&&teamId?undefined:streak,eliminated,lives})),startAt:s.startAt,endAt:s.endAt,nextAt:s.nextAt,event:s.event,revision:s.revision,question,effect:s.effect,history:timeMode&&teamId&&s.phase!=='finished'?[]:s.history,me:publicRoundAnswer(s,teamId)};
+ jokerAwards:revealed?s.jokerAwards:undefined,timelineMode:timeMode,timelineCards:visibleCards,timelineReview,timelineSlots:q&&cards&&teamId&&!revealed?timelineSlots(cards,q):undefined,timelineResult,distribution,collectivePlacements:timeMode==='collective'&&revealed&&s.timelinePlacements?.index===s.index?s.timelinePlacements.counts:undefined,musicGame:s.musicGame,showTheme:s.showTheme,showAnimations:s.showAnimations,version:2,mode:s.mode,input:s.input,index:s.index,total:s.questions.length,phase:s.phase,finishReason:s.phase==='finished'?s.finishReason:undefined,buzz:s.buzz,blocked:s.blocked,claimed:s.claimed,cooldowns:s.cooldowns,answered:Object.keys(s.answers),remaining:s.remaining,settings:{listening:s.settings?.listening||'continuous',survival:s.settings?.survival===true,survivalLives:s.settings?.survival?s.settings.survivalLives:undefined,bingo:s.settings?.bingo===true,bingoQcm:s.settings?.bingoQcm===true,bingoTarget:s.questions[0]?.target,chain:s.settings?.chain===true,chainCycle:s.settings?.chainCycle===6?6:3},chainVoting:!!s.chainVote,chainVoteCount:s.chainVote?Object.keys(s.chainVote).length:undefined,chainResult:revealed?s.chainResult:undefined,chainFinalBank:s.phase==='finished'?s.chainFinalBank:undefined,chainBankedTotal:revealed&&!teamId&&s.settings?.chain?Object.values(s.chainBanked||{}).reduce((sum,points)=>sum+points,0):undefined,chainBanked:teamId?s.chainBanked?.[teamId]:undefined,chainMyVote:teamId?s.chainVote?.[teamId]:undefined,chainCandidates:teamId&&!isOutOfCompetition(s,teamId)?chainVoteStatistics(s):undefined,spectatorPoints:teamId&&isOutOfCompetition(s,teamId)?s.spectatorPoints?.[teamId]??0:undefined,chainUnbanked:teamId?s.teams.find(t=>t.id===teamId)?.unbanked:undefined,bingoFinal:s.settings?.bingo&&s.phase==='finished'?roundStatistics(s.history,teamId?s.teams.filter(t=>t.id===teamId):s.teams):undefined,bingoProgressions:revealed?s.bingoProgressions:undefined,bingoFastest:revealed?s.bingoFastest:undefined,bingoMilestones:s.bingoMilestones,bingoFinishRows:s.bingoFinishRows,bingoCard:teamId?s.teams.find(t=>t.id===teamId)?.bingo:undefined,survivalWinner:s.survivalWinner,survivalTieBreak:s.survivalTieBreak||undefined,survivalRound:revealed&&s.settings?.survival?s.survivalRound:undefined,listenStep:s.listenStep||0,audioElapsed:s.audioElapsed||0,teams:s.teams.map(({id,name,avatar,score,key,streak,eliminated,lives,timelineElapsed})=>({id,name,avatar,timelineElapsed:timeMode&&s.phase==='finished'?timelineElapsed:undefined,score:timeMode&&teamId&&s.phase!=='finished'?undefined:score,key,streak:timeMode&&teamId?undefined:streak,eliminated,lives})),startAt:s.startAt,endAt:s.endAt,nextAt:s.nextAt,event:s.event,revision:s.revision,question,effect:s.effect,history:timeMode&&teamId&&s.phase!=='finished'?[]:s.history,me:publicRoundAnswer(s,teamId)};
 }
 export const DEMO=[
 {id:'m1',universe:'music',kind:'audio',prompt:'Quel est le titre de cette mélodie ?',answer:'Frère Jacques',aliases:['frere jacques'],options:['Frère Jacques','Au clair de la lune','Sur le pont d’Avignon','Une souris verte'],notes:[[60,.4],[62,.4],[64,.4],[60,.4],[60,.4],[62,.4],[64,.4],[60,.4],[64,.4],[65,.4],[67,.8],[64,.4],[65,.4],[67,.8]],hint:'Une mélodie qui traverse les générations.',duration:25,points:100},
