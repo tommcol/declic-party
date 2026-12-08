@@ -225,7 +225,9 @@ const colors=['#e9ddff','#ffdfc9','#e4f1bc','#ffd9e9','#d5ecff','#ffeaa9','#d1f3
 const icons=['🪩','🎸','✨','⚡','🎬','🎤','🚀','🍿','🦄','🏆'];
 let channel=new BroadcastChannel('declic-screen');
 const tvInstanceId=randomUUID();
-let tvAudioEnabled=false,tvAudioOwner=null;
+let tvAudioEnabled=false,tvAudioOwner=null,tvAudioReady=null;
+const tvAudioClips=new Map();let tvAudioRequestedId=null;
+addEventListener('pagehide',()=>{if(role==='tv'&&tvAudioEnabled)channel.postMessage({type:'tv-audio-owner',owner:null,previous:tvInstanceId});});
 let remoteEnergy=0,remoteEnergyAt=0;
 const stageSound=()=>desk.source?desk.visualEnergy():performance.now()-remoteEnergyAt<450?remoteEnergy:0;
 channel.addEventListener('message',({data})=>{
@@ -237,8 +239,9 @@ channel.addEventListener('message',({data})=>{
  if(data.type==='request'&&role==='host')channel.postMessage({type:'show-preview',preview:localLobbyPreview});
  if(data.type==='spectacle'&&role==='tv'&&!room)receiveShowCue(data);
  if(data.type==='tv-audio-owner'&&role==='host'){
-  tvAudioOwner=data.owner||null;
-  if(tvAudioOwner)desk.stop();
+  if(data.owner===null&&data.previous&&data.previous!==tvAudioOwner)return;
+  tvAudioOwner=data.owner||null;tvAudioReady=null;
+  if(tvAudioOwner){desk.stop();broadcastTV();}
   channel.postMessage({type:'tv-audio-owner-state',owner:tvAudioOwner});
  }
  if(data.type==='tv-audio-owner-state'&&role==='tv'){
@@ -246,7 +249,9 @@ channel.addEventListener('message',({data})=>{
   if(tvAudioOwner!==tvInstanceId){tvAudioEnabled=false;desk.stop();}
   render();
  }
+ if(data.type==='tv-audio-ready'&&role==='host'&&data.owner===tvAudioOwner)tvAudioReady=data.questionId;
  if(data.type==='tv-jingle'&&role==='tv'&&tvAudioEnabled&&tvAudioOwner===tvInstanceId)desk.jingle(data.cue);
+ if(data.type==='tv-sound-asset'&&role==='tv'&&tvAudioEnabled&&tvAudioOwner===tvInstanceId)void desk.playAsset(data.url).catch(error=>toast(error.message));
 });
 channel.onmessage=e=>{
  const data=e.data;
@@ -260,12 +265,15 @@ channel.onmessage=e=>{
   const publicState=data.state;
   // A connected TV follows the authoritative server state. Local messages only enrich audio.
   if(room&&publicState.mode==='phone'&&publicState.roomCode===room){
-   if(publicState.question?.id&&publicState.question.id===currentQ()?.id){
+   if(publicState.question?.id){
     const {audioUrl,mediaKey,notes,imageUrl,mediaKind}=publicState.question;
+    if(audioUrl||mediaKey||notes){tvAudioClips.set(publicState.question.id,{audioUrl,mediaKey,notes});if(tvAudioClips.size>8)tvAudioClips.delete(tvAudioClips.keys().next().value);}
+    if(publicState.question.id!==currentQ()?.id)return;
     if(game?.question&&(audioUrl||mediaKey||notes||imageUrl)){
      const patch=Object.fromEntries(Object.entries({audioUrl,mediaKey,notes,imageUrl,mediaKind}).filter(([,v])=>v!==undefined));
      const changed=Object.keys(patch).some(k=>JSON.stringify(game.question[k])!==JSON.stringify(patch[k]));
      if(changed){game={...game,question:{...game.question,...patch}};void receive();}
+     else if(tvAudioEnabled&&audioReady&&desk.id===currentQ()?.id)channel.postMessage({type:'tv-audio-ready',owner:tvInstanceId,questionId:desk.id});
     }
    }
    return;
@@ -373,7 +381,7 @@ async function cartoucheurDelete(id){
  }catch(error){cartoucheurToast(error.message||'Suppression impossible.');}
 }
 function showCartoucheurVisual(data){if(role!=='tv'||!data.url)return;document.querySelector('.cartoucheur-visual-overlay')?.remove();const wrap=document.createElement('div');wrap.className='cartoucheur-visual-overlay';const img=document.createElement('img');img.src=data.url;img.alt=data.name||'Visuel';wrap.append(img);document.body.append(wrap);setTimeout(()=>wrap.remove(),7000);}
-function handleCartoucheurCommand(message){if(role==='host'&&['sound','sound-asset'].includes(message.kind))void desk.unlock().then(()=>message.assetId||message.kind==='sound-asset'?desk.playAsset(message.url):desk.jingle(message.cue)).catch(()=>toast('Son indisponible : vérifiez la sortie audio.'));}
+function handleCartoucheurCommand(message){if(role!=='host'||!['sound','sound-asset'].includes(message.kind))return;if(tvAudioOwner){channel.postMessage(message.assetId||message.kind==='sound-asset'?{type:'tv-sound-asset',owner:tvAudioOwner,url:message.url}:{type:'tv-jingle',owner:tvAudioOwner,cue:message.cue});return;}void desk.unlock().then(()=>message.assetId||message.kind==='sound-asset'?desk.playAsset(message.url):desk.jingle(message.cue)).catch(()=>toast('Son indisponible : vérifiez la sortie audio.'));}
 function openCartoucheurHostSocket(code,token){try{cartoucheurSocket?.close();const socket=cartoucheurSocket=new WebSocket(`${location.protocol==='https:'?'wss:':'ws:'}//${location.host}/api/rooms/${code}`);socket.onopen=()=>socket.send(JSON.stringify({type:'cartoucheur-host',token}));socket.onmessage=event=>{try{const m=JSON.parse(event.data);if(m.type==='cartoucheur-command')handleCartoucheurCommand(m);}catch{}};socket.onclose=()=>{if(cartoucheurSocket===socket)cartoucheurSocket=null;};}catch{}}
 async function launchCartoucheur(){
  await desk.unlock();const popup=window.open('about:blank','declic-cartoucheur','popup,width=1200,height=760');if(!popup){toast('Autorisez l’ouverture de la fenêtre cartoucheur dans votre navigateur.');return;}
@@ -664,7 +672,7 @@ function stage(){if(!game)return grandSoirWelcome();const q=currentQ(),phase=gam
   if(selected){
    const [id,name,rules]=selected;
    const anchor=game.timelineCards?.[0]||game.settings?.timelineAnchor;
-   return `<div class="stage-content tv-intro"><div class="stage-wave" aria-hidden="true">${homeIcon(id)}</div><h1>${name}</h1><p>${rules}</p>
+   return `<div class="stage-content tv-intro"><div class="stage-wave" aria-hidden="true">${homeIcon(id)}</div><h1>${name}</h1><p>${esc(gameRuleSummary(id))}</p><p>${esc(gameExample(id))}</p>
    ${anchor?`<p>Morceau de départ · ${esc(anchor.title)} · ${anchor.year}</p>`:''}
    </div>`;
   }
@@ -1734,7 +1742,7 @@ function showTVReaction(reaction){
 function tvAudioButton(){
  if(role!=='tv')return '';
  const enabled=tvAudioEnabled&&tvAudioOwner===tvInstanceId;
- return `<button class="btn ghost tv-quality-toggle" data-action="tv-quality" title="Modifier la qualité graphique de cet écran">${{light:'Léger',standard:'Standard',spectacular:'Spectacle'}[showQuality]}</button><button class="btn ghost tv-audio-toggle" data-action="tv-audio" aria-pressed="${enabled}">${enabled?'Son TV activé':'Activer le son TV'}</button>`;
+ return `<button class="btn ghost tv-quality-toggle" data-action="tv-quality" title="Modifier la qualité graphique de cet écran">${{light:'Léger',standard:'Standard',spectacular:'Spectacle'}[showQuality]}</button><button class="btn ghost tv-audio-toggle" data-action="tv-audio" aria-pressed="${enabled}">${enabled?'Son TV activé · désactiver':'Activer et tester le son TV'}</button>`;
 }
 function tvLobbyPresentation(){
  const phase=game?.phase;
@@ -2127,7 +2135,7 @@ async function receive(){
  if(role==='tv'){
   const q=currentQ();
   if(tvAudioEnabled&&tvAudioOwner===tvInstanceId&&q&&['lobby','ready','playing','paused'].includes(game.phase)&&(q.audioUrl||q.mediaKey||q.notes)){
-   try{await ensureAudio(q);}catch(error){audioError=error.message;toast(error.message);}
+   try{await ensureAudio(q);if(audioReady&&desk.id===q.id)channel.postMessage({type:'tv-audio-ready',owner:tvInstanceId,questionId:q.id});}catch(error){audioError=error.message;toast(error.message);}
   }
   if(game.phase!=='playing')desk.pause();
  }
@@ -2220,6 +2228,7 @@ async function startStudioRound(automatic=false){
  try{
   if(!automatic)await desk.unlock();
   await Promise.all([ensureAudio(question),...(question.target==='coverChoice'?question.optionArtwork.map(checkVinylImage):[])]);
+  if(tvAudioOwner&&['audio','lyrics'].includes(question.kind)){const expected=publicGame(game).question?.id;broadcastTV();for(let i=0;tvAudioOwner&&tvAudioReady!==expected&&i<40;i++)await new Promise(resolve=>setTimeout(resolve,200));if(tvAudioOwner&&tvAudioReady!==expected)throw Error('Le son TV n’est pas prêt. Activez le son dans l’onglet TV diffusé ou désactivez-le pour utiliser le PC.');}
   if(room!==code||game?.phase!==phase||currentQ()?.id!==question.id)return;
   if(automatic&&!connected){autoAttempt=null;return;}
   send({type:'play',questionId:question.id,...(game.settings?.bingo?{sourceDuration:desk.buffer?.duration}:{})});
@@ -2623,6 +2632,7 @@ async function launch(verifiedDuos){if(busy)return;
  config.explicit=!explicitPreference;
  const special=config.source==='catalog'&&Object.hasOwn(SPECIAL_TRACKS,config.musicGame)?config.musicGame:null;
  const chain=config.musicGame==='chain'&&config.source==='catalog'&&config.universe==='music';
+ if(rehearsal.active&&soloMode==='humans'&&chain&&!rehearsalCount&&(game?.teams?.length||0)>0&&(game?.teams?.length||0)<3){const missing=3-game.teams.length;const {players}=await rehearsalRequest({type:'start',count:missing});rehearsalCount=players;toast('Maillon faible : '+players+' figurant(s) pour atteindre trois participants.');}
  const bingo=config.musicGame==='bingo'&&config.source==='catalog'&&config.universe==='music';
  const survival=config.musicGame==='survival'&&config.source==='catalog'&&config.universe==='music';
  const covers=config.musicGame==='covers'&&config.source==='catalog'&&config.universe==='music';
@@ -2842,6 +2852,7 @@ function connect(){
    clearTimeout(syncTimeout);
    socket.stateReceived=true;
    game=message.state;
+   if(role==='tv'&&game.question){const clip=tvAudioClips.get(game.question.id);if(clip)game.question={...game.question,...clip};else if(tvAudioEnabled&&tvAudioRequestedId!==game.question.id){tvAudioRequestedId=game.question.id;channel.postMessage({type:'request'});}}
    wheel=game.roulette||null;
    if(role==='host'&&resumeOnConnect){
     resumeOnConnect=false;
@@ -2950,7 +2961,7 @@ setInterval(()=>{
  if(role==='host'&&desk.source&&!tvAudioOwner)channel.postMessage({type:'show-energy',room,energy:desk.visualEnergy()});
  if(!game)return;const ph=game.phase;
  if(role==='tv'&&!wheel&&!ceremony)updateTVRound($('#app'),game,now);
- if(role==='host'&&rehearsal.active&&soloMode==='bots'&&rehearsalCount&&view==='studio'){
+ if(role==='host'&&rehearsal.active&&['bots','humans'].includes(soloMode)&&rehearsalCount&&view==='studio'){
   const q=currentQ(),key=q?.id+':'+(game.listenStep||0);
   if(q?.id&&roundWindow(now)==='open'&&soloAnswerKey!==key&&!rehearsalAnswered.has(key)){
    soloAnswerKey=key;void answerRehearsal('solo').catch(error=>toast(error.message));
@@ -3183,7 +3194,7 @@ addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(
  }
  if(act==='sound'){desk.muted=!desk.muted;write('declic.muted',desk.muted);render();return;}
  if(act==='solo-open'){if(rehearsal.port)location.href=rehearsalUrl(rehearsal.port)+'?solo=1';else toast('Le serveur de répétition est indisponible.');return;}
- if(act==='solo-start'&&rehearsal.active){await startRehearsal(v==='alone'?0:3,false,v==='alone'?'alone':'bots');return;}
+ if(act==='solo-start'&&rehearsal.active){const mode=v==='humans'?'humans':v==='alone'?'alone':'bots';await startRehearsal(mode==='bots'?3:0,false,mode);return;}
  if(act==='rehearsal-start'){await startRehearsal(Number($('#rehearsal-players')?.value),v!=='choose');return;}
  if(act==='rehearsal-answer'){await answerRehearsal(v);return;}
  if(act==='rehearsal-joker'){
@@ -3366,7 +3377,10 @@ addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(
  }
  if(act==='timeline-anchor'){await playTimelineAnchor();return;}
  if(act==='new-game'){desk.stop();setupStep='game';view='setup';publishLobbyPreview('welcome');render();return;}
- if(act==='tv-audio'&&role==='tv'){desk.configureOutput(null);await desk.unlock();tvAudioEnabled=true;tvAudioOwner=tvInstanceId;channel.postMessage({type:'tv-audio-owner',owner:tvInstanceId});render();if(game)void receive();return;}
+ if(act==='tv-audio'&&role==='tv'){
+  if(tvAudioEnabled&&tvAudioOwner===tvInstanceId){tvAudioEnabled=false;tvAudioOwner=null;desk.stop();channel.postMessage({type:'tv-audio-owner',owner:null,previous:tvInstanceId});render();return;}
+  desk.configureOutput(null);await desk.unlock();await desk.testOutput();tvAudioEnabled=true;tvAudioOwner=tvInstanceId;channel.postMessage({type:'tv-audio-owner',owner:tvInstanceId});channel.postMessage({type:'request'});toast('Test sonore : vérifiez que le son sort de la TV. Diffusez cet onglet Chrome, pas le bureau.');render();if(game)void receive();return;
+ }
  if(act==='screen'){const tvCode=game?.mode==='usb'||activeEvening?.usb?.state?null:room||activeEvening?.code;const win=window.open(tvCode?'/tv?code='+encodeURIComponent(tvCode):'/tv','_blank','width=1280,height=800');if(!win)toast('Autorisez les fenêtres pour ouvrir l’écran public.');return;}
  if(act==='copy-link'){
   const link=new URL('/join?code='+room,location.origin).href;
@@ -3750,9 +3764,9 @@ function selectGame(v,publish=true){
   if(!['blind','tyrolien'].includes(v)){config.input='qcm';config.source='catalog';}
   if(rehearsal.active&&soloMode){config.mode='phone';config.input='qcm';config.participation='individual';config.settings.listening='continuous';config.settings.autoHost=automaticChoicesAvailable();config.settings.autoNext=true;config.settings.autoNextSeconds=8;}
   config.explicit=!explicitPreference;saveConfig();
-  if(publish)publishSetupPreview();
+  if(publish){publishSetupPreview();if(rehearsal.active&&soloMode==='humans'&&v==='tyrolien'&&game?.mode==='phone'&&(!game.teamPlan||!Object.keys(game.teamPlan.assignments||{}).length)){send({type:'teams-config',count:2});send({type:'teams-mode',mode:'auto'});}}
   render();
-}
+ }
 function fixedGameMusic(id=config.musicGame){
  return ['timeline','coversQuiz','soundtrack'].includes(id);
 }
@@ -4019,7 +4033,7 @@ function availableGame(id){
  return MUSIC_GAMES.some(([key])=>key===id)&&(config.mode==='phone'||id==='blind')&&!(rehearsal.active&&soloMode==='alone'&&['chain','survival','tyrolien'].includes(id));
 }
 function musicGames(){
- return `<section id="music-games"><h1 data-setup-heading tabindex="-1">On joue à quoi ?</h1>${rehearsal.active&&soloMode?`<p class="help">${soloMode==='alone'?'Solo individuel : cinq jeux. Pour les trois jeux compétitifs, choisissez le mode avec adversaires depuis l’accueil.':'Solo avec trois adversaires virtuels : les huit jeux sont disponibles.'}</p>`:''}<div class="game-picker-grid">${MUSIC_GAMES.filter(([id])=>availableGame(id)).map(([id,name,description])=>
+ return `<section id="music-games"><h1 data-setup-heading tabindex="-1">On joue à quoi ?</h1>${rehearsal.active&&soloMode?`<p class="help">${soloMode==='alone'?'Solo individuel : cinq jeux. Pour les trois jeux compétitifs, choisissez le mode avec adversaires depuis l’accueil.':soloMode==='humans'?'Répétition avec vos téléphones : rejoignez la soirée avec le code.':'Solo avec trois adversaires virtuels : les huit jeux sont disponibles.'}</p>`:''}<div class="game-picker-grid">${MUSIC_GAMES.filter(([id])=>availableGame(id)).map(([id,name,description])=>
  `<button class="game-picker-card" data-action="music-game" data-value="${id}" aria-pressed="${config.musicGame===id}">
  <span class="game-picker-icon">${homeIcon(id)}</span><strong>${name}</strong><small>${description}</small></button>`).join('')}<button class="game-picker-card" data-action="selection-panel" data-value="game" aria-expanded="${selectionPanel==='game'}"><span class="game-picker-icon">🎲</span><strong>Roulette / Vote</strong></button><button class="game-picker-card" data-action="surprise-total"><span class="game-picker-icon">✨</span><strong>Surprise totale</strong></button></div>${selectionPanel==='game'?selectionControls('game'):''}</section>`;
 }
@@ -4054,7 +4068,7 @@ function homeCard(action,icon,label,detail='',{prominent=false,disabled=false}={
   ${disabled?'':`<span class="host-card-arrow">${homeIcon('arrow')}</span>`}
  </button>`;
 }
-const rehearsalSizes=[3,10,20,30,50,100,200,300];
+const rehearsalSizes=[1,2,3,10,20,30,50,100,200,300];
 let rehearsal={};
 let rehearsalSize=3,rehearsalReconnecting=false,rehearsalCount=0;
 let soloMode=read('declic.soloMode','');
@@ -4072,7 +4086,7 @@ async function closeRehearsalBots(){
  rehearsalAnswered.clear();
 }
 async function startRehearsal(count,quick,solo=''){
- if(!rehearsal.active||changingEvening||eveningStatus!=='ready'||!(rehearsalSizes.includes(count)||solo==='alone'&&count===0))return;
+ if(!rehearsal.active||changingEvening||eveningStatus!=='ready'||!(rehearsalSizes.includes(count)||['alone','humans'].includes(solo)&&count===0))return;
  if(activeEvening&&!window.confirm('Recommencer la répétition ?'))return;
  changingEvening=true;
  rehearsalSize=count||3;soloMode=solo;write('declic.soloMode',soloMode);soloAnswerKey=null;soloVoteKey=null;render();
@@ -4174,7 +4188,7 @@ function home(){
    </div>
    ${rehearsal.active?
    `<a class="btn ghost" href="${esc(rehearsalUrl(rehearsal.livePort))}">Retour à la vraie soirée</a>
-    <section class="control" aria-label="Jouer en solo"><h2>Jouer en solo / tester les jeux</h2><p>Ouvrez votre écran joueur depuis la régie. Les résultats restent dans l’espace d’essai, séparé des soirées.</p><div class="row"><button class="btn primary" data-action="solo-start" data-value="bots" ${ready?'':'disabled'}>Jouer avec 3 adversaires virtuels · 9 jeux</button><button class="btn ghost" data-action="solo-start" data-value="alone" ${ready?'':'disabled'}>Jouer seul · 6 jeux</button></div><p class="mini">Les figurants répondent et votent automatiquement. La régie reste disponible pour tester les commandes.</p></section>
+    <section class="control" aria-label="Jouer en solo"><h2>Jouer en solo / tester les jeux</h2><p>Ouvrez votre écran joueur depuis la régie. Les résultats restent dans l’espace d’essai, séparé des soirées.</p><div class="row"><button class="btn primary" data-action="solo-start" data-value="bots" ${ready?'':'disabled'}>Jouer avec 3 adversaires virtuels · 9 jeux</button><button class="btn ghost" data-action="solo-start" data-value="alone" ${ready?'':'disabled'}>Jouer seul · 6 jeux</button><button class="btn primary" data-action="solo-start" data-value="humans" ${ready?'':'disabled'}>Répéter avec vos téléphones</button></div><p class="mini">Les figurants répondent et votent automatiquement. La régie reste disponible pour tester les commandes.</p></section>
     <section class="control" aria-label="Répétition avec figurants">
      <label for="rehearsal-players">Nombre de joueurs fictifs</label>
      <select id="rehearsal-players" ${ready?'':'disabled'}>${rehearsalSizes.map(count=>`<option value="${count}" ${count===rehearsalSize?'selected':''}>${count} joueurs</option>`).join('')}</select>
@@ -4212,7 +4226,7 @@ function settingsScreen(){
 function automaticChoicesAvailable(){
  return config.mode==='phone'&&['qcm','text'].includes(config.input)&&
   config.settings.listening!=='progressive'&&
-  ['blind','covers','coversQuiz','soundtrack','survival','bingo','timeline','tyrolien'].includes(config.musicGame);
+  ['blind','covers','coversQuiz','soundtrack','survival','bingo','timeline','tyrolien','chain'].includes(config.musicGame);
 }
 let setupStep='game';
 const GAME_RULES={
@@ -4226,10 +4240,12 @@ const GAME_RULES={
  survival:'Répondez juste pour garder vos vies et rester en lice.',
  tyrolien:'L’équipe dernière monte d’un palier. Au-delà du dernier palier, elle tombe. Avec les attaques activées, quatre premières places de suite donnent le droit de faire monter une autre équipe.'
 };
+const GAME_EXAMPLES={"blind":"Exemple : vous reconnaissez Envole-moi. Touchez la case du titre ; attendez la révélation et vos points.","bingo":"Exemple : si Envole-moi est sur votre grille, touchez sa case. Sinon attendez le prochain extrait.","timeline":"Exemple : le titre de référence date de 1982. Écoutez le nouveau morceau puis choisissez avant ou après 1982.","coversQuiz":"Exemple : vous entendez la reprise de Hallelujah par Jeff Buckley. Retrouvez Leonard Cohen, l’interprète original.","soundtrack":"Exemple : écoutez un générique et choisissez l’œuvre correspondante.","chain":"Exemple : vous répondez correctement et gagnez des points à risque. Sécurisez-les avant la prochaine réponse. À la fin du cycle, votez.","covers":"Exemple : écoutez le titre, puis touchez la pochette A, B, C ou D qui correspond.","survival":"Exemple : une mauvaise réponse vous coûte une vie. Vous pouvez encore jouer hors classement après élimination.","tyrolien":"Exemple : les équipes répondent aux mêmes questions. La dernière monte d’un palier. Quatre premières places peuvent débloquer une attaque."};
 function gameRuleSummary(id){return GAME_RULES[id]||'Écoutez les extraits, répondez selon les règles affichées et suivez votre score.';}
+function gameExample(id){return GAME_EXAMPLES[id]||'';}
 function setupGameRules(){
  const description=MUSIC_GAMES.find(([id])=>id===config.musicGame)?.[2];
- return `<p>${esc(description)}</p><p>${esc(gameRuleSummary(config.musicGame))}</p>${setupStartConditions()}`;
+ return `<p>${esc(description)}</p><p>${esc(gameRuleSummary(config.musicGame))}</p><p><strong>Exemple :</strong> ${esc(gameExample(config.musicGame).replace(/^Exemple : /,''))}</p>${setupStartConditions()}`;
 }
 
 function setupScreen(){

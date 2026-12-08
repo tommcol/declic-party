@@ -1,7 +1,7 @@
 import {WebSocket} from 'ws';
 import {publicGame} from '../public/engine.js';
 
-export const rehearsalSizes=[3,10,20,30,50,100,200,300];
+export const rehearsalSizes=[1,2,3,10,20,30,50,100,200,300];
 export function soloBotDecision(questionId,index,step=0){
  let h=2166136261;
  for(const c of String(questionId)+':'+index+':'+step)h=Math.imul(h^c.charCodeAt(0),16777619)>>>0;

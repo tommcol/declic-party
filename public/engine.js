@@ -566,7 +566,7 @@ export function applyAction(game, action, now=Date.now()) {
   jokerProgress(s,q);
   const eligible=survival?new Set(s.survivalRound.outcomes.map(row=>row.id)):null;
   const inChain=chain?new Set(s.teams.filter(team=>!team.eliminated).map(team=>team.id)):null;
-  s.pending={};s.phase='reveal';s.buzz=null;s.history.push({index:s.index,bingoProgressions:bingo?s.bingoProgressions:undefined,survivalRound:survival?s.survivalRound:undefined,question:{id:q.id,trackId:q.trackId,clipStart:q.clipStart,year:q.year,genre:q.genre,target:q.target,duration:q.duration,prompt:q.prompt,title:q.title,artist:q.artist,answer:q.answer,options:q.options,provider:q.provider,link:q.link,explanation:q.explanation,credit:q.credit,theme:q.theme},results:s.teams.filter(t=>(!eligible||eligible.has(t.id))&&(!inChain||inChain.has(t.id))).map(t=>({id:t.id,name:t.name,score:t.score,result:s.answers[t.id]||{parts:[],total:0,breakdown:{}}}))});emit('reveal');s.nextAt=(s.settings.autoHost||s.settings.autoNext)&&!s.chainVote?now+1000*Math.max(q.target==='soundtrack'?6:0,s.settings.autoNextSeconds||8):0;};
+  s.pending={};s.phase='reveal';s.buzz=null;s.history.push({index:s.index,bingoProgressions:bingo?s.bingoProgressions:undefined,survivalRound:survival?s.survivalRound:undefined,question:{id:q.id,trackId:q.trackId,clipStart:q.clipStart,year:q.year,genre:q.genre,target:q.target,duration:q.duration,prompt:q.prompt,title:q.title,artist:q.artist,answer:q.answer,options:q.options,provider:q.provider,link:q.link,explanation:q.explanation,credit:q.credit,theme:q.theme},results:s.teams.filter(t=>(!eligible||eligible.has(t.id))&&(!inChain||inChain.has(t.id))).map(t=>({id:t.id,name:t.name,score:t.score,result:s.answers[t.id]||{parts:[],total:0,breakdown:{}}}))});emit('reveal');s.nextAt=s.chainVote?(s.settings.autoHost?now+30000:0):(s.settings.autoHost||s.settings.autoNext)?now+1000*Math.max(q.target==='soundtrack'?6:0,s.settings.autoNextSeconds||8):0;};
  const continueRound=()=>{s.buzz=null;if(s.settings.resume==='manual'){s.phase='paused';}else{s.phase='playing';s.startAt=now;s.endAt=now+s.remaining;}};
  if(action.type==='play'&&['lobby','ready'].includes(s.phase)&&q&&(!(survival||chain)||s.teams.length>=(chain?3:2))){
   if(timeline&&s.phase==='lobby'){
@@ -627,6 +627,7 @@ export function applyAction(game, action, now=Date.now()) {
   const active=s.teams.filter(t=>!t.eliminated);
   if(action.team===action.candidate||s.chainVote[action.team]||!active.some(t=>t.id===action.team)||!active.some(t=>t.id===action.candidate))return game;
   s.chainVote[action.team]=action.candidate;
+  if(s.settings.autoHost&&active.every(t=>s.chainVote[t.id]))s.nextAt=now+1000;
  }
  else if(action.type==='joker'&&s.phase==='playing'&&now>=s.startAt&&now<s.endAt){
   const team=s.teams.find(team=>team.id===action.team);
@@ -726,7 +727,7 @@ export function applyAction(game, action, now=Date.now()) {
  }
  else if(action.type==='next'&&s.phase==='reveal'){
   if(chain&&s.chainVote){
-   if(action.closeVote!==true)return game;
+   if(action.closeVote!==true&&!(s.settings.autoHost&&s.nextAt&&now>=s.nextAt))return game;
    const votes=Object.values(s.chainVote);
    const active=s.teams.filter(t=>!t.eliminated);
    const tallies=active.map(t=>({team:t,count:votes.filter(id=>id===t.id).length})).sort((a,b)=>b.count-a.count||a.team.score-b.team.score);
@@ -736,6 +737,7 @@ export function applyAction(game, action, now=Date.now()) {
    s.chainResult={eliminated:eliminated?.id??null,votes:votes.length,
     reason:eliminated?'eliminated':votes.length?'tie':'no-votes'};
    s.chainVote=null;
+   s.nextAt=s.settings.autoHost?now+1000*(s.settings.autoNextSeconds||8):0;
    emit('chain-result');
    s.revision++;
    return s;
