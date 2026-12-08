@@ -128,7 +128,7 @@ export function specialQuestions(mode,entries,config){
  const soundtrack=['soundtrack','tvThemes','allSoundtracks'].includes(mode);
  const sources=mode==='allSoundtracks'?[...SPECIAL_TRACKS.soundtrack,...SPECIAL_TRACKS.tvThemes]:SPECIAL_TRACKS[mode];
  const choiceIndex=mode==='coversQuiz'&&config.coversDirection==='original'?1:2;
- const values=[...new Set([...sources.map(entry=>entry[choiceIndex]),...entries.map(item=>item.entry[2])])];
+ const values=[...new Set([...sources.map(entry=>entry[choiceIndex]),...(mode==='coversQuiz'&&config.coversDirection==='mixed'?sources.map(entry=>entry[1]):[]),...entries.map(item=>item.entry[2])])];
  const worksOptions=soundtrack?[...new Map((config.screenOptions?.length?config.screenOptions:values).map(frenchScreenTitle).filter(Boolean).map(title=>[normalize(title),title])).values()]:[];
  const usage=new Map();let recent=[];
  const out=[],works=new Set(),duos=new Set(),timelineWorks=new Set();

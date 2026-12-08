@@ -49,10 +49,16 @@ test('Le catalogue local croise les filtres, conserve les références et retrou
  assert.equal(summary.localAudio,true);
  await request('/verified-preview',{...reference,providerId:'https://example.org/clip.mp3'},'POST',400);
  await request('/verified-preview',reference,'POST',200);
+ const coverUrl='https://cdn-images.dzcdn.net/images/cover/test/500x500.jpg';
+ assert.equal((await request('/artwork',{action:'remember',rows:[{id:reference.id,url:'https://example.org/false.jpg'}]},'POST',200)).saved,0);
+ assert.equal((await request('/artwork',{action:'remember',rows:[{id:reference.id,url:coverUrl}]},'POST',200)).saved,1);
  await app.close();app=null;
  await boot();
  const savedTrack=(await request('/tracks?playlist=films&q=How+Deep+Is+Your+Love')).tracks.find(track=>track.id===reference.id);
  assert.equal(savedTrack.audioReviewed,true);
+ assert.equal(savedTrack.artwork,coverUrl);
+ assert.equal(savedTrack.preview.artwork,coverUrl);
+ assert.ok((await request('/artwork')).covered>=1);
  assert.equal(savedTrack.preview.preview,'/api/music/preview/1234');
  const readyForGame=(await request('/candidates?playlist=films')).tracks.find(track=>track.id===reference.id);
  assert.deepEqual(readyForGame.preview,savedTrack.preview);

@@ -2341,7 +2341,7 @@ async function hostRequest(path,method='GET',data){
  const credential=read('declic.hostKey',null)??(navigator.locks?await navigator.locks.request('declic.hostKey',hostCredential):hostCredential());
  const response=await fetch(path,{
   method,headers:{Authorization:'Bearer '+credential,'Content-Type':'application/json'},
-  body:data===undefined?undefined:JSON.stringify(data),cache:'no-store',signal:AbortSignal.timeout(path.startsWith('/api/library/deezer-import')||path.startsWith('/api/library/assistant')||path.startsWith('/api/library/music-studio')||path.startsWith('/api/library/work-posters')?180000:path.startsWith('/api/library/previews?')?25000:12000)
+  body:data===undefined?undefined:JSON.stringify(data),cache:'no-store',signal:AbortSignal.timeout(path.startsWith('/api/library/deezer-import')||path.startsWith('/api/library/assistant')||path.startsWith('/api/library/music-studio')||path.startsWith('/api/library/work-posters')||path.startsWith('/api/library/artwork')?180000:path.startsWith('/api/library/previews?')?25000:12000)
  });
  const result=await response.json();
  if(!response.ok)throw Object.assign(Error(result.error),{status:response.status});
@@ -2534,7 +2534,11 @@ const vinylImages=new Map();
 let vinylArtworkPool=[];
 async function loadVinylArtworkPool(){
  const {tracks}=await hostRequest('/api/library/candidates?playlist=mix');
- const rows=shuffle(tracks.filter(t=>t.artwork||t.preview?.artwork)).slice(0,160);
+ const available=tracks.filter(t=>t.artwork||t.preview?.artwork);
+ if(new Set(available.map(t=>t.artwork||t.preview?.artwork)).size<4){
+  try{const fallback=await apiJSON('/api/music/selection?themes=fr,pop,dance');available.push(...(fallback.tracks||[]));}catch{}
+ }
+ const rows=shuffle(available).slice(0,160);
  const verified=[];
  for(let offset=0;offset<rows.length&&verified.length<36;offset+=8){const batch=await Promise.allSettled(rows.slice(offset,offset+8).map(async t=>{const artwork=t.artwork||t.preview?.artwork;await checkVinylImage(artwork);return {...t,artwork};}));verified.push(...batch.filter(x=>x.status==='fulfilled').map(x=>x.value));}
  return verified;
@@ -3682,8 +3686,9 @@ async function resolvePlaylistSelection(selection,{allowPartial=false}={}){
  const played=new Set(eveningUsage.songs);
  const fresh=[], heard=[];
  let failedBatches=0;
+ const neededCovers=settings.musicGame==='coversQuiz'&&settings.coversDirection!=='cover'?Math.max(required,Math.min(candidates.length,required*2)):required;
  const enough=tracks=>settings.musicGame==='soundtrack'?new Set(tracks.map(track=>workKey(track.entry?.[2]))).size>=required:
-  settings.musicGame==='coversQuiz'?new Set(tracks.map(track=>track.entry?.map(workKey).join('|'))).size>=required:
+  settings.musicGame==='coversQuiz'?new Set(tracks.map(track=>track.entry?.map(workKey).join('|'))).size>=neededCovers:
   settings.musicGame==='timeline'&&screenSelected?new Set(tracks.map(track=>workKey(track.entry?.[0]))).size>=required:tracks.length>=required&&(fixedGameMusic()||musicQuestions(tracks,settings).length>=required);
  const ordered=shuffle(candidates).sort((a,b)=>
   Number(played.has(known.get(a.id)?.id))-Number(played.has(known.get(b.id)?.id))||
@@ -3707,6 +3712,7 @@ async function resolvePlaylistSelection(selection,{allowPartial=false}={}){
    let artwork=hit.artwork||candidate.artwork;
    if(settings.musicGame==='covers'&&!artwork){const lookup=await hostRequest('/api/library/previews?'+new URLSearchParams([['q',(candidate.title+' '+candidate.artist).slice(0,180)]]));artwork=matchSpecialTrack(lookup.results?.[0]||[],candidate.title,candidate.artist,undefined,{exactArtist:true})?.artwork;}
    if(settings.musicGame==='covers')await checkVinylImage(artwork);
+   if(artwork&&!candidate.artwork&&candidate.id)try{await hostRequest('/api/library/artwork','POST',{action:'remember',rows:[{id:candidate.id,url:artwork}]});}catch{}
    await checkPreview(hit.preview);
    return {...hit,artwork,referenceId:candidate.id,year:candidate.year,genre:candidate.genre,timelineWork:settings.musicGame==='timeline'&&screenSelected,work:candidate.work,workUnconfirmed:candidate.workUnconfirmed,screenSelection:screenMode,screenPlaylists:screenMode?screenPlaylists:undefined,screenOptions:screenMode?screenOptions:undefined,choiceTitles,choiceArtists,entry:specialEntry(candidate)};
   }));
@@ -3751,7 +3757,6 @@ function specialEntry(candidate){
  }
 }
 async function completeCoverEntries(entries){
- if(config.coversDirection==='cover')return orientCoverEntries(entries,'cover');
  const completed=[];
  for(let offset=0;offset<entries.length;offset+=6){
   const batch=entries.slice(offset,offset+6);
@@ -3786,7 +3791,7 @@ async function loadSpecialQuestions(mode,fromLibrary=false){
  const distinct=mode==='allSoundtracks'?[...new Map(source.map(entry=>[entry[2],entry])).values()]:source;
  const seeds=shuffle(distinct);
  const needed=mode==='timeline'?Math.max(6,Number(config.timelineCount||5)+1):config.count;
- for(let i=0;i<seeds.length&&entries.length<needed;i+=3){
+ for(let i=0;i<seeds.length&&entries.length<(mode==='coversQuiz'&&config.coversDirection!=='cover'?needed*2:needed);i+=3){
   const batch=await Promise.allSettled(seeds.slice(i,i+3).map(async entry=>{
    const [title,artist,,alternateTitle]=entry;
    const data=await apiJSON('/api/music/search?q='+encodeURIComponent(title+' '+artist));

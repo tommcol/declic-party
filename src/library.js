@@ -186,19 +186,37 @@ export class MusicLibrary extends DurableObject {
   if(!backup){this.db.exec('UPDATE library_import_state SET current=? WHERE id=1',JSON.stringify(next));return;}
   this.db.exec('INSERT INTO library_import_state (id,current,previous) VALUES (1,?,?) ON CONFLICT(id) DO UPDATE SET current=excluded.current,previous=excluded.previous',JSON.stringify(next),JSON.stringify(previous));
  }
+ artworkRows(){
+  if(!this.localAudio||!this.db.exec("SELECT 1 FROM sqlite_master WHERE type='table' AND name='library_artwork'").toArray().length)return new Map();
+  return new Map(this.db.exec('SELECT id,url FROM library_artwork').toArray().map(row=>[row.id,row.url]));
+ }
+ artworkInventory(offset=0){
+  const tracks=this.allTracks().filter(track=>!this.exclusions().has(track.id));
+  return {total:tracks.length,covered:tracks.filter(t=>t.artwork).length,next:Math.min(tracks.length,offset+5),batch:tracks.slice(offset,offset+5).filter(t=>!t.artwork).map(({id,title,artist,deezerId})=>({id,title,artist,deezerId}))};
+ }
+ saveArtwork(rows){
+  if(!this.localAudio)return 0;
+  const known=new Set(this.allTracks().map(t=>t.id));
+  this.db.exec('CREATE TABLE IF NOT EXISTS library_artwork (id TEXT PRIMARY KEY, url TEXT NOT NULL)');
+  let count=0;
+  for(const row of rows){let url;try{url=new URL(row.url);}catch{continue;}if(!known.has(row.id)||url.protocol!=='https:'||!url.hostname.endsWith('.dzcdn.net')||url.username||url.password||url.port||url.href.length>500)continue;
+   this.db.exec('INSERT INTO library_artwork (id,url) VALUES (?,?) ON CONFLICT(id) DO UPDATE SET url=excluded.url',row.id,url.href);count++;
+  }return count;
+ }
  allTracks(){
+  const artwork=this.artworkRows();const withArtwork=item=>artwork.has(item.id)&&!item.artwork?{...item,artwork:artwork.get(item.id)}:item;
   const state=this.importState(), memberships=new Map();
   for(const source of state.sources)for(const id of source.ids){
    if(!memberships.has(id))memberships.set(id,[]);
    memberships.get(id).push(source.playlistId);
   }
-  if(!state.tracks.length&&!state.sources.length)return seedTracks;
+  if(!state.tracks.length&&!state.sources.length)return artwork.size?seedTracks.map(withArtwork):seedTracks;
   const combined=new Map(seedTracks.map(item=>[item.id,item]));
   for(const item of state.tracks){
    const existing=combined.get(item.id);
    combined.set(item.id,existing?{...existing,deezerId:item.deezerId,localId:item.localId,artwork:item.artwork,explicit:item.explicit,hasPreview:item.hasPreview}:item);
   }
-  return [...combined.values()].map(item=>({...item,playlists:[...new Set([...item.playlists,...(memberships.get(item.id)||[])])]}))
+  return [...combined.values()].map(withArtwork).map(item=>({...item,playlists:[...new Set([...item.playlists,...(memberships.get(item.id)||[])])]}))
    .sort((a,b)=>a.title.localeCompare(b.title,'fr')||a.id.localeCompare(b.id,'fr'));
  }
  inspectImport(source){
@@ -387,7 +405,7 @@ export class MusicLibrary extends DurableObject {
    playlists:saved.map(item=>({...item,icon:'🎛️',references:this.matches({playlists:[item.id],filters:{}})
     .filter(track=>!excluded.has(track.id)).length,playable:null}))});
   return {...(this.localAudio?{localAudio:true}:{}),categories,references:categories.find(group=>group.id==='hits').playlists.find(item=>item.id==='mix').references,
-   total:all.length,playable:null,filterFamilies,deezerSources:this.importedSources(),assistant:this.musicAssistant?.configured(),musicPending:this.importState().tracks.filter(item=>!tracksById.has(item.id)&&!item.classified).length,metadataPending:this.importState().tracks.filter(item=>!item.metadataChecked).length,linkProposals:this.linkProposals(),yearProposals:this.yearProposals().slice(0,100),import:this.refresh()};
+   total:all.length,artworkCovered:all.filter(track=>!excluded.has(track.id)&&track.artwork).length,playable:null,filterFamilies,deezerSources:this.importedSources(),assistant:this.musicAssistant?.configured(),musicPending:this.importState().tracks.filter(item=>!tracksById.has(item.id)&&!item.classified).length,metadataPending:this.importState().tracks.filter(item=>!item.metadataChecked).length,linkProposals:this.linkProposals(),yearProposals:this.yearProposals().slice(0,100),import:this.refresh()};
  }
 
  list(params) {

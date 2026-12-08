@@ -124,6 +124,23 @@ async function libraryRoute(req,env,url){
  const credential=req.headers.get('Authorization')?.match(/^Bearer ([0-9a-f]{64})$/)?.[1];
  if(!credential)return json({error:'Accès animateur refusé.'},403);
  const library=env.MUSIC_LIBRARY.getByName(await digest(credential));
+ if(url.pathname==='/api/library/artwork'){
+  if(env.DECLIC_LOCAL!=='true')return json({error:'La récupération de pochettes nécessite le serveur local.'},404);
+  if(req.method==='GET'){const {total,covered}=await library.artworkInventory(0);return json({total,covered});}
+  if(req.method!=='POST'||req.headers.get('Origin')!==url.origin)return json({error:'Origine ou méthode refusée.'},403);
+  let data;try{data=JSON.parse(await boundedText(req,8192));}catch{return json({error:'Demande invalide.'},400);}
+  if(data?.action==='remember'){
+   if(!Array.isArray(data.rows)||data.rows.length>8||data.rows.some(row=>typeof row?.id!=='string'||row.id.length>360||typeof row.url!=='string'||row.url.length>500))return json({error:'Références invalides.'},400);
+   return json({saved:await library.saveArtwork(data.rows)});
+  }
+  if(!Number.isSafeInteger(data?.offset)||data.offset<0||data.offset>100000)return json({error:'Position invalide.'},400);
+  const inventory=await library.artworkInventory(data.offset);
+  const found=await Promise.allSettled(inventory.batch.map(deezerLibraryMetadata));
+  const rows=found.filter(row=>row.status==='fulfilled'&&row.value.artwork).map(row=>({id:row.value.id,url:row.value.artwork}));
+  const saved=await library.saveArtwork(rows);
+  const failed=found.filter(row=>row.status==='rejected').length;
+  return json({total:inventory.total,covered:inventory.covered+saved,next:inventory.next,saved,failed,unmatched:inventory.batch.length-saved-failed});
+ }
  if(url.pathname==='/api/library/work-posters'){
   if(env.DECLIC_LOCAL!=='true'||!env.workPosters)return json({error:'Les affiches nécessitent une installation locale.'},404);
   try{
