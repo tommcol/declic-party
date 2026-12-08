@@ -26,3 +26,4 @@ jobs:
           path: |
             work-posters-report.json
             work-posters-seed.json
+            work-posters-check.json

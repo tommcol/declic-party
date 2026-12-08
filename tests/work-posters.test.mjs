@@ -34,3 +34,10 @@ test('la version Disney de 1992 est distinguée de celle de 2019',()=>{
  assert.equal(selectTMDBPoster(work,rows)?.url,'https://image.tmdb.org/t/p/w500/a.jpg');
  assert.equal(selectTMDBPoster(work,[rows[1]]),null);
 });
+
+test('la version de 1987 de La Bande à Picsou est distinguée du remake',()=>{
+ const work={title:'La Bande à Picsou'};
+ const base={name:'DuckTales',image:{original:'https://static.tvmaze.com/uploads/images/original_untouched/1/2.jpg'},url:'https://www.tvmaze.com/shows/1/ducktales'};
+ assert.ok(selectTVPoster(work,[{...base,premiered:'1987-09-18'},{...base,premiered:'2017-08-12'}]));
+ assert.equal(selectTVPoster(work,[{...base,premiered:'2017-08-12'}]),null);
+});

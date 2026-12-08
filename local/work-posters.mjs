@@ -4,6 +4,21 @@ import {randomUUID} from 'node:crypto';
 import {LEGACY_POSTERS,posterKey,posterTitle,normalizePoster} from '../public/work-posters.js';
 
 const aliases={
+  'oliveettom':['Captain Tsubasa'],'jeanneetserge':['Attacker You!'],'nickylarson':['City Hunter'],
+  'leschevaliersduzodiaque':['Saint Seiya'],'albator78':['Space Pirate Captain Harlock'],'lesentrechats':['Heathcliff'],
+  'remisansfamille':['Nobody’s Boy Remi','Ie Naki Ko'],'bouba':['Monarch: The Big Bear of Tallac','Seton Dōbutsuki: Kuma no Ko Jacky'],
+  'denverledernierdinosaure':['Denver, the Last Dinosaur'],'litedevoir':['Tour of Duty'],
+  'lenferdudevoir':['Tour of Duty'],'lenferdudevoirtourofduty':['Tour of Duty'],
+  'lesbisounours':['The Care Bears'],'superbaloo':['TaleSpin'],'mystermask':['Darkwing Duck'],
+  'labandeapicsou':['DuckTales'],'ticettaclesrangersdurisque':['Chip ’n Dale: Rescue Rangers'],
+  'lespierrafeu':['The Flintstones'],'lesrazmoket':['Rugrats'],'sailormoon':['Sailor Moon'],
+  'lamaisondanslaprairie':['Little House on the Prairie'],'lemanègeenchante':['The Magic Roundabout'],
+  'unmonstreaparis':['A Monster in Paris'],'leschoristes':['The Chorus'],
+  'arcane':['Arcane'],'13reasonswhy':['13 Reasons Why'],
+  'aladdinsérieanimée':['Aladdin'],'aladdinserieanimee':['Aladdin'],
+  'lesaventuresdetintin':['The Adventures of Tintin'],
+  'lesexperts':['CSI: Crime Scene Investigation'],'lescraquantes':['The Golden Girls'],
+
   '24heureschrono':['24'],'alerteamalibu':['Baywatch'],'amicalementvotre':['The Persuaders!'],
   'amourgloireetbeaute':['The Bold and the Beautiful'],'bobleponge':['SpongeBob SquarePants'],'buffycontrelesvampires':['Buffy the Vampire Slayer'],
   'capitainefurillo':['Hill Street Blues'],'chapeaumelonetbottesdecuir':['The Avengers'],'dawson':["Dawson's Creek"],
@@ -27,6 +42,8 @@ const withheldTV=new Set(['staracademy','bonnenuitlespetits']);
 const posterYears={aladdin:1992,leroilion:1994,labelleetlabete:1991,lapetitesirene:1989,lareinedesneiges:2013,lareinedesneiges2:2019,coco:2017,encanto:2021,vaiana:2016,raiponce:2010,cendrillon:1950,lelivredelajungle:1967,peterpan:1953,mulan:1998,tarzan:1999,pocahontas:1995,blancheneigeetlesseptnains:1937,lesaristochats:1970,les101dalmatiens:1961,lesindestructibles:2004,ratatouille:2007,toystory:1995,toystory2:1999,lahaut:2009,lebuslesbleusengreve:2026,titanic:1997,retourverslefutur:1985,pulpfiction:1994,dirtydancing:1987,flashdance:1983,footloose:1984,grease:1978,topgun:1986,topgunmaverick:2022,bodyguard:1992,sosfantomes:1984,shrek:2001,rocky:1976,rockyiii:1982,rocky3:1982,mammamia:2008,leschoristes:2004,ledinerdecons:1998,asterixetobelixmissioncleopatre:2002,lefabuleuxdestindameliepoulain:2001,laboum:1980,laboum2:1982,lesbronzésfontduski:1979,lesbronzesfontduski:1979};
 const expectedYear=w=>posterYears[posterKey(w.title)];
 const sameYear=(w,value)=>!expectedYear(w)||Number(String(value||'').slice(0,4))===expectedYear(w);
+const tvYears={oliveettom:1983,jeanneetserge:1984,nickylarson:1987,leschevaliersduzodiaque:1986,albator78:1978,lesentrechats:1984,denverledernierdinosaure:1988,superbaloo:1990,mystermask:1991,labandeapicsou:1987,ticettaclesrangersdurisque:1989,lespierrafeu:1960,lesrazmoket:1991,sailormoon:1992,aladdinserieanimee:1994,lesaventuresdetintin:1991,lenferdudevoir:1987,lenferdudevoirtourofduty:1987};
+const sameTVYear=(w,value)=>!tvYears[posterKey(w.title)]||Number(String(value||'').slice(0,4))===tvYears[posterKey(w.title)];
 const aliasKeys=w=>new Set([posterKey(w.title),...(aliases[posterKey(w.title)]||[]).map(posterKey)]);
 const matches=(w,...values)=>values.some(s=>typeof s==='string'&&aliasKeys(w).has(posterKey(s)));
 const isTV=w=>w.tags.some(t=>['series','shows','tv'].includes(t))&&!w.tags.includes('films');
@@ -35,7 +52,7 @@ function unique(items){return items.length===1?items[0]:null;}
 function imdb(w){return typeof w.imdb==='string'&&/^tt\d{7,10}$/.test(w.imdb)?w.imdb:null;}
 function clean(s){return String(s??'').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim();}
 export function selectTVPoster(work,rows){
- const candidates=rows.filter(s=>s&&matches(work,s.name,...(s.akas||[])));
+ const candidates=rows.filter(s=>s&&matches(work,s.name,...(s.akas||[]))&&sameTVYear(work,s.premiered));
  const show=unique(candidates);
  return show?.image?.original?normalizePoster({url:show.image.original,source:'TVmaze · '+show.name+' · CC BY-SA (données)',reference:show.url}):null;
 }
