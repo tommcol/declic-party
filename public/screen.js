@@ -36,6 +36,31 @@ if (television && !scene) {
     app.append(button);
   }
 
+  if(!url.searchParams.has('monitor')){
+    const sound=document.createElement('button');
+    sound.type='button';
+    sound.className='btn tv-display-audio';
+    sound.disabled=true;
+    sound.textContent='Son TV · chargement';
+    const target=()=>frame.contentDocument?.querySelector('[data-action="tv-audio"]');
+    const sync=()=>{
+      const control=target();
+      const enabled=control?.getAttribute('aria-pressed')==='true';
+      sound.disabled=!control;
+      sound.setAttribute('aria-pressed',String(enabled));
+      sound.textContent=enabled?'Son TV activé · désactiver':'Activer et tester le son TV';
+    };
+    let observer;
+    frame.addEventListener('load',()=>{
+      observer?.disconnect();
+      const root=frame.contentDocument?.querySelector('#app');
+      if(root){observer=new MutationObserver(sync);observer.observe(root,{childList:true,subtree:true,attributes:true,attributeFilter:['aria-pressed']});}
+      sync();
+    });
+    sound.addEventListener('click',()=>{target()?.click();});
+    app.append(sound);
+    sync();
+  }
   window.addEventListener('keydown',event=>{if(event.ctrlKey||event.metaKey||event.altKey||event.repeat)return;const key=event.key.toLowerCase();if(key==='s'||key==='q'){const target=frame.contentDocument?.querySelector(key==='s'?'[data-action="tv-audio"]':'[data-action="tv-quality"]');if(target){event.preventDefault();target.click();}}});
   const fitFrame = () => {
     const scale = Math.min(app.clientWidth / width, app.clientHeight / height);

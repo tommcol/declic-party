@@ -11,3 +11,5 @@ Cartes A–D mutualisées en direct et au verdict TV, en conservant l’ordre de
 
 ## Démonstrations pédagogiques
 Trois étapes visuelles animées par jeu actif, affichées sur le plateau des règles, avec exemple fictif et sans action sur le moteur de partie. Le plateau des règles utilise le résumé complet. Les modules client sont ajoutés au manifeste de compilation. L’animation est neutralisée en mode mouvement réduit. Ce sont des démonstrations pédagogiques graphiques, pas encore des scènes cinématiques intégrales.
+
+Commande audio TV rendue accessible sur la page qui encadre le canvas 16:9 (hors mode moniteur), avant le plein écran. La touche S reste disponible dans le canvas. Vérifier physiquement le cast et l’autorisation audio du navigateur.
