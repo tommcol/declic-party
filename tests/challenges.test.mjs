@@ -26,7 +26,7 @@ test('Dernier survivant : vies, départage et réponses des éliminés',()=>{
  act('next',7000);
  act('play',8000);
  act('answer',12000,{team:'c',answer:'Titre'});
- assert.deepEqual(publicGame(s,'c').me,{attempts:1});
+ assert.deepEqual(publicGame(s,'c').me,{attempts:1,selectedChoice:'Titre'});
  assert.deepEqual(publicGame(s).answered,[]);
  assert.equal(publicGame(s,'c').spectatorPoints,0);
  const accepted=s;
@@ -186,7 +186,7 @@ test('Maillon faible : points sécurisés, points perdus et vote privé',()=>{
  action('answer',18000,{team:'c',answer:'Titre'});
  assert.deepEqual(s.answers,{});
  assert.deepEqual(s.pending,{});
- assert.deepEqual(publicGame(s,'c').me,{attempts:1});
+ assert.deepEqual(publicGame(s,'c').me,{attempts:1,selectedChoice:'Titre'});
  action('answer',18100,{team:'a',answer:'Titre'});
  action('reveal',18200);
  assert.equal(publicGame(s,'c').spectatorPoints,50);
@@ -235,7 +235,7 @@ for(const timelineMode of ['collective','individual']){
   assert.deepEqual(publicGame(game).collectivePlacements,timelineMode==='collective'?{0:1,1:1}:undefined);
   assert.deepEqual(game.teams.map(team=>team.score),[1,1]);
   assert.equal(publicGame(game,'a').teams[0].score,undefined);
-  assert.deepEqual(publicGame(game,'a').me,timelineMode==='collective'?{attempts:1,correct:true}:{attempts:1});
+  assert.deepEqual(publicGame(game,'a').me,{attempts:1,correct:true,total:1});
   assert.equal(publicGame(game,'a').timelineCards.length,timelineMode==='collective'?2:1);
   assert.equal(publicGame(game,'a').timelineSlots,undefined);
   const stopped=applyAction(game,{type:'stop'},now);

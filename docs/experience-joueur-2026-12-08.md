@@ -19,3 +19,6 @@ Tous les lots précédents validés, sans nouvelle validation intermédiaire. No
 
 ## Nouveau Bingo QCM
 Les nouvelles parties utilisent le QCM pour tous, 50 + rapidité sur le carton, 20 si bonne réponse hors carton, zéro si erreur ou absence, et marquage automatique. Les anciens salons restent compatibles. Le Bingo bénéficie aussi du verdict TV QCM et des intitulés d’œuvres quand la sélection est audiovisuelle. Tests spécifiques ajoutés.
+
+## Animateur-joueur
+Association d’un pseudo depuis le salon ou la régie avant la partie, conservée entre jeux. Régie dédiée sans détail de la manche, suivi réduit au compteur. Commandes téléphone autorisées uniquement au participant désigné et contrôlées par le serveur (révélation quand tous les joueurs en lice ont répondu, puis suite, vote et animation alpine respectés). Les données techniques restent disponibles dans le navigateur hôte pour la lecture audio ; il s’agit d’une protection d’interface, pas d’une protection contre un animateur inspectant le code. Tests unitaires ajoutés, scénario physique à tester. Contrats de tests de la frise et du choix personnel des éliminés alignés sur les règles validées.

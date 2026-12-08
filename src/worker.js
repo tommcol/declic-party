@@ -4,7 +4,7 @@ import {changeRoulette,rouletteView,rouletteIndex,rouletteAdvanceAt} from '../pu
 import {normalizeShowCue} from '../public/spectacle.js';
 import {applyTyrolien,tyrolienView} from './tyrolien-room.js';
 import { DurableObject } from 'cloudflare:workers';
-import {returnToLobby,createGame,applyAction,publicGame,publicRoundAnswer,normalizeQuizCredit,roundStatistics,BINGO_CARD_SIZE,BINGO_DRAW_SIZE,competitionRanking,eveningTotals,eveningGameResult,saveGameSnapshot,playedTrackIds,eveningDistinctions,musicPerformance} from '../public/engine.js';
+import {returnToLobby,hostPlayerControl,createGame,applyAction,publicGame,publicRoundAnswer,normalizeQuizCredit,roundStatistics,BINGO_CARD_SIZE,BINGO_DRAW_SIZE,competitionRanking,eveningTotals,eveningGameResult,saveGameSnapshot,playedTrackIds,eveningDistinctions,musicPerformance} from '../public/engine.js';
 import {MusicLibrary,libraryRouteParams} from './library.js';
 export {MusicLibrary};
 import {musicRoute,libraryPreviews,deezerLibraryPlaylist,deezerLibraryMetadata} from './catalog.js';
@@ -533,12 +533,13 @@ export class PartyRoom extends DurableObject {
    if(!current||current.expires<=Date.now())return {status:404};
    if(current.hostHash!==hostHash)return {status:403};
    if(!['lobby','finished'].includes(current.phase))return {status:409};
+   if(current.hostPlayer&&data.input==='buzzer')return {status:409};
    const next={
     ...createGame(data.questions,current.teams,'phone',data.input,data.settings),
     teams:current.teams.map(({id,name,key,token,avatar})=>({id,name,key,token,avatar,score:0,streak:0})),
     teamPlan:current.teamPlan||(data.mountain?{groups:[teamIdentity(0),teamIdentity(1)],assignments:{},mode:'free',open:false,gather:false}:undefined),
     mountain:data.mountain,teamPlay:data.teamPlay,teamResults:this.completedTeamGames(current),
-    musicGame:data.musicGame,playlist:data.playlist,showTheme:data.showTheme,showAnimations:data.showAnimations,randomTeamCount:data.randomTeamCount||undefined,roulettePlayers:current.roulettePlayers,completedGames:saveGameSnapshot(current),eveningTotals:eveningTotals(current),effect:data.effect,hostHash,code:current.code,expires:current.expires,revision:(current.revision||0)+1
+    musicGame:data.musicGame,playlist:data.playlist,showTheme:data.showTheme,showAnimations:data.showAnimations,randomTeamCount:data.randomTeamCount||undefined,roulettePlayers:current.roulettePlayers,completedGames:saveGameSnapshot(current),eveningTotals:eveningTotals(current),effect:data.effect,hostHash,hostPlayer:current.hostPlayer,code:current.code,expires:current.expires,revision:(current.revision||0)+1
    };
    await tx.put('room',next);
    return {status:200,room:next};
@@ -586,6 +587,8 @@ export class PartyRoom extends DurableObject {
   delete state.completedGames;
   delete state.archivedRounds;
   delete state.spectatorAnswers;
+  state.hostPlayer=s.hostPlayer||null;
+  if(a.role==='player')state.hostPlayerControl=hostPlayerControl(s,a.team);
   if(a.role!=='player')delete state.spectatorPoints;
   if(a.role==='host'&&s.phase==='finished')state.eveningGameResult=eveningGameResult(s);
   if(a.role==='host'&&s.phase==='finished')state.eveningAwards=awards||this.distinctions(s,eveningRanking||this.eveningRanking(s));
@@ -651,7 +654,7 @@ export class PartyRoom extends DurableObject {
   for(const ws of this.ctx.getWebSockets()){
    const identity=ws.deserializeAttachment();
    if(identity?.role==='host'||identity?.role==='tv'||
-      (identity?.role==='player'&&(!respondingPlayer||identity.team===respondingPlayer))){
+      (identity?.role==='player'&&(!respondingPlayer||identity.team===respondingPlayer||hostPlayerControl(s,identity.team)))){
     this.sendState(ws,s,identity,ranking,teamPlan,awards);
    }
   }
@@ -676,7 +679,7 @@ export class PartyRoom extends DurableObject {
    const ranking=this.eveningRanking(latest);
    for(const observer of this.ctx.getWebSockets()){
     const identity=observer.deserializeAttachment();
-    if(identity?.role==='host'||identity?.role==='tv')this.sendState(observer,latest,identity,ranking);
+    if(identity?.role==='host'||identity?.role==='tv'||identity?.role==='player'&&hostPlayerControl(latest,identity.team))this.sendState(observer,latest,identity,ranking);
    }
   },75);
  }
@@ -687,7 +690,7 @@ export class PartyRoom extends DurableObject {
    const identity=socket.deserializeAttachment();
    if(identity?.role==='host')this.send(socket,{...message,player,result:room.answers[player]});
    else if(identity?.role==='tv')this.send(socket,{...message,count});
-   else if(identity?.role==='player'&&identity.team===player)this.sendState(socket,room,identity);
+   else if(identity?.role==='player'&&(identity.team===player||hostPlayerControl(room,identity.team)))this.sendState(socket,room,identity);
   }
  }
  broadcastBingoAnswer(s,player){
@@ -939,6 +942,11 @@ export class PartyRoom extends DurableObject {
     return;
    }
    if(m.type==='sync-state'&&a.role!=='guest'){this.sendState(ws,s,a);return;}
+   if(m.type==='host-player-select'){
+    if(a.role!=='host')throw Error('Action non autorisée');
+    const updated=await this.ctx.storage.transaction(async tx=>{const room=await tx.get('room');if(!room||!['lobby','finished'].includes(room.phase))throw Error('Désignez l’animateur entre deux jeux.');if(m.player&&!room.teams.some(t=>t.id===m.player))throw Error('Participant introuvable.');room.hostPlayer=m.player||null;room.revision=(room.revision||0)+1;await tx.put('room',room);return room;});
+    this.broadcast(updated);return;
+   }
    if(m.type==='question-displayed'&&a.role==='player'){
     if(!m.questionId||m.questionId!==this.displayQuestionId(s)||a.displayedQuestion===m.questionId)return;
     a.displayedQuestion=m.questionId;
@@ -1017,7 +1025,13 @@ export class PartyRoom extends DurableObject {
     if(!s||s.expires<=now||s.tyrolien)throw Error('Cette partie est indisponible.');
     const previous=s;
     const act=(action)=>s.mountain?applyMountain(s,action,now):applyAction(s,action,now);
-    if(m.type==='buzz'&&a.role==='player'&&s.input==='buzzer'){if(m.questionId!==s.questions[s.index]?.id)throw Error('Cette question est terminée');s=act({type:'buzz',team:a.team});}
+    if(m.type==='host-player-advance'&&a.role==='player'){
+     const control=hostPlayerControl(s,a.team,now);
+     const expected=s.settings?.bingo&&s.phase==='playing'?`bingo-round-${s.index}`:s.questions[s.index]?.id;
+     if(!control||m.questionId!==expected||now<control.notBefore)throw Error('Commande indisponible : attendez la fin des réponses ou du verdict.');
+     s=act({type:control.action==='reveal'?'reveal':'next',closeVote:control.action==='close-vote'});
+    }
+    else if(m.type==='buzz'&&a.role==='player'&&s.input==='buzzer'){if(m.questionId!==s.questions[s.index]?.id)throw Error('Cette question est terminée');s=act({type:'buzz',team:a.team});}
     else if(['chain-bank','chain-vote'].includes(m.type)&&a.role==='player'&&s.settings?.chain){
      if(m.questionId!==s.questions[s.index]?.id)throw Error('Cette manche est terminée.');
      s=act({type:m.type,team:a.team,candidate:m.candidate});

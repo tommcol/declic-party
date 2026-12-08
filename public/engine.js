@@ -433,12 +433,21 @@ export function gameSettings(input={}){return {chain:input.chain===true,chainCyc
 export function createGame(questions, teams=[], mode='usb', input='qcm', settings={}) {
  return {version:2,gameId:randomUUID(),questions:structuredClone(questions),teams:teams.map((t,i)=>({id:t.id||String(i),name:t.name||t,score:0,key:t.key||String(i+1),streak:0})),mode,input,settings:gameSettings(settings),index:0,phase:'lobby',buzz:null,blocked:[],cooldowns:{},claimed:{},answers:{},pending:{},startAt:0,endAt:0,remaining:0,event:null,revision:0,history:[],listenStep:0,audioElapsed:0};
 }
+export function hostPlayerControl(room,playerId,now=Date.now()){
+ if(!room.hostPlayer||room.hostPlayer!==playerId||room.mode!=='phone'||room.input==='buzzer'||!room.questions?.[room.index])return null;
+ const active=room.teams.filter(t=>!t.eliminated);
+ if(room.phase==='playing'&&now>=room.startAt&&now<room.endAt&&active.length&&active.every(t=>room.answers?.[t.id]?.attempts>0))return {action:'reveal',notBefore:room.startAt};
+ if(room.phase!=='reveal')return null;
+ if(room.chainVote)return active.every(t=>Object.hasOwn(room.chainVote,t.id))?{action:'close-vote',notBefore:0}:null;
+ if(room.mountain?.phase==='vote')return null;
+ return {action:'next',notBefore:room.mountain?.showUntil||0};
+}
 export function returnToLobby(game, eveningTotals, teamResults=game.teamResults) {
  const next=createGame([],game.teams,game.mode,game.input);
  next.teams=next.teams.map((team,index)=>({
   ...team,token:game.teams[index].token,avatar:game.teams[index].avatar
  }));
- return {...next,code:game.code,hostHash:game.hostHash,expires:game.expires,
+ return {...next,code:game.code,hostHash:game.hostHash,expires:game.expires,hostPlayer:game.hostPlayer,
   teamPlan:game.teamPlan?{...game.teamPlan,gather:false,open:false}:undefined,
   teamResults,eveningTotals,completedGames:saveGameSnapshot(game),showAnimations:game.showAnimations,
   revision:(game.revision||0)+1,event:{type:'salon',id:randomUUID()}};
