@@ -18,6 +18,6 @@ export function qcmVerdict(question,round){
  return {total:seen.size,votes,absent,unknown,choices:options.map((option,i)=>({option,letter:String.fromCharCode(65+i),correct:option===question.answer,count:counts.get(option),percent:votes?Math.round(counts.get(option)*100/votes):0}))};
 }
 export function qcmVerdictForGame(game,question){
- if(game?.phase!=='reveal'||game.mode!=='phone'||game.input!=='qcm'||game.settings?.bingo||game.timelineMode||game.settings?.timelineMode)return null;
+ if(game?.phase!=='reveal'||game.mode!=='phone'||game.input!=='qcm'||game.settings?.bingo&&!game.settings?.bingoQcm||game.timelineMode||game.settings?.timelineMode)return null;
  return qcmVerdict(question,game.history?.at(-1));
 }

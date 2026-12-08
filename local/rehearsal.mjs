@@ -77,6 +77,7 @@ export function rehearsalPlayers(storage){
 
  function answerAction(room,question,team,correct,partial){
   const questionId=question.id;
+  if(room.settings?.bingoQcm&&room.settings?.bingo){return {type:'answer',questionId:'bingo-round-'+room.index,answer:correct?question.answer:question.options.find(option=>option!==question.answer)};}
   if(room.settings?.bingo){
    const card=team.bingo;
    const song=card?.card.find(row=>!card.marked.includes(row.id)&&(row.id===questionId)===correct);

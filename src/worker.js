@@ -1030,7 +1030,7 @@ export class PartyRoom extends DurableObject {
      if(m.questionId!==s.questions[s.index]?.id)throw Error('Cette manche est terminée.');
      s=act({type:'joker',team:a.team});
     }
-    else if(m.type==='answer'&&a.role==='player'&&s.input!=='buzzer'){if(m.questionId!==s.questions[s.index]?.id)throw Error('Cette question est terminée');s=act({type:'answer',team:a.team,answer:m.answer,title:m.title,artist:m.artist});}
+    else if(m.type==='answer'&&a.role==='player'&&s.input!=='buzzer'){if(m.questionId!==(s.settings?.bingoQcm?`bingo-round-${s.index}`:s.questions[s.index]?.id))throw Error('Cette question est terminée');s=act({type:'answer',team:a.team,answer:m.answer,title:m.title,artist:m.artist});}
     else if(m.type==='timeline-next'&&a.role==='host'&&s.settings?.timelineMode&&s.phase==='reveal'){
      s=act({type:'next'});
      if(s.phase==='ready')s=act({type:'play'});

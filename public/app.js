@@ -815,7 +815,7 @@ function qcmVerdictCaption(stats){
  return `${stats.votes} vote(s) identifié(s) sur ${stats.total} participant(s) en jeu · ${stats.absent} sans réponse${stats.unknown?' · '+stats.unknown+' choix non conservé(s)':''}`;
 }
 function tvQcmCards(q,phase=game.phase){
- if(role!=='tv'||game.mode!=='phone'||game.input!=='qcm'||game.settings?.bingo||game.timelineMode||game.settings?.timelineMode||q?.target==='coverChoice'||!q?.options?.length)return '';
+ if(role!=='tv'||game.mode!=='phone'||game.input!=='qcm'||game.settings?.bingo&&!game.settings?.bingoQcm||game.timelineMode||game.settings?.timelineMode||q?.target==='coverChoice'||!q?.options?.length)return '';
  const revealed=phase==='reveal';
  if(!revealed&&!(phase==='playing'&&roundWindow()==='open'))return '';
  const stats=revealed?qcmVerdictForGame(game,q):null;
@@ -1961,8 +1961,10 @@ function bingoPhone(){
  const closed=phase==='playing'&&now>=game.endAt;
  const sending=Boolean(pendingBingo&&pendingBingo.id===q?.id);
  const selected=game.me?.selectedSong||(sending&&pendingBingo.song);
- const canMark=phase==='playing'&&!countdown&&!closed&&!game.me?.attempts&&!selected;
- const target=game.settings.bingoTarget==='artist'?'artist':'title';
+ const modern=game.settings.bingoQcm===true;
+ const canMark=!modern&&phase==='playing'&&!countdown&&!closed&&!game.me?.attempts&&!selected;
+ const canAnswer=modern&&phase==='playing'&&!countdown&&!closed&&!game.me?.attempts;
+ const target=game.settings.bingoTarget==='screenWork'?'work':game.settings.bingoTarget==='artist'?'artist':'title';
  const progress=card&&bingoProgress(card);
  const ownProgress=phase==='reveal'&&game.bingoProgressions?.find(p=>p.id===teamId);
  const personal=game.bingoFinal?.find(row=>row.id===teamId);
@@ -1972,9 +1974,10 @@ function bingoPhone(){
  <section class="stage"><div class="stage-content">${phase==='finished'?`<h1>Mon bilan Bingo</h1><p>${personal?.correct||0} bonnes réponses · ${progress?.total||0} combinaisons</p>
   <p>${game.teams.find(player=>player.id===teamId)?.score||0} points</p>
   ${bingoGrandWinner()}`:!card?'<h1>En attente du tirage</h1>':`
- <h1>${countdown?'À vos marques…':phase==='reveal'?esc(q.title):phase==='paused'?'Pause':target==='artist'?'Choisis l’artiste':'Choisis le titre'}</h1>
- <p class="help" role="status">${phase==='reveal'?esc(q.artist):game.me?.attempts?'Réponse enregistrée.':sending?'Envoi en cours…':closed?'Tirage clos. Attendez la révélation.':'Si le morceau ne figure pas sur votre grille, attendez le tirage suivant.'}</p>
+ <h1>${countdown?'À vos marques…':phase==='reveal'?esc(q.target==='screenWork'?q.answer:q.title):phase==='paused'?'Pause':modern?esc(q?.prompt||'Prochain extrait'):target==='artist'?'Choisis l’artiste':'Choisis le titre'}</h1>
+ <p class="help" role="status">${phase==='reveal'?esc(q.artist):game.me?.attempts?'Réponse enregistrée.':sending?'Envoi en cours…':closed?'Tirage clos. Attendez la révélation.':modern?'Répondez au QCM, même si le morceau ne figure pas sur votre carton.':'Si le morceau ne figure pas sur votre grille, attendez le tirage suivant.'}</p>
  ${phase==='playing'?timerMarkup():''}
+ ${canAnswer?`<div class="options bingo-qcm">${(q.options||[]).map((option,i)=>`<button class="option" data-action="answer" data-value="${esc(option)}"><span class="letter">${'ABCD'[i]}</span>${esc(option)}</button>`).join('')}</div>`:''}${modern&&game.me?.selectedChoice?`<p role="status">Votre réponse · ${esc(game.me.selectedChoice)}</p>`:''}${modern&&phase==='reveal'?`<p class="timeline-verdict ${game.me?.correct?'is-correct':'is-wrong'}">${game.me?.correct?'✓ Bonne réponse':game.me?.attempts?'✗ Mauvaise réponse':'Sans réponse'}</p>`:''}
  <p>${card.marked.length===card.card.length?'Grille complète':`${card.marked.length} / ${card.card.length} cases`} · ${progress.rows} ligne(s) · ${progress.columns} colonne(s)</p>
  <div class="bingo-card ${card.card.length===9?'bingo-card-legacy':''}">${card.card.map(song=>{
   const active=selected===song.id;
@@ -1982,9 +1985,9 @@ function bingoPhone(){
   const result=phase==='reveal'&&active?(game.me?.correct?'correct':'wrong'):'';
   const status=result||(phase==='reveal'&&q.id===song.id?'revealed':marked?'marked':active?'selected':'available');
   const icon={selected:'🔒',correct:'✓',wrong:'×',revealed:'✓',marked:'✓'}[status];
-  return `<button class="option bingo-${status} ${progress.cells.includes(song.id)?'bingo-complete':''}" aria-pressed="${active||marked}" data-action="bingo-mark" data-value="${esc(song.id)}" ${canMark&&!marked?'':'disabled'}>${icon?`<span aria-hidden="true">${icon}</span>`:''}<strong>${esc(song[target])}</strong></button>`;
+  return `<button class="option bingo-${status} ${progress.cells.includes(song.id)?'bingo-complete':''}" aria-pressed="${active||marked}" data-action="bingo-mark" data-value="${esc(song.id)}" ${canMark&&!marked?'':'disabled'}>${icon?`<span aria-hidden="true">${icon}</span>`:''}<strong>${esc(song[target]||song.title)}</strong></button>`;
  }).join('')}</div>
- ${phase==='reveal'?`<p role="status">${!card.card.some(song=>song.id===q.id)?'Ce morceau ne figurait pas sur votre grille.':!game.me?.attempts?'Non trouvé · case cochée automatiquement':game.me.correct?'Bonne réponse ✓':'Réponse incorrecte · case cochée automatiquement'}</p><p class="round-points">+${game.me?.total||0} points</p>
+ ${phase==='reveal'?`<p role="status">${!card.card.some(song=>song.id===q.id)?modern&&game.me?.correct?'Titre absent de votre carton · +20 pts':'Ce morceau ne figurait pas sur votre grille.':!game.me?.attempts?'Non trouvé · case cochée automatiquement':game.me.correct?'Bonne réponse ✓':'Réponse incorrecte · case cochée automatiquement'}</p><p class="round-points">+${game.me?.total||0} points</p>
  ${fastest?'<span class="bingo-honour">L’Éclair</span>':''}${combo?'<span class="bingo-honour">Combo</span>':''}`:''}
  ${ownProgress?`<p class="bingo-congrats">Bravo ! ${ownProgress.count} combinaison(s) complète(s)</p>`:''}`}</div></section>${eveningRanking()}</main>`;
 }
@@ -2670,7 +2673,7 @@ async function launch(verifiedDuos){if(busy)return;
  let qs=demoMountain?DEMO.filter(q=>q.kind==='audio').map(q=>({...q,title:q.answer,artist:q.id==='m2'?'Ludwig van Beethoven':'Traditionnel',titleAliases:q.aliases,target:'title'})):selection==='coversQuiz'?(verifiedDuos||await prepareBattle()):special==='soundtrack'?await prepareCinema():selection?await loadSpecialQuestions(selection,selectedPlaylists.length>0):covers?await prepareVinyl():blind?await prepareBlind():selectedQuestions();if(!qs.length)throw Error(covers?'Choisissez des titres issus d’au moins quatre albums différents.':config.challenge==='artistTitle'?'Il faut au moins 4 titres du même artiste pour ce défi. Recherchez un artiste dans Les musiques.':'Aucun contenu jouable dans cette sélection. Ajoutez des titres ou choisissez Découverte.');
  if(bingo){
   if(qs.length<BINGO_DRAW_SIZE)throw Error('Choisissez au moins 40 chansons avec un extrait disponible.');
-  qs=qs.map(q=>({...q,prompt:config.challenge==='artist'?'Retrouvez l’artiste sur votre grille.':'Retrouvez le titre sur votre grille.'}));
+  qs=qs.map(q=>({...q,prompt:q.target==='screenWork'?q.prompt:config.challenge==='artist'?'Qui interprète cet extrait ?':'Quel est le titre de cet extrait ?'}));
  }
  if(!special&&!bingo&&config.effect==='image'){qs=qs.filter(q=>q.kind==='image'||q.artwork);if(!qs.length)throw Error('Choisissez des questions avec une image ou des pochettes pour cet effet.');}
  const requested=special==='timeline'?Math.max(5,Number(config.timelineCount)||5)+1:bingo?BINGO_DRAW_SIZE:config.count;
@@ -2721,7 +2724,7 @@ async function launch(verifiedDuos){if(busy)return;
  const clean=questions.map(({mediaKey,mediaType,notes,audioUrl,...q})=>q);
  const existing={room:activeEvening.code,token:activeEvening.token};
  const effect=bingo||special?'normal':config.effect;
- const data=await requestRoom({...existing,questions:clean,playlist:selectedPlaylists.map(id=>playlistIndex().get(id)?.name||id),mountain:mountain?{levels:Math.max(5,Math.min(9,Number(config.mountainLevels)||6)),bonuses:config.mountainAttacks!=='off',individual:config.participation==='individual'}:undefined,input:config.input,musicGame:config.musicGame,showAnimations,showTheme,teamPlay:sharedTeamsSelected(),randomTeamCount:sharedTeamsSelected()?game?.teamPlan?.groups.length||2:0,settings:{...config.settings,autoHost:config.settings.autoHost&&automaticChoicesAvailable(),survival,bingo,chain,chainCycle:chain?6:undefined,timelineMode:timelineAnchor?(config.timelineMode||'collective'):undefined,timelineAnchor,listening:bingo||chain?'continuous':config.settings.listening},effect});
+ const data=await requestRoom({...existing,questions:clean,playlist:selectedPlaylists.map(id=>playlistIndex().get(id)?.name||id),mountain:mountain?{levels:Math.max(5,Math.min(9,Number(config.mountainLevels)||6)),bonuses:config.mountainAttacks!=='off',individual:config.participation==='individual'}:undefined,input:config.input,musicGame:config.musicGame,showAnimations,showTheme,teamPlay:sharedTeamsSelected(),randomTeamCount:sharedTeamsSelected()?game?.teamPlan?.groups.length||2:0,settings:{...config.settings,autoHost:config.settings.autoHost&&automaticChoicesAvailable(),survival,bingo,bingoQcm:bingo,chain,chainCycle:chain?6:undefined,timelineMode:timelineAnchor?(config.timelineMode||'collective'):undefined,timelineAnchor,listening:bingo||chain?'continuous':config.settings.listening},effect});
  if(activeEvening.usb?.state){
   const {revision}=await eveningRequest('PUT',{code:activeEvening.code,revision:usbRevision,id:randomUUID(),state:null});
   usbRevision=revision;activeEvening.usb={state:null,revision};
@@ -3605,7 +3608,7 @@ async function resolvePlaylistSelection(selection,{allowPartial=false}={}){
  const params=new URLSearchParams(selection.map(([id])=>['playlist',id]));
  const {tracks:references}=await hostRequest('/api/library/candidates?'+params);
  const screenSelected=isScreenSelection(selection.map(([id])=>id));
- const screenMode=screenSelected&&!['bingo','covers','timeline','coversQuiz'].includes(settings.musicGame);
+ const screenMode=screenSelected&&!['covers','timeline','coversQuiz'].includes(settings.musicGame);
  const screenPlaylists=selection.map(([id])=>id);
  const screenOptions=screenChoiceWorks(references,selection.map(([id])=>id));
  const candidates=references.filter(candidate=>Boolean(specialEntry(candidate))&&(!screenMode||candidate.work&&!candidate.workUnconfirmed));
@@ -4253,7 +4256,7 @@ function automaticChoicesAvailable(){
 let setupStep='game';
 const GAME_RULES={
  blind:'Écoutez un extrait et proposez son titre ou son interprète.',
- bingo:'Chaque grille contient 16 titres parmi 40. Reconnaissez les titres présents sur votre grille : 50 points et jusqu’à 50 de rapidité. Les premiers à compléter 1, 2, 3 lignes ou colonnes puis le carton plein gagnent 100, 150, 200 et 300 points. Les égalités sont récompensées. Une chanson absente de votre grille est normale.',
+ bingo:'Chaque carton contient 16 titres parmi 40. Répondez au QCM à chaque extrait : 50 points et jusqu’à 50 de rapidité si le titre est sur votre carton, 20 points si vous le reconnaissez hors carton. La case se coche automatiquement à la révélation. Bonus : 100, 150, 200 et 300 points pour les trois premiers paliers et le carton plein.',
  timeline:'Placez un titre entre les chansons déjà datées. En collectif, la frise commune avance à chaque révélation ; en individuel, chaque joueur construit sa frise.',
  coversQuiz:'Écoutez une reprise et retrouvez son interprète original, ou jouez dans l’autre sens.',
  soundtrack:'Écoutez un générique et choisissez le film, la série ou l’émission dont il vient.',

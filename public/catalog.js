@@ -161,7 +161,7 @@ export function musicQuestions(tracks,config){
  if(config.musicGame==='bingo'){
   const labels=new Set();
   pool=shuffle(pool).filter(track=>{
-   const label=normalize(config.challenge==='artist'?track.artist:cleanTitle(track.title));
+   const label=normalize(track.screenSelection&&track.work?frenchScreenTitle(track.work):config.challenge==='artist'?track.artist:cleanTitle(track.title));
    if(labels.has(label))return false;
    labels.add(label);
    return true;
@@ -172,7 +172,7 @@ export function musicQuestions(tracks,config){
   const covers=new Set(pool.map(t=>vinylArtworkKey(t.artwork)));
   if(covers.size<4)return [];
  }
- const screenMode=!['bingo','covers','timeline','coversQuiz','soundtrack'].includes(config.musicGame)&&pool.length>0&&pool.every(t=>t.screenSelection);
+ const screenMode=!['covers','timeline','coversQuiz','soundtrack'].includes(config.musicGame)&&pool.length>0&&pool.every(t=>t.screenSelection);
  if(screenMode)pool=pool.filter(t=>t.work&&!t.workUnconfirmed);
  const count=Number(config.count)||10;const chosen=shuffle(pool.slice(0,config.difficulty==='balanced'?pool.length:Math.max(count,Math.ceil(pool.length/2)))).slice(0,count),out=[];
  const usage=new Map();let recent=[];
@@ -184,7 +184,7 @@ export function musicQuestions(tracks,config){
     const works=pool.flatMap(v=>[v.work,...(v.screenOptions||[])]).map(frenchScreenTitle);
     const wrong=fairWrongChoices(works,answer,3,usage,recent);if(wrong.length<3)continue;recent=wrong;
     const poster=screenPoster(t.work)||screenPoster(answer);
-    out.push({id:randomUUID(),trackId:t.id,genre:t.genre,year:t.year,universe:'music',kind:'audio',target:'screenWork',prompt:screenQuestionPrompt(t.screenPlaylists),title,artist,answer,aliases:[screenTitle(t.work)],options:shuffle([answer,...wrong]),duration:Math.min(30,Number(config.duration)||30),points:Number(config.settings?.titlePoints)||100,workPoster:poster?.url,workPosterSource:poster?.source,audioUrl:t.preview,provider:t.provider||'Deezer',link:t.link});
+    out.push({id:randomUUID(),trackId:t.id,genre:t.genre,year:t.year,universe:'music',kind:'audio',target:'screenWork',prompt:screenQuestionPrompt(t.screenPlaylists),title,artist,answer,aliases:[screenTitle(t.work)],options:shuffle([answer,...wrong]),duration:Math.min(30,Number(config.duration)||30),points:Number(config.settings?.titlePoints)||100,workPoster:poster?.url,workPosterSource:poster?.source,artwork:t.artwork,audioUrl:t.preview,provider:t.provider||'Deezer',link:t.link});
     continue;
    }
   if(target==='coverChoice'){
