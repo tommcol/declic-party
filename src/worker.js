@@ -499,7 +499,7 @@ export class PartyRoom extends DurableObject {
  async schedule(room,storage=this.ctx.storage){
   const at=room.tyrolien?room.tyrolien.nextAt:room.phase==='playing'?room.endAt:room.nextAt;
   const wheel=room.roulette;
-  const wheelAlarm=wheel&&(wheel.stopAt===null?wheel.deadline:wheel.revealAt>Date.now()?wheel.revealAt:rouletteAdvanceAt(wheel));
+  const wheelAlarm=wheel&&(wheel.preview?null:wheel.stopAt===null?wheel.deadline:wheel.revealAt>Date.now()?wheel.revealAt:rouletteAdvanceAt(wheel));
   const alarm=Math.min(at||Infinity,room.expires||Infinity,wheelAlarm||Infinity);
   if(Number.isFinite(alarm))await storage.setAlarm(alarm);
   else await storage.deleteAlarm();
@@ -977,7 +977,7 @@ export class PartyRoom extends DurableObject {
     }
     return;
    }
-   if(['roulette-start','roulette-stop','roulette-dismiss','roulette-vote'].includes(m.type)){
+   if(['roulette-start','roulette-launch','roulette-stop','roulette-dismiss','roulette-vote'].includes(m.type)){
     await this.updateRoulette(m,a,now);
     return;
    }
@@ -1089,7 +1089,7 @@ export class PartyRoom extends DurableObject {
    return;
   }
   const wheel=s.roulette;
-  if(wheel&&wheel.stopAt===null&&wheel.deadline<=now){
+  if(wheel&&!wheel.preview&&wheel.stopAt===null&&wheel.deadline<=now){
    await this.updateRoulette({type:'roulette-stop',id:wheel.id},{role:'server'},now);
    return;
   }
@@ -1125,7 +1125,7 @@ export class PartyRoom extends DurableObject {
    await this.updateRoulette({type:'vote-presence',id:wheel.id},{role:'server'},Date.now());
    return;
   }
-  if(wheel?.stopAt===null&&wheel.player?.id===ws.deserializeAttachment().team&&!this.rouletteParticipants(s).some(person=>person.id===wheel.player.id)){
+  if(wheel?.stopAt===null&&!wheel.preview&&wheel.player?.id===ws.deserializeAttachment().team&&!this.rouletteParticipants(s).some(person=>person.id===wheel.player.id)){
    await this.updateRoulette({type:'roulette-stop',id:wheel.id},{role:'server'},Date.now());
    return;
   }

@@ -212,3 +212,29 @@ test('Le vote pour une catégorie est suivi d’un nouveau vote sur ses playlist
  assert.equal(roulettePresentation({kind:'playlist',stage:'category'}),'jukebox');
  assert.equal(roulettePresentation({kind:'playlist',category:{id:'genres'}}),'jukebox');
 });
+
+test('Présentation immobile : seul l’animateur lance, puis le délai repart à zéro',()=>{
+ for(const mode of ['automatic','participatory']){
+  const state=changeRoulette(null,{...start,mode,preview:true},host,players,[],1000);
+  assert.equal(state.preview,true);
+  assert.equal(state.deadline,null);
+  assert.equal(wheelTurn(state,1000),wheelTurn(state,90000));
+  const stop={type:'roulette-stop',id:state.id},launch={type:'roulette-launch',id:state.id};
+  assert.equal(changeRoulette(state,stop,host,players,[],90000),state);
+  assert.equal(changeRoulette(state,stop,{role:'server'},players,[],90000),state);
+  assert.equal(changeRoulette(state,launch,{role:'player',team:'a'},players,[],90000),state);
+  const started=changeRoulette(state,launch,host,players,[],90000);
+  assert.equal(started.preview,false);
+  assert.equal(started.startAt,90000);
+  assert.equal(started.deadline,90000+(mode==='automatic'?3400:15000));
+  assert.equal(changeRoulette(started,launch,host,players,[],91000),started);
+  const ended=changeRoulette(started,stop,{role:'server'},players,[],started.deadline);
+  assert.ok(rouletteView(ended,ended.revealAt).result);
+ }
+});
+test('Les votes et les choix uniques ne nécessitent pas de lancement supplémentaire',()=>{
+ const vote=changeRoulette(null,{...start,mode:'vote',preview:true},host,players,[],1000);
+ assert.ok(!vote.preview);
+ const single=changeRoulette(null,{...start,options:[choices[0]],preview:true},host,players,[],1000);
+ assert.ok(rouletteView(single,1000).result);
+});

@@ -3174,7 +3174,7 @@ addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(
   return;
  }
  if(act==='rehearsal-reconnect'){await reconnectRehearsalBot();return;}
- if(act==='rehearsal-wheel'&&rehearsal.active&&rehearsalCount&&wheel?.stopAt===null){
+ if(act==='rehearsal-wheel'&&rehearsal.active&&rehearsalCount&&wheel?.stopAt===null&&!wheel.preview){
   b.disabled=true;
   try{await rehearsalRequest({type:'wheel',id:wheel.id,...(wheel.mode==='vote'?
    {choices:wheel.choices.slice(0,2).map(choice=>choice.id)}:{playerId:wheel.player?.id})});}
@@ -3301,7 +3301,7 @@ addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(
  }
  if(act==='roulette-vote'){await wheelAction({type:act,id:wheel?.id,choice:v});return;}
  if(act==='usb-vote-choice'){usbVoteChoice=v;publishLocalWheel();return;}
- if(act==='roulette-stop'){b.disabled=true;try{await wheelAction({type:act,id:wheel?.id});}catch(error){b.disabled=false;throw error;}return;}
+ if(act==='roulette-launch'||act==='roulette-stop'){b.disabled=true;try{await wheelAction({type:act,id:wheel?.id});}catch(error){b.disabled=false;throw error;}return;}
  if(act==='roulette-dismiss'){surprisePending=false;await wheelAction({type:act,id:wheel?.id});return;}
  if(act==='roulette-retry'){
   const categoryFirst=wheel.kind==='playlist'&&(wheel.stage==='category'||Boolean(wheel.category));
@@ -3459,7 +3459,7 @@ document.addEventListener('submit',async e=>{const f=e.target;if(f.method==='dia
  }
 });
 document.addEventListener('keydown',e=>{
- if(role==='host'&&localWheel?.stopAt===null&&!e.repeat&&!e.target.closest('input,textarea,select')){
+ if(role==='host'&&localWheel?.stopAt===null&&!localWheel.preview&&!e.repeat&&!e.target.closest('input,textarea,select')){
   const person=config.teams.find(team=>team.id===localWheel.player?.id);
   if(localWheel.mode==='vote'){
    const voter=config.teams.find(team=>team.key.toLowerCase()===e.key.toLowerCase());
@@ -3781,7 +3781,7 @@ async function sendWheelStart(kind,mode,shortlist,categoryFirst){
   categories:byCategory?groups.map(({id,playlists})=>({id,playlists:playlists.map(asOption)})):undefined,
   presentation:allPlaylists?'jukebox':undefined,
   seconds:wheelSettings.seconds,player:wheelSettings.player==='host'?'':wheelSettings.player,
-  hostOnly:wheelSettings.player==='host',animation:showAnimations&&wheelSettings.animation});
+  hostOnly:wheelSettings.player==='host',animation:showAnimations&&wheelSettings.animation,preview:true});
 }
 async function confirmWheel(){
  const {result,kind,stage,id}=wheel||{};
@@ -3805,7 +3805,9 @@ async function wheelAction(action,identity={role:'host'}){
  if(localWheel===previous)return;
  clearTimeout(wheelTimer);
  if(localWheel?.id!==previous?.id)usbVoteChoice=localWheel?.choices?.[0]?.id||'';
- if(localWheel?.stopAt===null){
+ if(localWheel?.preview){
+  // No timeout while the host presents the choices.
+ }else if(localWheel?.stopAt===null){
   wheelTimer=setTimeout(()=>void wheelAction({type:'roulette-stop',id:localWheel?.id},{role:'server'}),Math.max(0,localWheel.deadline-now));
  }else if(localWheel){
   if(localWheel.player&&previous?.stopAt===null)rememberUsage('spinners',[localWheel.player.id]);
@@ -3899,6 +3901,7 @@ function wheelVisual(){
  const design=roulettePresentation(wheel);
  const revealed=Boolean(wheel.result);
  const heading=`<div class="wheel-show-title">${wheelTitles[design]}</div>`;
+ if(role==='player')return `<div class="phone-draw" data-phone-draw><p class="phone-draw-current" data-wheel-pointer-label></p><details class="draw-choice-list" ${wheel.preview?'open':''}><summary>Voir les ${choices.length} choix</summary><ol>${choices.map((item,index)=>`<li data-draw-choice="${index}">${esc(item.name)}</li>`).join('')}</ol></details></div>`;
  if(design==='jukebox'){
   return `<div class="wheel-visual show-draw draw-jukebox" data-revealed="${revealed}" aria-hidden="true">
    <div class="jukebox-shell"><div class="jukebox-crown"><b class="show-draw-equalizer"><i></i><i></i><i></i><i></i><i></i></b>${heading}<small>SÉLECTION MUSICALE</small></div>
@@ -3908,7 +3911,7 @@ function wheelVisual(){
     <div class="jukebox-grille"><b></b><span>LE GRAND SOIR</span><b></b></div></div>
     <p class="wheel-pointer-label" data-wheel-pointer-label></p></div>`;
  }
- const compact=choices.length>10||role==='player'||choices.some(({name})=>name.length>34);
+ const compact=design==='vinyl'||choices.length>10||choices.some(({name})=>name.length>34);
  const resolved=wheel.result?choices.findIndex(item=>item.id===wheel.result.id):-1;
  const step=360/choices.length;
  const stops=choices.map((item,index)=>{
@@ -3917,16 +3920,18 @@ function wheelVisual(){
   return `#f5cb80 ${index*step}deg ${index*step+edge}deg, ${color} ${index*step+edge}deg ${(index+1)*step-edge}deg, #67401c ${(index+1)*step-edge}deg ${(index+1)*step}deg`;
  });
  return `<div class="wheel-visual show-draw draw-${design}" data-revealed="${revealed}" aria-hidden="true">
-  ${heading}<div class="wheel-frame"><div class="wheel-face" data-wheel-face style="--segments:conic-gradient(${stops.join(',')})">
+  ${heading}<div class="draw-wheel-layout"><div class="draw-disc"><div class="wheel-frame"><div class="wheel-face" data-wheel-face style="--segments:conic-gradient(${stops.join(',')})">
   ${compact?'':choices.map((item,index)=>`<div class="wheel-label" style="--angle:${(index+.5)*step}deg;--counter:${-(index+.5)*step}deg"><span><i class="wheel-symbol">${wheelIcon(item,wheel.kind)}</i>${esc(item.name)}</span></div>`).join('')}
   <b class="wheel-hub"><b class="show-draw-equalizer"><i></i><i></i><i></i><i></i><i></i></b></b></div>
   ${design==='vinyl'?'<div class="vinyl-tonearm"><b></b><i></i></div>':''}</div>
-  <div class="wheel-pedestal"></div><p class="wheel-pointer-label" data-wheel-pointer-label></p></div>`;
+  <div class="wheel-pedestal"></div></div>${design==='vinyl'?`<div class="vinyl-track-panel"><small>PLAYLISTS EN JEU · ${choices.length}</small><div class="vinyl-track-list">${Array.from({length:5},(_,i)=>`<div class="vinyl-track${i===2?' vinyl-track-center':''}" data-vinyl-track><b>${i+1}</b><span></span></div>`).join('')}</div></div>`:''}</div><p class="wheel-pointer-label" data-wheel-pointer-label></p></div>`;
 }
 function animateWheel(root){
  const face=root.querySelector('[data-wheel-face]');
  const reel=root.querySelector('[data-jukebox-reel]');
- if(!face&&!reel)return;
+ const phone=root.querySelector('[data-phone-draw]');
+ const tracks=Array.from(root.querySelectorAll('[data-vinyl-track]'));
+ if(!face&&!reel&&!phone)return;
  const caption=root.querySelector('[data-wheel-pointer-label]');
  const state=wheel;
  const choices=wheelChoices(state);
@@ -3934,13 +3939,13 @@ function animateWheel(root){
  const rows=reel?Array.from(reel.querySelectorAll('.jukebox-line')):[];
  let previousIndex=-1,lastTick=0;
  function frame(){
-  if(!(face||reel).isConnected||state!==wheel)return;
+  if(!(face||reel||phone).isConnected||state!==wheel)return;
   const now=state.result?state.revealAt:roundNow();
   const turn=wheelTurn(state,now);
   const position=reel?wheelReel(state,now):null;
   const index=position?position.index:wheelSector(turn,choices.length);
-  const moving=state.animation&&!reducedWheelMotion.matches;
-  if(face&&(moving||state.result))face.style.setProperty('--turn',turn+'turn');
+  const moving=state.animation&&!state.preview&&!reducedWheelMotion.matches;
+  if(face&&(moving||state.result||state.preview))face.style.setProperty('--turn',turn+'turn');
   if(reel&&(moving||state.result||previousIndex===-1)){
    if(index!==previousIndex)rows.forEach((row,i)=>{
     const choice=choices[((index+i-3)%choices.length+choices.length)%choices.length];
@@ -3951,27 +3956,31 @@ function animateWheel(root){
   }
   if(index!==previousIndex){
    if(caption)caption.textContent=choices[index].name;
+   if(phone){phone.querySelector('[aria-current]')?.removeAttribute('aria-current');phone.querySelector('[data-draw-choice="'+index+'"]')?.setAttribute('aria-current','true');}
+   tracks.forEach((row,i)=>{const j=((index+i-2)%choices.length+choices.length)%choices.length;row.hidden=choices.length<5&&Math.abs(i-2)>Math.floor((choices.length-1)/2)&&i<2||choices.length<5&&i-2>Math.ceil((choices.length-1)/2);row.querySelector('b').textContent=String(j+1).padStart(2,'0');row.querySelector('span').textContent=choices[j].name;});
    if(role==='host'&&state.animation&&!state.result&&previousIndex!==-1&&now-lastTick>=42){
     desk.jingle('wheel-tick');lastTick=now;
    }
    previousIndex=index;
   }
-  if(!state.result&&(state.revealAt===null||now<state.revealAt))requestAnimationFrame(frame);
+  if(!state.preview&&!state.result&&(state.revealAt===null||now<state.revealAt))requestAnimationFrame(frame);
  }
  frame();
 }
 function rouletteMarkup(){
  if(wheel.mode==='vote')return voteMarkup();
- const canStop=wheel.stopAt===null&&(role==='host'||role==='player'&&wheel.player?.id===teamId);
+ const canStop=!wheel.preview&&wheel.stopAt===null&&(role==='host'||role==='player'&&wheel.player?.id===teamId);
  const state=wheel.result?'revealed':wheel.stopAt===null?'spinning':'slowing';
  return `<section class="roulette-surfaces ${role==='tv'?'roulette-tv':''}" aria-label="Roulette">
  <h2>${wheel.stage==='category'?'Roulette des catégories':role==='tv'?(wheel.kind==='game'?'Quel sera notre prochain jeu ?':'Quelle sera notre prochaine ambiance musicale ?'):(wheel.kind==='game'?'Roulette des jeux':'Roulette musicale')}</h2>
- ${wheel.player?`<p>${esc(wheel.player.name)}, c’est à toi de jouer ! Appuie sur STOP quand tu veux.</p>`:''}
+ ${wheel.player?`<p>${esc(wheel.player.name)}${wheel.preview?' : prépare-toi !':', c’est à toi de jouer ! Appuie sur STOP quand tu veux.'}</p>`:''}
  ${wheel.category?`<p class="wheel-category">${esc(wheel.category.name)}</p>`:''}
  ${wheelVisual()}
- <p class="roulette-result" role="status">${wheel.result?esc(wheelResultLabel()):state==='slowing'?'Résultat imminent…':`${wheel.optionsCount} choix en jeu`}</p>
+ ${wheel.preview&&role!=='player'?`<details class="draw-choice-list" ${role==='host'?'open':''}><summary>Les ${wheel.choices.length} choix disponibles</summary><ol>${wheel.choices.map(item=>`<li>${esc(item.name)}</li>`).join('')}</ol></details>`:''}
+ <p class="roulette-result" role="status">${wheel.result?esc(wheelResultLabel()):wheel.preview?'Prenez connaissance des choix · en attente du lancement':state==='slowing'?'Résultat imminent…':`${wheel.optionsCount} choix en jeu`}</p>
+ ${wheel.preview&&role==='host'?'<button class="btn primary roulette-stop" data-action="roulette-launch">Lancer le tirage</button>':''}
  ${canStop?`<button class="btn primary roulette-stop" data-action="roulette-stop">${role==='host'?'Arrêter la roulette':'STOP'}</button>`:''}
- ${role==='host'&&wheel.stopAt===null&&wheel.player&&rehearsal.active&&rehearsalCount?'<button class="btn ghost" data-action="rehearsal-wheel">Faire appuyer le figurant sur STOP</button>':''}
+ ${role==='host'&&!wheel.preview&&wheel.stopAt===null&&wheel.player&&rehearsal.active&&rehearsalCount?'<button class="btn ghost" data-action="rehearsal-wheel">Faire appuyer le figurant sur STOP</button>':''}
  ${role==='host'?`<div class="row">${wheel.result&&wheel.stage!=='category'?'<button class="btn primary" data-action="roulette-confirm">Continuer</button><button class="btn ghost" data-action="roulette-retry">Relancer</button>':''}<button class="btn ghost" data-action="roulette-dismiss">Fermer</button></div>`:''}</section>`;
 }
 function availableGame(id){

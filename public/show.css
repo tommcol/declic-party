@@ -2710,3 +2710,33 @@ html.cartoucheur-portrait .cartoucheur-divider { height: 1px; width: auto; flex:
 .show-draw[data-revealed="true"] .wheel-pointer-label{color:#fff1ba;text-shadow:0 0 12px #dca34e}
 @keyframes draw-gold-reveal{0%{filter:brightness(1)}28%{filter:brightness(1.65)}100%{filter:brightness(1)}}
 @media(prefers-reduced-motion:reduce){.show-draw[data-revealed="true"] :is(.wheel-frame,.jukebox-shell){animation:none}}
+
+/* Read-first draw: full names on phones, an independent track panel for the TV vinyl. */
+.draw-choice-list{width:min(100%,52rem);text-align:left;color:#fff4db;background:#18120deb;border:1px solid #b68b53;border-radius:.65rem;padding:.45rem .8rem;font-size:.95rem}
+.draw-choice-list summary{cursor:pointer;font-weight:800;color:#ffe0a2;padding:.35rem 0}
+.draw-choice-list ol{margin:.25rem 0;padding-left:1.75rem;max-height:24dvh;overflow:auto;overscroll-behavior:contain}
+.draw-choice-list li{padding:.35rem .5rem;line-height:1.35;overflow-wrap:anywhere;border-bottom:1px solid #b68b5333}
+.draw-choice-list li[aria-current="true"]{background:#65421e;color:#fff1b7;border-radius:.3rem}
+.phone-draw{width:100%;display:grid;gap:.6rem;justify-items:center}
+.phone-draw-current{width:100%;padding:1rem;background:#342316;border:2px solid #d6aa66;border-radius:.7rem;font-size:clamp(1.1rem,5vw,1.8rem);font-weight:800;overflow-wrap:anywhere;color:#fff1c8}
+.phone-draw .draw-choice-list ol{max-height:35dvh}
+.draw-wheel-layout{display:grid;justify-items:center;width:100%;min-width:0}
+.draw-disc{display:grid;justify-items:center;min-width:0;width:100%}
+.tv-choice .draw-vinyl .draw-wheel-layout{grid-template-columns:1fr 1.15fr;align-items:center;gap:clamp(20px,4vw,70px);max-width:1180px;padding:1.3rem 1rem}
+.tv-choice .draw-vinyl .wheel-frame{width:min(38vw,38svh,510px)}
+.draw-vinyl .wheel-face{background:radial-gradient(circle,#111 0 17%,transparent 18% 68%,#0007),repeating-radial-gradient(circle,transparent 0 2px,#ffffff0e 3px,#0003 4px 5px),var(--segments)}
+.draw-vinyl .wheel-frame::before{inset:-9%;background:conic-gradient(from 25deg,#16191b,#484b4c,#101214,#15191a,#55585a,#101214,#16191b);border:7px ridge #d2a35e}
+.vinyl-track-panel{width:100%;min-width:0;background:linear-gradient(145deg,#392716,#100e0b 60%);padding:clamp(.65rem,1.8vmin,1.5rem);border:2px solid #d2a15d;border-radius:1rem;box-shadow:0 12px 30px #0009,inset 0 0 14px #c28b3622}
+.vinyl-track-panel>small{display:block;color:#e5bc7b;font-weight:800;letter-spacing:.13em;font-size:clamp(.65rem,1.5vmin,1.1rem);margin-bottom:.7rem}
+.vinyl-track-list{display:grid;gap:.4rem}
+.vinyl-track{display:grid;grid-template-columns:2.4em 1fr;align-items:center;gap:.5em;min-height:2.5em;text-align:left;padding:.4em .6em;border:1px solid #8a6743;border-radius:.4em;background:#1f1913;font-size:clamp(.8rem,2vmin,1.8rem);line-height:1.15}
+.vinyl-track[hidden]{display:none}
+.vinyl-track b{font-variant-numeric:tabular-nums;color:#d4a972;font-size:.85em}
+.vinyl-track span{overflow-wrap:anywhere;font-weight:750}
+.vinyl-track-center{background:linear-gradient(110deg,#5d3b1a,#8e5c25);border:2px solid #ffe2a0;color:#fff4d8;box-shadow:0 0 12px #f4ba6066}
+.show-draw[data-revealed="true"] .vinyl-track-center{background:linear-gradient(110deg,#9a5b20,#593411);box-shadow:0 0 22px #ffcf79a0}
+.tv-choice .draw-choice-list{max-width:80%;font-size:clamp(.85rem,1.5vmin,1.25rem)}
+.tv-choice .draw-choice-list ol{max-height:14svh}
+.setup-roulette-overlay .draw-vinyl .draw-wheel-layout{grid-template-columns:1fr 1fr;gap:1rem;align-items:center}
+.setup-roulette-overlay .draw-vinyl .wheel-frame{width:min(27vw,24dvh,230px)}
+.setup-roulette-overlay .roulette-surfaces:has(.draw-choice-list){gap:.5rem}

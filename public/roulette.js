@@ -7,7 +7,7 @@ export const wheelSector = (turn, count) => Math.min(count - 1, Math.floor(wrapT
 export const wheelCenter = (index, count) => -(index + 0.5) / count;
 
 function freeTurn(state, now) {
- const elapsed = Math.max(0, now - state.startAt);
+ const elapsed = state.preview ? 0 : Math.max(0, now - state.startAt);
  const ramp = Math.min(elapsed, accelerationMs);
  return (state.initialTurn ?? 0) + turnsPerMs * (elapsed - ramp + ramp * ramp / (2 * accelerationMs));
 }
@@ -114,7 +114,8 @@ export function changeRoulette(current, action, identity, participants, history,
   const mode=['automatic','vote'].includes(action.mode)?action.mode:'participatory';
   return beginWheel(options,action.kind,mode,participants,history,now,{
    player:action.player,hostOnly:action.hostOnly,animation:action.animation!==false,seconds:action.seconds,
-   presentation:action.kind==='playlist'&&action.presentation==='jukebox'?'jukebox':null
+   presentation:action.kind==='playlist'&&action.presentation==='jukebox'?'jukebox':null,
+   preview:action.preview===true
   },categories);
  }
  if(action.type==='roulette-advance'&&identity.role==='server'&&current?.id===action.id){
@@ -127,6 +128,11 @@ export function changeRoulette(current, action, identity, participants, history,
  if(!current||action.id!==current.id)return current;
  if(action.type==='roulette-dismiss'&&host)return null;
  if(current.stopAt!==null)return current;
+ if(current.preview){
+  if(action.type!=='roulette-launch'||!host)return current;
+  const duration=current.mode==='automatic'?3400:15000;
+  return {...current,preview:false,startAt:now,deadline:now+duration};
+ }
  if(current.mode==='vote')return updateVote(current,action,identity,participants,now);
  const automatic=identity.role==='server';
  if(action.type==='roulette-stop'&&(host||automatic||identity.role==='player'&&current.player?.id===identity.team)){
@@ -156,8 +162,9 @@ function beginWheel(options,kind,mode,participants,history,now,settings,categori
  const shouldWait=animation||mode==='participatory';
  const selected=mode==='automatic'?options[rouletteIndex(options.length)]:null;
  const initialTurn=mode==='participatory'?wheelCenter(rouletteIndex(options.length),options.length):0;
- return {...state,player,choices:options,selected,initialTurn,
-  deadline:now+(shouldWait?(mode==='automatic'?3400:15000):0),stopAt:shouldWait?null:now,revealAt:shouldWait?null:now};
+ const preview=Boolean(settings.preview&&shouldWait);
+ return {...state,player,choices:options,selected,initialTurn,preview,
+  deadline:preview?null:now+(shouldWait?(mode==='automatic'?3400:15000):0),stopAt:shouldWait?null:now,revealAt:shouldWait?null:now};
 }
 
 export function rouletteView(state, now=Date.now(), playerId) {
