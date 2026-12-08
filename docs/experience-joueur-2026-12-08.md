@@ -8,3 +8,6 @@ Lots 2–3 : retour du test Vinyl Factory (contrat de données préservé), cont
 
 ## Révélation QCM
 Cartes A–D mutualisées en direct et au verdict TV, en conservant l’ordre des réponses. Compteur, pourcentage des votes identifiés, absents séparés et choix anciens inconnus signalés. Les participants éliminés hors classement ne sont pas inclus dans le récapitulatif compétitif. Les pochettes gardent quatre images, la frise et le bingo gardent leurs propres indicateurs. Test unitaire et scénario Chromium ajoutés. Correction de l’assertion obsolète du nom de l’animation alpine.
+
+## Démonstrations pédagogiques
+Trois étapes visuelles animées par jeu actif, affichées sur le plateau des règles, avec exemple fictif et sans action sur le moteur de partie. Le plateau des règles utilise le résumé complet. Les modules client sont ajoutés au manifeste de compilation. L’animation est neutralisée en mode mouvement réduit. Ce sont des démonstrations pédagogiques graphiques, pas encore des scènes cinématiques intégrales.

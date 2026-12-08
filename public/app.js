@@ -1,5 +1,6 @@
 import {returnToLobby,canCancelRound,canRestartRound} from './engine.js';
 import {qcmVerdictForGame} from './qcm-verdict.js';
+import {ruleDemoSteps} from './rule-demo.js';
 import {gameStatus,hostBack,liveGameWarning,afterGameState} from './host-navigation.js';
 import {normalizeLobbyPreview,playlistShowTheme,showRoundSummary,roundHighlights,vinylVoteCounts,showScene,showVenue,stageReaction,playTVEntrance,playTVVerdict,updateTVRound,updateLobbyArrivals,updateShow,reactAvatars,regieLiveInstruction} from './show.js';
 import {teamCards,teamGather,teamHost} from './team-ui.js';
@@ -674,7 +675,7 @@ function stage(){if(!game)return grandSoirWelcome();const q=currentQ(),phase=gam
    const [id,name,rules]=selected;
    const anchor=game.timelineCards?.[0]||game.settings?.timelineAnchor;
    return `<div class="stage-content tv-intro"><div class="stage-wave" aria-hidden="true">${homeIcon(id)}</div><h1>${name}</h1><p>${esc(gameRuleSummary(id))}</p><p>${esc(gameExample(id))}</p>
-   ${anchor?`<p>Morceau de départ · ${esc(anchor.title)} · ${anchor.year}</p>`:''}
+   ${anchor?`<p>Morceau de départ · ${esc(anchor.title)} · ${anchor.year}</p>`:''}${ruleDemoMarkup(id)}
    </div>`;
   }
  }
@@ -1790,13 +1791,13 @@ function lobbyScreen(presentation){
  const title=moment==='welcome'?'Le Grand Soir':moment==='break'?'Entracte':moment==='cast'?'Les participants':selected?.[1];
  const detail=moment==='break'?'La manche reprend au signal de la régie.':
   moment==='world'?showVenue({musicGame:gameId,phase:'ready',showPreview:presentation}):'';
- const rules=moment==='rules'?(selected?.[2]||gameRuleSummary(gameId)):'';
+ const rules=moment==='rules'?gameRuleSummary(gameId):'';
  const count=game?.teams?.length||0;
  return `<main class="lobby-tv" data-lobby-moment="${moment==='rules'?'world':moment}" data-lobby-arrivals="${moment==='welcome'&&count>0}" data-rules="${moment==='rules'}">
   <div class="lobby-tv-actions">${tvAudioButton()}<button class="btn lobby-tv-fullscreen" data-action="fullscreen">⛶ Plein écran</button></div>
   <div class="lobby-tv-title">${moment==='welcome'?'<span class="eyebrow">DÉCLIC PARTY</span>':''}
    <h1>${esc(title)}</h1>${detail?`<p>${esc(detail)}</p>`:''}
-   ${moment==='cast'?`<p>${count} participant${count===1?'':'s'}</p>`:''}</div>${rules?`<div class="lobby-rule-block"><span class="lobby-rule-label">PRINCIPE DU JEU</span><p class="lobby-rule-summary">${esc(rules)}</p></div>`:''}
+   ${moment==='cast'?`<p>${count} participant${count===1?'':'s'}</p>`:''}</div>${rules?`<div class="lobby-rule-block"><span class="lobby-rule-label">PRINCIPE DU JEU</span><p class="lobby-rule-summary">${esc(rules)}</p>${ruleDemoMarkup(gameId)}</div>`:''}
   ${!['world','rules'].includes(moment)?lobbyCast():''}
   ${moment==='welcome'&&game?.phase==='lobby'?tvInvitation():''}
  </main>`;
@@ -4258,6 +4259,10 @@ const GAME_RULES={
 const GAME_EXAMPLES={"blind":"Exemple : vous reconnaissez Envole-moi. Touchez la case du titre ; attendez la révélation et vos points.","bingo":"Exemple : si Envole-moi est sur votre grille, touchez sa case. Sinon attendez le prochain extrait.","timeline":"Exemple : le titre de référence date de 1982. Écoutez le nouveau morceau puis choisissez avant ou après 1982.","coversQuiz":"Exemple : vous entendez la reprise de Hallelujah par Jeff Buckley. Retrouvez Leonard Cohen, l’interprète original.","soundtrack":"Exemple : écoutez un générique et choisissez l’œuvre correspondante.","chain":"Exemple : vous répondez correctement et gagnez des points à risque. Sécurisez-les avant la prochaine réponse. À la fin du cycle, votez.","covers":"Exemple : écoutez le titre, puis touchez la pochette A, B, C ou D qui correspond.","survival":"Exemple : une mauvaise réponse vous coûte une vie. Vous pouvez encore jouer hors classement après élimination.","tyrolien":"Exemple : les équipes répondent aux mêmes questions. La dernière monte d’un palier. Quatre premières places peuvent débloquer une attaque."};
 function gameRuleSummary(id){return GAME_RULES[id]||'Écoutez les extraits, répondez selon les règles affichées et suivez votre score.';}
 function gameExample(id){return GAME_EXAMPLES[id]||'';}
+function ruleDemoMarkup(id){
+ const steps=ruleDemoSteps(id);if(!steps.length)return '';
+ return `<section class="rule-demo" data-rule-demo="${esc(id)}" aria-label="Exemple fictif, sans effet sur la partie"><span class="rule-demo-label">DÉMONSTRATION · EXEMPLE FICTIF</span><div class="rule-demo-steps">${steps.map(([title,detail,icon],i)=>`<article class="rule-demo-step" data-step="${i+1}"><span class="rule-demo-symbol" aria-hidden="true">${esc(icon)}</span><strong>${i+1}. ${esc(title)}</strong><small>${esc(detail)}</small></article>`).join('')}</div></section>`;
+}
 function setupGameRules(){
  const description=MUSIC_GAMES.find(([id])=>id===config.musicGame)?.[2];
  return `<p>${esc(description)}</p><p>${esc(gameRuleSummary(config.musicGame))}</p><p><strong>Exemple :</strong> ${esc(gameExample(config.musicGame).replace(/^Exemple : /,''))}</p>${setupStartConditions()}`;

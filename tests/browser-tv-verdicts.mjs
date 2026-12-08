@@ -138,6 +138,9 @@ try{
  }
 
  const decorSignatures=new Set();
+ display(['blind',base,{showPreview:{stage:'rules',game:'blind'}}],'lobby');
+ const demo=scene.locator('[data-rule-demo="blind"]');await demo.waitFor();assert.equal(await demo.locator('.rule-demo-step').count(),3);
+ assert.equal(await demo.locator('button').count(),0);
  const openings=['Blind test','Bingo musical','Frise musicale','Les reprises','Cinéma musical',
   'La bonne pochette','Dernier survivant','Maillon faible','Le Tyrolien'];
  const endings=['Podium du Grand Studio','Résultats du Bingo','Les champions du déclic !',
