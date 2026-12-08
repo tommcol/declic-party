@@ -477,6 +477,7 @@ export function playTVVerdict(root, game, previousTimeline=new Map()) {
   {opacity:0,transform:`translateY(${distance}px) scale(${scale})`},
   {opacity:1,transform:'none'}
  ];
+ enter('[data-qcm-verdict="true"] .tv-qcm-card',up(12,.98),320,260,90);
  switch(musicGame){
   case 'blind':
    enter('.blind-choice-breakdown li',up(12,.97),340,450,65);

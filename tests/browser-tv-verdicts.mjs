@@ -32,7 +32,7 @@ try{
  const socket=await connected;
 
  const teams=[{id:'a',name:'Ambre',score:100,lives:2},{id:'b',name:'Bleu',score:30,lives:1}];
- const base={kind:'audio',prompt:'Quel titre entendez-vous ?',title:'Mélodie du soir',artist:'Artiste test',answer:'Mélodie du soir',duration:20,target:'title',year:1982};
+ const base={kind:'audio',prompt:'Quel titre entendez-vous ?',title:'Mélodie du soir',artist:'Artiste test',answer:'Mélodie du soir',options:['Autre titre','Mélodie du soir','Troisième titre','Quatrième titre'],duration:20,target:'title',year:1982};
  const scenes=[
   ['blind',{}, {},'.blind-reveal > div:nth-child(2)'],
   ['bingo',{}, {settings:{bingo:true},bingoProgressions:[
@@ -56,7 +56,7 @@ try{
   const state={musicGame,gameId:'tv-test-'+musicGame,phase,showAnimations:!reduced,version:2,mode:'phone',input:'qcm',
    index:0,total:4,revision:++revision,teams,question,settings:{},answered:['a'],
    startAt:Date.now()-1000,endAt:Date.now()+24000,
-   history:phase==='playing'?[]:[{index:0,question,results:[{id:'a',name:'Ambre',score:100,result:{correct:true,attempts:1,total:100,elapsed:700}}]}],
+   history:phase==='playing'?[]:[{index:0,question,results:[{id:'a',name:'Ambre',score:100,result:{correct:true,attempts:1,total:100,elapsed:700,selectedChoice:question.answer,...(question.target==='coverChoice'?{selectedCover:question.answer}:question.target==='coversQuiz'||question.target==='soundtrack'?{selectedArtist:question.answer}:{})}}]}],
    event:{type:phase==='reveal'?'reveal':'start',id:'test-'+revision},...extra};
   socket.send(JSON.stringify({type:'state',state,serverTime:Date.now()}));
  }
@@ -84,6 +84,7 @@ try{
   assert.ok(panel.y+panel.height<=stage.y+1,id+' : le suivi garde sa place au-dessus de la scène');
   assert.equal(await band.locator('[data-tv-live-detail]').textContent(),liveDetails[index]);
   assert.equal(await band.locator('[data-tv-live-count]').textContent(),id==='timeline'?'1 / 2 placements':'1 / 2 réponses');
+  if(id==='blind'){assert.equal(await scene.locator('[data-qcm-verdict="false"] .tv-qcm-card').count(),4);assert.equal(await scene.locator('[data-votes]').count(),0);}
   if(id==='bingo')assert.equal(await scene.locator('[data-lamp="live"]').count(),1);
   if(id==='blind')assert.equal(await scene.locator('[data-blind-lamps] > [data-lit]').count(),6);
   if(id==='soundtrack')assert.equal(await scene.locator('.cinema-projector-glass').count(),1);
@@ -107,6 +108,7 @@ try{
   display(fixture);
   const node=scene.locator(target);
   await node.first().waitFor({state:'attached'});
+  if(id==='blind'){const panel=scene.locator('[data-qcm-verdict="true"]');await panel.waitFor();assert.equal(await panel.locator('.tv-qcm-card').count(),4);assert.equal(await panel.locator('[data-correct="true"]').getAttribute('data-votes'),'1');assert.equal(await panel.locator('[data-correct="false"][data-votes="0"]').count(),3);}
   const timing=await node.first().evaluate(element=>{
    const animated=element.closest('.ty-climber')||element;
    return animated.getAnimations().map(animation=>animation.effect.getTiming().duration);
@@ -189,7 +191,7 @@ try{
   team.id==='b'?{...team,position:7,eliminated:true}:team)}}]);
  const falling=scene.locator('.ty-climber.falling');
  await falling.waitFor({state:'attached'});
- assert.equal(await falling.evaluate(node=>getComputedStyle(node).animationName),'ty-tv-fall');
+ assert.equal(await falling.evaluate(node=>getComputedStyle(node).animationName),'alpine-fall-to-floor');
  display([tyrolien,tyrolienQuestion,{mountain:{...mountain,phase:'attack',beneficiary:'a',target:'b',
   teams:mountain.teams.map(team=>team.id==='b'?{...team,position:4}:team)}}]);
  await scene.locator('.ty-live-map[data-moment="attack"] .ty-attack-route').waitFor();
