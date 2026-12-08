@@ -9,7 +9,7 @@ import {WebSocket} from 'ws';
 import {buildLocal} from '../build.mjs';
 import {createLocalServer} from '../local/server.mjs';
 
-test('Les figurants répondent dans les neuf jeux via les mêmes actions que les téléphones',{timeout:170000},async t=>{
+test('Les figurants répondent dans les jeux actifs via les mêmes actions que les téléphones',{timeout:170000},async t=>{
  await buildLocal();
  const {default:worker,PartyRoom,MusicLibrary}=await import('../dist/local-worker.mjs');
  const directory=await mkdtemp(join(tmpdir(),'declic-repetition-jeux-'));
@@ -59,7 +59,8 @@ test('Les figurants répondent dans les neuf jeux via les mêmes actions que les
   ['bingo',{bingo:true},{}],
   ['timeline',{timelineMode:'individual',timelineAnchor:anchor},{target:'timeline'}],
   ['covers',{},{target:'coverChoice',answer:'A',options:['A','B','C','D'],optionArtwork:coverUrls,artwork:coverUrls[0]}],
-  ['soundtrack',{},{target:'soundtrack',universe:'film'}],
+
+  // Cinéma musical est archivé dans cette version.
   ['coversQuiz',{},{target:'coversQuiz'}],
   ['survival',{survival:true},{}],
   ['chain',{chain:true},{}],

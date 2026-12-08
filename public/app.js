@@ -381,7 +381,23 @@ async function launchCartoucheur(){
  else{cartoucheurLocal=true;popup.location=new URL('/cartoucheur#local=1',location.origin).href;}
 }
 
+let pressedAnswer=null,pendingAnswer=null,answerRenderDeferred=false;
+const answerButtons='button[data-action="answer"],button[data-action="bingo-mark"],button[data-action="chain-vote"],button[data-action="ty-answer"]';
+addEventListener('pointerdown',e=>{if(role==='player'&&e.target.closest?.(answerButtons))pressedAnswer=currentQ()?.id||'vote';},true);
+function releaseAnswerPointer(){pressedAnswer=null;if(answerRenderDeferred){answerRenderDeferred=false;setTimeout(render,0);}}
+addEventListener('pointerup',releaseAnswerPointer,true);addEventListener('pointercancel',releaseAnswerPointer,true);
+addEventListener('blur',releaseAnswerPointer);
+function paintPendingAnswer(root){
+ if(!pendingAnswer||pendingAnswer.id!==currentQ()?.id||game?.phase!=='playing')return;
+ const options=[...root.querySelectorAll('button[data-action="answer"]')];
+ const chosen=options.find(b=>b.dataset.value===pendingAnswer.value);
+ if(!chosen)return;
+ for(const b of options){b.disabled=true;if(b!==chosen)b.style.opacity='.32';}
+ chosen.setAttribute('aria-pressed','true');
+ const status=document.createElement('p');status.className='pending-answer-status';status.setAttribute('role','status');status.textContent='Envoi de votre réponse…';chosen.parentElement.after(status);
+}
 function render(){
+ if(role==='player'&&pressedAnswer&&pressedAnswer===(currentQ()?.id||'vote')&&roundWindow()==='open'){answerRenderDeferred=true;return;}
  renderedWindow=roundWindow();
  if(role==='host'){
   trackArrivalSound();
@@ -394,6 +410,7 @@ function render(){
  if(view==='setup'&&playlistGroups?.length&&Date.now()-playlistLoadedAt>60000)playlistGroups=null;
  if(view==='setup'&&!playlistGroups)loadPlaylistGroups();
  const a=$('#app');
+ if(role==='tv')a.dataset.answersOpen=String(game?.phase==='reveal'||roundWindow()==='open');
  if(role==='cartoucheur'){renderCartoucheur(a);return;}
  if(publicMonitor)a.toggleAttribute('data-monitor-offline',Boolean(room&&!connected));
  a.classList.toggle('no-show-animation',role==='host'||ceremony?!showAnimations:game?.showAnimations===false);
@@ -523,7 +540,7 @@ function render(){
  if(role==='player'&&view!=='history'){
   const markup=phoneScreen();
   if(a._lastPhoneMarkup===markup&&a.firstElementChild?.classList.contains('phone-shell'))return;
-  const previous=a.querySelector('[data-ty-reaction-key]');a.innerHTML=markup;a._lastPhoneMarkup=markup;const next=a.querySelector('[data-ty-reaction-key]');
+  const previous=a.querySelector('[data-ty-reaction-key]');a.innerHTML=markup;a._lastPhoneMarkup=markup;paintPendingAnswer(a);const next=a.querySelector('[data-ty-reaction-key]');
   if(previous&&next&&previous.dataset.tyReactionKey===next.dataset.tyReactionKey&&previous.dataset.animate===next.dataset.animate)next.replaceWith(previous);
   return;
  }
@@ -584,8 +601,9 @@ function bingoTVGrid(spotlight){
 function bingoAnnouncement(){
  const progress=game.bingoProgressions||[];
  if(!progress.length)return '';
- const highest=Math.min(3,Math.max(...progress.map(p=>p.count)));
- const ids=progress.filter(p=>Math.min(3,p.count)===highest&&p.previous<3).map(p=>p.id);
+ const full=game.bingoMilestones?.find(m=>m.rows===4&&m.index===game.index);
+ const highest=full?4:Math.min(3,Math.max(...progress.map(p=>p.count)));
+ const ids=full?full.winners:progress.filter(p=>Math.min(3,p.count)===highest&&p.previous<3).map(p=>p.id);
  if(!ids.length)return '';
  const official=game.bingoMilestones?.find(m=>m.rows===highest&&m.index===game.index)?.winners||[];
  const featured=role==='tv'?progress.filter(row=>ids.includes(row.id)&&row.spotlight).slice(0,2):[];
@@ -2055,6 +2073,7 @@ let lastShowLeader=null;
 async function receive(){
  if(role==='host')view=afterGameState(view,game);
  if(role==='player'&&(game?.me?.attempts||game?.phase!=='playing'))pendingBingo=undefined;
+ if(pendingAnswer&&(pendingAnswer.id!==currentQ()?.id||game?.phase!=='playing'||(game.me?.attempts||0)>pendingAnswer.attempts))pendingAnswer=null;
  if(game?.tyrolien){
   render();
   const ty=game.tyrolien;
@@ -2799,6 +2818,7 @@ function connect(){
      return;
     }
     if(pendingBingo){pendingBingo=undefined;render();}
+    if(pendingAnswer){pendingAnswer=null;$('#app')._lastPhoneMarkup=null;render();}
     toast(message.message);
     if(/expir|introuvable|refus|commencé|déjà|maximum|Entrez/.test(message.message)){
      socket.onclose=null;socket.close();connected=false;
@@ -3398,7 +3418,16 @@ addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(
  }
 
  if(act==='joker'){send({type:'joker'});return;}
- if(act==='answer'){if(roundWindow()!=='open'){toast('La manche n’est pas ouverte.');return;}send({type:'answer',answer:v});return;}
+ if(act==='answer'){
+  if(roundWindow()!=='open'){toast('La manche n’est pas ouverte.');return;}
+  if(role==='player'&&game.input==='qcm'&&ws?.readyState===WebSocket.OPEN){
+   if(pendingAnswer)return;
+   const pending=pendingAnswer={id:currentQ()?.id,value:v,attempts:game.me?.attempts||0};
+   paintPendingAnswer($('#app'));
+   setTimeout(()=>{if(pendingAnswer===pending){pendingAnswer=null;$('#app')._lastPhoneMarkup=null;render();toast('Réponse non confirmée. Réessayez si la manche est encore ouverte.');}},2200);
+  }
+  send({type:'answer',answer:v});return;
+ }
  if(act==='play'){await startStudioRound();return;}
  if(['pause','resume','good','bad','reveal','next','listen-more'].includes(act)){
   if(act==='next'&&game.mountain?.showUntil>roundNow()){toast('Laissez le Tyrolien atteindre son palier.');return;}

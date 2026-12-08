@@ -664,7 +664,7 @@ export function applyAction(game, action, now=Date.now()) {
   if(joker?.hidden?.includes(action.answer))return game;
   const values=s.input==='text'&&wanted[0]!=='answer'&&q.title&&q.artist?{title:action.title,artist:action.artist}:{[wanted[0]]:action.answer};
   if(!Object.values(values).some(v=>typeof v==='string'&&v.trim()))return game;if(s.input==='qcm'&&!q.options.includes(action.answer))return game;
-  if(s.input==='qcm')r.selectedChoice=action.answer;
+  if(s.input==='qcm'&&!['coverChoice','coversQuiz','soundtrack'].includes(q.target))r.selectedChoice=action.answer;
   if(q.target==='coverChoice')r.selectedCover=action.answer;
   if(['coversQuiz','soundtrack'].includes(q.target))r.selectedArtist=action.answer;
   r.attempts++;r.responded=true;r.remaining=s.endAt-now;r.elapsed??=(s.audioElapsed||0)+now-s.startAt;for(const part of wanted){if(r.parts.includes(part))continue;const text=String(values[part]||'').trim().slice(0,180);if(!text)continue;const expected=part==='title'?q.title:part==='artist'?q.artist:q.answer;const aliases=part==='artist'?(q.artistAliases||[]):part==='title'?(q.titleAliases||[]):(q.aliases||[]);if(s.input==='qcm'?normalize(text)===normalize(expected):matches(text,expected,aliases))award(id,part);}

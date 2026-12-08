@@ -2774,7 +2774,11 @@ html.cartoucheur-portrait .cartoucheur-divider { height: 1px; width: auto; flex:
 @media(prefers-reduced-motion:reduce){.tv-choice .show-draw .wheel-frame::before,.tv-choice .show-draw .jukebox-arch{animation:none!important}}
 
 /* TV : informations à lire à plusieurs mètres, dans le canvas fixe. */
-.tv-canvas #app[data-show-role="tv"] .tv-shell .stage-content h1 {font-size:clamp(52px,4.3vw,82px);line-height:1.12;}
-.tv-canvas #app[data-show-role="tv"] .tv-shell .stage-content .options .option {font-size:38px;line-height:1.12;min-height:80px;overflow-wrap:anywhere;}
-.tv-canvas #app[data-show-role="tv"] .tv-shell .stage-content .reveal-artist {font-size:40px;line-height:1.15;}
-.tv-canvas #app[data-show-role="tv"] .tv-shell .stage-content .countdown {font-size:120px;}
+.tv-canvas #app[data-show-role="tv"] .tv-shell:not(.ty-full-show) .stage-content h1 {font-size:clamp(52px,4.3vw,82px);line-height:1.12;}
+.tv-canvas #app[data-show-role="tv"] .tv-shell:not(.ty-full-show) .stage-content .options .option {font-size:38px;line-height:1.12;min-height:80px;overflow-wrap:anywhere;}
+.tv-canvas #app[data-show-role="tv"] .tv-shell:not(.ty-full-show) .stage-content .reveal-artist {font-size:40px;line-height:1.15;}
+.tv-canvas #app[data-show-role="tv"] .tv-shell:not(.ty-full-show) .stage-content .countdown {font-size:120px;}
+
+/* Sur le Tyrolien, préserver la scène plein écran et la bande d'information. */
+.tv-canvas #app[data-show-role="tv"] .ty-full-show .stage-content .options .option{font-size:30px;}
+#app[data-show-role="tv"][data-answers-open="false"] .tv-shell .stage-content .options{visibility:hidden;}

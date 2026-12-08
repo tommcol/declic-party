@@ -80,7 +80,7 @@ try{
   display([id,question,extra],'playing');
   await band.getByText('Réponses ouvertes',{exact:true}).waitFor();
   const panel=await band.boundingBox();
-  const stage=await scene.locator('.tv-shell .stage').boundingBox();
+  const stage=await scene.locator(id==='tyrolien'?'.ty-full-show .stage-content':'.tv-shell .stage').boundingBox();
   assert.ok(panel.y+panel.height<=stage.y+1,id+' : le suivi garde sa place au-dessus de la scène');
   assert.equal(await band.locator('[data-tv-live-detail]').textContent(),liveDetails[index]);
   assert.equal(await band.locator('[data-tv-live-count]').textContent(),id==='timeline'?'1 / 2 placements':'1 / 2 réponses');
