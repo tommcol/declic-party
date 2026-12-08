@@ -1,8 +1,9 @@
 import {applyAction, interruptedRound, roundStatistics, targets, normalize} from '../public/engine.js';
 import {rouletteIndex} from '../public/roulette.js';
-import {resolveTyrolienRound, resolveTyrolienAttack} from './tyrolien.js';
+import {resolveTyrolienRound, resolveTyrolienAttack, rankTyrolienTeams, resolveTyrolienTiebreak} from './tyrolien.js';
 
 export const ALPINE_SHOW_MS=10000;
+export const ALPINE_TIEBREAK_AFTER=20;
 function markAlpineShow(room,now,actor){
  const mountain=room.mountain;
  delete mountain.showStartedAt;delete mountain.showUntil;
@@ -72,7 +73,7 @@ function nextMountainQuestion(room) {
    const candidates=[...pool.values()];for(let i=candidates.length-1;i>0;i--){const j=rouletteIndex(i+1);[candidates[i],candidates[j]]=[candidates[j],candidates[i]];}
    if(candidates.length>=3){options=[question.answer,...candidates.sort((a,b)=>(use.get(normalize(a))||0)-(use.get(normalize(b))||0)).slice(0,3)];for(let i=options.length-1;i>0;i--){const j=rouletteIndex(i+1);[options[i],options[j]]=[options[j],options[i]];}}
   }
-  questions[index] = {...question, options, sourceId, id:crypto.randomUUID()};
+  questions[index] = {...question, options, sourceId, id:crypto.randomUUID(),duration:mountain.suddenDeath?Math.min(question.duration,5):question.duration};
   Object.assign(mountain, {phase:null, loser:null, target:null, beneficiary:null, results:[], votes:{}, round:(mountain.round || 1) + 1});
   return {...room,index,phase:'ready',nextAt:0,startAt:0,endAt:0,remaining:0,
     answers:{},pending:{},event:null,revision:room.revision+1};
@@ -136,7 +137,12 @@ export function applyMountain(game, action, now) {
   const answers = Object.fromEntries(Object.entries(room.answers).map(([id, answer]) => [
     id, {elapsed:answer.completedElapsed ?? answer.elapsed, correct:targets(question).every(part => answer.parts.includes(part))}
   ]));
-  const result = resolveTyrolienRound(mountain.teams, mountain.roster, answers, mountain);
+  const decisive=mountain.suddenDeath===true;
+  const result=decisive?{teams:mountain.teams,ranking:rankTyrolienTeams(mountain.teams,mountain.roster,answers),loser:null,bonus:null,winner:resolveTyrolienTiebreak(mountain.teams,mountain.roster,answers,true)}:resolveTyrolienRound(mountain.teams,mountain.roster,answers,mountain);
+  if(!result.winner&&mountain.roundsPlayed+1>=ALPINE_TIEBREAK_AFTER){
+   result.winner=resolveTyrolienTiebreak(result.teams,mountain.roster,answers,false);
+   result.bonus=null;mountain.suddenDeath=!result.winner;
+  }
   updateMountain(room, result);
   Object.assign(mountain, {phase:'result', results:result.ranking, loser:result.loser, beneficiary:result.bonus, votes:{}});
   mountain.roundsPlayed++;

@@ -180,7 +180,13 @@ try{
    await scene.getByRole('heading',{name:'Entracte',exact:true}).waitFor();
   }
   display([id,question,{...context,survivalWinner:'a'}],'finished');
-  await scene.locator('.tv-shell .stage').getByRole('heading',{name:endings[index],exact:true}).waitFor();
+  if(id==='tyrolien'){
+   await scene.locator('[data-alpine-finale="standings"]').getByRole('heading',{name:'Classement final',exact:true}).waitFor();
+   assert.equal(await scene.locator('.ty-full-show').count(),1);
+   assert.equal(await scene.locator('.ty-live-map').count(),1);
+   display([id,question,{...context,mountain:{...context.mountain,winner:'a'}}],'finished');
+   await scene.locator('[data-alpine-finale="victory"]').getByRole('heading',{name:'Ambre',exact:true}).waitFor();
+  }else await scene.locator('.tv-shell .stage').getByRole('heading',{name:endings[index],exact:true}).waitFor();
  }
 
  assert.equal(decorSignatures.size,8);
@@ -195,6 +201,9 @@ try{
  const falling=scene.locator('.ty-climber.falling');
  await falling.waitFor({state:'attached'});
  assert.equal(await falling.evaluate(node=>getComputedStyle(node).animationName),'alpine-fall-to-floor');
+ await scene.locator('.ty-live-map').evaluate(node=>node.dataset.testRetained='yes');
+ display([tyrolien,tyrolienQuestion,{mountain:{...mountain,teams:mountain.teams.map(team=>team.id==='b'?{...team,position:7,eliminated:true}:team)},answered:['a','b']}]);
+ await scene.locator('.ty-live-map[data-test-retained="yes"]').waitFor();
  display([tyrolien,tyrolienQuestion,{mountain:{...mountain,phase:'attack',beneficiary:'a',target:'b',
   teams:mountain.teams.map(team=>team.id==='b'?{...team,position:4}:team)}}]);
  await scene.locator('.ty-live-map[data-moment="attack"] .ty-attack-route').waitFor();

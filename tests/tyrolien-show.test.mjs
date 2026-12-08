@@ -86,3 +86,12 @@ test('Le téléphone distingue montée, soulagement, attaque, chute et équipe d
 });
 
 test('La peur augmente à chaque palier, même à neuf paliers',()=>{for(const n of [5,6,7,8,9])for(let i=1;i<=n;i++)assert.ok(fearIntensity(i,n)>fearIntensity(i-1,n));});
+
+test('Finale TV dédiée et décor sans reprise de la montée terminée',()=>{
+ const final={...base,phase:'finished',mountain:{...base.mountain,winner:'a'}};
+ assert.match(mountainPanel(final,'tv',escape,true),/data-alpine-finale="victory"/);
+ assert.doesNotMatch(mountainPanel(final,'tv',escape,true),/ty-climber climbing/);
+ const completed={...base,mountain:{...base.mountain,showStartedAt:1000,showUntil:11000}};
+ const markup=mountainPanel(completed,'tv',escape,true,12000);
+ assert.doesNotMatch(markup,/class="ty-cinema"/);assert.doesNotMatch(markup,/ty-climber climbing/);
+});

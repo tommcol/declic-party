@@ -19,6 +19,17 @@ function compareTeams(a, b) {
   return a.totalTime * b.correct - b.totalTime * a.correct;
 }
 
+// The position is decisive; only tied lowest teams enter a speed tiebreak.
+export function resolveTyrolienTiebreak(teams,roster,answers,decisive=false){
+ const active=teams.filter(t=>!t.eliminated);
+ if(!active.length)return null;
+ const low=Math.min(...active.map(t=>t.position));
+ const contenders=active.filter(t=>t.position===low);
+ if(contenders.length===1)return contenders[0].id;
+ if(!decisive)return null;
+ const [first,second]=rankTyrolienTeams(contenders,roster,answers);
+ return first?.correct>0&&compareTeams(first,second)!==0?first.id:null;
+}
 export function moveTyrolien(team, levels) {
   if (team.eliminated) return team;
   const position = team.position + 1;

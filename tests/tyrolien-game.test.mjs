@@ -145,3 +145,16 @@ test('Une montée ne peut pas être interrompue par une avance automatique ou ma
 });
 
 test('Les nouvelles montagnes sont limitées à cinq à neuf paliers',()=>{assert.equal(mountainSettings({levels:4}).levels,5);assert.equal(mountainSettings({levels:15}).levels,9);assert.equal(mountainSettings({levels:7}).levels,7);});
+
+test('Après vingt manches le plus bas gagne, une égalité se départage à la manche suivante',()=>{
+ let room=fixture(2,{},{bonuses:false});room.mountain.roundsPlayed=19;
+ room.mountain.teams[0].position=1;room.mountain.teams[1].position=2;
+ room=answer(room,'p0',true,100);room=answer(room,'p1',true,200);room=answer(room,'p2',true,100);
+ room=applyMountain(room,{type:'reveal'},room.startAt+500);assert.equal(room.mountain.winner,'0');
+ let tied=fixture(2,{},{bonuses:false});tied.mountain.roundsPlayed=19;
+ tied=applyMountain(tied,{type:'timeout'},tied.endAt);assert.equal(tied.mountain.suddenDeath,true);assert.equal(tied.mountain.winner,null);
+ tied=playReady(applyMountain(tied,{type:'next'},tied.endAt+500),tied.endAt+600);
+ assert.equal(tied.questions[tied.index].duration,5);
+ tied=answer(tied,'p0',true,100);tied=answer(tied,'p2',true,100);tied=answer(tied,'p1',true,300);
+ tied=applyMountain(tied,{type:'reveal'},tied.startAt+500);assert.equal(tied.mountain.winner,'0');assert.equal(tied.mountain.loser,null);
+});

@@ -525,14 +525,13 @@ function render(){
   }
   lastTvMarkup=markup;
   lastTvReduced=reduced;
-  a.innerHTML=markup;
+  const retained=previousMap&&patchAlpineMarkup(a,markup,previousMap);
+  if(!retained)a.innerHTML=markup;
   lastTvRoot=a.firstElementChild;
   updateTVRound(a,game,roundNow());
-  const nextMap=a.querySelector('.ty-live-map');
-  if(previousMap&&nextMap&&previousMap.dataset.mapKey===nextMap.dataset.mapKey)nextMap.replaceWith(previousMap);
   if(alpineScoresOpen){const panel=a.querySelector('.ty-live-individual');if(panel)panel.open=true;}
   playTVEntrance(a,game,presentation,reduced);
-  if(game?.phase==='finished')playFinale(a,{key:'game:'+JSON.stringify([game.gameId,game.musicGame,game.index]),interrupted:game.finishReason==='interrupted',reduced});
+  if(game?.phase==='finished'&&!game.mountain)playFinale(a,{key:'game:'+JSON.stringify([game.gameId,game.musicGame,game.index]),interrupted:game.finishReason==='interrupted',reduced});
   else clearFinale(a);
   if(!reduced)playTVVerdict(a,game,previousTimeline);
   if(!reduced&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
@@ -1823,13 +1822,31 @@ function lobbyScreen(presentation){
   ${moment==='welcome'&&game?.phase==='lobby'?tvInvitation():''}
  </main>`;
 }
+// Keep the actual map attached to the document during updates of the same verdict.
+function patchAlpineMarkup(root,markup,oldMap){
+ const template=document.createElement('template');template.innerHTML=markup;
+ const fresh=template.content.querySelector('.ty-live-map');
+ if(!fresh||oldMap.dataset.mapKey!==fresh.dataset.mapKey||root.firstElementChild!==lastTvRoot)return false;
+ let old=oldMap,next=fresh;
+ while(old.parentElement&&next.parentElement){
+  const parent=old.parentElement,replacement=next.parentElement;
+  if(parent.tagName!==replacement.tagName)return false;
+  const sides=(node)=>{const children=[...node.parentElement.children],i=children.indexOf(node);return [children.slice(0,i),children.slice(i+1)];};
+  const [before,after]=sides(old),[newBefore,newAfter]=sides(next);
+  if(before.map(n=>n.outerHTML).join('')!==newBefore.map(n=>n.outerHTML).join('')){before.forEach(n=>n.remove());for(const node of newBefore)parent.insertBefore(node,old);}
+  if(after.map(n=>n.outerHTML).join('')!==newAfter.map(n=>n.outerHTML).join('')){after.forEach(n=>n.remove());parent.append(...newAfter);}
+  old=parent;next=replacement;
+ }
+ return old===root.firstElementChild;
+}
 function tvScreen(){
  const presentation=tvLobbyPresentation();
  if(presentation)return lobbyScreen(presentation);
  const live=game?.phase==='playing';
- const alpine=game?.mountain?.teams?.length&&['playing','ready','reveal','paused','buzzed'].includes(game.phase);
+ const alpine=game?.mountain?.teams?.length&&['playing','ready','reveal','paused','buzzed','finished'].includes(game.phase);
+ const alpineFinal=alpine&&game.phase==='finished';
  const scores=mountainStats()+scorebar()+eveningRanking();
- return `<main class="tv-shell${alpine?' ty-full-show':''}" data-ty-phase="${esc(game?.phase)}"><div class="row tv-toolbar">${brand()}<span class="right show-venue">GRAND SOIR · ${showVenue(game,wheel,ceremony)}</span><button class="btn" data-action="fullscreen">⛶ Plein écran</button>${tvAudioButton()}</div>${live?'<aside class="tv-live-round" aria-label="Suivi de la manche" data-tv-live-round></aside>':''}<section class="stage ${game?.mountain?'mountain-stage':''} ${game?.phase==='playing'?'playing':''}">${game?.mountain?mountainMarkup():''}${stage()}
+ return `<main class="tv-shell${alpine?' ty-full-show':''}" data-ty-phase="${esc(game?.phase)}"><div class="row tv-toolbar">${brand()}<span class="right show-venue">GRAND SOIR · ${showVenue(game,wheel,ceremony)}</span><button class="btn" data-action="fullscreen">⛶ Plein écran</button>${tvAudioButton()}</div>${live?'<aside class="tv-live-round" aria-label="Suivi de la manche" data-tv-live-round></aside>':''}<section class="stage ${game?.mountain?'mountain-stage':''} ${game?.phase==='playing'?'playing':''}">${game?.mountain?mountainMarkup():''}${alpineFinal?'':stage()}
  ${game?.phase==='lobby'?tvInvitation():''}</section>${alpine?`<details class="ty-live-individual"><summary>Classements et statistiques</summary><div>${scores}</div></details>`:scores}</main>`;
 }
 const avatarCollections=[
