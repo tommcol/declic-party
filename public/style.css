@@ -706,3 +706,16 @@
 #official-music-studio [hidden]{display:none!important;}
 
 .work-poster-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:12px;margin:1rem 0}.work-poster-list article{background:#1d2128;border:1px solid #ffffff24;border-radius:8px;display:flex;flex-direction:column;gap:.4rem;padding:10px;overflow-wrap:anywhere}.work-poster-list img{width:100%;aspect-ratio:2/3;object-fit:contain;background:#12161c;border-radius:4px}.work-poster-list small{color:#c6c7cb}.work-poster-list a{color:#e7c58c}
+
+/* Jeu mobile : grandes zones tactiles et frise verticale. */
+.phone-shell .options:not(.cover-options):has(button[data-action="answer"]) {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:100%;margin:12px auto;}
+.phone-shell .options:not(.cover-options) button[data-action="answer"] {min-height:clamp(92px,17dvh,155px);padding:12px 8px;font-size:clamp(1rem,4.2vw,1.3rem);font-weight:750;line-height:1.2;white-space:normal;overflow-wrap:anywhere;touch-action:manipulation;color:#fff;border:2px solid #ffffff3b;}
+.phone-shell .options button[data-action="answer"]:nth-child(1){background:#a82a35;}
+.phone-shell .options button[data-action="answer"]:nth-child(2){background:#205ba0;}
+.phone-shell .options button[data-action="answer"]:nth-child(3){background:#90640c;}
+.phone-shell .options button[data-action="answer"]:nth-child(4){background:#246b47;}
+.phone-shell button[data-action="answer"],.phone-shell button[data-action="bingo-mark"] {touch-action:manipulation;}
+.phone-timeline .music-timeline {display:flex;flex-direction:column;overflow:visible;width:100%;gap:10px;}
+.phone-timeline .music-timeline li {flex:0 0 auto;width:100%;min-width:0;}
+.phone-timeline .music-timeline li .option {width:100%;min-height:52px;font-size:1rem;}
+.phone-timeline .music-timeline li p {font-size:1.05rem;text-align:left;}

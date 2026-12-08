@@ -2772,3 +2772,9 @@ html.cartoucheur-portrait .cartoucheur-divider { height: 1px; width: auto; flex:
 .tv-choice .show-draw[data-draw-phase="brake"] .wheel-frame::before,.tv-choice .show-draw[data-draw-phase="brake"] .jukebox-arch{animation:draw-stage-light .65s ease-in-out infinite alternate}
 @keyframes draw-stage-light{from{filter:brightness(.92)}to{filter:brightness(1.35)}}
 @media(prefers-reduced-motion:reduce){.tv-choice .show-draw .wheel-frame::before,.tv-choice .show-draw .jukebox-arch{animation:none!important}}
+
+/* TV : informations à lire à plusieurs mètres, dans le canvas fixe. */
+.tv-canvas #app[data-show-role="tv"] .tv-shell .stage-content h1 {font-size:clamp(52px,4.3vw,82px);line-height:1.12;}
+.tv-canvas #app[data-show-role="tv"] .tv-shell .stage-content .options .option {font-size:38px;line-height:1.12;min-height:80px;overflow-wrap:anywhere;}
+.tv-canvas #app[data-show-role="tv"] .tv-shell .stage-content .reveal-artist {font-size:40px;line-height:1.15;}
+.tv-canvas #app[data-show-role="tv"] .tv-shell .stage-content .countdown {font-size:120px;}

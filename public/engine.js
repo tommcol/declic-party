@@ -26,6 +26,8 @@ export const listeningLimit=(s,q=s.question||s.questions?.[s.index])=>q?.kind===
 export function audioRemaining(s,now=Date.now()){if(s.phase!=='playing'||now<s.startAt)return 0;return Math.max(0,listeningLimit(s)-((s.audioElapsed||0)+now-s.startAt)/1000);}
 export function targets(q){if(q.kind==='lyrics'||['coverChoice','timeline','coversQuiz','soundtrack','screenWork'].includes(q.target))return ['answer'];return (q.title&&q.artist)||q.musical?(q.target==='both'?['title','artist']:[q.target==='artist'||q.target==='cover'?'artist':'title']):['answer'];}
 export const BINGO_CARD_SIZE=16;
+export const BINGO_DRAW_SIZE=40;
+export const BINGO_MILESTONE_BONUSES=[0,100,150,200,300];
 export const BINGO_LINE_BONUS=10;
 export function bingoProgress({card, marked}) {
  const size=Math.sqrt(card.length);
@@ -451,7 +453,7 @@ export function applyAction(game, action, now=Date.now()) {
  if(action.questionId&&action.questionId!==q?.id)return game;
  const emit=(type,extra={})=>{s.event={type,id:randomUUID(),...extra};};
  const roundResult=id=>s.answers[id]??={parts:[],breakdown:{title:0,artist:0,answer:0,speed:0,streak:0},total:0,attempts:0};
- const award=(id,part)=>{const r=roundResult(id);if(r.parts.includes(part))return;r.parts.push(part);const factor=isProgressive(s,q)?[1,.8,.6,.4][s.listenStep||0]:1;const points=Math.round(factor*(part==='title'?s.settings.titlePoints:part==='artist'?s.settings.artistPoints:(q.points||100)));r.breakdown[part]=points;r.total+=points;if(r.parts.length===1){const speed=s.settings.speed&&!isProgressive(s,q)?Math.round(50*Math.max(0,Math.min(1,(s.phase==='buzzed'?s.remaining:s.endAt-now)/((q.duration||s.settings.duration)*1000)))):0;const streak=s.settings.streak?Math.min(5,s.teams.find(t=>t.id===id)?.streak||0)*10:0;r.breakdown.speed=speed;r.breakdown.streak=streak;r.total+=speed+streak;}s.pending[id]=r.total;};
+ const award=(id,part)=>{const r=roundResult(id);if(r.parts.includes(part))return;r.parts.push(part);const factor=isProgressive(s,q)?[1,.8,.6,.4][s.listenStep||0]:1;const points=Math.round(factor*(part==='title'?s.settings.titlePoints:part==='artist'?s.settings.artistPoints:(q.points||100)));r.breakdown[part]=points;r.total+=points;if(r.parts.length===1){const speed=s.settings.speed&&!isProgressive(s,q)?Math.round(50*Math.max(0,Math.min(1,(s.phase==='buzzed'?s.remaining:s.endAt-now)/((q.duration||s.settings.duration)*1000)))):0;const streak=s.settings.streak&&!(s.settings.bingo&&s.questions.length===BINGO_DRAW_SIZE)?Math.min(5,s.teams.find(t=>t.id===id)?.streak||0)*10:0;r.breakdown.speed=speed;r.breakdown.streak=streak;r.total+=speed+streak;}s.pending[id]=r.total;};
  const bingo=s.settings.bingo&&s.mode==='phone'&&s.input==='qcm';
  const chain=s.settings.chain&&s.mode==='phone'&&s.input==='qcm';
  const timeline=s.settings.timelineMode;
@@ -480,6 +482,7 @@ export function applyAction(game, action, now=Date.now()) {
    s.bingoProgressions=[];
    for(const team of s.teams){
     const previous=bingoProgress(team.bingo).total;
+    if(!team.bingo.card.some(song=>song.id===q.id)||team.bingo.marked.includes(q.id))continue;
     team.bingo.marked.push(q.id);
     const progress=bingoProgress(team.bingo);
     const count=progress.total;
@@ -495,15 +498,23 @@ export function applyAction(game, action, now=Date.now()) {
     const winners=s.bingoProgressions.filter(({count})=>count>=goal);
     if(!winners.length)break;
     for(const progression of winners){
-     progression.bonus+=BINGO_LINE_BONUS;
+     const bonus=s.questions.length===BINGO_DRAW_SIZE?BINGO_MILESTONE_BONUSES[goal]:BINGO_LINE_BONUS;
+     progression.bonus+=bonus;
      const result=roundResult(progression.id);
-     result.breakdown.bingoLine=(result.breakdown.bingoLine||0)+BINGO_LINE_BONUS;
-     result.total+=BINGO_LINE_BONUS;
-     s.pending[progression.id]=(s.pending[progression.id]||0)+BINGO_LINE_BONUS;
+     result.breakdown.bingoLine=(result.breakdown.bingoLine||0)+bonus;
+     result.total+=bonus;
+     s.pending[progression.id]=(s.pending[progression.id]||0)+bonus;
     }
     s.bingoMilestones.push({rows:goal,winners:winners.map(({id})=>id),index:s.index});
+    }
+    if(s.questions.length===BINGO_DRAW_SIZE&&!s.bingoMilestones.some(goal=>goal.rows===4)){
+     const full=s.bingoProgressions.filter(p=>s.teams.find(t=>t.id===p.id)?.bingo.marked.length===BINGO_CARD_SIZE);
+     if(full.length){
+      for(const p of full){const bonus=BINGO_MILESTONE_BONUSES[4],r=roundResult(p.id);p.bonus+=bonus;r.breakdown.bingoLine=(r.breakdown.bingoLine||0)+bonus;r.total+=bonus;s.pending[p.id]=(s.pending[p.id]||0)+bonus;}
+      s.bingoMilestones.push({rows:4,winners:full.map(p=>p.id),index:s.index});
+     }
+    }
    }
-  }
   if(survival){
    const active=s.teams.filter(t=>!t.eliminated);
    const outcomes=[];
@@ -568,14 +579,14 @@ export function applyAction(game, action, now=Date.now()) {
    for(const team of s.teams)team.lives=s.settings.survivalLives;
   }
   if(bingo&&s.phase==='lobby'){
-   if(s.questions.length!==BINGO_CARD_SIZE)return game;
+   if(![BINGO_CARD_SIZE,BINGO_DRAW_SIZE].includes(s.questions.length))return game;
    const permutations=new Set();
    const catalog=s.questions.map(({id,title,artist})=>({id,title,artist}));
    for(const team of s.teams){
     let card,key;
     do{
-     card=dealBingoCard(catalog);
-     key=JSON.stringify(card.map(song=>song.id));
+     card=dealBingoCard(catalog).slice(0,BINGO_CARD_SIZE);
+     key=JSON.stringify(catalog.length===BINGO_CARD_SIZE?card.map(song=>song.id):card.map(song=>song.id).sort());
     }while(permutations.has(key));
     permutations.add(key);
     team.bingo={card,marked:[]};
@@ -653,7 +664,7 @@ export function applyAction(game, action, now=Date.now()) {
   if(joker?.hidden?.includes(action.answer))return game;
   const values=s.input==='text'&&wanted[0]!=='answer'&&q.title&&q.artist?{title:action.title,artist:action.artist}:{[wanted[0]]:action.answer};
   if(!Object.values(values).some(v=>typeof v==='string'&&v.trim()))return game;if(s.input==='qcm'&&!q.options.includes(action.answer))return game;
-  if(s.musicGame==='blind'&&s.input==='qcm')r.selectedChoice=action.answer;
+  if(s.input==='qcm')r.selectedChoice=action.answer;
   if(q.target==='coverChoice')r.selectedCover=action.answer;
   if(['coversQuiz','soundtrack'].includes(q.target))r.selectedArtist=action.answer;
   r.attempts++;r.responded=true;r.remaining=s.endAt-now;r.elapsed??=(s.audioElapsed||0)+now-s.startAt;for(const part of wanted){if(r.parts.includes(part))continue;const text=String(values[part]||'').trim().slice(0,180);if(!text)continue;const expected=part==='title'?q.title:part==='artist'?q.artist:q.answer;const aliases=part==='artist'?(q.artistAliases||[]):part==='title'?(q.titleAliases||[]):(q.aliases||[]);if(s.input==='qcm'?normalize(text)===normalize(expected):matches(text,expected,aliases))award(id,part);}
@@ -760,7 +771,7 @@ export function publicRoundAnswer(game,teamId){
  const target=game.questions[game.index]?.target;
  return {
   attempts:answer.attempts,
-  ...(game.musicGame==='blind'?{selectedChoice:answer.selectedChoice}:{}),
+  ...(answer.selectedChoice!==undefined?{selectedChoice:answer.selectedChoice}:{}),
   ...(revealed&&timeline==='collective'?{correct:answer.correct}:{}),
   ...(game.settings?.bingo?{selectedSong:answer.selectedSong}:{}),
   ...(target==='coverChoice'?{selectedCover:answer.selectedCover}:{}),

@@ -8,7 +8,7 @@ import {openMusicLibrary} from './music-library.js';
 import {openMusicStudio} from './music-studio.js';
 import {openWorkPosters,setWorkPosters} from './work-posters.js';
 import {THEMES,CHALLENGES,musicQuestions,shuffle,SPECIAL_TRACKS,matchSpecialTrack,specialQuestions,screenTitle,frenchScreenTitle,isScreenSelection,screenChoiceWorks} from './catalog.js';
-import {randomUUID,createGame,applyAction,publicGame,DEMO,targets,gameSettings,isBuzzer,isProgressive,LISTEN_STEPS,audioRemaining,listeningLimit,roundOutcome,responseElapsed,roundStatistics,roundSuccessRates,bingoProgress,bingoGrandWinners,BINGO_CARD_SIZE,competitionRanking,compareTimeline,eveningGameResult,eveningTotals,roundProgress,playedTrackIds,musicPerformance,eveningDistinctions,saveGameSnapshot} from './engine.js';
+import {randomUUID,createGame,applyAction,publicGame,DEMO,targets,gameSettings,isBuzzer,isProgressive,LISTEN_STEPS,audioRemaining,listeningLimit,roundOutcome,responseElapsed,roundStatistics,roundSuccessRates,bingoProgress,bingoGrandWinners,BINGO_CARD_SIZE,BINGO_DRAW_SIZE,competitionRanking,compareTimeline,eveningGameResult,eveningTotals,roundProgress,playedTrackIds,musicPerformance,eveningDistinctions,saveGameSnapshot} from './engine.js';
 import qrcode from './qrcode.js';
 import {SoundDesk,storeBlob,getBlob} from './audio.js';
 import {normalizeShowCue,SHOW_EFFECTS} from './spectacle.js';
@@ -296,7 +296,7 @@ function savedMusicGame(key){
  const saved=read(key,null);
  return Array.isArray(saved?.questions)&&saved.questions.every(q=>q.universe==='music'||q.target==='soundtrack')?saved:null;
 }
-function selectedQuestions(){if(config.source==='catalog'&&Object.hasOwn(SPECIAL_TRACKS,config.musicGame))return [];if(config.universe==='music'&&config.challenge==='lyrics')return(config.source==='demo'?DEMO:custom).filter(q=>q.universe===config.universe&&q.kind==='lyrics').slice(0,config.count);if(config.source==='catalog'&&config.universe==='music')return musicQuestions(catalogPool.tracks,config.musicGame==='bingo'?{...config,count:BINGO_CARD_SIZE,challenge:config.challenge==='artist'?'artist':'title',difficulty:'balanced'}:config);return(config.source==='custom'?custom:DEMO).filter(q=>q.universe===config.universe).slice(0,config.count);}
+function selectedQuestions(){if(config.source==='catalog'&&Object.hasOwn(SPECIAL_TRACKS,config.musicGame))return [];if(config.universe==='music'&&config.challenge==='lyrics')return(config.source==='demo'?DEMO:custom).filter(q=>q.universe===config.universe&&q.kind==='lyrics').slice(0,config.count);if(config.source==='catalog'&&config.universe==='music')return musicQuestions(catalogPool.tracks,config.musicGame==='bingo'?{...config,count:BINGO_DRAW_SIZE,challenge:config.challenge==='artist'?'artist':'title',difficulty:'balanced'}:config);return(config.source==='custom'?custom:DEMO).filter(q=>q.universe===config.universe).slice(0,config.count);}
 let serverClock=null;
 function roundNow(){
  return serverClock&&game?.mode==='phone'?serverClock.time+performance.now()-serverClock.sample:Date.now();
@@ -521,7 +521,9 @@ function render(){
  }
  if(view==='join'){a.innerHTML=joinScreen();return;}
  if(role==='player'&&view!=='history'){
-  const previous=a.querySelector('[data-ty-reaction-key]');a.innerHTML=phoneScreen();const next=a.querySelector('[data-ty-reaction-key]');
+  const markup=phoneScreen();
+  if(a._lastPhoneMarkup===markup&&a.firstElementChild?.classList.contains('phone-shell'))return;
+  const previous=a.querySelector('[data-ty-reaction-key]');a.innerHTML=markup;a._lastPhoneMarkup=markup;const next=a.querySelector('[data-ty-reaction-key]');
   if(previous&&next&&previous.dataset.tyReactionKey===next.dataset.tyReactionKey&&previous.dataset.animate===next.dataset.animate)next.replaceWith(previous);
   return;
  }
@@ -561,7 +563,7 @@ function questionNumber(){
 function currentQ(){return game?.question||game?.questions?.[game.index];}
 function sorted(){return [...(game?.teams||[])].sort((a,b)=>Number(!!a.eliminated)-Number(!!b.eliminated)||b.score-a.score);}
 function timerMarkup(){return '<div class="timer"><span data-time>—</span><div class="timer-track"><div class="timer-fill" data-progress></div></div></div>';}
-const bingoNames=['','Bingo','Double Bingo','Triple Bingo'];
+const bingoNames=['','Bingo','Double Bingo','Triple Bingo','Carton plein'];
 const participantNames=ids=>ids.map(id=>esc(game.teams.find(t=>t.id===id)?.name)).join(' · ');
 function bingoGrandWinner(){
  const winners=bingoGrandWinners(game.teams,game.bingoFinishRows?game.bingoMilestones.filter(goal=>goal.rows===game.bingoFinishRows):game.bingoMilestones);
@@ -624,7 +626,7 @@ function stage(){if(!game)return grandSoirWelcome();const q=currentQ(),phase=gam
   const recognition=[...stats].sort((a,b)=>b.correct-a.correct||(a.average??Infinity)-(b.average??Infinity));
   const winner=bingoGrandWinner();
   const speed=stats.filter(t=>t.correct).sort((a,b)=>a.average-b.average);
-  return `<div class="stage-content"><span class="eyebrow">${game.historyCount??game.history?.length??0} / 16 EXTRAITS · BINGO MUSICAL</span><h1>Résultats du Bingo</h1>${winner}${bingoAwards()}
+  return `<div class="stage-content"><span class="eyebrow">${game.historyCount??game.history?.length??0} / ${total} EXTRAITS · BINGO MUSICAL</span><h1>Résultats du Bingo</h1>${winner}${bingoAwards()}
    <h2 class="bingo-recognition-title">Classement reconnaissance musicale</h2><div class="podium">${recognition.slice(0,3).map(t=>`<div><strong>${esc(t.name)}</strong>${t.correct} bonnes réponses</div>`).join('')}</div>
    <p class="help">${speed.length?`Les plus rapides en moyenne · ${speed.slice(0,3).map(t=>`${esc(t.name)} (${seconds(t.average)})`).join(' · ')}`:''}</p></div>`;
  }
@@ -679,7 +681,7 @@ function tvGameProp(){
  if(game.settings?.bingo){
   const total=game.total||game.questions?.length||BINGO_CARD_SIZE;
   const completed=game.historyCount??game.history?.length??0;
-  const lamps=Math.min(BINGO_CARD_SIZE,total);
+  const lamps=total;
   return `<div class="bingo-live-draw"><span>Tirage ${Math.min(total,game.index+1)} / ${total}</span>
    <div class="bingo-live-lamps" style="--bingo-live-columns:${Math.min(lamps,8)}" aria-hidden="true">${Array.from({length:lamps},(_,index)=>
     `<i data-lamp="${index<completed?'played':index===game.index?'live':'waiting'}"></i>`
@@ -752,7 +754,7 @@ function survivalPhone(q){
  const headline=finished?'Votre bilan':reveal?survivalRoundTitle(q):phase==='paused'?'En pause':phase==='playing'?q?.prompt||'À vous de jouer':phase==='ready'?'Prochain extrait':'Entrez dans l’arène';
  const successes=(game.history||[]).filter(round=>round.results?.some(row=>row.id===teamId&&row.result.correct)).length;
  const verdict=outcome?survivalOutcomeLabel(outcome):reveal&&me?.eliminated&&r.attempts?(r.correct?'Bonne réponse hors classement':'Réponse incorrecte'):
-  !reveal&&r.attempts?'Réponse enregistrée.':'';
+  !reveal&&r.attempts?`Réponse enregistrée${r.selectedChoice?' · '+esc(r.selectedChoice):''}.`:'';
  return `<main class="phone-shell arena-phone"><div class="row">${brand()}${phoneScore()}</div>
  <section class="stage"><div class="stage-content arena-stage"><span class="eyebrow">Dernier survivant</span><h1>${esc(headline)}</h1>
  <div class="arena-personal">${me?survivalLives(me):''}<span>${active.length} en lice</span></div>
@@ -760,7 +762,7 @@ function survivalPhone(q){
  ${me?.eliminated&&playing?'<p>Vous pouvez répondre hors classement.</p>':''}
  ${playing?timerMarkup():''}
  ${canAnswer?`<div class="options">${(q?.options||[]).map(option=>`<button type="button" class="option" data-action="answer" data-value="${esc(option)}">${esc(option)}</button>`).join('')}</div>`:''}
- ${verdict?`<p role="status">${verdict}</p>`:''}
+ ${verdict?`<p role="status">${verdict}</p>`:''}${reveal&&r.selectedChoice?`<p>Votre réponse · ${esc(r.selectedChoice)}</p>`:''}
  ${reveal&&q?`<p>${esc(me?.eliminated?survivalRoundTitle(q):q.target==='artist'?q.title:q.artist)}</p>${r.attempts?`<div class="round-points">+${r.total||0} points</div>${scoreBreakdown(r)}`:''}`:''}
  ${finished?`${spectatorPointsLine()}<p>${successes} ${successes===1?'bonne réponse':'bonnes réponses'} · ${me?.score||0} points</p>
  <p>${game.survivalWinner===teamId?'Vous êtes le dernier survivant.':me?.eliminated?'Hors course':active.length>1?'Plusieurs joueurs terminent encore en lice.':'Partie terminée'}</p>`:''}
@@ -867,7 +869,7 @@ function vinylStage(q,phase,total){
  <span class="eyebrow">Vinyl Factory</span>
  <h1>${reveal?`${esc(q.answer)} · ${esc(q.title||q.answer)}`:count?`Départ dans ${count}`:esc(q.prompt)}</h1>
  ${reveal?`<p class="reveal-artist">${esc(q.artist||'')}</p>`:''}
- ${vinylGrid(q,phase,{counts})}
+ ${reveal||phase==='playing'&&roundWindow()==='open'?vinylGrid(q,phase,{counts}):''}
  ${reveal?roundRecap():phase==='playing'?timerMarkup():''}
  </div>`;
 }
@@ -881,7 +883,7 @@ function vinylPhone(q){
  <section class="stage"><div class="stage-content vinyl-stage" data-vinyl-phase="${phase}">
  <span class="eyebrow">Vinyl Factory</span><h1>${reveal?esc(q.title||q.answer):phase==='paused'?'En pause':phase==='ready'?'Prochain extrait':esc(q.prompt)}</h1>
  ${reveal?`<p class="reveal-artist">${esc(q.artist||'')}</p>`:timerMarkup()}
- ${vinylGrid(q,phase,{selected:r.selectedCover,canAnswer})}
+ ${reveal||phase==='playing'&&roundWindow()==='open'?vinylGrid(q,phase,{selected:r.selectedCover,canAnswer}):''}
  ${feedback?`<p role="status">${feedback}</p>`:''}${reveal?`<div class="round-points">+${r.total||0} points</div>${scoreBreakdown(r)}`:''}
  </div></section>${jokerPanel()}${eveningRanking()}
  <details class="control"><summary>Classement</summary>${leaderboard()}${game.history?.length?'<button class="textbtn" data-action="v2-history">Le détail des manches →</button>':''}</details></main>`;
@@ -1929,7 +1931,7 @@ function bingoPhone(){
   <p>${game.teams.find(player=>player.id===teamId)?.score||0} points</p>
   ${bingoGrandWinner()}`:!card?'<h1>En attente du tirage</h1>':`
  <h1>${countdown?'À vos marques…':phase==='reveal'?esc(q.title):phase==='paused'?'Pause':target==='artist'?'Choisis l’artiste':'Choisis le titre'}</h1>
- <p class="help" role="status">${phase==='reveal'?esc(q.artist):game.me?.attempts?'Réponse enregistrée.':sending?'Envoi en cours…':closed?'Tirage clos. Attendez la révélation.':'Complétez des lignes ou des colonnes.'}</p>
+ <p class="help" role="status">${phase==='reveal'?esc(q.artist):game.me?.attempts?'Réponse enregistrée.':sending?'Envoi en cours…':closed?'Tirage clos. Attendez la révélation.':'Si le morceau ne figure pas sur votre grille, attendez le tirage suivant.'}</p>
  ${phase==='playing'?timerMarkup():''}
  <p>${card.marked.length===card.card.length?'Grille complète':`${card.marked.length} / ${card.card.length} cases`} · ${progress.rows} ligne(s) · ${progress.columns} colonne(s)</p>
  <div class="bingo-card ${card.card.length===9?'bingo-card-legacy':''}">${card.card.map(song=>{
@@ -1940,7 +1942,7 @@ function bingoPhone(){
   const icon={selected:'🔒',correct:'✓',wrong:'×',revealed:'✓',marked:'✓'}[status];
   return `<button class="option bingo-${status} ${progress.cells.includes(song.id)?'bingo-complete':''}" aria-pressed="${active||marked}" data-action="bingo-mark" data-value="${esc(song.id)}" ${canMark&&!marked?'':'disabled'}>${icon?`<span aria-hidden="true">${icon}</span>`:''}<strong>${esc(song[target])}</strong></button>`;
  }).join('')}</div>
- ${phase==='reveal'?`<p role="status">${!game.me?.attempts?'Aucune réponse':game.me.correct?'Bonne réponse ✓':'Réponse incorrecte'} · La case révélée est cochée.</p>
+ ${phase==='reveal'?`<p role="status">${!card.card.some(song=>song.id===q.id)?'Ce morceau ne figurait pas sur votre grille.':!game.me?.attempts?'Non trouvé · case cochée automatiquement':game.me.correct?'Bonne réponse ✓':'Réponse incorrecte · case cochée automatiquement'}</p><p class="round-points">+${game.me?.total||0} points</p>
  ${fastest?'<span class="bingo-honour">L’Éclair</span>':''}${combo?'<span class="bingo-honour">Combo</span>':''}`:''}
  ${ownProgress?`<p class="bingo-congrats">Bravo ! ${ownProgress.count} combinaison(s) complète(s)</p>`:''}`}</div></section>${eveningRanking()}</main>`;
 }
@@ -1993,7 +1995,7 @@ function phoneScore({showPoints=true}={}){
 function spectatorPointsLine(){
  return Number.isFinite(game.spectatorPoints)?`<p>Points marqués après élimination · <strong>${game.spectatorPoints}</strong></p>`:'';
 }
-function phoneScreen(){if(game?.settings?.survival)return survivalPhone(currentQ());if(game?.timelineMode)return timelinePhone();if(game?.settings?.bingo)return bingoPhone();const q=currentQ();if(['coversQuiz','soundtrack'].includes(q?.target)&&['ready','playing','paused','reveal'].includes(game.phase))return battlePhone(q);if(q?.target==='coverChoice'&&['ready','playing','paused','reveal'].includes(game.phase))return vinylPhone(q);const me=game?.teams?.find(t=>t.id===teamId),ph=game?.phase,r=game?.me||{},parts=r.parts||[],locked=game?.input==='qcm'?(r.attempts||0)>=(game.joker?.retry?2:1):(r.attempts||0)>=5||q&&targets(q).every(p=>parts.includes(p));if(!game)return '<main class="phone-shell"><div class="empty">Connexion à la partie…</div></main>';const draft=replyDraft[q?.id]||{}, mountainTeam=game.mountain?.teams.find(team=>team.id===game.mountain.team);return `<main class="phone-shell ${ph==='playing'?'phone-question':''}"><div class="row">${brand()}${phoneScore()}</div><span class="connection ${connected?'':'offline'}">${connected?'● Dans la partie':'○ Reconnexion en cours…'}</span>${mountainTeam?`<p class="ty-player-team ty-phone-banner" style="--team:${mountainTeam.color}">${esc(mountainTeam.icon)} ${esc(mountainTeam.name)} · ${mountainTeam.eliminated?'Hors course par équipes':`Palier ${mountainTeam.position}/${game.mountain.levels}`}</p>`:''}${game.mountain?mountainReaction(game,esc,game.showAnimations!==false,roundNow()):''}<section class="stage"><div class="stage-content">${ph==='lobby'?(game.showPreview?.stage==='rules'?`<span class="eyebrow">AVANT DE JOUER</span><h1>Les règles</h1><p class="help">${esc(gameRuleSummary(game.showPreview.game||game.musicGame))}</p>`:'<div class="big-emoji">🙌</div><h1>Vous êtes dans la place !</h1><p class="help">L’animateur lance la partie dès que tout le monde est prêt.</p>'):ph==='finished'?stage()+spectatorPointsLine():ph==='reveal'?`<span class="eyebrow">LA BONNE RÉPONSE</span><h2>${esc(targets(q)[0]==='answer'&&!['coverChoice','timeline'].includes(q.target)?q.answer:q.title||q.answer)}</h2>${q.target==='screenWork'?workVisual(q)+workCredit(q):`<p class="reveal-artist">${esc(q.artist||'')}</p>`}<div class="round-points">+${r.total||0} points${game.settings?.chain&&me?.eliminated?' hors classement':game.settings?.chain&&r.correct&&game.index+1<game.total?' à risque':''}</div>${game.musicGame==='blind'&&r.selectedChoice?`<p>Votre choix · ${esc(r.selectedChoice)}</p>`:''}${game.mountain?`<p>${r.correct?'Bonne réponse':r.attempts?'Réponse incorrecte':'Sans réponse'}</p>`:''}${scoreBreakdown(r)}${questionExplanation(q)}${q.provider?`<a class="source-credit" href="${esc(q.link)}" target="_blank" rel="noopener noreferrer">Écouter sur Deezer ↗</a>`:''}`:ph==='ready'?'<div class="big-emoji">👀</div><h1>La suite arrive…</h1>':ph==='paused'?'<div class="big-emoji">Ⅱ</div><h1>Petite pause.</h1><p class="help">On reprend avec l’animateur.</p>':roundNow()<game.startAt?`<h1 class="countdown">${Math.max(1,Math.ceil((game.startAt-roundNow())/1000))}</h1><p class="help">À vos marques…</p>`:`<span class="eyebrow">QUESTION ${questionNumber()}</span><h1>${esc(q.prompt)}</h1>${q.displayArtist?`<div class="artist-cue">${esc(q.displayArtist)}</div>`:''}${(q.target==='cover'||game.effect==='image')&&q.artwork?`<img src="${esc(q.artwork)}" alt="Pochette mystère" data-mystery>`:''}${listeningMarkup()}${game.settings?.chain&&ph==='playing'?chainControls(me):''}${game.input==='buzzer'?buzzerPanel():me?.eliminated&&!game.settings?.chain?'<p class="help">Vous êtes éliminé. Vous pouvez suivre la partie.</p>':locked?(game.musicGame==='blind'&&r.selectedChoice?`<p role="status">Réponse reçue · ${esc(r.selectedChoice)}</p>`:'<div class="big-emoji" aria-hidden="true">✉️</div><p class="help" role="status">Réponse enregistrée. Verdict à la révélation !</p>'):game.input==='qcm'?(q.target==='timeline'?timelineOptions(q):`<div class="options ${q.optionArtwork?'cover-options':''}">${q.options.map((o,i)=>`<button class="option" data-action="answer" data-value="${esc(o)}"><span class="letter">${'ABCDE'[i]}</span>${q.optionArtwork?`<img src="${esc(q.optionArtwork[i])}" alt="Pochette ${esc(o)}" width="160" height="160">`:esc(o)}</button>`).join('')}</div>`):q.musical?`<form id="answer-form" data-question="${esc(q?.id)}" class="music-reply">${targets(q).map(part=>`<label>${part==='title'?'Le titre':'L’artiste'} ${parts.includes(part)?'✓':''}<input name="${part}" aria-label="${part==='title'?'Titre':'Artiste'}" placeholder="${part==='title'?'Le titre du morceau…':'Le nom de l’artiste…'}" maxlength="180" value="${esc(draft[part]||'')}" ${parts.includes(part)?'disabled':''} autocomplete="off"></label>`).join('')}<button class="btn lime full" type="submit">Valider ma réponse →</button></form><p class="help">${parts.length?'✓ Réponse partielle validée. Continuez !':r.attempts?'Pas encore… Vous pouvez réessayer.':'Titre et artiste peuvent être validés séparément.'} · ${r.attempts||0}/5 essais</p>`:`<form id="answer-form" data-question="${esc(q?.id)}" class="textreply"><input name="answer" aria-label="Votre réponse" placeholder="Votre réponse…" value="${esc(draft.answer||'')}" maxlength="180" required autocomplete="off"><button class="btn lime" type="submit" aria-label="Valider ma réponse">→</button></form>`}${timerMarkup()}`}${game.settings?.survival&&Number.isInteger(me?.lives)?`<p class="help">${me.lives?'♥ '.repeat(me.lives).trim()+' · '+me.lives+' vie(s)':'Vous continuez pour le classement de la soirée.'}</p>`:''}${ph!=='playing'?chainControls(me):''}</div></section>${game.mountain?mountainMarkup():''}${mountainStats()}${jokerPanel()}${eveningRanking()}<div class="control" style="margin-top:20px"><span class="eyebrow">LE CLASSEMENT</span>${leaderboard()}${game.history?.length?'<button class="textbtn" data-action="v2-history">Le détail des manches →</button>':''}</div></main>`;}
+function phoneScreen(){if(game?.settings?.survival)return survivalPhone(currentQ());if(game?.timelineMode)return timelinePhone();if(game?.settings?.bingo)return bingoPhone();const q=currentQ();if(['coversQuiz','soundtrack'].includes(q?.target)&&['ready','playing','paused','reveal'].includes(game.phase))return battlePhone(q);if(q?.target==='coverChoice'&&['ready','playing','paused','reveal'].includes(game.phase))return vinylPhone(q);const me=game?.teams?.find(t=>t.id===teamId),ph=game?.phase,r=game?.me||{},parts=r.parts||[],locked=game?.input==='qcm'?(r.attempts||0)>=(game.joker?.retry?2:1):(r.attempts||0)>=5||q&&targets(q).every(p=>parts.includes(p));if(!game)return '<main class="phone-shell"><div class="empty">Connexion à la partie…</div></main>';const draft=replyDraft[q?.id]||{}, mountainTeam=game.mountain?.teams.find(team=>team.id===game.mountain.team);return `<main class="phone-shell ${ph==='playing'?'phone-question':''}"><div class="row">${brand()}${phoneScore()}</div><span class="connection ${connected?'':'offline'}">${connected?'● Dans la partie':'○ Reconnexion en cours…'}</span>${mountainTeam?`<p class="ty-player-team ty-phone-banner" style="--team:${mountainTeam.color}">${esc(mountainTeam.icon)} ${esc(mountainTeam.name)} · ${mountainTeam.eliminated?'Hors course par équipes':`Palier ${mountainTeam.position}/${game.mountain.levels}`}</p>`:''}${game.mountain?mountainReaction(game,esc,game.showAnimations!==false,roundNow()):''}<section class="stage"><div class="stage-content">${ph==='lobby'?(game.showPreview?.stage==='rules'?`<span class="eyebrow">AVANT DE JOUER</span><h1>Les règles</h1><p class="help">${esc(gameRuleSummary(game.showPreview.game||game.musicGame))}</p>`:'<div class="big-emoji">🙌</div><h1>Vous êtes dans la place !</h1><p class="help">L’animateur lance la partie dès que tout le monde est prêt.</p>'):ph==='finished'?stage()+spectatorPointsLine():ph==='reveal'?`<span class="eyebrow">LA BONNE RÉPONSE</span><h2>${esc(targets(q)[0]==='answer'&&!['coverChoice','timeline'].includes(q.target)?q.answer:q.title||q.answer)}</h2>${q.target==='screenWork'?workVisual(q)+workCredit(q):`<p class="reveal-artist">${esc(q.artist||'')}</p>`}<div class="round-points">+${r.total||0} points${game.settings?.chain&&me?.eliminated?' hors classement':game.settings?.chain&&r.correct&&game.index+1<game.total?' à risque':''}</div>${r.selectedChoice?`<p>Votre choix · ${esc(r.selectedChoice)}</p>`:''}${game.mountain?`<p>${r.correct?'Bonne réponse':r.attempts?'Réponse incorrecte':'Sans réponse'}</p>`:''}${scoreBreakdown(r)}${questionExplanation(q)}${q.provider?`<a class="source-credit" href="${esc(q.link)}" target="_blank" rel="noopener noreferrer">Écouter sur Deezer ↗</a>`:''}`:ph==='ready'?'<div class="big-emoji">👀</div><h1>La suite arrive…</h1>':ph==='paused'?'<div class="big-emoji">Ⅱ</div><h1>Petite pause.</h1><p class="help">On reprend avec l’animateur.</p>':roundNow()<game.startAt?`<h1 class="countdown">${Math.max(1,Math.ceil((game.startAt-roundNow())/1000))}</h1><p class="help">À vos marques…</p>`:`<span class="eyebrow">QUESTION ${questionNumber()}</span><h1>${esc(q.prompt)}</h1>${q.displayArtist?`<div class="artist-cue">${esc(q.displayArtist)}</div>`:''}${(q.target==='cover'||game.effect==='image')&&q.artwork?`<img src="${esc(q.artwork)}" alt="Pochette mystère" data-mystery>`:''}${listeningMarkup()}${game.settings?.chain&&ph==='playing'?chainControls(me):''}${game.input==='buzzer'?buzzerPanel():me?.eliminated&&!game.settings?.chain?'<p class="help">Vous êtes éliminé. Vous pouvez suivre la partie.</p>':locked?(r.selectedChoice?`<p role="status">Réponse reçue · ${esc(r.selectedChoice)}</p>`:'<div class="big-emoji" aria-hidden="true">✉️</div><p class="help" role="status">Réponse enregistrée. Verdict à la révélation !</p>'):game.input==='qcm'?(q.target==='timeline'?timelineOptions(q):`<div class="options ${q.optionArtwork?'cover-options':''}">${q.options.map((o,i)=>`<button class="option" data-action="answer" data-value="${esc(o)}"><span class="letter">${'ABCDE'[i]}</span>${q.optionArtwork?`<img src="${esc(q.optionArtwork[i])}" alt="Pochette ${esc(o)}" width="160" height="160">`:esc(o)}</button>`).join('')}</div>`):q.musical?`<form id="answer-form" data-question="${esc(q?.id)}" class="music-reply">${targets(q).map(part=>`<label>${part==='title'?'Le titre':'L’artiste'} ${parts.includes(part)?'✓':''}<input name="${part}" aria-label="${part==='title'?'Titre':'Artiste'}" placeholder="${part==='title'?'Le titre du morceau…':'Le nom de l’artiste…'}" maxlength="180" value="${esc(draft[part]||'')}" ${parts.includes(part)?'disabled':''} autocomplete="off"></label>`).join('')}<button class="btn lime full" type="submit">Valider ma réponse →</button></form><p class="help">${parts.length?'✓ Réponse partielle validée. Continuez !':r.attempts?'Pas encore… Vous pouvez réessayer.':'Titre et artiste peuvent être validés séparément.'} · ${r.attempts||0}/5 essais</p>`:`<form id="answer-form" data-question="${esc(q?.id)}" class="textreply"><input name="answer" aria-label="Votre réponse" placeholder="Votre réponse…" value="${esc(draft.answer||'')}" maxlength="180" required autocomplete="off"><button class="btn lime" type="submit" aria-label="Valider ma réponse">→</button></form>`}${timerMarkup()}`}${game.settings?.survival&&Number.isInteger(me?.lives)?`<p class="help">${me.lives?'♥ '.repeat(me.lives).trim()+' · '+me.lives+' vie(s)':'Vous continuez pour le classement de la soirée.'}</p>`:''}${ph!=='playing'?chainControls(me):''}</div></section>${game.mountain?mountainMarkup():''}${mountainStats()}${jokerPanel()}${eveningRanking()}<div class="control" style="margin-top:20px"><span class="eyebrow">LE CLASSEMENT</span>${leaderboard()}${game.history?.length?'<button class="textbtn" data-action="v2-history">Le détail des manches →</button>':''}</div></main>`;}
 function questionForm(q={}){const editing=!!q.id;modal(`<div class="top"><h2>${editing?'Modifier':'Créer'} une question</h2><button class="iconbtn" data-action="close-modal" aria-label="Fermer">×</button></div><form id="question-form" data-id="${esc(q.id||'')}"><div class="formgrid"><label>Type de défi<select name="kind"><option value="audio" ${q.kind==='audio'||!q.kind?'selected':''}>Extrait audio</option><option value="lyrics" ${q.kind==='lyrics'?'selected':''}>Paroles à compléter · audio avec coupure</option><option value="image" ${q.kind==='image'?'selected':''}>Image à deviner</option><option value="question" ${q.kind==='question'?'selected':''}>Question de musique</option></select></label><label class="wide">La question<input name="prompt" required maxlength="300" placeholder="Quel est le titre de cet extrait ?" value="${esc(q.prompt||'')}"></label><label class="wide">Coupure pour les paroles (secondes)<input name="cutAt" type="number" min="0.1" max="30" step="0.1" value="${q.cutAt||5}"><span class="mini">Type Paroles : lecture originale coupée ici, puis réponse orale, écrite ou QCM. Écrivez la phrase avec ___ dans la question. Ajoutez votre extrait chanté.</span></label><label class="wide">La bonne réponse<input name="answer" required maxlength="180" value="${esc(q.answer||'')}"></label><label>Titre musical (facultatif)<input name="title" value="${esc(q.title||'')}"></label><label>Artiste musical (facultatif)<input name="artist" value="${esc(q.artist||'')}"></label><label class="wide">Trois mauvaises réponses pour le QCM<textarea name="wrong" rows="3" required placeholder="Une réponse par ligne">${esc((q.options||[]).filter(o=>o!==q.answer).join('\n'))}</textarea></label><label class="wide">Autres réponses acceptées à l’écrit <span class="mini">(séparées par ;)</span><input name="aliases" value="${esc((q.aliases||[]).join('; '))}"></label><label>Durée (secondes)<input name="duration" type="number" min="5" max="90" value="${q.duration||30}" required></label><label>Points<input name="points" type="number" min="1" max="1000" value="${q.points||100}" required></label><label class="wide">Fichier audio ou image <span class="mini">· max. 30 Mo</span><input name="media" type="file" accept="audio/*,image/*"><span class="mini">${editing&&q.mediaKey?'Un fichier est déjà associé. Laissez vide pour le garder.':'Votre fichier reste sur ce PC.'}</span></label></div><button class="btn primary full" type="submit" style="margin-top:23px">Enregistrer la question</button></form>`);}
 function modal(html){
  closeModal();
@@ -2618,11 +2620,11 @@ async function launch(verifiedDuos){if(busy)return;
  const selection=special==='soundtrack'?(config.soundtrackCategory||'soundtrack'):special;
  let qs=demoMountain?DEMO.filter(q=>q.kind==='audio').map(q=>({...q,title:q.answer,artist:q.id==='m2'?'Ludwig van Beethoven':'Traditionnel',titleAliases:q.aliases,target:'title'})):selection==='coversQuiz'?(verifiedDuos||await prepareBattle()):special==='soundtrack'?await prepareCinema():selection?await loadSpecialQuestions(selection,selectedPlaylists.length>0):covers?await prepareVinyl():blind?await prepareBlind():selectedQuestions();if(!qs.length)throw Error(covers?'Choisissez des titres issus d’au moins quatre albums différents.':config.challenge==='artistTitle'?'Il faut au moins 4 titres du même artiste pour ce défi. Recherchez un artiste dans Les musiques.':'Aucun contenu jouable dans cette sélection. Ajoutez des titres ou choisissez Découverte.');
  if(bingo){
-  if(qs.length<BINGO_CARD_SIZE)throw Error('Choisissez au moins 16 chansons avec un extrait disponible.');
+  if(qs.length<BINGO_DRAW_SIZE)throw Error('Choisissez au moins 40 chansons avec un extrait disponible.');
   qs=qs.map(q=>({...q,prompt:config.challenge==='artist'?'Retrouvez l’artiste sur votre grille.':'Retrouvez le titre sur votre grille.'}));
  }
  if(!special&&!bingo&&config.effect==='image'){qs=qs.filter(q=>q.kind==='image'||q.artwork);if(!qs.length)throw Error('Choisissez des questions avec une image ou des pochettes pour cet effet.');}
- const requested=special==='timeline'?Math.max(5,Number(config.timelineCount)||5)+1:bingo?BINGO_CARD_SIZE:config.count;
+ const requested=special==='timeline'?Math.max(5,Number(config.timelineCount)||5)+1:bingo?BINGO_DRAW_SIZE:config.count;
  if(!verifiedDuos&&!mountain&&qs.length<requested)throw Error(`La sélection contient ${qs.length} question(s) pour ${requested} demandées. Ajoutez des titres ou réduisez le nombre de questions.`);
  const usedTracks=new Set(qs.map(q=>q.trackId));
  const reserves=!special&&!bingo&&!covers&&!demoMountain?musicQuestions(catalogPool.tracks,{...config,count:qs.length+16})
@@ -3396,7 +3398,7 @@ addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(
  }
 
  if(act==='joker'){send({type:'joker'});return;}
- if(act==='answer'){if(roundNow()>=game.endAt){toast('Le temps est écoulé !');return;}send({type:'answer',answer:v});return;}
+ if(act==='answer'){if(roundWindow()!=='open'){toast('La manche n’est pas ouverte.');return;}send({type:'answer',answer:v});return;}
  if(act==='play'){await startStudioRound();return;}
  if(['pause','resume','good','bad','reveal','next','listen-more'].includes(act)){
   if(act==='next'&&game.mountain?.showUntil>roundNow()){toast('Laissez le Tyrolien atteindre son palier.');return;}
@@ -3534,7 +3536,7 @@ async function prepareLibrarySelection(selection){
  render();
 }
 async function resolvePlaylistSelection(selection,{allowPartial=false}={}){
- const required=config.musicGame==='bingo'?BINGO_CARD_SIZE:config.musicGame==='timeline'?Math.max(5,Number(config.timelineCount)||5)+1:Number(config.count)||10;
+ const required=config.musicGame==='bingo'?BINGO_DRAW_SIZE:config.musicGame==='timeline'?Math.max(5,Number(config.timelineCount)||5)+1:Number(config.count)||10;
  const settings={...config,count:required,...(config.musicGame==='covers'?{challenge:'coverChoice'}:{})};
  const params=new URLSearchParams(selection.map(([id])=>['playlist',id]));
  const {tracks:references}=await hostRequest('/api/library/candidates?'+params);
@@ -3588,7 +3590,7 @@ async function resolvePlaylistSelection(selection,{allowPartial=false}={}){
  if(!enough(tracks)&&settings.musicGame==='covers')throw vinylSelectionError(musicQuestions(tracks,settings).length,required);
  if(!enough(tracks)&&config.musicGame==='bingo'){
   const playable=musicQuestions(tracks,settings).length;
-  throw Error(`Bingo : ${playable} / 16 ${config.challenge==='artist'?'artistes distincts':'titres distincts'} vérifiés dans cette recherche. Ajoutez une autre playlist ou relancez la recherche.`);
+  throw Error(`Bingo : ${playable} / 40 ${config.challenge==='artist'?'artistes distincts':'titres distincts'} vérifiés dans cette recherche. Ajoutez une autre playlist ou relancez la recherche.`);
  }
  if(!allowPartial&&!enough(tracks))throw Error(limit<ordered.length?'Pas assez d’extraits vérifiés dans les titres testés. Réduisez le nombre de questions ou réessayez.':'Cette sélection ne contient pas assez d’extraits disponibles pour ce jeu.');
  const ids=selection.map(([id])=>id);
@@ -3740,7 +3742,7 @@ function recordLaunch(){
  }
 }
 function requiredPlaylistSize(settings){
- if(settings.musicGame==='bingo')return BINGO_CARD_SIZE;
+ if(settings.musicGame==='bingo')return BINGO_DRAW_SIZE;
  if(settings.musicGame==='timeline')return Math.max(5,Number(settings.timelineCount)||5)+1;
  return Number(settings.count)||10;
 }
@@ -4186,7 +4188,7 @@ function automaticChoicesAvailable(){
 let setupStep='game';
 const GAME_RULES={
  blind:'Écoutez un extrait et proposez son titre ou son interprète.',
- bingo:'Identifiez les extraits et cochez votre grille. Les premiers à compléter une ligne horizontale ou une colonne gagnent un petit bonus de 10 points. Le même bonus récompense les premiers à en compléter une deuxième puis une troisième. En cas d’égalité, chaque joueur concerné reçoit le bonus. L’animateur peut terminer après le premier Bingo.',
+ bingo:'Chaque grille contient 16 titres parmi 40. Reconnaissez les titres présents sur votre grille : 50 points et jusqu’à 50 de rapidité. Les premiers à compléter 1, 2, 3 lignes ou colonnes puis le carton plein gagnent 100, 150, 200 et 300 points. Les égalités sont récompensées. Une chanson absente de votre grille est normale.',
  timeline:'Placez un titre entre les chansons déjà datées. En collectif, la frise commune avance à chaque révélation ; en individuel, chaque joueur construit sa frise.',
  coversQuiz:'Écoutez une reprise et retrouvez son interprète original, ou jouez dans l’autre sens.',
  soundtrack:'Écoutez un générique et choisissez le film, la série ou l’émission dont il vient.',
@@ -4381,7 +4383,7 @@ document.addEventListener('input',event=>{
  $('#setup-playlist-results').innerHTML=playlistResults();
 });
 function questionSetup(){
- if(['bingo','tyrolien'].includes(config.musicGame))return config.musicGame==='bingo'?'<p>16 extraits · grille 4 × 4</p>':'';
+ if(['bingo','tyrolien'].includes(config.musicGame))return config.musicGame==='bingo'?'<p>40 extraits · grille personnelle 4 × 4</p>':'';
  const timeline=config.musicGame==='timeline', key=timeline?'timelineCount':'count';
  const count=Number(config[key])||5;
  const max=timeline?SPECIAL_TRACKS.timeline.length-1:100;
