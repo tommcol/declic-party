@@ -48,11 +48,15 @@ try{
  }
  browser=await chromium.launch({executablePath:process.env.DECLIC_CHROMIUM_PATH,args:['--disable-gpu']});
  const mobile=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+ const host=await browser.newPage({viewport:{width:1440,height:900}});
+ host.setDefaultTimeout(15000);
+ await host.addInitScript(key=>localStorage.setItem('declic.hostKey',JSON.stringify(key)),credential);
  mobile.setDefaultTimeout(7500);
  const captures=process.env.DECLIC_PHONE_CAPTURES;
  if(captures)await mkdir(captures,{recursive:true});
  const errors=[];
  mobile.on('pageerror',error=>errors.push(error.message));
+ host.on('pageerror',error=>errors.push(error.message));
  const playerName='Camille mobile';
  await mobile.goto(origin+'/join?code='+code);
  await mobile.locator('#join-name').fill(playerName);
@@ -135,8 +139,53 @@ try{
    await stage.getByText('+'+row.result.total+suffix,{exact:true}).waitFor();
   }
   send('stop');
-  await state(s=>inGame(s)&&s.phase==='finished',musicGame+' fin');
+  const finished=await state(s=>inGame(s)&&s.phase==='finished',musicGame+' fin');
   console.log(musicGame+' : inscription conservée, confirmation et verdict après rechargement');
+  // Simule une sélection importée lors du jeu précédent, y compris sa copie persistante.
+  await host.goto(origin);
+  await host.evaluate(()=>{
+   localStorage.setItem('declic.playlistSelection',JSON.stringify(['mix']));
+   localStorage.setItem('declic.musicPool',JSON.stringify({name:'Ancienne sélection',tracks:[{id:'old-track'}],themeKey:'',playlistIds:['mix']}));
+   localStorage.setItem('declic.playlistFavorites',JSON.stringify(['mix']));
+  });
+  await host.reload();
+  await host.locator('[data-action="resume-evening"]:enabled').click();
+  await host.locator('[data-action="replay-playlist"]').click();
+  await host.locator('.setup-music').waitFor();
+  const persisted=()=>host.evaluate(()=>({
+   playlists:JSON.parse(localStorage.getItem('declic.playlistSelection')),
+   pool:JSON.parse(localStorage.getItem('declic.musicPool')),
+   favorites:JSON.parse(localStorage.getItem('declic.playlistFavorites')),
+   config:JSON.parse(localStorage.getItem('declic.config'))
+  }));
+  const cleared=await persisted();
+  assert.equal(cleared.config.musicGame,musicGame);
+  assert.deepEqual(cleared.playlists,[]);
+  assert.deepEqual(cleared.pool,{name:'',tracks:[],themeKey:'',playlistIds:[]});
+  assert.deepEqual(cleared.favorites,['mix']);
+  if(musicGame==='timeline'){
+   await host.locator('[data-action="playlist-category"][data-value="genres"]').click();
+  }
+  const tile=host.locator('.playlist-tile[aria-pressed="false"]').first();
+  await tile.waitFor();
+  const playlist=await tile.getAttribute('data-value');
+  await tile.click();
+  await host.locator('.playlist-chip').waitFor();
+  assert.deepEqual((await persisted()).playlists,[playlist]);
+  await host.reload();
+  assert.deepEqual((await persisted()).playlists,[playlist]);
+  assert.deepEqual((await persisted()).pool.tracks,[]);
+  // Repréparation via le serveur avec des questions synthétiques de la nouvelle playlist.
+  // Aucun appel au fournisseur musical externe dans ce scénario.
+  const nextQuestions=questions.map(q=>({...q,id:q.id+'-replay'}));
+  await post('/api/rooms',{room:code,token,musicGame,questions:nextQuestions,settings,input:'qcm',playlist:[playlist]});
+  const replay=await state(s=>inGame(s)&&s.phase==='lobby'&&s.gameId!==finished.gameId,musicGame+' nouvelle partie');
+  assert.deepEqual(replay.teams.map(t=>t.id).sort(),finished.teams.map(t=>t.id).sort());
+  assert.ok(replay.teams.every(t=>t.score===0));
+  assert.deepEqual(replay.eveningRanking.map(t=>[t.id,t.points]),finished.eveningRanking.map(t=>[t.id,t.points]));
+  assert.deepEqual(replay.playlist,[playlist]);
+  assert.equal(replay.history.length,0);
+  console.log(musicGame+' : rejeu, nouvelle sélection persistante et résultats de soirée conservés');
  }
  // Une saisie écrite double ne doit pas consommer deux essais.
  const textQuestion={id:'written',kind:'audio',universe:'music',title:'Mélodie',artist:'Studio',target:'both',
