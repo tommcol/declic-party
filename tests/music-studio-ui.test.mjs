@@ -13,7 +13,15 @@ test('Music Studio explains unavailable controls without blocking normal JSON im
 });
 test('active party blocks mutations but does not prevent backup export',()=>{
  const state=studioControlReasons({...ready,eveningActive:true});
- for(const key of ['scan','analyze','advanced','publish','receive','import'])assert.match(state[key],/Clôturez/);
+ for(const key of ['scan','analyze','advanced','publish','receive','import','review'])assert.match(state[key],/Clôturez/);
  assert.equal(state.export,null);
  assert.ok(studioControlReasons(ready,{running:true}).import);
+});
+
+test('Les corrections manuelles restent disponibles en préparation, mais pas durant un traitement',()=>{
+ assert.equal(studioControlReasons(ready).review,null);
+ assert.equal(studioControlReasons(ready,{mode:'receiver'}).review,null);
+ assert.match(studioControlReasons(ready,{running:true}).review,/traitement/);
+ assert.match(studioControlReasons(undefined).review,/Chargement/);
+ assert.match(studioControlReasons({...ready,busy:true}).review,/traitement/);
 });
