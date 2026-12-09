@@ -168,8 +168,9 @@ export function rehearsalAnswerKey(state){
  return JSON.stringify([state.gameId||state.questions[0]?.id||null,question.id,state.settings?.bingo?bingoQuestionId(state):state.index,state.listenStep||0]);
 }
 export function canSkipRound(state,question){
- if(!question||!['ready','playing','paused','buzzed'].includes(state.phase)||state.mountain?.pausedReveal!==undefined)return false;
- return !state.settings?.bingo||state.index+1<(state.questions?.length||state.total||0);
+ if(!question||!['lobby','ready','playing','paused','buzzed'].includes(state.phase)||state.mountain?.pausedReveal!==undefined)return false;
+ if(state.phase==='lobby'||state.settings?.bingo)return state.index+1<(state.questions?.length||state.total||0);
+ return true;
 }
 export function canRestartRound(state,question){
  return canCancelRound(state,question)&&state.input!=='buzzer'&&['playing','paused'].includes(state.phase);
@@ -749,6 +750,12 @@ export function applyAction(game, action, now=Date.now()) {
  else if(['cancel-round','restart-round','skip'].includes(action.type)){
   const restarting=action.type==='restart-round',skipping=action.type==='skip';
   if(!(restarting?canRestartRound(s,q):skipping?canSkipRound(s,q):canCancelRound(s,q))||action.questionId!==q.id)return game;
+  if(skipping&&s.phase==='lobby'){
+   // No round has started: preserve lobby initialisation, team plan and cards.
+   if(bingo){s.questions.push(...s.questions.splice(s.index,1));s.bingoDrawSerial=(s.bingoDrawSerial||0)+1;}
+   else s.index++;
+   emit('preview-next');s.revision++;return s;
+  }
   const interrupted=interruptedRound(s,now);
   (s.interruptedRounds??=[]).push({...interrupted,index:s.index,status:restarting?'restarted':'cancelled'});
   for(const {joker} of s.teams){

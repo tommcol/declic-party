@@ -161,3 +161,19 @@ test('Après vingt manches le plus bas gagne, une égalité se départage à la 
  tied=answer(tied,'p0',true,100);tied=answer(tied,'p2',true,100);tied=answer(tied,'p1',true,300);
  tied=applyMountain(tied,{type:'reveal'},tied.startAt+500);assert.equal(tied.mountain.winner,'0');assert.equal(tied.mountain.loser,null);
 });
+
+test('Tyrolien : passer un extrait ne compte pas comme un palier ni une manche jouée',()=>{
+ let room=fixture(2);
+ room=answer(room,'p0',true,100);
+ const before=structuredClone(room);
+ const questionId=room.questions[room.index].id;
+ room=applyMountain(room,{type:'skip',questionId},room.startAt+200);
+ assert.equal(room.phase,'ready');assert.equal(room.history.length,0);
+ assert.equal(room.mountain.roundsPlayed,0);
+ assert.equal(room.mountain.round||1,before.mountain.round||1);
+ assert.deepEqual(room.mountain.teams,before.mountain.teams);
+ assert.deepEqual(room.teams,before.teams);
+ assert.deepEqual(room.answers,{});assert.deepEqual(room.pending,{});
+ room=playReady(room,10000);
+ assert.equal(applyMountain(room,{type:'answer',team:'p0',questionId,answer:'Chanson a'},room.startAt+100),room);
+});

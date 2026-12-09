@@ -49,7 +49,7 @@ function attackMountain(room, now) {
   markAlpineShow(room,now,result.target);
 }
 
-function nextMountainQuestion(room) {
+function nextMountainQuestion(room, countRound=true) {
   const mountain = room.mountain;
   const questions = room.questions;
   const previous = questions[room.index];
@@ -75,9 +75,9 @@ function nextMountainQuestion(room) {
    if(candidates.length>=3){options=[question.answer,...candidates.sort((a,b)=>(use.get(normalize(a))||0)-(use.get(normalize(b))||0)).slice(0,3)];for(let i=options.length-1;i>0;i--){const j=rouletteIndex(i+1);[options[i],options[j]]=[options[j],options[i]];}}
   }
   questions[index] = {...question, options, sourceId, id:crypto.randomUUID(),duration:mountain.suddenDeath?Math.min(question.duration,5):question.duration};
-  Object.assign(mountain, {phase:null, loser:null, target:null, beneficiary:null, results:[], votes:{}, round:(mountain.round || 1) + 1});
+  Object.assign(mountain, {phase:null, loser:null, target:null, beneficiary:null, results:[], votes:{}, round:(mountain.round || 1) + (countRound?1:0)});
   return {...room,index,phase:'ready',nextAt:0,startAt:0,endAt:0,remaining:0,
-    answers:{},pending:{},event:null,revision:room.revision+1};
+    answers:{},pending:{},spectatorAnswers:undefined,event:null,revision:room.revision+1};
 }
 
 export function applyMountain(game, action, now) {
@@ -116,7 +116,7 @@ export function applyMountain(game, action, now) {
     if (type === 'stop' || mountain.winner) {
       return {...room, phase:'finished', finishReason:mountain.winner?'completed':'interrupted', nextAt:0, pending:{}, revision:room.revision + 1, event:{type:'podium',id:crypto.randomUUID()}};
     }
-    if (type === 'skip') return nextMountainQuestion(room);
+    if (type === 'skip') return nextMountainQuestion(room,false);
     if (mountain.phase === 'vote' && type !== 'ty-tick') return game;
     if (mountain.phase === 'vote' || mountain.phase === 'result' && mountain.beneficiary &&
         mountain.teams.filter(team => !team.eliminated).length === 2) {

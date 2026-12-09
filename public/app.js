@@ -1284,7 +1284,7 @@ function showControlStatus(){
 }
 function roundExitControls(phase, question){
  const active=!['lobby','finished'].includes(phase);
- if(!active)return '';
+ if(!active)return phase==='lobby'&&canSkipRound(game,question)?'<button class="btn ghost full regie-skip" data-action="skip">Passer l’extrait · sans pénalité</button>':'';
  const line=game.settings?.bingo&&game.bingoMilestones?.some(goal=>goal.rows===1);
  const canCancel=canCancelRound(game,question);
  return `${canSkipRound(game,question)?'<button class="btn ghost full regie-skip" data-action="skip">Passer l’extrait · sans pénalité</button>':''}<details class="regie-exit"><summary>${canCancel?'Manche et fin de jeu':'Fin de jeu'}</summary>
