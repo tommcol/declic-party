@@ -169,7 +169,7 @@ try{
   }
  }
 
- const decorSignatures=new Set();
+ const decorSignatures=new Set(),openingSignatures=new Set();
  display(['blind',base,{showPreview:{stage:'rules',game:'blind'}}],'lobby');
  const demo=scene.locator('[data-rule-demo="blind"]');await demo.waitFor();assert.equal(await demo.locator('.rule-demo-step').count(),3);
  assert.equal(await demo.locator('button').count(),0);
@@ -182,8 +182,29 @@ try{
   // Cinéma musical est archivé : les anciens verdicts restent testés ci-dessus,
   // mais le salon ne propose plus d’introduction pour ce jeu.
   if(id==='soundtrack')continue;
-  display([id,question,{...context,showPreview:{stage:'world',game:id}}],'lobby');
+  const introContext=id==='tyrolien'?{...context,mountain:{...context.mountain,phase:null}}:context;
+  display([id,question,{...introContext,showPreview:{stage:'world',game:id}}],'lobby');
   await scene.locator('[data-lobby-moment="world"] h1').getByText(openings[index],{exact:true}).waitFor();
+  const opening=scene.locator('.show-event-plane[data-effect="opening"]:not([hidden])');
+  await opening.waitFor();
+  const sequence=await opening.evaluate(async node=>{
+   const {paintEvent}=await import('/show-events.js');
+   const sample=document.createElement('canvas');
+   sample.width=480;sample.height=270;
+   const context=sample.getContext('2d');
+   context.scale(.25,.25);
+   return [.26,.64].map(progress=>{
+    context.clearRect(0,0,1920,1080);
+    paintEvent(context,{scene:node.dataset.world,kind:'opening',progress});
+    return sample.toDataURL();
+   });
+  });
+  assert.notEqual(sequence[0],sequence[1],id+' : l’objet d’ouverture évolue');
+  openingSignatures.add(sequence[1]);
+  if(captures){
+   await television.waitForTimeout(650);
+   await television.screenshot({path:join(captures,id+'-ouverture.jpg'),type:'jpeg',quality:90});
+  }
   const layer=scene.locator('.show-motion-plane');
   await layer.waitFor({state:'visible'});
   const motion=await layer.evaluate(async node=>{
@@ -254,6 +275,7 @@ try{
  assert.match(await scene.locator('.game-ceremony-podium [data-medal-rank="2"]').textContent(),/Ambre/);
 
  assert.equal(decorSignatures.size,8);
+ assert.equal(openingSignatures.size,8);
  const [chain,chainQuestion,chainContext]=scenes[7];
  display([chain,chainQuestion,{...chainContext,chainResult:{eliminated:'b',votes:2}}]);
  const eliminated=scene.locator('[data-chain-verdict="elimination"]');

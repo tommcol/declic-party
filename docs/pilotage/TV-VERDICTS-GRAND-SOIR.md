@@ -50,3 +50,22 @@ L’accueil TV affiche un QR code de 326 pixels dans le cadre de référence de 
 Le scénario Chromium exerce l’accueil avec huit inscrits. Il contrôle la place du QR code, la séparation des portraits et du panneau d’inscription dans quatre fenêtres, puis l’ouverture du formulaire pour le bon code de soirée. Le scan avec un téléphone à distance reste à essayer.
 
 [Capture de l’accueil TV avec huit inscrits](captures/tv-accueil-qr.webp). Le QR de la capture Chromium a également été décodé avec jsQR. Il contient l’adresse locale et le code de soirée attendus.
+
+## Ouvertures des huit jeux
+
+Les ouvertures TV durent 2,4 secondes. Chaque jeu introduit un élément de sa mécanique en périphérie du titre, dans le décor déjà utilisé par le plateau.
+
+| Jeu | Séquence |
+|---|---|
+| Blind test | Les projecteurs s’ouvrent et deux groupes de vumètres prennent le rythme. |
+| Bingo musical | Les cases de deux cartons se posent puis une ligne s’allume et se complète. |
+| Frise musicale | Deux axes se déploient et leurs repères se placent successivement. |
+| La bonne pochette | Les disques sortent latéralement de leurs pochettes. |
+| Les reprises | Deux platines convergent, avec bras de lecture et niveaux distincts. |
+| Maillon faible | Les maillons descendent en cascade et s’emboîtent. |
+| Dernier survivant | Les bords de l’arène se resserrent autour des voyants de vie. Un voyant s’éteint. |
+| Tyrolien | La lumière monte le long des six paliers. |
+
+Le scénario navigateur vérifie le déclenchement dans la TV et compare deux images de chaque animation. Les animations restent hors du chemin des commandes de jeu et respectent le mouvement réduit.
+
+[Planche des huit ouvertures](captures/tv-ouvertures-huit-jeux.webp), obtenue dans Chromium pendant le mouvement en qualité légère. Le test vérifie huit rendus différents, ainsi que l’évolution de chaque séquence entre deux instants.

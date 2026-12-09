@@ -40,7 +40,7 @@ const scenes={
  laboratory(c,p,a,b,n){const q=ease(p);for(const side of [-1,1]){const x=960+side*820;for(let i=0;i<8;i++){const y=180+i*100;stroke(c,x,y,x-side*(30+q*100),y,b+'99',3);}ring(c,x,540,80+q*110,a+'99',4);}sparks(c,p,Math.floor(n/2),a,b,'burst');},
  plateau(c,p,a,b,n){scenes.studio(c,p,a,b,n);}
 };
-export function eventDuration(kind){return ['victory','podium'].includes(kind)?4.2:kind==='closed'?.9:kind==='suspense'?5:['fall','attack','elimination','bingo'].includes(kind)?2.5:1.75;}
+export function eventDuration(kind){return ['victory','podium'].includes(kind)?4.2:kind==='opening'?2.4:kind==='closed'?.9:kind==='suspense'?5:['fall','attack','elimination','bingo'].includes(kind)?2.5:1.75;}
 // Only authoritative clocks determine whether the answer window is ending.
 export function clockStageCue(state,now){
  if(!state?.active||!Number.isFinite(state.until)||now<state.before)return null;
@@ -128,6 +128,102 @@ function championLights(c,p,a,b,count){
  }
  sparks(c,p,count,a,b,'rise');
 }
+// Each opening introduces an object from the game's rules, outside the title area.
+const openingActs={
+ studio(c,p,a,b){
+  const level=ease(p*1.6);
+  for(let i=0;i<4;i++){
+   const x=175+i*114;
+   beam(c,x,0,490+i*115,1050,100,(i%2?a:b)+'92');
+  }
+  for(const x of [405,1515])for(let i=0;i<13;i++){
+   const height=(19+Math.sin(i*1.23+p*14)**2*92)*level;
+   stroke(c,x-138+i*23,915,x-138+i*23,915-height,i%3?a:b,12);
+  }
+ },
+ disco(c,p,a,b){
+  for(const x of [385,1535]){
+   for(let row=0;row<4;row++)for(let col=0;col<4;col++){
+    const rise=ease((p-(row+col)*.035)*2.1);
+    const y=670+row*62+(1-rise)*130;
+    const left=x-124+col*62;
+    c.fillStyle=row===2&&rise>.8?a+'e0':b+'36';
+    c.fillRect(left,y,48,48);
+    c.strokeStyle=a+'bf';c.lineWidth=3;c.strokeRect(left,y,48,48);
+   }
+   stroke(c,x-138,821,x-138+272*ease((p-.35)*3),821,a,5);
+  }
+ },
+ chronology(c,p,a,b){
+  const track=ease(p*1.7);
+  for(const x of [400,1520]){
+   stroke(c,x-223,852,x-223+446*track,852,a,7);
+   for(let i=0;i<4;i++){
+    const at=x-177+i*118;
+    const drop=ease((p-i*.09)*2.2);
+    stroke(c,at,852,at,852-50*drop,b,4);
+    ring(c,at,792-(1-drop)*160,17+11*drop,i===2?a:b,6);
+   }
+  }
+ },
+ gallery(c,p,a,b){
+  const pull=ease((p-.08)*1.8);
+  for(const side of [-1,1]){
+   const x=960+side*570,y=770;
+   light(c,x,y,220,b+'3b');
+   for(let i=0;i<6;i++)ring(c,x+side*pull*145,y,105-i*15,i%2?a+'a2':b+'92',5);
+   poly(c,[[x-108,y-112],[x+101,y-93],[x+101,y+93],[x-108,y+112]],'#1c2433');
+   stroke(c,x-108,y-112,x+101,y-93,a,6);
+   stroke(c,x-108,y+112,x+101,y+93,b,5);
+  }
+ },
+ duel(c,p,a,b){
+  for(const side of [-1,1]){
+   const x=960+side*(590-100*ease(p)),col=side<0?a:b;
+   ring(c,x,800,102,col,7,44);
+   ring(c,x,800,70,col+'8b',5,29);
+   const needle=-PI*.7+(side*p+.3)*.65;
+   stroke(c,x+117,690,x+117+Math.cos(needle)*108,690-Math.sin(needle)*108,col,8);
+   for(let i=0;i<5;i++){
+    const height=25+(i+1)*14*Math.sin(p*8+i)**2;
+    stroke(c,x-60+i*30,947,x-60+i*30,947-height,col+'af',12);
+   }
+  }
+ },
+ chain(c,p,a,b){
+  for(const x of [395,1525])for(let i=0;i<5;i++){
+   const hook=ease((p-i*.075)*2.3);
+   ring(c,x-180+i*90,815+(1-hook)*125,i%2?32:50,hook>.78?a:b+'a0',9,i%2?49:29);
+  }
+ },
+ arena(c,p,a,b){
+  const closing=ease(p*1.6);
+  for(const side of [-1,1]){
+   const x=960+side*(650-100*closing);
+   ring(c,x,849,166+35*closing,a+'88',6,60);
+   ring(c,x,849,126,b+'bb',4,43);
+   for(let i=0;i<3;i++){
+    const at=x-70+i*70;
+    const on=i<2||p<.53;
+    if(on)light(c,at,849,52,a+'78');
+    ring(c,at,849,18,on?a:b+'67',7);
+   }
+  }
+ },
+ 'alpine-preview'(c,p,a,b){
+  for(const side of [-1,1]){
+   const x=960+side*805;
+   for(let i=0;i<6;i++){
+    const y=951-i*44,edge=x-side*i*54;
+    const on=ease(p*1.5)*6>i;
+    stroke(c,edge,y,edge-side*77,y,on?a:b+'66',on?8:4);
+    if(i<5)stroke(c,edge-side*58,y,edge-side*58,y-44,b+'91',4);
+   }
+   const step=Math.min(5,Math.floor(ease(p)*6));
+   light(c,x-side*(37+54*step),939-step*44,75,b+'a0');
+  }
+ }
+};
 export function paintEvent(c,{scene,kind,progress,count=64}){
  const p=clamp(progress);
  if(p>=1||p<=0)return;
@@ -135,7 +231,8 @@ export function paintEvent(c,{scene,kind,progress,count=64}){
  c.save();
  c.globalAlpha=fade(p)*.75;
  // Keep central text unobscured: compositing masks the center using CSS.
- if(kind==='suspense'||kind==='closed')suspenseFrame(c,p,a,b,scene,kind==='closed');
+ if(kind==='opening'&&openingActs[scene])openingActs[scene](c,p,a,b);
+ else if(kind==='suspense'||kind==='closed')suspenseFrame(c,p,a,b,scene,kind==='closed');
  else {
   if(kind==='elimination'||kind==='fall'){
    c.globalAlpha=fade(p)*.75;
