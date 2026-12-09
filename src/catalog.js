@@ -165,7 +165,7 @@ export async function deezerLibraryPlaylist(id){
   for(const item of data.data){
    const providerId=String(item.id||''),title=String(item.title||'').trim().slice(0,180),artist=String(item.artist?.name||'').trim().slice(0,180);
    if(!/^\d{1,20}$/.test(providerId)||!title||!artist)throw Error('Référence Deezer incomplète.');
-   songs.set(providerId,{providerId,title,artist,explicit:!!item.explicit_lyrics,artwork:libraryArtwork(item.album?.cover_medium||item.album?.cover_big),hasPreview:Boolean(track(item))});
+   songs.set(providerId,{providerId,title,artist,isrc:/^[A-Z]{2}[A-Z0-9]{3}\d{7}$/i.test(item.isrc||'')?String(item.isrc).toUpperCase():null,explicit:!!item.explicit_lyrics,artwork:libraryArtwork(item.album?.cover_medium||item.album?.cover_big),hasPreview:Boolean(track(item))});
   }
   offset+=data.data.length;
   if(!data.next&&(!Number.isFinite(Number(data.total))||offset>=Number(data.total))){

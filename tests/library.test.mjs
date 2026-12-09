@@ -198,6 +198,9 @@ test('Le catalogue local croise les filtres, conserve les références et retrou
   if(url.pathname==='/track/12346')return musicFailure==='track'?new Response(null,{status:503}):Response.json({id:12346,title:'Titre inédit de test',artist:{name:'Artiste de test'},album:{id:5,title:'Album test'}});
   if(url.pathname==='/album/5')return musicFailure==='album'?new Response(null,{status:503}):Response.json({id:5,genres:{data:[{name:'Alternative Rock'}]}});
   if(url.pathname==='/track/45678')return Response.json({id:45678,title:'Titre inédit de recherche',artist:{name:'Bee Gees'}});
+  if(url.pathname==='/track/98766')return Response.json({id:98766,title:'Libérée, délivrée',artist:{name:'Anaïs Delva (VF)'}});
+  if(url.pathname==='/track/98767')return Response.json({id:98767,title:'Titre indépendant',artist:{name:'Artiste test ISRC'},isrc:'FRABC2600001'});
+  if(url.pathname==='/track/98768')return Response.json({id:98768,title:'Titre indépendant (réédition)',artist:{name:'Artiste test ISRC'},isrc:'FRABC2600001'});
   throw Error('Unexpected provider request');
  };
  try{
@@ -261,6 +264,13 @@ test('Le catalogue local croise les filtres, conserve les références et retrou
   assert.equal((await request('/discovery?mode=artist&q=Bee+Gees')).rows.find(r=>r.providerId==='45678').status,'existing');
   const source=(await request('/tracks?playlist=mix&q=Titre+inédit+de+test')).tracks[0];
   const version=(await request('/tracks?playlist=mix&q=Titre+inédit+de+recherche')).tracks[0];
+  const countBeforeDedup=(await request('')).total;
+  const aliasImport=await request('/discovery',{ids:['98766']},'POST',200);
+  assert.equal(aliasImport.results[0].status,'conflict');
+  assert.equal((await request('')).total,countBeforeDedup);
+  const sameRecording=await request('/discovery',{ids:['98767','98768']},'POST',200);
+  assert.equal(sameRecording.results.filter(row=>row.status==='added').length,1);
+  assert.equal((await request('')).total,countBeforeDedup+1);
   const recordingId='22222222-2222-4222-8222-222222222222';
   assert.equal((await request('/assistant',{action:'relations',id:source.id},'POST',200)).result.versions[0].kind,'cover');
   assert.equal((await request('/tracks?playlist=covers&q=Titre+inédit+de+recherche')).total,0);

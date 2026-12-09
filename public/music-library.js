@@ -362,7 +362,7 @@ export function openMusicLibrary(root, request, escape, options={}) {
  }
  function discoveryMarkup(){
   const panel=root.querySelector('[data-discovery-results]');if(!panel)return;
-  const statuses={new:'À ajouter',link:'Déjà référencé · associer Deezer',existing:'Déjà présent',conflict:'Autre version déjà associée',excluded:'Titre exclu'};
+  const statuses={new:'À ajouter',link:'Déjà référencé · associer Deezer',existing:'Déjà présent',conflict:'Doublon ou version à vérifier',excluded:'Titre exclu'};
   panel.innerHTML='<div class="row">'+button('Tout sélectionner sur cette page','discover-all')+button('Tout désélectionner','discover-clear')+'</div>'+
    (discoveryRows.length?'<ul class="music-library-tracks">'+discoveryRows.map(row=>'<li><div><strong>'+escape(row.title)+'</strong><span>'+escape(row.artist)+(row.album?' · '+escape(row.album):'')+'</span><small>'+escape(statuses[row.status]||'À vérifier')+' · '+(row.hasPreview?'Extrait annoncé disponible':'Sans extrait Deezer annoncé')+'</small>'+(row.playlists?.length?'<small>'+escape(row.playlists.map(label).join(' · '))+'</small>':'')+'</div><label><input type="checkbox" data-library="discover-select" value="'+escape(row.providerId)+'" '+(discoverySelected.has(row.providerId)?'checked ':'')+(!['new','link'].includes(row.status)?'disabled':'')+'> Ajouter</label></li>').join('')+'</ul>':'<p>Aucun titre correspondant sur cette page.</p>')+
    pageControls(discoveryHistory.length?discoveryHistory.at(-1):null,discoveryNext,'discover-page');
