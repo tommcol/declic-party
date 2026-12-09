@@ -1,0 +1,9 @@
+# Music Studio — bibliothèque et classement autonome
+
+Décision du 9 décembre : ne pas utiliser une IA générative pour classer les morceaux. Conserver le catalogue éditorial, les imports locaux, les playlists Deezer et la base SQLite. Le classement par règles est intégré aux imports, à l'indexation MP3 et à la commande d'enrichissement. L'ancienne méthode Gemini reste dans le module local pour compatibilité, mais n'est plus appelée par le parcours de classement. Aucun abonnement ni clé requis pour cette fonction.
+
+## Règles
+Genres déclarés des MP3 et genres Deezer d'album : correspondances explicites vers les playlists existantes (rock alternatif → Rock, etc.). Si aucune donnée exploitable, consensus du catalogue éditorial sur l'artiste (au moins trois titres et 75 % de concordance). Aucun genre inventé si les données sont insuffisantes : fiche conservée et signalée à vérifier. Les classements existants ne sont pas supprimés. Les catégories subjectives et la langue ne sont pas déduites du seul nom d'artiste. Les dates de réédition Deezer ne sont pas prises pour la première sortie. Un genre d'album n'est pas une analyse acoustique du titre.
+
+## Limites et suite
+Les 5 380 références éditoriales ne sont pas réécrites. Les anciennes fiches importées sont traitées par lots via Enrichir et classer les nouveaux titres, sans Gemini. L'import Deezer reste accessible depuis Assistant musical. L'analyse acoustique FFmpeg existante demeure disponible pour les MP3. Beets, Chromaprint/AcoustID, Librosa et Essentia n'ont pas été intégrés dans ce lot ; évaluer leurs licences, leurs dépendances et la pertinence pour le matériel local avant intégration. À faire : identification par empreinte, détection automatique des nouveaux fichiers, gestion des vérifications et corrections manuelles par fiche, accès rapide à l'import depuis la configuration du jeu, tests sur la vraie collection. Les tests ajoutés doivent être confirmés dans Actions.

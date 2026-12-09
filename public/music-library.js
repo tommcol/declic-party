@@ -250,15 +250,15 @@ export function openMusicLibrary(root, request, escape, options={}) {
     if(!data.remaining)break;
    }
   }catch(error){notice='Enrichissement Deezer interrompu : '+error.message;}
-  if(summary.assistant?.geminiConfigured){
+  {
    try{
     let count=0;
     for(let batch=0;batch<10&&active();batch++){
      const data=await request('/api/library/assistant','POST',{action:'classify'});
-     count+=data.classified;message(count+' titres classés avec Gemini.');
+     count+=data.classified;message(count+' titres examinés par le classement automatique.');
      if(!data.remaining)break;
     }
-   }catch(error){notice+=(notice?' · ':'')+'Classement Gemini interrompu : '+error.message;}
+   }catch(error){notice+=(notice?' · ':'')+'Classement automatique interrompu : '+error.message;}
   }
   return notice?'Les imports sont conservés. '+notice:'';
  }
@@ -269,7 +269,7 @@ export function openMusicLibrary(root, request, escape, options={}) {
   try{
    if(action==='assistant'){
     generation++;clearTimeout(timer);
-    root.innerHTML='<section class="music-library"><div class="music-library-actions">'+button('← Bibliothèque','home')+'</div><h1>Assistant musical</h1><p>Importer une playlist Deezer publique, comparer les références et actualiser les playlists locales.</p><div class="row"><input data-deezer-link placeholder="Lien Deezer complet ou identifiant" maxlength="250" aria-label="Playlist Deezer">'+button('Analyser','deezer-inspect')+button('Annuler la dernière modification','deezer-undo')+'</div><h2>MP3 et classement</h2><p>'+ (summary.assistant?.mp3Configured?'Dossier MP3 configuré.':'Dossier MP3 à configurer sur le serveur.')+' · '+(summary.assistant?.geminiConfigured?'Gemini activé.':'Gemini non configuré.')+'</p><div class="row">'+button('Analyser les MP3','mp3-scan','',summary.assistant?.mp3Configured?'':'disabled')+button('Enrichir et classer les nouveaux titres','ai-classify')+'</div><p>'+summary.metadataPending+' titres à enrichir · '+summary.musicPending+' à classer.</p><h3>Versions Deezer à confirmer</h3><div>'+((summary.linkProposals||[]).map(row=>'<div class="row">'+escape(row.artist+' — '+row.title)+' <select aria-label="Version Deezer">'+row.choices.map(choice=>'<option value="'+escape(choice.providerId)+'">'+escape(choice.album||choice.providerId)+'</option>').join('')+'</select>'+button('Associer','choose-link',row.id)+'</div>').join(''))+'</div><p>Années de sortie à confirmer : '+(summary.yearProposals||[]).length+'</p><div>'+((summary.yearProposals||[]).map(row=>'<div class="row">'+escape(row.artist+' — '+row.title)+' <input type="number" min="1900" max="'+new Date().getFullYear()+'" value="'+row.year+'" aria-label="Année de sortie">'+button('Valider l’année','confirm-year',row.id)+'</div>').join(''))+'</div><h2>Playlists synchronisées</h2>'+((summary.deezerSources||[]).map(source=>'<div class="row">'+escape(source.name)+' · '+source.count+' titres '+button('Actualiser','deezer-sync',source.sourceId)+'</div>').join('')||'<p>Aucun import enregistré.</p>')+'<div data-deezer-report></div><p data-library-message role="status"></p></section>';
+    root.innerHTML='<section class="music-library"><div class="music-library-actions">'+button('← Bibliothèque','home')+'</div><h1>Assistant musical</h1><p>Importer une playlist Deezer publique, comparer les références et actualiser les playlists locales.</p><div class="row"><input data-deezer-link placeholder="Lien Deezer complet ou identifiant" maxlength="250" aria-label="Playlist Deezer">'+button('Analyser','deezer-inspect')+button('Annuler la dernière modification','deezer-undo')+'</div><h2>MP3 et classement</h2><p>'+ (summary.assistant?.mp3Configured?'Dossier MP3 configuré.':'Dossier MP3 à configurer sur le serveur.')+' · '+'Classement automatique sans IA générative.'+'</p><div class="row">'+button('Analyser les MP3','mp3-scan','',summary.assistant?.mp3Configured?'':'disabled')+button('Enrichir et classer les nouveaux titres','ai-classify')+'</div><p>'+summary.metadataPending+' titres à enrichir · '+summary.musicPending+' à classer · '+(summary.musicClassificationReview||0)+' genres à vérifier.</p><h3>Versions Deezer à confirmer</h3><div>'+((summary.linkProposals||[]).map(row=>'<div class="row">'+escape(row.artist+' — '+row.title)+' <select aria-label="Version Deezer">'+row.choices.map(choice=>'<option value="'+escape(choice.providerId)+'">'+escape(choice.album||choice.providerId)+'</option>').join('')+'</select>'+button('Associer','choose-link',row.id)+'</div>').join(''))+'</div><p>Années de sortie à confirmer : '+(summary.yearProposals||[]).length+'</p><div>'+((summary.yearProposals||[]).map(row=>'<div class="row">'+escape(row.artist+' — '+row.title)+' <input type="number" min="1900" max="'+new Date().getFullYear()+'" value="'+row.year+'" aria-label="Année de sortie">'+button('Valider l’année','confirm-year',row.id)+'</div>').join(''))+'</div><h2>Playlists synchronisées</h2>'+((summary.deezerSources||[]).map(source=>'<div class="row">'+escape(source.name)+' · '+source.count+' titres '+button('Actualiser','deezer-sync',source.sourceId)+'</div>').join('')||'<p>Aucun import enregistré.</p>')+'<div data-deezer-report></div><p data-library-message role="status"></p></section>';
     return;
    }
    if(['mp3-scan','ai-classify','confirm-year','choose-link'].includes(action)){

@@ -62,3 +62,18 @@ test('Pochette Deezer : éditions identiques acceptées, albums différents non 
   const result=await deezerLibraryMetadata(input);assert.equal(result.artwork,undefined);assert.equal(result.choices.length,2);
  }finally{globalThis.fetch=original;globalThis.caches=cache;}
 });
+
+test('Deezer : métadonnées de genre de l’album, sans dépendance à une IA',async()=>{
+ const original=globalThis.fetch,cache=globalThis.caches;
+ globalThis.caches={default:{match:async()=>undefined,put:async()=>{}}};
+ try{
+  globalThis.fetch=async input=>{
+   const path=new URL(input).pathname;
+   if(path==='/track/42')return Response.json({id:42,title:'Titre',artist:{name:'Artiste'},album:{id:5,title:'Album'}});
+   if(path==='/album/5')return Response.json({id:5,genres:{data:[{name:'Alternative Rock'}]}});
+   throw Error('Route inattendue');
+  };
+  const row=await deezerLibraryMetadata({id:'ref',title:'Titre',artist:'Artiste',deezerId:'42'});
+  assert.equal(row.album,'Album');assert.deepEqual(row.genreLabels,['Alternative Rock']);
+ }finally{globalThis.fetch=original;globalThis.caches=cache;}
+});

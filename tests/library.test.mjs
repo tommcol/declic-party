@@ -171,7 +171,9 @@ test('Le catalogue local croise les filtres, conserve les références et retrou
   assert.equal((await request('')).total,5381);
   const tracks=await request('/candidates?playlist='+imported.playlistId);
   assert.equal(tracks.tracks.length,2);
-  assert.ok(tracks.tracks.some(track=>track.deezerId==='12346'));
+  assert.ok(tracks.tracks.some(track=>track.deezerId==='12346'&&track.classificationReview===true&&track.classificationSource==='unknown'));
+  assert.ok((await request('')).musicClassificationReview>=1);
+  assert.equal((await request('/assistant',{action:'classify'},'POST',200)).remaining,0);
   await app.close();app=null;await boot();
   const second=await request('/deezer-import',{id:'123',action:'apply'},'POST',200);
   assert.equal(second.playlistId,imported.playlistId);

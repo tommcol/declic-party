@@ -49,7 +49,11 @@ export async function deezerLibraryMetadata(input){
  const t=await deezer('/track/'+providerId);
  if(String(t.id)!==providerId||musicExact(t.title)!==musicExact(input.title)||musicExact(t.artist?.name)!==musicExact(input.artist))return {id:input.id,choices:[]};
  const year=Number(String(t.release_date||'').match(/^\d{4}/)?.[0]);
- return {id:input.id,providerId,artwork:libraryArtwork(t.album?.cover_medium||t.album?.cover_big),explicit:!!t.explicit_lyrics,
+ let genreLabels=[];
+ const albumId=String(t.album?.id||'');
+ if(/^\d{1,20}$/.test(albumId))try{const album=await deezer('/album/'+albumId);if(String(album.id)===albumId)genreLabels=(album.genres?.data||[]).map(g=>String(g.name||'').trim().slice(0,100)).filter(Boolean).slice(0,12);}catch{}
+
+ return {id:input.id,providerId,album:String(t.album?.title||'').slice(0,180),genreLabels,artwork:libraryArtwork(t.album?.cover_medium||t.album?.cover_big),explicit:!!t.explicit_lyrics,
   hasPreview:Boolean(track(t)),isrc:/^[A-Z]{2}[A-Z0-9]{3}\d{7}$/i.test(t.isrc||'')?String(t.isrc).toUpperCase():null,proposedYear:Number.isInteger(year)&&year>=1900&&year<=new Date().getFullYear()?year:0};
 }
 // Read all public playlist metadata, including recordings without previews.

@@ -241,9 +241,8 @@ async function libraryRoute(req,env,url){
      return await library.chooseMusicLink(data.id,data.providerId)?json({ok:true}):json({error:'Référence non proposée.'},400);
     }
     if(data?.action==='classify'){
-     const pending=await library.musicPending();
-     if(!pending.length)return json({classified:0,remaining:0});
-     const rows=await env.musicAssistant.classify(pending);
+     const rows=await library.classifyMusicPending();
+     if(!rows.length)return json({classified:0,remaining:0});
      const classified=await library.applyMusicClassification(rows);
      return json({classified,remaining:(await library.musicPending()).length});
     }

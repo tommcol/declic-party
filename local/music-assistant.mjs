@@ -8,13 +8,10 @@ import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 import {fileFingerprint,analyzeFile,openAnalysisStore,chooseCandidate,observedDifficulty,sampleIndices} from './music-analysis.mjs';
 import {analyzeStructure,attachStructure} from './music-structure.mjs';
+import {classifyGenreLabels} from '../src/music-classification.js';
 const run=promisify(execFile);
 const allowedTags=new Set(['fr','intl','var','pop','rock','disco','dance','rapfr','rapus','reggae','world','instrumental','party','summer','karaoke','duos','forgotten','alltime']);
-export function musicTags(value){
- const genre=String(value||'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
- const tests=[['rock',/\b(rock|metal|punk)\b/],['disco',/\b(disco|funk)\b/],['dance',/\b(dance|electronic|house|techno|trance|electro)\b/],['pop',/\bpop\b/],['var',/\b(variete francaise|chanson francaise)\b/],['rapfr',/\b(rap francais|hip hop francais)\b/],['rapus',/\b(rap us|r&b)\b/],['reggae',/\breggae\b/],['world',/\bworld\b/],['instrumental',/\binstrumental\b/]];
- return tests.filter(([,test])=>test.test(genre)).map(([tag])=>tag);
-}
+export function musicTags(value){return classifyGenreLabels(value);}
 export function normalizeMusicProbe(data){
  const raw=data?.format?.tags||{},tags=Object.fromEntries(Object.entries(raw).map(([k,v])=>[k.toLowerCase(),String(v)]));
  const title=(tags.title||'').trim().slice(0,180),artist=(tags.artist||tags.album_artist||'').trim().slice(0,180);
