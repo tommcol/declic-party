@@ -448,8 +448,11 @@ export function playTVEntrance(root,game,presentation,reduced=false){
   chain:[{opacity:0,clipPath:'inset(0 0 95% 0)',transform:'translateY(-32px)'},{opacity:1,clipPath:'inset(0)',transform:'none'}],
   'alpine-preview':[{opacity:0,transform:'translateY(45px) scale(.92)'},{opacity:1,transform:'none'}]
  };
- title.animate(entrance[scene]||entrance.plateau,{duration:850,fill:'backwards',easing:'cubic-bezier(.16,.76,.24,1)'});
- for(const node of panel.querySelectorAll('p,.eyebrow,.stage-wave'))node.animate([{opacity:0,transform:'translateY(12px)'},{opacity:1,transform:'none'}],{duration:420,delay:260,fill:'backwards',easing:'ease-out'});
+ entrance.laboratory=[{opacity:0,clipPath:'inset(0 50%)',transform:'scale(.96)'},{opacity:1,clipPath:'inset(0)',transform:'none'}];
+ const timing={studio:900,disco:720,chronology:1050,duel:680,cinema:1100,gallery:950,arena:780,chain:850,laboratory:520,'alpine-preview':1000};
+ const duration=timing[scene]||850;
+ title.animate(entrance[scene]||entrance.plateau,{duration,fill:'backwards',easing:'cubic-bezier(.16,.76,.24,1)'});
+ for(const [i,node] of [...panel.querySelectorAll('p,.eyebrow,.stage-wave')].entries())node.animate([{opacity:0,transform:'translateY(12px)'},{opacity:1,transform:'none'}],{duration:420,delay:Math.min(650,duration*.3+i*85),fill:'backwards',easing:'ease-out'});
  const rules=root.querySelector('.lobby-rule-block');
  if(rules)rules.animate([{opacity:0,transform:'translateY(20px)'},{opacity:1,transform:'none'}],{duration:450,delay:360,fill:'backwards',easing:'ease-out'});
 }
