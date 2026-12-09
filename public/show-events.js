@@ -83,7 +83,36 @@ export function paintEvent(c,{scene,kind,progress,count=64}){
  c.globalAlpha=fade(p)*.75;
  // Keep central text unobscured: compositing masks the center using CSS.
  if(kind==='suspense'||kind==='closed')suspenseFrame(c,p,a,b,scene,kind==='closed');
- else {scenes[scene]?.(c,p,a,b,count,kind);if(kind==='victory'||kind==='podium')championLights(c,p,a,b,count);}
+ else {
+  if(kind==='elimination'||kind==='fall'){
+   c.globalAlpha=fade(p)*.75;
+   for(const side of [-1,1]){
+    const x=960+side*870;
+    for(let i=0;i<5;i++){const y=120+i*180+ease(p)*140;stroke(c,x,y,x-side*120,y+95,'#f6705caa',7);}
+   }
+   sparks(c,p,Math.floor(count/2),'#f6705c',b,'fall');
+  }else if(kind==='bank'||kind==='bingo'){
+   for(const side of [-1,1])for(let i=0;i<5;i++){
+    const x=960+side*(860-ease(p)*90),y=930-i*165;
+    const r=24+ease(p)*48;
+    ring(c,x,y,r,a+'bb',4);
+    stroke(c,x-r*.4,y,x-r*.1,y+r*.3,b,5);
+    stroke(c,x-r*.1,y+r*.3,x+r*.5,y-r*.4,b,5);
+   }
+   sparks(c,p,count,a,b,'rise');
+  }else if(kind==='reveal'){
+   const q=ease(p);
+   for(const side of [-1,1]){
+    const x=960+side*(650+q*310);
+    beam(c,x,0,x-side*100,H,100,a+'90');
+    stroke(c,x,100,x,980,b+'aa',5);
+   }
+   scenes[scene]?.(c,p,a,b,Math.floor(count/2),kind);
+  }else {
+   (scenes[scene]||scenes.plateau)(c,p,a,b,count,kind);
+   if(kind==='victory'||kind==='podium')championLights(c,p,a,b,count);
+  }
+ }
  c.restore();
 }
 export function eventAllowed(kind){return ['opening','reveal','bank','bingo','elimination','climb','attack','fall','vote','victory','spotlight','suspense','closed','celebration','applause','podium'].includes(kind);}
