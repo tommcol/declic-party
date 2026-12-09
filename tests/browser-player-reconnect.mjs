@@ -9,8 +9,8 @@ import {WebSocket} from 'ws';
 import {buildLocal} from '../build.mjs';
 import {createLocalServer} from '../local/server.mjs';
 
-function testWave(){
- const rate=16000,samples=rate*30,wave=Buffer.alloc(44+samples*2);
+function testWave(duration=30){
+ const rate=16000,samples=Math.round(rate*duration),wave=Buffer.alloc(44+samples*2);
  wave.write('RIFF',0);wave.writeUInt32LE(wave.length-8,4);wave.write('WAVEfmt ',8);
  wave.writeUInt32LE(16,16);wave.writeUInt16LE(1,20);wave.writeUInt16LE(1,22);
  wave.writeUInt32LE(rate,24);wave.writeUInt32LE(rate*2,28);wave.writeUInt16LE(2,32);
@@ -62,6 +62,12 @@ try{
  host.setDefaultTimeout(15000);
  await host.addInitScript(key=>{
   localStorage.setItem('declic.hostKey',JSON.stringify(key));
+  window.testCartStarts=0;
+  window.testTvOwners=[];
+  window.testAudioChannel=new BroadcastChannel('declic-screen');
+  window.testAudioChannel.addEventListener('message',({data})=>{
+   if(data.type==='tv-audio-owner'&&data.owner)window.testTvOwners.push(data.owner);
+  });
   window.testExcerptStarts=[];
   window.testExcerptStops=0;
   const stop=AudioBufferSourceNode.prototype.stop;
@@ -73,6 +79,7 @@ try{
   const start=AudioBufferSourceNode.prototype.start;
   AudioBufferSourceNode.prototype.start=function(...args){
    const result=start.apply(this,args);
+   if(Math.abs((this.buffer?.duration||0)-.731)<.001)window.testCartStarts++;
    if(this.loop&&Math.abs((this.buffer?.duration||0)-30)<.01)
     window.testExcerptStarts.push({offset:args[1]||0,at:Date.now()});
    return result;
@@ -168,21 +175,48 @@ try{
    await host.waitForFunction(()=>window.testExcerptStarts.length===2);
    const second=await host.evaluate(()=>window.testExcerptStarts[1]);
    assert.ok(second.offset>=paused.audioElapsed/1000-.1&&second.offset<paused.audioElapsed/1000+1);
+   const openingCart=host.waitForEvent('popup');
+   await host.locator('.desk-shell [data-action="cartoucheur-open"]').click();
+   const cart=await openingCart;
+   await cart.locator('.cartoucheur-status').getByText('Connecté à la soirée').waitFor();
+   await host.locator('dialog.modal [data-action="close-modal"]').click();
+   await cart.getByRole('combobox',{name:'Banque sonore'}).selectOption('kenney');
+   const cue=cart.locator('[data-action="cartoucheur-fire"][data-value="kenney-confirm"]');
+   await host.context().route('**/cartoucheur-audio/confirmation_001.ogg',route=>
+    route.fulfill({contentType:'audio/wav',body:testWave(.731)}));
    // Same-browser cast mode: exactly one audio owner, no restart of the song.
-   const tv=await host.context().newPage();
-   tv.on('pageerror',error=>errors.push(error.message));
-   await tv.addInitScript(()=>{
-    window.testExcerptStarts=[];
-    const start=AudioBufferSourceNode.prototype.start;
-    AudioBufferSourceNode.prototype.start=function(...args){
-     const result=start.apply(this,args);
-     if(this.loop&&Math.abs((this.buffer?.duration||0)-30)<.01)
-      window.testExcerptStarts.push({offset:args[1]||0,at:Date.now()});
-     return result;
-    };
-   });
-   await tv.route('**/api/music/local/**',route=>route.fulfill({contentType:'audio/wav',body:wave}));
-   await tv.goto(origin+'/tv?code='+code);
+   async function openTv(){
+    const page=await host.context().newPage();
+    page.on('pageerror',error=>errors.push(error.message));
+    await page.addInitScript(()=>{
+     window.testExcerptStarts=[];
+     window.testExcerptStops=0;
+     window.testCartStarts=0;
+     const stop=AudioBufferSourceNode.prototype.stop;
+     AudioBufferSourceNode.prototype.stop=function(...args){
+      const result=stop.apply(this,args);
+      if(!args.length&&this.loop&&Math.abs((this.buffer?.duration||0)-30)<.01)window.testExcerptStops++;
+      return result;
+     };
+     const start=AudioBufferSourceNode.prototype.start;
+     AudioBufferSourceNode.prototype.start=function(...args){
+      const result=start.apply(this,args);
+      if(Math.abs((this.buffer?.duration||0)-.731)<.001)window.testCartStarts++;
+      if(this.loop&&Math.abs((this.buffer?.duration||0)-30)<.01)
+       window.testExcerptStarts.push({offset:args[1]||0,at:Date.now()});
+      return result;
+     };
+    });
+    await page.route('**/api/music/local/**',route=>route.fulfill({contentType:'audio/wav',body:wave}));
+    await page.goto(origin+'/tv?code='+code);
+    await page.frameLocator('iframe').locator('#app').waitFor();
+    return page;
+   }
+   const tv=await openTv();
+   const muteTv=await openTv();
+   const muteCanvas=muteTv.frames().find(frame=>frame.url().includes('canvas=1'));
+   assert.ok(muteCanvas);
+   await muteTv.frameLocator('iframe').locator('[data-tv-live-round]').waitFor();
    const sound=tv.locator('.tv-display-audio');
    const previousStops=await host.evaluate(()=>window.testExcerptStops);
    await sound.click();
@@ -194,11 +228,42 @@ try{
    const onTV=await canvas.evaluate(()=>window.testExcerptStarts[0]);
    assert.ok(onTV.offset>=second.offset&&onTV.offset<20);
    assert.equal(await host.evaluate(()=>window.testExcerptStarts.length),2,'Le PC reste silencieux quand la TV possède le son');
-   await sound.click();
+   await cue.click();
+   await canvas.waitForFunction(()=>window.testCartStarts===1);
+   await sleep(900);
+   assert.deepEqual(await canvas.evaluate(()=>[window.testCartStarts,window.testExcerptStarts.length,window.testExcerptStops]),[1,1,0]);
+   assert.deepEqual(await muteCanvas.evaluate(()=>[window.testCartStarts,window.testExcerptStarts.length]),[0,0]);
+   assert.equal(await host.evaluate(()=>window.testCartStarts),0);
+
+   const secondSound=muteTv.locator('.tv-display-audio');
+   await secondSound.click();
+   await muteCanvas.waitForFunction(()=>window.testExcerptStarts.length===1);
+   await canvas.waitForFunction(()=>window.testExcerptStops===1);
+   const secondTvStart=await muteCanvas.evaluate(()=>window.testExcerptStarts[0]);
+   assert.ok(secondTvStart.offset>=onTV.offset&&secondTvStart.offset<22);
+   await host.waitForFunction(()=>window.testTvOwners.length===2);
+   await host.evaluate(url=>window.testAudioChannel.postMessage({
+    type:'tv-sound-asset',owner:window.testTvOwners[0],url
+   }),'/cartoucheur-audio/confirmation_001.ogg');
+   await sleep(350);
+   assert.equal(await muteCanvas.evaluate(()=>window.testCartStarts),0,'Un son destiné à la première TV ne doit pas suivre le transfert');
+   await cue.click();
+   await muteCanvas.waitForFunction(()=>window.testCartStarts===1);
+   assert.equal(await canvas.evaluate(()=>window.testCartStarts),1);
+   assert.equal(await host.evaluate(()=>window.testCartStarts),0);
+
+   await secondSound.click();
    await host.waitForFunction(()=>window.testExcerptStarts.length===3);
    const back=await host.evaluate(()=>window.testExcerptStarts[2]);
-   assert.ok(back.offset>=onTV.offset&&back.offset<25);
+   assert.ok(back.offset>=secondTvStart.offset&&back.offset<25);
+   await cue.click();
+   await host.waitForFunction(()=>window.testCartStarts===1);
+   assert.equal(await canvas.evaluate(()=>window.testCartStarts),1);
+   assert.equal(await muteCanvas.evaluate(()=>window.testCartStarts),1);
+   await muteTv.close();
    await tv.close();
+   await cart.close();
+   console.log('Cartoucheur : un seul jingle sur la sortie active, transfert TV1 → TV2 → régie sans retour au début de l’extrait.');
    console.log('Blind test : transfert PC → TV → PC, position conservée et pas de double lecture');
   }
   console.log(musicGame+' : décodage et lecture Web Audio via régie (source synthétique)');

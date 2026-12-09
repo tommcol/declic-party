@@ -5,3 +5,9 @@ En mode soirée, le Cartoucheur affiche si la commande a été transmise, si la 
 La régie reçoit les commandes par sa connexion habituelle à la soirée. Sa reconnexion rend les commandes de nouveau disponibles pour la tablette déjà associée. Un clic pendant l’indisponibilité doit être répété lorsque la régie revient. Une erreur sur un effet laisse l’association active. La clôture de la soirée demande le code de la suivante.
 
 Le test serveur simule la disparition des destinataires, une commande inconnue et la reconnexion de la régie. La répétition Chromium vérifie la persistance de l’association lors du rechargement du Cartoucheur, le message en l’absence d’écran et la diffusion de la banque sonore vers la régie puis vers la TV.
+
+## Sortie audio avec deux TV
+
+Le scénario Chromium du Blind test ouvre deux écrans TV dans le même profil navigateur que la régie. Il déclenche un cartoucheur associé pendant un extrait et compte les démarrages des sons dans Web Audio. La première TV active joue le jingle une fois et l’extrait continue. La deuxième TV prend ensuite la sortie, avec reprise à la position courante. Une commande audio encore destinée à la première est ignorée. La régie reprend l’extrait et les jingles lorsque la deuxième TV libère le son.
+
+Le scénario emploie des fichiers audio synthétiques pour distinguer de manière fiable le jingle et l’extrait. La disponibilité du fichier Kenney d’origine est contrôlée par la répétition du Cartoucheur. Les sorties physiques et la diffusion hors de ce profil navigateur restent à vérifier.

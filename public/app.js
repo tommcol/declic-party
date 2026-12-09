@@ -254,8 +254,8 @@ channel.addEventListener('message',({data})=>{
   render();
  }
  if(data.type==='tv-audio-ready'&&role==='host'&&data.owner===tvAudioOwner)tvAudioReady=data.questionId;
- if(data.type==='tv-jingle'&&role==='tv'&&tvAudioEnabled&&tvAudioOwner===tvInstanceId)desk.jingle(data.cue);
- if(data.type==='tv-sound-asset'&&role==='tv'&&tvAudioEnabled&&tvAudioOwner===tvInstanceId)void desk.playAsset(data.url).catch(error=>toast(error.message));
+ if(data.type==='tv-jingle'&&role==='tv'&&tvAudioEnabled&&tvAudioOwner===tvInstanceId&&data.owner===tvInstanceId)desk.jingle(data.cue);
+ if(data.type==='tv-sound-asset'&&role==='tv'&&tvAudioEnabled&&tvAudioOwner===tvInstanceId&&data.owner===tvInstanceId)void desk.playAsset(data.url).catch(error=>toast(error.message));
 });
 channel.onmessage=e=>{
  const data=e.data;
