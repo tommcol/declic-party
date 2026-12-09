@@ -141,6 +141,14 @@ test('Le serveur Node synchronise une manche et reprend ses données et alarmes 
  tv.send('ping');
  await tv.waitFor(m=>m==='pong');
  assert.equal(new Set(sessions.map(s=>s.id)).size,2);
+ // Les jeux retirés restent dans les archives, mais ne peuvent plus être lancés ni tirés.
+ for(const [musicGame,message] of [['soundtrack',/archivé/],['progressive',/retiré/]]){
+  const rejected=await fetch(origin+'/api/rooms',{method:'POST',headers:{origin,authorization,'content-type':'application/json'},body:JSON.stringify({room:code,token,musicGame})});
+  assert.equal(rejected.status,400);
+  assert.match((await rejected.json()).error,message);
+  host.send({type:'roulette-start',kind:'game',mode:'auto',options:[{id:'blind',name:'Blind test'},{id:musicGame,name:'Jeu retiré'}]});
+  assert.match((await host.waitFor(m=>m.type==='error')).message,message);
+ }
  const stale=await connect(code);
  stale.send({type:'join',token:crypto.randomUUID()});
  assert.equal((await stale.waitFor(m=>m.type==='error')).code,'player-session-missing');

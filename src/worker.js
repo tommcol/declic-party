@@ -33,7 +33,9 @@ const roomCode=()=>Array.from(crypto.getRandomValues(new Uint8Array(8)),n=>'ABCD
 const cartoucheurCode=()=>Array.from(crypto.getRandomValues(new Uint8Array(10)),n=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[n%32]).join('');
 const PLAYER_LIMIT=300;
 const CONNECTION_LIMIT=PLAYER_LIMIT+32;
-const MUSIC_GAME_IDS=['blind','bingo','timeline','coversQuiz','soundtrack','covers','survival','progressive','chain','tyrolien'];
+const MUSIC_GAME_IDS=['blind','bingo','timeline','coversQuiz','covers','survival','chain','tyrolien'];
+const RETIRED_GAME_MESSAGES={soundtrack:'Cinéma musical est archivé. Choisissez un autre jeu.',progressive:'Une seconde pour trouver est retiré. Choisissez le Blind test pour une écoute progressive.'};
+const retiredGameMessage=id=>Object.hasOwn(RETIRED_GAME_MESSAGES,id)?RETIRED_GAME_MESSAGES[id]:null;
 const validCode=code=>typeof code==='string'&&/^[A-Z2-9]{8}$/.test(code);
 const hostToken=token=>typeof token==='string'&&/^[0-9a-f-]{36}$/.test(token);
 async function eveningRoute(req,env,url){
@@ -299,7 +301,7 @@ export default {
     const text=await boundedText(req,150000);if(text.length>150000)return json({error:'Partie trop volumineuse'},413);
     const data=JSON.parse(text);
     if(!validCode(data?.room)||!hostToken(data.token))return json({error:'Accès animateur refusé.'},403);
-    if(data.musicGame==='soundtrack')return json({error:'Cinéma musical est archivé. Choisissez un autre jeu.'},400);
+    const retired=retiredGameMessage(data.musicGame);if(retired)return json({error:retired},400);
     const mountain=data.musicGame==='tyrolien';
     if(mountain){
      if(!Array.isArray(data.questions)||data.questions.some(q=>q?.kind!=='audio'||
@@ -743,7 +745,10 @@ export class PartyRoom extends DurableObject {
   const updated=await this.ctx.storage.transaction(async tx=>{
    const room=await tx.get('room');
    if(!room||!['lobby','finished'].includes(room.phase))throw Error('Terminez le jeu avant le tirage.');
-   if(action.type==='roulette-start'&&action.kind==='game'&&Array.isArray(action.options)&&action.options.some(option=>option?.id==='soundtrack'))throw Error('Cinéma musical est archivé. Relancez le tirage avec les jeux disponibles.');
+   if(action.type==='roulette-start'&&action.kind==='game'&&Array.isArray(action.options)){
+    const retired=action.options.map(option=>retiredGameMessage(option?.id)).find(Boolean);
+    if(retired)throw Error(retired+' Relancez le tirage avec les jeux disponibles.');
+   }
    const previous=room.roulette;
    const next=changeRoulette(previous,action,identity,this.rouletteParticipants(room),room.roulettePlayers||[],now);
    if(next===previous)return null;
