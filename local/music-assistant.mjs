@@ -141,6 +141,28 @@ export function createMusicAssistant(directory,options={}){
   }
   return out.sort();
  }
+ // Inventory without decoding or modifying any file.
+ async function detectChanges(){
+  if(!root)return {configured:false,total:0,added:0,changed:0,removed:0,unchanged:0,issues:0};
+  if(busy())throw Error('Un traitement musical est déjà en cours.');
+  scanBusy=true;
+  try{
+   const folder=await realpath(root),paths=await filesIn(folder),present=new Set();
+   let added=0,changed=0,unchanged=0,issues=0;
+   for(const path of paths){
+    present.add(path);
+    try{
+     const info=await stat(path),row=byPath.get(path);
+     if(!info.isFile()){issues++;continue;}
+     if(!row)added++;
+     else if(row.size!==info.size||row.mtime!==info.mtimeMs||!row.fingerprint)changed++;
+     else unchanged++;
+    }catch{issues++;}
+   }
+   const removed=[...byPath.keys()].filter(path=>inside(folder,path)&&!present.has(path)).length;
+   return {configured:true,total:paths.length,added,changed,removed,unchanged,issues};
+  }finally{scanBusy=false;}
+ }
  async function scan(offset=0){
   if(!root)throw Error('Le dossier DECLIC_MP3_DIR doit être configuré sur le serveur.');
   if(busy())throw Error('Une analyse MP3 est déjà en cours.');
@@ -241,6 +263,7 @@ export function createMusicAssistant(directory,options={}){
  }
  async function studio(action,data={}){
   if(['folder-settings','folder-browse','folder-save'].includes(action))return folderSettings(action,data);
+  if(action==='detect')return detectChanges();
   const store=await analysisStore();
   if(action==='export')return store.export();
   if(action==='sync-publish'||action==='sync-receive'){
@@ -326,7 +349,7 @@ export function createMusicAssistant(directory,options={}){
   }
   const rows=all;
   if(action!=='analyze')throw Error('Action inconnue.');
-  if(folderBusy||analysisBusy||scanBusy||syncBusy)throw Error('Un traitement musical est déjà en cours.');
+  if(folderBusy||analysisBusy||scanBusy||syncBusy||artworkBusy)throw Error('Un traitement musical est déjà en cours.');
   const offset=data.offset??0;
   if(!Number.isSafeInteger(offset)||offset<0)throw Error('Position invalide.');
   analysisBusy=true;

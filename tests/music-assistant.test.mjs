@@ -1,4 +1,4 @@
-import {mkdtemp, mkdir, rm, copyFile} from 'node:fs/promises';
+import {mkdtemp, mkdir, rm, copyFile, appendFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {execFileSync} from 'node:child_process';
@@ -129,4 +129,25 @@ test('Pochettes intégrées : extraction JPEG locale, déduplication et persista
  assert.equal((await restarted.extractArtwork(a)).status,'cached');
  assert.equal((await restarted.extractArtwork(c)).status,'missing');
  await assert.rejects(restarted.readArtwork('../music-files'));
+});
+
+test('Détection des MP3 nouveaux, modifiés et supprimés sans recalcul acoustique',async t=>{
+ try{execFileSync('ffmpeg',['-version'],{stdio:'ignore'});execFileSync('ffprobe',['-version'],{stdio:'ignore'});}
+ catch{if(process.env.CI)throw Error('FFmpeg obligatoire dans les tests CI');t.skip('FFmpeg non installé');return;}
+ const dir=await mkdtemp(join(tmpdir(),'declic-detect-'));t.after(()=>rm(dir,{recursive:true,force:true}));
+ const root=join(dir,'MP3');await mkdir(root);
+ const first=join(root,'a.mp3'),second=join(root,'b.mp3');
+ execFileSync('ffmpeg',['-nostdin','-v','error','-f','lavfi','-i','sine=frequency=440:duration=2','-metadata','title=Exemple','-metadata','artist=Artiste','-y',first]);
+ const assistant=createMusicAssistant(join(dir,'state'),{root});
+ assert.equal((await assistant.studio('detect')).added,1);
+ await assistant.scan();
+ assert.equal((await assistant.studio('detect')).unchanged,1);
+ await copyFile(first,second);
+ assert.equal((await assistant.studio('detect')).added,1);
+ await appendFile(first,Buffer.from([0]));
+ assert.equal((await assistant.studio('detect')).changed,1);
+ await rm(first);
+ const changes=await assistant.studio('detect');
+ assert.equal(changes.removed,1);assert.equal(changes.added,1);
+ assert.equal((await assistant.studio('status')).analyzed,0);
 });

@@ -170,7 +170,11 @@ async function libraryRoute(req,env,url){
   try{
    if(req.method==='GET'){
     const action=url.searchParams.get('action')||'status';
-    if(!['status','list','export','advanced-status','sample'].includes(action))return json({error:'Action inconnue.'},400);
+    if(!['status','list','export','advanced-status','sample','detect'].includes(action))return json({error:'Action inconnue.'},400);
+    if(action==='detect'){
+     const evening=await env.ROOMS.getByName('host:'+await digest(credential)).evening('GET',{});
+     if(evening.body?.active)return json({error:'Clôturez la soirée avant de vérifier le dossier MP3.'},409);
+    }
     const result=await env.musicAssistant.studio(action,{offset:url.searchParams.get('offset')||0});
     if(action==='status'){
      const evening=await env.ROOMS.getByName('host:'+await digest(credential)).evening('GET',{});

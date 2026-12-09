@@ -25,3 +25,10 @@ test('Les corrections manuelles restent disponibles en préparation, mais pas du
  assert.match(studioControlReasons(undefined).review,/Chargement/);
  assert.match(studioControlReasons({...ready,busy:true}).review,/traitement/);
 });
+
+test('La détection des fichiers respecte les verrous de soirée et de traitement',()=>{
+ assert.equal(studioControlReasons(ready).detect,null);
+ assert.match(studioControlReasons({...ready,eveningActive:true}).detect,/Clôturez/);
+ assert.ok(studioControlReasons({...ready,configured:false}).detect);
+ assert.ok(studioControlReasons(ready,{running:true}).detect);
+});
