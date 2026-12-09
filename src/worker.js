@@ -245,7 +245,7 @@ async function libraryRoute(req,env,url){
       results.push(metadata);
      }
      const processed=await library.applyMusicMetadata(results);
-     return json({processed,remaining:(await library.metadataPending()).length});
+     return json({processed,remaining:(await library.metadataPending(10000)).length});
     }
     if(data?.action==='choose-link'&&typeof data.id==='string'&&data.id.length<=360&&typeof data.providerId==='string'&&/^\d{1,20}$/.test(data.providerId)){
      return await library.chooseMusicLink(data.id,data.providerId)?json({ok:true}):json({error:'Référence non proposée.'},400);
@@ -254,7 +254,7 @@ async function libraryRoute(req,env,url){
      const rows=await library.classifyMusicPending();
      if(!rows.length)return json({classified:0,remaining:0});
      const classified=await library.applyMusicClassification(rows);
-     return json({classified,remaining:(await library.musicPending()).length});
+     return json({classified,remaining:(await library.musicPending(10000)).length});
     }
     if(data?.action==='confirm-year'&&typeof data.id==='string'&&data.id.length<=360){
      return await library.confirmMusicYear(data.id,data.year)?json({ok:true}):json({error:'Année ou titre invalide.'},400);

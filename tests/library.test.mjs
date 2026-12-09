@@ -179,6 +179,12 @@ test('Le catalogue local croise les filtres, conserve les références et retrou
   assert.equal(tracks.tracks.length,2);
   assert.ok(tracks.tracks.some(track=>track.deezerId==='12346'&&track.classificationReview===true&&track.classificationSource==='unknown'));
   assert.ok((await request('')).musicClassificationReview>=1);
+  const checks=await request('/tracks?playlist=mix&review=genre&q=Titre+inédit+de+test');
+  assert.equal(checks.total,1);assert.equal(checks.tracks[0].classificationReview,true);
+  assert.equal((await request('/tracks?playlist=mix&review=year&q=Titre+inédit+de+test')).total,1);
+  assert.equal((await request('/tracks?playlist=mix&review=artwork&q=Titre+inédit+de+test')).total,1);
+  assert.equal((await request('/tracks?playlist=mix&review=audio&q=Titre+inédit+de+test')).total,1);
+  assert.ok((await request('')).reviewCounts.genre>=1);
   assert.equal((await request('/assistant',{action:'classify'},'POST',200)).remaining,0);
   await app.close();app=null;await boot();
   const second=await request('/deezer-import',{id:'123',action:'apply'},'POST',200);
@@ -203,6 +209,7 @@ test('Le catalogue local croise les filtres, conserve les références et retrou
   await request('/correction',{id:seed.id,action:'save',changes:{title:'HOW DEEP IS YOUR LOVE',year:1978,tags:['rock','intl']}},'PATCH',200);
   const edited=(await request('/tracks?playlist=rock&q=How+Deep+Is+Your+Love')).tracks.find(row=>row.id===seed.id);
   assert.equal(edited.title,'HOW DEEP IS YOUR LOVE');assert.equal(edited.year,1978);assert.ok(edited.playlists.includes('year-1978'));assert.ok(!edited.playlists.includes('year-1977'));assert.ok(edited.playlists.includes('films'));assert.equal(edited.manualCorrection,true);
+  assert.equal((await request('/tracks?playlist=mix&review=corrected&q=How+Deep+Is+Your+Love')).tracks.find(row=>row.id===seed.id).manualCorrection,true);
   await request('/correction',{id:seed.id,action:'save',changes:{title:'Autre chanson'}},'PATCH',400);
   await request('/correction',{id:seed.id,action:'save',changes:{tags:['films']}},'PATCH',400);
   await request('/deezer-import',{id:'123',action:'apply'},'POST',200);
