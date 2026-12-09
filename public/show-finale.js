@@ -27,18 +27,25 @@ function medalEntrance(world,first){
 export function playFinale(root,{key,overall=false,interrupted=false,reduced=false}={}){
  if(!root||reduced||interrupted||typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches)return false;
  const podium=root.querySelector('.stage .podium');
- if(!podium||!key||keys.get(root)===key)return false;
+ const title=root.querySelector('.tv-game-ceremony .stage h1,.evening-ceremony .stage h1');
+ if(!title||!key||keys.get(root)===key)return false;
  const world=overall?'plateau':root.previousElementSibling?.dataset.showScene;
- const cards=[...podium.children].slice(0,6);if(!cards.length)return false;
+ const cards=podium?[...podium.children].slice(0,6):[];
  keys.set(root,key);
- podium.classList.add('show-champions');
- if(overall)podium.classList.add('show-champions-overall');
- const title=root.querySelector('.stage h1');
- title?.animate([{opacity:.55,transform:'translateY(12px)'},{opacity:1,transform:'none'}],{duration:560,easing:'ease-out'});
- for(const item of finalePlan(cards.length,{overall})){
-  const card=cards[item.index];card.classList.add('show-medalist');
-  if(item.index===0)card.classList.add('show-medalist-first');
-  card.animate(medalEntrance(world,item.index===0),{duration:item.duration,delay:item.delay,fill:'backwards',easing:'cubic-bezier(.16,.76,.24,1)'});
+ podium?.classList.add('show-champions');
+ if(overall)podium?.classList.add('show-champions-overall');
+ title.animate([
+  {opacity:.25,clipPath:'inset(0 100% 0 0)'},
+  {opacity:1,clipPath:'inset(0)'}
+ ],{duration:680,easing:'cubic-bezier(.16,.76,.24,1)'});
+ const plan=finalePlan(cards.length,{overall});
+ for(const item of plan){
+  const card=cards[item.index],rank=card.dataset.medalRank;
+  const first=rank?rank==='1':item.index===0;
+  const cue=rank?plan[cards.findIndex(row=>row.dataset.medalRank===rank)]:item;
+  card.classList.add('show-medalist');
+  if(first)card.classList.add('show-medalist-first');
+  card.animate(medalEntrance(world,first),{duration:item.duration,delay:cue.delay,fill:'backwards',easing:'cubic-bezier(.16,.76,.24,1)'});
  }
  return true;
 }

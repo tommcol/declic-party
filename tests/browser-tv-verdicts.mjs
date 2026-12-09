@@ -169,8 +169,8 @@ try{
  assert.equal(await demo.locator('button').count(),0);
  const openings=['Blind test','Bingo musical','Frise musicale','Les reprises','Cinéma musical',
   'La bonne pochette','Dernier survivant','Maillon faible','Le Tyrolien'];
- const endings=['Podium du Grand Studio','Résultats du Bingo','Les champions du déclic !',
-  'Le podium des Reprises','Le podium du Ciné Palace','Les champions du déclic !','Ambre',
+ const endings=['Podium du Grand Studio','Résultats du Bingo','Le podium du Chronoscope',
+  'Le podium des Reprises','Le podium du Ciné Palace','Le podium de Vinyl Factory','Ambre',
   '🏆 Ambre','Les champions du déclic !'];
  for(const [index,[id,question,context]] of scenes.entries()){
   // Cinéma musical est archivé : les anciens verdicts restent testés ci-dessus,
@@ -213,7 +213,39 @@ try{
    display([id,question,{...context,mountain:{...context.mountain,winner:'a'}}],'finished');
    await scene.locator('[data-alpine-finale="victory"]').getByRole('heading',{name:'Ambre',exact:true}).waitFor();
   }else await scene.locator('.tv-shell .stage').getByRole('heading',{name:endings[index],exact:true}).waitFor();
+  assert.equal(await scene.locator('.game-ceremony-scores').getAttribute('open'),null);
+  if(captures){
+   await television.waitForTimeout(1400);
+   await television.screenshot({path:join(captures,id+'-finale.jpg'),type:'jpeg',quality:86});
+  }
  }
+ const tied=[...teams.map(team=>({...team,score:100})),{id:'c',name:'Cuivre',score:40}];
+ display(['blind',base,{teams:tied}],'finished');
+ const champions=scene.locator('.game-ceremony-podium [data-medal-rank="1"]');
+ await champions.nth(1).waitFor();
+ assert.equal(await champions.count(),2);
+ const delays=await champions.evaluateAll(nodes=>nodes.map(node=>node.getAnimations()[0].effect.getTiming().delay));
+ assert.equal(delays[0],delays[1]);
+ assert.equal(await scene.locator('.game-ceremony-podium [data-medal-rank="2"]').count(),0);
+ assert.equal(await scene.locator('.game-ceremony-podium [data-medal-rank="3"]').count(),1);
+ const results=scene.locator('.game-ceremony-scores');
+ await results.locator('summary').first().click();
+ await results.locator('h2').waitFor();
+ assert.equal(await scene.locator('.tv-game-ceremony > .stage').isVisible(),false);
+ display(['blind',base,{teams:tied.map(team=>team.id==='c'?{...team,score:45}:team)}],'finished');
+ await results.getByText('45',{exact:true}).waitFor();
+ assert.notEqual(await results.getAttribute('open'),null);
+ await results.locator('summary').first().click();
+ await scene.getByRole('heading',{name:'Podium du Grand Studio',exact:true}).waitFor();
+ display(['blind',base,{finishReason:'interrupted'}],'finished');
+ await scene.getByRole('heading',{name:'Partie interrompue',exact:true}).waitFor();
+ assert.equal(await scene.locator('.game-ceremony-podium').count(),0);
+ display(['timeline',{...base,target:'timeline'},{timelineMode:'individual',teams:[
+  {...tied[0],timelineElapsed:5000},{...tied[1],timelineElapsed:3000}
+ ]}],'finished');
+ await scene.getByRole('heading',{name:'Le podium du Chronoscope',exact:true}).waitFor();
+ assert.match(await scene.locator('.game-ceremony-podium [data-medal-rank="1"]').textContent(),/Bleu/);
+ assert.match(await scene.locator('.game-ceremony-podium [data-medal-rank="2"]').textContent(),/Ambre/);
 
  assert.equal(decorSignatures.size,8);
  const [chain,chainQuestion,chainContext]=scenes[7];

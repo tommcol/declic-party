@@ -536,6 +536,9 @@ function render(){
  if(role==='tv'){
   const previousMap=a.querySelector('.ty-live-map');
   const alpineScoresOpen=a.querySelector('.ty-live-individual')?.open;
+  const finalDetails=a.querySelector('.game-ceremony-scores');
+  const finalScoresOpen=finalDetails?.open;
+  const eveningScoresOpen=finalDetails?.querySelector('details')?.open;
   const previousTimeline=new Map([...a.querySelectorAll('[data-tv-timeline-card]')].map(node=>[
    node.dataset.tvTimelineCard,node.getBoundingClientRect()
   ]));
@@ -550,6 +553,12 @@ function render(){
   const retained=previousMap&&patchAlpineMarkup(a,markup,previousMap);
   if(!retained)a.innerHTML=markup;
   lastTvRoot=a.firstElementChild;
+  const nextFinalDetails=a.querySelector('.game-ceremony-scores');
+  if(finalScoresOpen&&nextFinalDetails&&finalDetails.dataset.game===nextFinalDetails.dataset.game){
+   nextFinalDetails.open=true;
+   const ranking=nextFinalDetails.querySelector('details');
+   if(ranking)ranking.open=Boolean(eveningScoresOpen);
+  }
   updateTVRound(a,game,roundNow());
   if(alpineScoresOpen){const panel=a.querySelector('.ty-live-individual');if(panel)panel.open=true;}
   playTVEntrance(a,game,presentation,reduced);
@@ -678,7 +687,29 @@ function roundRecap(){
 function grandSoirWelcome(){
  return '<div class="stage-content grand-welcome"><span class="eyebrow">DÉCLIC PARTY PRÉSENTE</span><h1>Grand Soir</h1><p>Le plateau ouvre ses portes</p></div>';
 }
+function tvGamePodium(){
+ const timeline=game.timelineMode||game.settings?.timelineMode;
+ const ranked=sorted().filter(player=>!player.eliminated).sort(timeline?compareTimeline:(a,b)=>b.score-a.score);
+ let rank=0;
+ const medals=ranked.flatMap((player,index)=>{
+  const previous=ranked[index-1];
+  if(!previous||(timeline?compareTimeline(previous,player)!==0:previous.score!==player.score))rank=index+1;
+  return rank<=3?[{player,rank}]:[];
+ });
+ const winners=medals.filter(row=>row.rank===1);
+ const rounds=game.historyCount??game.history?.length??0;
+ const title=({blind:'Podium du Grand Studio',soundtrack:'Le podium du Ciné Palace',coversQuiz:'Le podium des Reprises',covers:'Le podium de Vinyl Factory',timeline:'Le podium du Chronoscope'})[game.musicGame]||'Les champions du déclic !';
+ return `<div class="stage-content game-ceremony-content"><span class="eyebrow">${esc(showVenue(game))}</span><h1>${title}</h1>
+ ${winners.length>1?'<p class="game-ceremony-tie">Première place ex æquo</p>':''}
+ <div class="podium game-ceremony-podium" data-medal-count="${Math.min(6,medals.length)}">${medals.slice(0,6).map(({player,rank})=>`
+  <div data-medal-rank="${rank}"><span class="game-medal-rank" aria-label="Place ${rank}">${rank}</span>
+   <strong>${avatarBadge(player)} ${esc(player.name)}</strong><span>${player.score} points</span>
+   ${timeline&&Number.isFinite(player.timelineElapsed)?`<small>${seconds(player.timelineElapsed)} · temps cumulé</small>`:''}</div>`).join('')}</div>
+ ${medals.length>6?`<p>${medals.length} participants sur le podium, ex æquo compris</p>`:''}
+ <p class="game-ceremony-rounds">${rounds} ${rounds===1?'manche terminée':'manches terminées'}</p></div>`;
+}
 function stage(){if(!game)return grandSoirWelcome();const q=currentQ(),phase=game.phase,total=game.total||game.questions?.length||0;
+ if(role==='tv'&&phase==='finished'&&game.finishReason==='interrupted')return `<div class="stage-content game-ceremony-content"><span class="eyebrow">${esc(showVenue(game))}</span><h1>Partie interrompue</h1></div>`;
  if(phase==='finished'&&game.settings?.bingo){
   const stats=game.bingoFinal||roundStatistics(game.history,game.teams);
   const recognition=[...stats].sort((a,b)=>b.correct-a.correct||(a.average??Infinity)-(b.average??Infinity));
@@ -694,6 +725,7 @@ function stage(){if(!game)return grandSoirWelcome();const q=currentQ(),phase=gam
   const winners=finalists.filter(t=>t.score===finalists[0]?.score);
   return `<div class="stage-content"><span class="eyebrow">MAILLON FAIBLE</span><h1>🏆 ${winners.map(t=>esc(t.name)).join(' · ')}</h1><p>${finalists[0]?.score||0} points sécurisés</p>${game.chainFinalBank?`<p>Dernier transfert · ${game.teams.filter(player=>game.chainFinalBank[player.id]).map(player=>`${esc(player.name)} +${game.chainFinalBank[player.id]} pts`).join(' · ')}</p>`:''}</div>`;
  }
+ if(role==='tv'&&phase==='finished')return tvGamePodium();
  if(phase==='finished')return `<div class="stage-content"><span class="eyebrow">${game.musicGame==='soundtrack'?'Ciné Palace':game.musicGame==='coversQuiz'?'Battle Stage':'LE DERNIER MOT EST POUR VOUS'}</span><h1>${game.musicGame==='blind'?'Podium du Grand Studio':game.musicGame==='soundtrack'?'Le podium du Ciné Palace':game.musicGame==='coversQuiz'?'Le podium des Reprises':'Les champions du déclic !'}</h1>${game.musicGame==='blind'&&sorted().length>1&&sorted()[0].score===sorted()[1].score?'<p>Première place ex æquo</p>':''}<div class="podium">${sorted().slice(0,3).map((t,i)=>`<div><span style="font-size:35px">${['🏆','🥈','🥉'][i]}</span><strong>${avatarBadge(t)} ${esc(t.name)}</strong><span>${t.score} points</span></div>`).join('')}</div><p class="help">${game.mountain?.roundsPlayed??game.historyCount??game.history?.length??total} manches · Classement individuel</p></div>`;
  if(role==='tv'&&phase==='paused'&&!game.mountain){
   return '<div class="stage-content tv-entracte"><span class="eyebrow">GRAND SOIR</span><h1>Entracte</h1><p>La manche reprend au signal de la régie.</p></div>';
@@ -1022,13 +1054,13 @@ function ceremonyMarkup(){
  const correct=[...played].sort((a,b)=>b.correct-a.correct)[0];
  return `<main class="tv-shell evening-ceremony"><section class="stage"><div class="stage-content">
  <span class="eyebrow">LE GRAND SOIR</span><h1>Le podium de la soirée</h1>
- ${medalists.length?`<div class="podium ceremony-podium">${medalists.slice(0,6).map(row=>`<div><span>${['🏆','🥈','🥉'][row.rank-1]||''}</span>${avatarBadge(row)}<strong>${esc(row.name)}</strong><span>${row.points} points</span></div>`).join('')}</div>
+ ${medalists.length?`<div class="podium ceremony-podium">${medalists.slice(0,6).map(row=>`<div data-medal-rank="${row.rank}"><span>${['🏆','🥈','🥉'][row.rank-1]||''}</span>${avatarBadge(row)}<strong>${esc(row.name)}</strong><span>${row.points} points</span></div>`).join('')}</div>
  ${medalists.length>6?`<p class="ceremony-caption">${medalists.length} participants sur le podium, ex æquo compris</p>`:''}`:'<p>Aucun point de soirée attribué.</p>'}
  ${fastest?`<p>Réponse éclair · ${esc(fastest.name)} · ${(fastest.best/1000).toFixed(2)} s</p>`:''}
  ${correct?`<p>Meilleur total de bonnes réponses · ${esc(correct.name)} · ${correct.correct}</p>`:''}
  <p>${played.reduce((total,row)=>total+row.correct,0)} bonnes réponses cumulées</p></div></section></main>`;
 }
-function eveningRanking(){
+function eveningRanking({expanded}={}){
  if(role==='player'){
   const stats=game?.eveningPersonal;
   if(!stats?.played)return '';
@@ -1043,7 +1075,7 @@ function eveningRanking(){
  const podium=role==='tv';
  const detail=role==='host'&&game.phase==='finished'?game.eveningGameResult||(game.mode==='usb'?eveningGameResult(game):null):null;
  const rows=ranking.slice(0,podium?10:undefined);
- return `<details class="control" ${podium&&['paused','finished'].includes(game.phase)?'open':''}><summary>Classement de la soirée</summary>
+ return `<details class="control" ${(expanded??(podium&&['paused','finished'].includes(game.phase)))?'open':''}><summary>Classement de la soirée</summary>
  <div${role==='host'&&view==='studio'?' data-desk-score-list="evening"':''}>${rows.map((row,index)=>`<div class="leaderrow"><span>${row.rank??index+1}</span><span>${esc(row.name)}</span><span>${row.correct}/${row.played} bonnes · ${row.played?Math.round(100*row.correct/row.played):0} %</span><strong>${row.points} pts</strong></div>`).join('')}</div></details>${gameResultMarkup(detail)}`;
 }
 function tvTeamCards(plan){
@@ -1063,6 +1095,7 @@ function scorebar(){
  if(game?.timelineMode&&game.phase!=='finished')return '';
  const lobby=game?.phase==='lobby';
  const people=sorted();
+ if(game?.phase==='finished'&&(game.timelineMode||game.settings?.timelineMode))people.sort(compareTimeline);
  const featured=people.slice(0,lobby?18:10);
  const gallery=lobby?people.slice(featured.length):[];
  const avatar=(player,index)=>avatarBadge(player)||`<span class="avatar" style="--team:${colors[index%10]}">${icons[index%10]}</span>`;
@@ -1880,10 +1913,14 @@ function tvScreen(){
  if(presentation)return lobbyScreen(presentation);
  const live=game?.phase==='playing';
  const alpine=game?.mountain?.teams?.length&&['playing','ready','reveal','paused','buzzed','finished'].includes(game.phase);
- const alpineFinal=alpine&&game.phase==='finished';
- const scores=mountainStats()+scorebar()+eveningRanking();
- return `<main class="tv-shell${alpine?' ty-full-show':''}" data-ty-phase="${esc(game?.phase)}"><div class="row tv-toolbar">${brand()}<span class="right show-venue">GRAND SOIR · ${showVenue(game,wheel,ceremony)}</span><button class="btn" data-action="fullscreen">⛶ Plein écran</button>${tvAudioButton()}</div>${live?'<aside class="tv-live-round" aria-label="Suivi de la manche" data-tv-live-round></aside>':''}<section class="stage ${game?.mountain?'mountain-stage':''} ${game?.phase==='playing'?'playing':''}">${game?.mountain?mountainMarkup():''}${alpineFinal?'':stage()}
- ${game?.phase==='lobby'?tvInvitation():''}</section>${alpine?`<details class="ty-live-individual"><summary>Classements et statistiques</summary><div>${scores}</div></details>`:scores}</main>`;
+ const finished=game?.phase==='finished';
+ const alpineFinal=alpine&&finished;
+ const scores=mountainStats()+scorebar()+eveningRanking({expanded:finished?false:undefined});
+ const finalScores=finished?`<details class="game-ceremony-scores" data-game="${esc(game.gameId||game.musicGame)}">
+  <summary>Classements</summary><section><h2>Classement de la partie</h2>${scores}</section></details>`:'';
+
+ return `<main class="tv-shell${alpine?' ty-full-show':''}${finished?' tv-game-ceremony':''}" data-ty-phase="${esc(game?.phase)}"><div class="row tv-toolbar">${brand()}<span class="right show-venue">GRAND SOIR · ${showVenue(game,wheel,ceremony)}</span><button class="btn" data-action="fullscreen">⛶ Plein écran</button>${tvAudioButton()}</div>${live?'<aside class="tv-live-round" aria-label="Suivi de la manche" data-tv-live-round></aside>':''}<section class="stage ${game?.mountain?'mountain-stage':''} ${game?.phase==='playing'?'playing':''}">${game?.mountain?mountainMarkup():''}${alpineFinal?'':stage()}
+ ${game?.phase==='lobby'?tvInvitation():''}</section>${finished?finalScores:alpine?`<details class="ty-live-individual"><summary>Classements et statistiques</summary><div>${scores}</div></details>`:scores}</main>`;
 }
 const avatarCollections=[
  ['Les icônes du studio',[

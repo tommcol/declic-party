@@ -2914,3 +2914,47 @@ html.cartoucheur-portrait .cartoucheur-divider { height: 1px; width: auto; flex:
  }
  .ty-full-show .ty-cinema-caption strong{font-size:clamp(35px,3.8vw,64px);}
 }
+
+/* The result and the optional score view share a display, with a fixed footer. */
+.tv-canvas .tv-game-ceremony{position:relative;min-height:1080px;padding-bottom:110px;}
+.tv-canvas .tv-game-ceremony .game-ceremony-content{width:min(100%,1500px);margin-inline:auto;}
+.tv-canvas .game-ceremony-content h1{font-size:clamp(52px,5vw,97px);line-height:1.04;}
+.tv-canvas .game-ceremony-content .eyebrow{letter-spacing:.15em;}
+.tv-canvas .game-ceremony-podium{
+ display:flex;width:100%;align-items:end;justify-content:center;gap:22px;margin:32px auto;
+}
+.tv-canvas .game-ceremony-podium > [data-medal-rank]{
+ display:grid;place-items:center;place-content:center;gap:.45em;
+ flex:0 1 220px;min-width:0;min-height:190px;padding:22px 14px;
+ font-size:26px;border-radius:4px 4px 0 0;border-top:4px solid var(--medal);
+ background:linear-gradient(150deg,#2c383e,#111c29 65%);
+ box-shadow:0 12px 32px #000b;text-align:center;
+}
+.tv-canvas .game-ceremony-podium [data-medal-rank="1"]{--medal:#ffda90;min-height:230px;}
+.tv-canvas .game-ceremony-podium [data-medal-rank="2"]{--medal:#c1d5e0;}
+.tv-canvas .game-ceremony-podium [data-medal-rank="3"]{--medal:#d5a185;}
+.tv-canvas .game-ceremony-podium .game-medal-rank{
+ display:grid;place-items:center;width:54px;height:54px;border:2px solid currentColor;
+ border-radius:50%;font-size:33px;color:var(--medal);
+}
+.tv-canvas .game-ceremony-podium strong{line-height:1.1;font-size:1.03em;}
+.tv-canvas .game-ceremony-podium > div > span:last-of-type{white-space:nowrap;}
+.tv-canvas .game-ceremony-tie,.tv-canvas .game-ceremony-rounds{color:#ffe0a2;}
+.tv-canvas .game-ceremony-scores{position:absolute;z-index:12;left:64px;right:64px;bottom:40px;}
+.tv-canvas .game-ceremony-scores > summary{
+ width:max-content;padding:12px 22px;background:#102234;color:#ffebc5;
+ border:1px solid #e8ba747d;font-size:24px;cursor:pointer;
+}
+.tv-canvas .game-ceremony-scores[open]{
+ top:125px;bottom:40px;padding:24px 36px;background:#101b2af4;border:1px solid #e8ba7466;
+}
+.tv-canvas .game-ceremony-scores[open] > summary{margin-bottom:20px;}
+.tv-canvas .game-ceremony-scores > section h2{margin:0 0 20px;font-size:40px;}
+.tv-canvas .game-ceremony-scores > section .scorebar{margin:0 auto 20px;}
+.tv-canvas .game-ceremony-scores .control .leaderrow{padding-block:.27rem;}
+.tv-canvas .tv-game-ceremony:has(.game-ceremony-scores[open]) > .stage{visibility:hidden;}
+
+@media(prefers-reduced-motion:no-preference){
+ .tv-canvas #app .tv-game-ceremony .podium > div,
+ .tv-canvas #app .evening-ceremony .podium > div{animation:none;}
+}
