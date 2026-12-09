@@ -90,10 +90,15 @@ try{
  await host.addInitScript(key=>localStorage.setItem('declic.hostKey',JSON.stringify(key)),credential);
  const sound=wave();
  let failedLoads=0;
+ let trackTwoMode='unreadable';
  await host.route('**/api/music/preview/*',async route=>{
   const track=new URL(route.request().url()).pathname.split('/').at(-1);
-  if(track==='2'){
+  if(track==='2'&&trackTwoMode!=='available'){
    failedLoads++;
+   if(trackTwoMode==='unavailable'){
+    await route.fulfill({status:503,body:'Source temporairement indisponible'});
+    return;
+   }
    await new Promise(resolve=>setTimeout(resolve,1800));
    await route.fulfill({contentType:'audio/wav',body:'extrait illisible'});
   }else await route.fulfill({contentType:'audio/wav',body:sound});
@@ -166,6 +171,27 @@ try{
  assert.equal(automaticReplacement.history.length,1);
  assert.deepEqual(automaticReplacement.teams.map(t=>t.score),blocked.teams.map(t=>t.score));
  console.log('Chromium : la Frise automatique s’arrête sur le fichier illisible, garde les réponses masquées et repart seule après remplacement.');
+
+ trackTwoMode='unavailable';
+ await control.take(m=>m.state?.phase==='reveal'&&m.state.settings?.autoHost&&m.state.index===2);
+ await control.take(m=>m.state?.phase==='playing'&&m.state.settings?.autoHost&&m.state.index===3);
+ await control.take(m=>m.state?.phase==='reveal'&&m.state.settings?.autoHost&&m.state.index===3);
+ const unavailable=(await control.take(m=>m.state?.phase==='ready'&&m.state.settings?.autoHost&&m.state.index===4)).state;
+ await host.locator('.automatic-safe-studio [role="alert"]').getByText('Cet extrait ne peut pas être chargé.',{exact:false}).waitFor();
+ const unavailableId=unavailable.questions[unavailable.index].id;
+ assert.equal(await host.getByText('Titre chronologique 4',{exact:true}).count(),0);
+ trackTwoMode='available';
+ await host.getByRole('button',{name:'Réessayer l’extrait',exact:true}).click();
+ const retried=(await control.take(m=>m.state?.phase==='playing'&&m.state.settings?.autoHost&&m.state.index===4)).state;
+ assert.equal(retried.questions[retried.index].id,unavailableId);
+ assert.deepEqual(retried.history,unavailable.history);
+ assert.deepEqual(retried.teams.map(team=>team.score),unavailable.teams.map(team=>team.score));
+ assert.equal(await host.locator('.automatic-safe-studio [role="alert"]').count(),0);
+ await control.take(m=>m.state?.phase==='reveal'&&m.state.settings?.autoHost&&m.state.index===4);
+ const completed=(await control.take(m=>m.state?.phase==='finished'&&m.state.settings?.autoHost)).state;
+ assert.deepEqual(completed.history.map(round=>round.index),[0,2,3,4]);
+ assert.equal(completed.finishReason,'completed');
+ console.log('Chromium : après retour de la source, la régie réessaie le même titre et la Frise termine automatiquement.');
 
 }finally{
  for(const socket of sockets)socket.close();

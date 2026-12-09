@@ -2490,7 +2490,7 @@ async function startStudioRound(automatic=false){
   if(!hostAutoStartAllowed(game,{room:code,connected,synced:connection?.stateReceived,audioUnlocked:desk.ctx?.state==='running',attempted:autoAttempt}))return;
   autoAttempt=attemptKey;
  }
- busy=true;render();
+ busy=true;audioError='';render();
  try{
   if(!automatic){autoAttempt=attemptKey;await desk.unlock();}
   await Promise.all([ensureAudio(question),...(question.target==='coverChoice'?question.optionArtwork.map(checkVinylImage):[])]);
@@ -2503,7 +2503,8 @@ async function startStudioRound(automatic=false){
   }
   send({type:'play',questionId:question.id,...(game.settings?.bingo?{sourceDuration:desk.buffer?.duration}:{})});
  }catch(error){
-  audioError=automatic?'Extrait indisponible. Utilise le bouton de lancement pour réessayer.':error.message;
+  if(room!==code||game?.phase!==phase||roundStartKey(game,room)!==attemptKey)return;
+  audioError=automatic&&!game.settings?.autoHost?'Extrait indisponible. Utilise le bouton de lancement pour réessayer.':error.message;
   toast(audioError);
  }finally{busy=false;render();}
 }

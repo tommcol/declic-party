@@ -83,3 +83,5 @@ Six jeux ont été mesurés à 300 joueurs simulés sur le serveur local : [Blin
 ## Frise automatique — régie de secours
 
 La recette Chromium de la Frise individuelle joue une première manche en automatique puis reçoit un fichier illisible pour l’extrait suivant. Elle vérifie une seule tentative automatique, l’arrêt en attente, l’affichage du bouton « Réessayer l’extrait », la réponse masquée dans la régie et le redémarrage automatique après « Passer l’extrait », avec les scores et l’historique précédents préservés. Le scénario utilise des extraits de test et complète la preuve partielle du contrôle Auto.
+
+La même recette couvre la seconde commande de secours. Une réponse HTTP 503 est simulée sur le dernier extrait de la Frise automatique. La régie indique l’échec du chargement. Après retour de la source, « Réessayer l’extrait » relance le même titre et la même manche, conserve l’historique et les scores acquis, puis le jeu se termine automatiquement. Une erreur reçue après un changement de manche ou de soirée est ignorée par la régie.
