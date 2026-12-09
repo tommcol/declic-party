@@ -1,7 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { LIBRARY_ARTISTS, LIBRARY_MASTER } from './library-master.js';
 
-import {LIBRARY_CORRECTED_TRACKS,LIBRARY_ADDED_TRACKS,LIBRARY_ADDED_ARTISTS,LIBRARY_UNCONFIRMED_WORKS} from './library-corrections.js';
+import {LIBRARY_CORRECTED_TRACKS,LIBRARY_ADDED_TRACKS,LIBRARY_ADDED_ARTISTS,LIBRARY_UNCONFIRMED_WORKS,LIBRARY_VERIFIED_COVERS} from './library-corrections.js';
 import {screenWorkByRecording,SCREEN_WORKS} from './library-screen-works.js';
 import {cleanScreenWorkTitle,screenWorkKey} from '../public/screen-titles.js';
 
@@ -65,6 +65,8 @@ const correctionsByRecording=new Map(LIBRARY_CORRECTED_TRACKS.map(([title,artist
 
 const unconfirmedWorkKeys=new Set(LIBRARY_UNCONFIRMED_WORKS.map(([title,artist])=>artist+'|'+title));
 
+const verifiedCoverKeys=new Set(LIBRARY_VERIFIED_COVERS.map(([title,artist])=>artist+'|'+title));
+
 let seedTracks;
 let tracksById;
 let tracksByPlaylist;
@@ -97,6 +99,7 @@ export function seedLibrary() {
  seedTracks=[...tracks.values()].sort((a,b)=>a.title.localeCompare(b.title,'fr')||a.id.localeCompare(b.id,'fr'));
  tracksByPlaylist=new Map();
  for(const track of seedTracks){
+  if(verifiedCoverKeys.has(track.artist+'|'+track.title)&&!track.playlists.includes('covers'))track.playlists.push('covers');
   track.workUnconfirmed=unconfirmedWorkKeys.has(track.artist+'|'+track.title);
   track.search=normalizeLibraryText(track.title+' '+track.artist+' '+(track.work??''));
   for(const playlist of new Set([...track.playlists,'mix'])){

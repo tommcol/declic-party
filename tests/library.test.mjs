@@ -8,6 +8,8 @@ import {createLocalServer} from '../local/server.mjs';
 import {LIBRARY_MASTER} from '../src/library-master.js';
 import {SCREEN_WORKS,screenWorkByRecording} from '../src/library-screen-works.js';
 import {buildLocal} from '../build.mjs';
+import {coverEntry} from '../public/catalog.js';
+import {LIBRARY_VERIFIED_COVERS} from '../src/library-corrections.js';
 
 test('Le catalogue local croise les filtres, conserve les références et retrouve les playlists enregistrées',async t=>{
  await buildLocal();
@@ -33,6 +35,13 @@ test('Le catalogue local croise les filtres, conserve les références et retrou
  const summary=await request('');
  assert.equal(summary.total,5380);
  assert.equal(summary.references,summary.total);
+ for(const [title,artist] of LIBRARY_VERIFIED_COVERS){
+  const result=await request('/tracks?playlist=covers&q='+encodeURIComponent(title));
+  assert.ok(result.tracks.some(track=>track.title===title&&track.artist===artist),artist+' / '+title);
+  assert.ok(coverEntry(title,artist)?.[2],artist+' / '+title);
+ }
+ assert.equal(coverEntry('Smooth Criminal','Michael Jackson'),null);
+ assert.equal(coverEntry('The Tide Is High','Blondie')[2],'The Paragons');
  const catalog=new Map(LIBRARY_MASTER.map(track=>[track[1]+'|'+track[0],track]));
  assert.equal(screenWorkByRecording.size,SCREEN_WORKS.reduce((total,entry)=>total+entry[3].length,0));
  for(const [recording,credit] of screenWorkByRecording){

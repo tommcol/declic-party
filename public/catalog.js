@@ -45,6 +45,14 @@ export const SPECIAL_TRACKS={
   ["I'm Every Woman","Whitney Houston","Chaka Khan"],
   ["Killing Me Softly","Fugees","Lori Lieberman","Killing Me Softly With His Song"],
   ["On écrit sur les murs","Kids United","Demis Roussos"],
+  ["Smooth Criminal","Alien Ant Farm","Michael Jackson"],
+  ["I Shot the Sheriff","Eric Clapton","Bob Marley & the Wailers"],
+  ["Knockin' on Heaven's Door","Guns N' Roses","Bob Dylan"],
+  ["With a Little Help from My Friends","Joe Cocker","The Beatles"],
+  ["The Tide Is High","Blondie","The Paragons"],
+  ["Don't Let Me Be Misunderstood","Santa Esmeralda","Nina Simone"],
+  ["Don't Leave Me This Way","The Communards","Harold Melvin & The Blue Notes"],
+  ["Don't Leave Me This Way","Thelma Houston","Harold Melvin & The Blue Notes"],
   // Adaptations : le titre de la première version peut être différent.
   ["Belinda","Claude François","Boulevard","Miss Belinda"],
   ["Belles ! Belles ! Belles !","Claude François","The Everly Brothers","Made to Love"],
@@ -103,7 +111,7 @@ export function timelineEntry(track,screen=false){
  if(screen){if(!track.work||track.workUnconfirmed)return null;const title=frenchScreenTitle(track.work),year=workReleaseYear(track.work)||workReleaseYear(title);return year?[title,cleanTitle(track.title)+' · '+track.artist,year]:null;}
  return Number.isInteger(track.year)&&track.year>=1900?[track.title,track.artist,track.year]:null;
 }
-const COVER_ARTIST_ALIASES=[['The Four Seasons','Frankie Valli & The Four Seasons','Frankie Valli and The Four Seasons'],['The Everly Brothers','Everly Brothers'],['Hugo Montenegro','Hugo Montenegro and His Orchestra'],['Suprême NTM','NTM'],['M. Pokora','Matt Pokora'],['Fredericks Goldman Jones','Fredericks, Goldman, Jones'],['The Monkees','Monkees'],['Ricky Nelson','Rick Nelson'],['Fugees','The Fugees']];
+const COVER_ARTIST_ALIASES=[['The Four Seasons','Frankie Valli & The Four Seasons','Frankie Valli and The Four Seasons'],['The Everly Brothers','Everly Brothers'],['Hugo Montenegro','Hugo Montenegro and His Orchestra'],['Suprême NTM','NTM'],['M. Pokora','Matt Pokora'],['Fredericks Goldman Jones','Fredericks, Goldman, Jones'],['The Monkees','Monkees'],['Ricky Nelson','Rick Nelson'],['Fugees','The Fugees'],['The Communards','Communards','Communards with Sarah Jane Morris'],['Bob Marley & the Wailers','Bob Marley and the Wailers'],['Harold Melvin & The Blue Notes','Harold Melvin and the Blue Notes']];
 function exactCoverArtist(a,b){const left=normalize(a),right=normalize(b);return left===right||COVER_ARTIST_ALIASES.some(group=>{const keys=group.map(normalize);return keys.includes(left)&&keys.includes(right);});}
 export function coverPair(title,artist){
  const key=value=>normalize(cleanTitle(value));

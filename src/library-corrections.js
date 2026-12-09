@@ -870,3 +870,39 @@ export const LIBRARY_UNCONFIRMED_WORKS = [
 
  ["Je suis ton meilleur ami (Toy Story)","Richard Darbois / VF"],
 ];
+
+// Reprises identifiées par enregistrement, sans changement des dates ou des sources existantes.
+export const LIBRARY_VERIFIED_COVERS = [
+  [
+    "Smooth Criminal",
+    "Alien Ant Farm"
+  ],
+  [
+    "I Shot the Sheriff",
+    "Eric Clapton"
+  ],
+  [
+    "Knockin' on Heaven's Door",
+    "Guns N' Roses"
+  ],
+  [
+    "With a Little Help from My Friends",
+    "Joe Cocker"
+  ],
+  [
+    "The Tide Is High",
+    "Blondie"
+  ],
+  [
+    "Don't Let Me Be Misunderstood",
+    "Santa Esmeralda"
+  ],
+  [
+    "Don't Leave Me This Way",
+    "The Communards"
+  ],
+  [
+    "Don't Leave Me This Way",
+    "Thelma Houston"
+  ]
+];

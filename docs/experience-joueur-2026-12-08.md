@@ -74,3 +74,15 @@ Le créateur a retransmis le texte de l'audit initial et le compte rendu du comm
 - Son : objectif initial d'environ 100 fichiers audio MP3/OGG de qualité professionnelle, variantes par événement et univers, volumes, intégration cartoucheur, inventaire de licences autorisant redistribution. Les sons synthétiques enrichis sont une étape préliminaire, pas la réalisation de ce lot. Privilégier CC0 ; vérifier chaque licence.
 - Qualité : matrice 8 jeux × 9 contrôles = 72. Démarrage, règles, audio, réponses, révélation, mode auto, passer, fin, rejouer. Ajouter essais de reconnexion, synchronisation, 16:9 et charge 300. Ne cocher qu'avec preuve adaptée ; distinguer non applicable, testé, échec et à tester. Les résultats globaux CI ne prouvent pas à eux seuls les 72 parcours. Pas de nouveau chantier hors périmètre.
 CI n°295 (0a98173) réussie. Vérification du moteur Bingo : la case est cochée indépendamment de la justesse ; correction des explications contradictoires dans 30b3da3 et 6d4bff3, tests de ces corrections non confirmés.
+
+## 9 décembre — enrichissement des reprises
+Huit enregistrements déjà présents sont désormais indexés dans Reprises & Covers et reliés à leur interprète original. Aucun ajout de MP3, changement de date ou retrait d'une référence. Disponibilité des deux extraits à vérifier sur l'installation réelle ; les modes normal/inverse/mélangé conservent leurs mécanismes. Sources :
+- Smooth Criminal — Alien Ant Farm → Michael Jackson : https://www.nme.com/features/music-interviews/alien-ant-farm-metallica-thought-we-were-ballsy-as-hell-3752960
+- I Shot the Sheriff — Eric Clapton → Bob Marley & the Wailers : https://swedishcharts.com/showitem.asp?cat=s&interpret=Eric+Clapton&titel=I+Shot+The+Sheriff
+- Knockin' on Heaven's Door — Guns N' Roses → Bob Dylan : https://lescharts.com/showitem.asp?cat=s&interpret=Guns+N%27+Roses&titel=Knockin%27+On+Heaven%27s+Door
+- With a Little Help from My Friends — Joe Cocker → The Beatles : https://www.originals.be/en/originals/7019
+- The Tide Is High — Blondie → The Paragons : https://www.originals.be/nl/originals/6302
+- Don't Let Me Be Misunderstood — Santa Esmeralda → Nina Simone : https://www.originals.be/en/originals/1433
+- Don't Leave Me This Way — The Communards → Harold Melvin & The Blue Notes : https://www.originals.be/en/originals/1429
+- Don't Leave Me This Way — Thelma Houston → Harold Melvin & The Blue Notes : https://www.originals.be/en/originals/1429
+Les adaptations à l'histoire ambiguë (ex. Torn) restent hors de ce lot. Tests de classement et de correspondance ajoutés à la CI.
