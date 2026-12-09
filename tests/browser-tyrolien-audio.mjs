@@ -119,7 +119,7 @@ try{
  console.log('Chromium : un extrait Tyrolien lent et illisible laisse le chrono arrêté. Remplacement sans pénalité.');
  control.send({type:'stop'});
  await control.take(m=>m.state?.phase==='finished');
- const timelineQuestions=Array.from({length:5},(_,i)=>({...questions[i%3],id:'timeline-'+i,year:1970+i,target:'timeline',duration:5}));
+ const timelineQuestions=Array.from({length:5},(_,i)=>({...questions[i%3],id:'timeline-'+i,title:'Titre chronologique '+i,artist:'Studio',year:1970+i,target:'timeline',duration:5}));
  await request('/api/rooms',{room:code,token,musicGame:'timeline',input:'qcm',questions:timelineQuestions,
   settings:{timelineMode:'individual',timelineAnchor:{id:'anchor',title:'Ancre',artist:'Studio',year:1960}}});
  await control.take(m=>m.state?.phase==='lobby'&&m.state.musicGame==='timeline');
