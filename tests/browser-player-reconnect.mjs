@@ -57,7 +57,8 @@ try{
  }
  browser=await chromium.launch({executablePath:process.env.DECLIC_CHROMIUM_PATH,args:['--disable-gpu']});
  const mobile=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
- const host=await browser.newPage({viewport:{width:1440,height:900}});
+ const hostContext=await browser.newContext({viewport:{width:1440,height:900}});
+ const host=await hostContext.newPage();
  host.setDefaultTimeout(15000);
  await host.addInitScript(key=>{
   localStorage.setItem('declic.hostKey',JSON.stringify(key));

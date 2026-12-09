@@ -117,6 +117,29 @@ try{
  assert.deepEqual(replacement.interruptedRounds||[],[]);
  assert.deepEqual(replacement.teams.map(team=>team.score),first.teams.map(team=>team.score));
  console.log('Chromium : un extrait Tyrolien lent et illisible laisse le chrono arrêté. Remplacement sans pénalité.');
+ control.send({type:'stop'});
+ await control.take(m=>m.state?.phase==='finished');
+ const timelineQuestions=Array.from({length:5},(_,i)=>({...questions[i%3],id:'timeline-'+i,year:1970+i,target:'timeline',duration:5}));
+ await request('/api/rooms',{room:code,token,musicGame:'timeline',input:'qcm',questions:timelineQuestions,
+  settings:{timelineMode:'individual',timelineAnchor:{id:'anchor',title:'Ancre',artist:'Studio',year:1960}}});
+ await control.take(m=>m.state?.phase==='lobby'&&m.state.musicGame==='timeline');
+ await host.locator('[data-action="play"]:enabled').click();
+ const timelineFirst=(await control.take(m=>m.state?.phase==='playing'&&m.state.musicGame==='timeline')).state;
+ await control.take(m=>m.state?.phase==='reveal'&&m.state.musicGame==='timeline');
+ await host.locator('[data-action="next"]:enabled').click();
+ const timelineReady=(await control.take(m=>m.state?.phase==='ready'&&m.state.musicGame==='timeline')).state;
+ assert.equal(timelineReady.index,1);
+ await host.getByText('Le fichier de cet extrait est illisible.',{exact:true}).first().waitFor();
+ control.send({type:'sync-state'});
+ const held=(await control.take(m=>m.state?.phase==='ready'&&m.state.musicGame==='timeline'&&m.state.index===1)).state;
+ assert.equal(held.history.length,1);
+ await host.locator('[data-action="skip"]:enabled').click();
+ const passed=(await control.take(m=>m.state?.phase==='ready'&&m.state.musicGame==='timeline'&&m.state.index===2)).state;
+ assert.equal(passed.history.length,1);
+ assert.deepEqual(passed.teams.map(t=>t.score),held.teams.map(t=>t.score));
+ await host.locator('[data-action="play"]:enabled').click();
+ await control.take(m=>m.state?.phase==='playing'&&m.state.musicGame==='timeline'&&m.state.index===2);
+ console.log('Chromium : la Frise avance vers un extrait prêt, refuse le fichier illisible et autorise son remplacement.');
 }finally{
  for(const socket of sockets)socket.close();
  await browser?.close();
