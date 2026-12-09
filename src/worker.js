@@ -726,14 +726,16 @@ export class PartyRoom extends DurableObject {
  broadcastClassicAnswer(room,socket,identity){
   const player=identity.team;
   const compactGame=room.musicGame==='blind'||(room.musicGame==='survival'&&room.settings?.survival===true)||(room.musicGame==='bingo'&&room.settings?.bingoQcm===true);
-  if(identity.compactAnswer&&compactGame&&room.input==='qcm'){
-   const answer=room.answers[player]||room.spectatorAnswers?.[player];
-   const joker=room.teams.find(team=>team.id===player)?.joker;
-   this.send(socket,{type:'round-answer',questionId:this.displayQuestionId(room),revision:room.revision,
-    me:publicRoundAnswer(room,player),canRetry:joker?.held==='retry'&&!!answer?.attempts&&!answer.correct});
-  }else this.sendState(socket,room,identity);
+  if(identity.compactAnswer&&compactGame&&room.input==='qcm')this.sendCompactRoundAnswer(socket,room,player);
+  else this.sendState(socket,room,identity);
   if(room.spectatorAnswers?.[player])return;
   this.queueLiveObservers(room);
+ }
+ sendCompactRoundAnswer(socket,room,player){
+  const answer=room.answers[player]||room.spectatorAnswers?.[player];
+  const joker=room.teams.find(team=>team.id===player)?.joker;
+  this.send(socket,{type:'round-answer',questionId:this.displayQuestionId(room),revision:room.revision,
+   me:publicRoundAnswer(room,player),canRetry:joker?.held==='retry'&&!!answer?.attempts&&!answer.correct});
  }
  queueLiveObservers(room){
   this.pendingAnswerState=room;
@@ -759,7 +761,14 @@ export class PartyRoom extends DurableObject {
    const identity=socket.deserializeAttachment();
    if(identity?.role==='host')this.send(socket,{...message,player,result:room.answers[player]});
    else if(identity?.role==='tv')this.send(socket,{...message,count});
-   else if(identity?.role==='player'&&(identity.team===player||hostPlayerControl(room,identity.team)))this.sendState(socket,room,identity);
+   else if(identity?.role==='player'){
+    if(identity.team===room.hostPlayer){
+     if(identity.team===player||hostPlayerControl(room,identity.team))this.sendState(socket,room,identity);
+    }else if(identity.team===player){
+     if(identity.compactAnswer&&room.input==='qcm')this.sendCompactRoundAnswer(socket,room,player);
+     else this.sendState(socket,room,identity);
+    }
+   }
   }
  }
  broadcastBingoAnswer(s,player){
