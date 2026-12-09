@@ -77,6 +77,10 @@ test('Le serveur Node synchronise une manche et reprend ses données et alarmes 
  const script=motionHtml.match(/<script\b[^>]*>([\s\S]*?)<\/script>/i)?.[1];
  assert.ok(script);
  assert.match(motion.headers.get('content-security-policy'),/script-src 'self' 'sha256-/);
+ const selectionPlan=await fetch(origin+'/selection-plan.js');
+ assert.equal(selectionPlan.status,200);
+ assert.match(selectionPlan.headers.get('content-type'),/javascript/);
+ assert.match(await selectionPlan.text(),/export function compatiblePlaylistGroups/);
  const musicStudio=await fetch(origin+'/music-studio.js');
  assert.equal(musicStudio.status,200);
  assert.equal((await request('/api/library/music-studio?action=status')).indexed,0);
