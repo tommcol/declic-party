@@ -29,7 +29,7 @@ export function createLocalServer({worker, PartyRoom, MusicLibrary}, directory, 
       get:(_,method)=>(...args)=>runRoom(name,room=>room[method](...args))
     })},
     MUSIC_LIBRARY:{getByName:name=>new Proxy({},{
-      get:(_,method)=>(...args)=>storage.library(name,['setExcluded','savePlaylist','savePreview','importDeezer','undoImport','attachLocalMusic','applyMusicClassification','confirmMusicYear','applyMusicMetadata','chooseMusicLink','saveCartoucheurAsset','deleteCartoucheurAsset'].includes(method),state=>
+      get:(_,method)=>(...args)=>storage.library(name,['setExcluded','savePlaylist','savePreview','saveArtwork','importDeezer','undoImport','attachLocalMusic','applyMusicClassification','confirmMusicYear','applyMusicMetadata','chooseMusicLink','saveCartoucheurAsset','deleteCartoucheurAsset'].includes(method),state=>
         new MusicLibrary({storage:state},env)[method](...args))
     })}
   };
@@ -126,6 +126,14 @@ export function createLocalServer({worker, PartyRoom, MusicLibrary}, directory, 
         }catch(error){
           res.writeHead(400,{'Content-Type':'application/json','Cache-Control':'no-store'}).end(JSON.stringify({error:error.message}));
         }
+        return;
+      }
+      const localArtwork=req.method==='GET'&&req.url?.match(/^\/api\/music\/artwork\/([a-f0-9]{64})\.jpg$/);
+      if(localArtwork){
+        try{
+          const bytes=await musicAssistant.readArtwork(localArtwork[1]);
+          res.writeHead(200,{'Content-Type':'image/jpeg','Content-Length':bytes.length,'Cache-Control':'private, max-age=86400','X-Content-Type-Options':'nosniff'}).end(bytes);
+        }catch(error){res.writeHead(404,{'Cache-Control':'no-store'}).end();}
         return;
       }
       const localClip=req.method==='GET'&&req.url?.match(/^\/api\/music\/local\/([a-f0-9]{32})(?:\/(\d{1,3}))?$/);

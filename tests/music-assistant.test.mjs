@@ -99,3 +99,34 @@ test('folder chooser persists local settings and rejects invalid paths',async t=
  assert.equal((await restored.studio('status')).configured,true);
  assert.equal((await restored.studio('status')).shareConfigured,true);
 });
+
+
+test('Pochettes intégrées : extraction JPEG locale, déduplication et persistance, sans modifier le MP3',async t=>{
+ try{execFileSync('ffmpeg',['-version'],{stdio:'ignore'});execFileSync('ffprobe',['-version'],{stdio:'ignore'});}
+ catch{if(process.env.CI)throw Error('FFmpeg obligatoire dans les tests CI');t.skip('FFmpeg non installé');return;}
+ const dir=await mkdtemp(join(tmpdir(),'declic-artwork-'));t.after(()=>rm(dir,{recursive:true,force:true}));
+ const root=join(dir,'MP3'),state=join(dir,'state'),image=join(dir,'cover.jpg');await mkdir(root);
+ execFileSync('ffmpeg',['-nostdin','-v','error','-f','lavfi','-i','color=c=red:s=64x64','-frames:v','1','-threads','1','-y',image]);
+ for(const [name,frequency] of [['Premier',440],['Second',550]]){
+  execFileSync('ffmpeg',['-nostdin','-v','error','-f','lavfi','-i','sine=frequency='+frequency+':duration=2','-i',image,'-map','0:a','-map','1:v','-c:v','copy','-id3v2_version','3','-metadata','title='+name,'-metadata','artist=Artiste','-metadata:s:v','comment=Cover (front)','-y',join(root,name+'.mp3')]);
+ }
+ execFileSync('ffmpeg',['-nostdin','-v','error','-f','lavfi','-i','sine=frequency=660:duration=2','-metadata','title=Sans image','-metadata','artist=Artiste','-y',join(root,'Sans image.mp3')]);
+ const assistant=createMusicAssistant(state,{root});
+ const {tracks}=await assistant.scan();assert.equal(tracks.length,3);
+ const a=tracks.find(t=>t.title==='Premier').localId,b=tracks.find(t=>t.title==='Second').localId,c=tracks.find(t=>t.title==='Sans image').localId;
+ assert.equal(assistant.localArtworkUrl(a),null);
+ assert.equal((await assistant.extractArtwork(a)).status,'saved');
+ assert.equal((await assistant.extractArtwork(b)).status,'saved');
+ assert.equal((await assistant.extractArtwork(c)).status,'missing');
+ assert.equal(assistant.localArtworkUrl(a),assistant.localArtworkUrl(b));
+ assert.equal(assistant.localArtworkUrl(c),null);
+ const hash=assistant.localArtworkUrl(a).slice(-68,-4);
+ const bytes=await assistant.readArtwork(hash);
+ assert.equal(bytes[0],255);assert.equal(bytes[1],216);
+ assert.ok(assistant.hasAudio(a));
+ const restarted=createMusicAssistant(state,{root});
+ assert.equal(restarted.localArtworkUrl(a),assistant.localArtworkUrl(a));
+ assert.equal((await restarted.extractArtwork(a)).status,'cached');
+ assert.equal((await restarted.extractArtwork(c)).status,'missing');
+ await assert.rejects(restarted.readArtwork('../music-files'));
+});

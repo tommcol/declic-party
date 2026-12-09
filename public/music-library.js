@@ -8,7 +8,7 @@ export function openMusicLibrary(root, request, escape, options={}) {
  let query='', sort='title', offset=0, excluded=false, filters={}, artistQuery='', letter='', categoryPage=0;
  let generation=0, timer;
  const previews=new Map();
- let scanning=false, pauseScan=false,scanningArtwork=false,pauseArtwork=false;
+ let scanning=false, pauseScan=false,scanningArtwork=false,pauseArtwork=false,artworkMode='';
  const previewFor=track=>track.localFile&&track.preview?{url:track.preview.preview,message:'MP3 local disponible'}:previews.get(track.id)??(track.preview?{url:track.preview.preview,message:track.audioReviewed?'Extrait enregistré':'Extrait Deezer à vérifier'}:null);
  const favorites=options.favorites;
  const button=(label,action,value='',attributes='')=>
@@ -46,7 +46,7 @@ export function openMusicLibrary(root, request, escape, options={}) {
     ${summary.localAudio?button('Assistant musical','assistant'):''}
    </div>
    <h1>${escape(list?.name||(dynamic?'Playlist personnalisée':'Bibliothèque musicale'))}</h1>
-   ${summary.localAudio?`<div class="row">${button(scanning?'Mettre en pause':'Rechercher les extraits automatiquement','scan')}${button(scanningArtwork?'Mettre en pause les pochettes':'Compléter les pochettes','scan-artwork')}</div><p data-artwork-progress>${format.format(summary.artworkCovered||0)} / ${format.format(summary.references)} pochettes référencées</p>`:''}
+   ${summary.localAudio?`<div class="row">${button(scanning?'Mettre en pause':'Rechercher les extraits automatiquement','scan')}${button(scanningArtwork&&artworkMode==='local'?'Mettre en pause les MP3':'Extraire les pochettes des MP3','scan-local-artwork','',scanningArtwork&&artworkMode!=='local'?'disabled':'')}${button(scanningArtwork&&artworkMode==='remote'?'Mettre en pause la recherche':'Compléter les pochettes (Deezer)','scan-artwork','',scanningArtwork&&artworkMode!=='remote'?'disabled':'')}</div><p data-artwork-progress>${format.format(summary.artworkCovered||0)} / ${format.format(summary.references)} pochettes référencées · ${format.format(summary.artworkLocal||0)} disponibles sur le serveur</p>`:''}
    ${browser?`
     <div class="music-library-actions">
      ${button(dynamic?'Utiliser cette playlist':'Utiliser pour jouer','play',playlist,'disabled')}
@@ -174,20 +174,31 @@ export function openMusicLibrary(root, request, escape, options={}) {
   return hit?{message:'Extrait vérifié',url:hit.preview}:{message:'Correspondance à vérifier'};
  }
 
- async function scanArtwork(){
+ async function scanArtwork(local=false){
   if(scanningArtwork){pauseArtwork=true;return;}
-  scanningArtwork=true;pauseArtwork=false;
-  const control=root.querySelector('[data-library="scan-artwork"]');if(control)control.textContent='Mettre en pause les pochettes';
+  scanningArtwork=true;pauseArtwork=false;artworkMode=local?'local':'remote';
+  const action=local?'scan-local-artwork':'scan-artwork';
+  const other=root.querySelector('[data-library="'+(local?'scan-artwork':'scan-local-artwork')+'"]');
+  if(other)other.disabled=true;
+  const control=root.querySelector('[data-library="'+action+'"]');if(control)control.textContent='Mettre en pause';
   let next=0,unmatched=0,failures=0;
   try{
-   while(root.isConnected&&!pauseArtwork){const batch=await request('/api/library/artwork','POST',{offset:next});next=batch.next;unmatched+=batch.unmatched;failures+=batch.failed;
-    const progress=root.querySelector('[data-artwork-progress]');if(progress)progress.textContent=`${format.format(batch.covered)} / ${format.format(batch.total)} pochettes référencées · ${format.format(next)} titres parcourus`;
-    if(next>=batch.total||!root.querySelector('[data-library="scan-artwork"]'))break;
-    if(failures>=15){message('Fournisseur indisponible : relancez la recherche plus tard. Les pochettes trouvées sont conservées.');break;}
+   while(root.isConnected&&!pauseArtwork){
+    const batch=await request('/api/library/artwork','POST',{offset:next,...(local?{action:'local'}:{})});
+    next=batch.next;unmatched+=batch.unmatched;failures+=batch.failed;
+    const progress=root.querySelector('[data-artwork-progress]');
+    if(progress)progress.textContent=format.format(batch.covered)+' / '+format.format(batch.total)+' pochettes référencées · '+format.format(batch.localCovered||0)+' sur le serveur · '+format.format(next)+' / '+format.format(batch.scanTotal??batch.total)+' parcourus';
+    if(next>=(batch.scanTotal??batch.total)||!root.querySelector('[data-library="'+action+'"]'))break;
+    if(failures>=15){message('Trop d’erreurs : relancez plus tard. Les résultats trouvés sont conservés.');break;}
    }
-   await loadSummary();message(`${format.format(summary.artworkCovered||0)} pochettes référencées. ${unmatched} sans correspondance exacte ; ${failures} erreurs de recherche lors de ce passage.`);
+   await loadSummary();
+   message(format.format(summary.artworkLocal||0)+' pochettes sur le serveur · '+format.format(summary.artworkCovered||0)+' référencées. '+unmatched+(local?' MP3 sans pochette intégrée':' sans correspondance exacte')+' ; '+failures+' erreurs lors de ce passage.');
   }catch(error){message('Recherche interrompue : '+error.message+' · résultats conservés.');}
-  finally{scanningArtwork=false;const button=root.querySelector('[data-library="scan-artwork"]');if(button)button.textContent='Compléter les pochettes';}
+  finally{
+   scanningArtwork=false;artworkMode='';
+   const control=root.querySelector('[data-library="'+action+'"]');if(control)control.textContent=local?'Extraire les pochettes des MP3':'Compléter les pochettes (Deezer)';
+   const other=root.querySelector('[data-library="'+(local?'scan-artwork':'scan-local-artwork')+'"]');if(other)other.disabled=false;
+  }
  }
  async function scanLibrary() {
   if(scanning){pauseScan=true;return;}
@@ -311,7 +322,7 @@ export function openMusicLibrary(root, request, escape, options={}) {
     return;
    }
    if(action==='scan'){await scanLibrary();return;}
-   if(action==='scan-artwork'){await scanArtwork();return;}
+   if(action==='scan-artwork'||action==='scan-local-artwork'){await scanArtwork(action==='scan-local-artwork');return;}
    if(action==='legacy'){root.dispatchEvent(new CustomEvent('legacy-music',{bubbles:true}));return;}
    if(['home','category','playlist','dynamic'].includes(action)){
     generation++;clearTimeout(timer);

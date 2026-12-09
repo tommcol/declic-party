@@ -193,9 +193,14 @@ export class MusicLibrary extends DurableObject {
   if(!this.localAudio||!this.db.exec("SELECT 1 FROM sqlite_master WHERE type='table' AND name='library_artwork'").toArray().length)return new Map();
   return new Map(this.db.exec('SELECT id,url FROM library_artwork').toArray().map(row=>[row.id,row.url]));
  }
- artworkInventory(offset=0){
-  const tracks=this.allTracks().filter(track=>!this.exclusions().has(track.id));
-  return {total:tracks.length,covered:tracks.filter(t=>t.artwork).length,next:Math.min(tracks.length,offset+5),batch:tracks.slice(offset,offset+5).filter(t=>!t.artwork).map(({id,title,artist,deezerId})=>({id,title,artist,deezerId}))};
+ artworkInventory(offset=0,local=false){
+  const excluded=this.exclusions();
+  const tracks=this.allTracks().filter(track=>!excluded.has(track.id));
+  const localCovered=tracks.filter(t=>t.artwork?.startsWith('/api/music/artwork/')).length;
+  const pool=local?tracks.filter(t=>t.localId):tracks;
+  const next=Math.min(pool.length,offset+(local?2:5));
+  const batch=pool.slice(offset,next).filter(t=>local||!t.artwork).map(({id,title,artist,deezerId,localId})=>({id,title,artist,deezerId,localId}));
+  return {total:tracks.length,covered:tracks.filter(t=>t.artwork).length,localCovered,scanTotal:pool.length,next,batch};
  }
  saveArtwork(rows){
   if(!this.localAudio)return 0;
@@ -207,7 +212,11 @@ export class MusicLibrary extends DurableObject {
   }return count;
  }
  allTracks(){
-  const artwork=this.artworkRows();const withArtwork=item=>artwork.has(item.id)&&!item.artwork?{...item,artwork:artwork.get(item.id)}:item;
+  const artwork=this.artworkRows();const withArtwork=item=>{
+   const local=this.localAudio&&item.localId?this.musicAssistant?.localArtworkUrl?.(item.localId):null;
+   const chosen=local||item.artwork||artwork.get(item.id);
+   return chosen&&chosen!==item.artwork?{...item,artwork:chosen}:item;
+  };
   const state=this.importState(), memberships=new Map();
   for(const source of state.sources)for(const id of source.ids){
    if(!memberships.has(id))memberships.set(id,[]);
@@ -408,7 +417,7 @@ export class MusicLibrary extends DurableObject {
    playlists:saved.map(item=>({...item,icon:'🎛️',references:this.matches({playlists:[item.id],filters:{}})
     .filter(track=>!excluded.has(track.id)).length,playable:null}))});
   return {...(this.localAudio?{localAudio:true}:{}),categories,references:categories.find(group=>group.id==='hits').playlists.find(item=>item.id==='mix').references,
-   total:all.length,artworkCovered:all.filter(track=>!excluded.has(track.id)&&track.artwork).length,playable:null,filterFamilies,deezerSources:this.importedSources(),assistant:this.musicAssistant?.configured(),musicPending:this.importState().tracks.filter(item=>!tracksById.has(item.id)&&!item.classified).length,metadataPending:this.importState().tracks.filter(item=>!item.metadataChecked).length,linkProposals:this.linkProposals(),yearProposals:this.yearProposals().slice(0,100),import:this.refresh()};
+   total:all.length,artworkCovered:all.filter(track=>!excluded.has(track.id)&&track.artwork).length,artworkLocal:all.filter(track=>!excluded.has(track.id)&&track.artwork?.startsWith('/api/music/artwork/')).length,playable:null,filterFamilies,deezerSources:this.importedSources(),assistant:this.musicAssistant?.configured(),musicPending:this.importState().tracks.filter(item=>!tracksById.has(item.id)&&!item.classified).length,metadataPending:this.importState().tracks.filter(item=>!item.metadataChecked).length,linkProposals:this.linkProposals(),yearProposals:this.yearProposals().slice(0,100),import:this.refresh()};
  }
 
  list(params) {

@@ -2721,7 +2721,7 @@ function vinylSelectionKey(){
  return JSON.stringify([selectedPlaylists,imported,config.count,config.duration,config.difficulty,config.themes,explicitPreference,wheelPrefs.avoidSongs]);
 }
 function checkVinylImage(url){
- if(typeof url!=='string'||!/^https:\/\/[a-z0-9.-]+\.dzcdn\.net\//i.test(url))return Promise.reject(Error('Pochette indisponible.'));
+ if(typeof url!=='string'||!(/^https:\/\/[a-z0-9.-]+\.dzcdn\.net\//i.test(url)||/^\/api\/music\/artwork\/[a-f0-9]{64}\.jpg$/.test(url)))return Promise.reject(Error('Pochette indisponible.'));
  if(vinylImages.has(url))return vinylImages.get(url);
  const pending=new Promise((resolve,reject)=>{
   const image=new Image();
@@ -3913,7 +3913,7 @@ async function resolvePlaylistSelection(selection,{allowPartial=false}={}){
    const hit=known.get(candidate.id)||matches.get(candidate.id);
    if(!hit||!config.explicit&&hit.explicit)return null;
    if(settings.musicGame==='coversQuiz'&&!matchSpecialTrack([hit],candidate.title,candidate.artist,coverPair(candidate.title,candidate.artist)?.[4],{exactArtist:true}))return null;
-   let artwork=hit.artwork||candidate.artwork;
+   let artwork=candidate.artwork?.startsWith('/api/music/artwork/')?candidate.artwork:hit.artwork||candidate.artwork;
    if(settings.musicGame==='covers'&&!artwork){const lookup=await hostRequest('/api/library/previews?'+new URLSearchParams([['q',(candidate.title+' '+candidate.artist).slice(0,180)]]));artwork=matchSpecialTrack(lookup.results?.[0]||[],candidate.title,candidate.artist,undefined,{exactArtist:true})?.artwork;}
    if(settings.musicGame==='covers')await checkVinylImage(artwork);
    if(artwork&&!candidate.artwork&&candidate.id)try{await hostRequest('/api/library/artwork','POST',{action:'remember',rows:[{id:candidate.id,url:artwork}]});}catch{}

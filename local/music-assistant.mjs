@@ -1,9 +1,9 @@
 import {readdir,realpath,stat,readFile,writeFile,rename,mkdir} from 'node:fs/promises';
-import {statSync,readFileSync,realpathSync,constants} from 'node:fs';
+import {statSync,readFileSync,realpathSync,existsSync,constants} from 'node:fs';
 import {access} from 'node:fs/promises';
 import {homedir} from 'node:os';
 import {join,resolve,relative,isAbsolute,dirname,parse} from 'node:path';
-import {randomBytes} from 'node:crypto';
+import {randomBytes,createHash} from 'node:crypto';
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 import {fileFingerprint,analyzeFile,openAnalysisStore,chooseCandidate,observedDifficulty,sampleIndices} from './music-analysis.mjs';
@@ -65,7 +65,14 @@ export function createMusicAssistant(directory,options={}){
  const aiEnabled=Boolean(key&&(options.freeOnly||process.env.DECLIC_GEMINI_FREE_ONLY==='true'));
  const model=process.env.DECLIC_GEMINI_MODEL||'gemini-3.1-flash-lite';
  const indexFile=join(directory,'music-files.json'),usageFile=join(directory,'music-ai-usage.json');
- let index=readJson(indexFile,[]),scanBusy=false,aiBusy=false,analysisBusy=false;
+ let index=readJson(indexFile,[]),scanBusy=false,aiBusy=false,analysisBusy=false,artworkBusy=false;
+ const artworkDir=join(directory,'music-artwork'),artworkIndex=join(directory,'music-artwork.json');
+ const validHash=value=>typeof value==='string'&&/^[a-f0-9]{64}$/.test(value);
+ const artworkFile=hash=>join(artworkDir,hash+'.jpg');
+ let artworkEntries=Object.fromEntries(Object.entries(readJson(artworkIndex,{})).filter(([fingerprint,hash])=>validHash(fingerprint)&&(hash===null||validHash(hash))));
+ const artworkHashes=new Set(Object.values(artworkEntries).filter(hash=>validHash(hash)&&existsSync(artworkFile(hash))));
+ const artworkMax=1024*1024;
+
  let storePromise;
  const analysisStore=()=>storePromise??=openAnalysisStore(join(directory,'music-analysis.json'));
  const historyFile=join(directory,'music-excerpt-history.json');
@@ -78,7 +85,7 @@ export function createMusicAssistant(directory,options={}){
  const byPath=new Map(index.map(row=>[row.path,row]));
  const configured=()=>({mp3Configured:Boolean(root),geminiConfigured:aiEnabled});
  const inside=(folder,path)=>{const rel=relative(folder,path);return Boolean(rel&&rel!=='..'&&!/^\.\.[\\/]/.test(rel)&&!isAbsolute(rel));};
- const busy=()=>folderBusy||scanBusy||analysisBusy||syncBusy||advancedJob?.state==='running';
+ const busy=()=>folderBusy||scanBusy||analysisBusy||syncBusy||artworkBusy||advancedJob?.state==='running';
  async function folderPath(value,writable=false){
   if(typeof value!=='string'||value.length>4096||!isAbsolute(value))throw Error('Choisissez un chemin absolu sur le serveur.');
   const actual=await realpath(value);
@@ -174,6 +181,52 @@ export function createMusicAssistant(directory,options={}){
   const row=byId.get(id);
   if(!row||!root)return false;
   try{if(!inside(realpathSync(root),realpathSync(row.path)))return false;const info=statSync(row.path);return info.isFile()&&info.size===row.size&&info.mtimeMs===row.mtime;}catch{return false;}
+ }
+ // Read only the embedded artwork of an indexed, unchanged local MP3.
+ // The image cache is separate from the original files and shared by identical image bytes.
+ function localArtworkUrl(id){
+  const row=byId.get(id),hash=row&&artworkEntries[row.fingerprint];
+  return validHash(hash)&&artworkHashes.has(hash)?'/api/music/artwork/'+hash+'.jpg':null;
+ }
+ function hasArtwork(hash){return validHash(hash)&&artworkHashes.has(hash)&&existsSync(artworkFile(hash));}
+ async function readArtwork(hash){
+  if(!hasArtwork(hash))throw Error('Pochette introuvable.');
+  const path=artworkFile(hash),info=await stat(path);
+  if(!info.isFile()||info.size<4||info.size>artworkMax)throw Error('Pochette invalide.');
+  const bytes=await readFile(path);
+  if(bytes.length>artworkMax||bytes[0]!==255||bytes[1]!==216||bytes.at(-2)!==255||bytes.at(-1)!==217||createHash('sha256').update(bytes).digest('hex')!==hash)throw Error('Pochette invalide.');
+  return bytes;
+ }
+ async function extractArtwork(id){
+  if(busy())throw Error('Un traitement musical est déjà en cours.');
+  const row=byId.get(id);
+  if(!row||!validHash(row.fingerprint))throw Error('MP3 non indexé.');
+  artworkBusy=true;
+  try{
+   const {actual,info}=await safePath(row.path);
+   if(info.size!==row.size||info.mtimeMs!==row.mtime)throw Error('Le MP3 a changé : relancer l’indexation.');
+   const old=artworkEntries[row.fingerprint];
+   if(old===null)return {status:'missing'};
+   if(hasArtwork(old))return {status:'cached'};
+   const {stdout:probe}=await run('ffprobe',['-v','error','-select_streams','v','-show_entries','stream=index:stream_disposition=attached_pic','-of','json',actual],{timeout:8000,maxBuffer:128000});
+   const stream=JSON.parse(probe).streams?.find(s=>s.disposition?.attached_pic===1&&Number.isSafeInteger(s.index));
+   let hash=null;
+   if(stream){
+    const {stdout:bytes}=await run('ffmpeg',['-nostdin','-v','error','-i',actual,'-map','0:'+stream.index,'-frames:v','1','-an','-map_metadata','-1','-vf','scale=512:512:force_original_aspect_ratio=decrease','-threads','1','-c:v','mjpeg','-q:v','3','-f','image2pipe','pipe:1'],{encoding:'buffer',timeout:12000,maxBuffer:artworkMax});
+    if(bytes.length<4||bytes[0]!==255||bytes[1]!==216||bytes.at(-2)!==255||bytes.at(-1)!==217)throw Error('Image intégrée illisible.');
+    const verified=await stat(actual);
+    if(verified.size!==info.size||verified.mtimeMs!==info.mtimeMs)throw Error('MP3 modifié pendant l’extraction.');
+    hash=createHash('sha256').update(bytes).digest('hex');
+    await mkdir(artworkDir,{recursive:true});
+    const tmp=artworkFile(hash)+'.'+randomBytes(8).toString('hex')+'.tmp';
+    await writeFile(tmp,bytes,{mode:0o600});await rename(tmp,artworkFile(hash));
+   }
+   await mkdir(directory,{recursive:true});
+   const next={...artworkEntries,[row.fingerprint]:hash};
+   await atomicJson(artworkIndex,next);artworkEntries=next;
+   if(hash){artworkHashes.add(hash);return {status:'saved'};}
+   return {status:'missing'};
+  }finally{artworkBusy=false;}
  }
  async function excerpt(id,start){
   const row=byId.get(id);
@@ -322,7 +375,7 @@ export function createMusicAssistant(directory,options={}){
    return validateMusicClassification(JSON.parse(raw),tracks);
   }finally{aiBusy=false;}
  }
- return {configured,scan,hasAudio,excerpt,classify,musicBrainzYear,studio,isProcessing:busy,sameAudio:(a,b)=>{const first=byId.get(a),second=byId.get(b);return Boolean(first?.fingerprint&&first.fingerprint===second?.fingerprint);}};
+ return {configured,scan,hasAudio,excerpt,localArtworkUrl,hasArtwork,readArtwork,extractArtwork,classify,musicBrainzYear,studio,isProcessing:busy,sameAudio:(a,b)=>{const first=byId.get(a),second=byId.get(b);return Boolean(first?.fingerprint&&first.fingerprint===second?.fingerprint);}};
 }
 export function validateMusicClassification(rows,tracks){
  if(!Array.isArray(rows))throw Error('Réponse Gemini invalide.');

@@ -128,7 +128,7 @@ async function libraryRoute(req,env,url){
  const library=env.MUSIC_LIBRARY.getByName(await digest(credential));
  if(url.pathname==='/api/library/artwork'){
   if(env.DECLIC_LOCAL!=='true')return json({error:'La récupération de pochettes nécessite le serveur local.'},404);
-  if(req.method==='GET'){const {total,covered}=await library.artworkInventory(0);return json({total,covered});}
+  if(req.method==='GET'){const {total,covered,localCovered}=await library.artworkInventory(0);return json({total,covered,localCovered});}
   if(req.method!=='POST'||req.headers.get('Origin')!==url.origin)return json({error:'Origine ou méthode refusée.'},403);
   let data;try{data=JSON.parse(await boundedText(req,8192));}catch{return json({error:'Demande invalide.'},400);}
   if(data?.action==='remember'){
@@ -136,12 +136,24 @@ async function libraryRoute(req,env,url){
    return json({saved:await library.saveArtwork(data.rows)});
   }
   if(!Number.isSafeInteger(data?.offset)||data.offset<0||data.offset>100000)return json({error:'Position invalide.'},400);
+  if(data?.action==='local'){
+   if(!env.musicAssistant?.extractArtwork)return json({error:'Extraction locale indisponible.'},404);
+   const inventory=await library.artworkInventory(data.offset,true);
+   let saved=0,unmatched=0,failed=0,cached=0;
+   for(const row of inventory.batch){
+    try{const result=await env.musicAssistant.extractArtwork(row.localId);
+     if(result.status==='saved')saved++;else if(result.status==='cached')cached++;else unmatched++;
+    }catch{failed++;}
+   }
+   const current=await library.artworkInventory(0,true);
+   return json({total:current.total,covered:current.covered,localCovered:current.localCovered,scanTotal:inventory.scanTotal,next:inventory.next,saved,cached,unmatched,failed});
+  }
   const inventory=await library.artworkInventory(data.offset);
   const found=await Promise.allSettled(inventory.batch.map(deezerLibraryMetadata));
   const rows=found.filter(row=>row.status==='fulfilled'&&row.value.artwork).map(row=>({id:row.value.id,url:row.value.artwork}));
   const saved=await library.saveArtwork(rows);
   const failed=found.filter(row=>row.status==='rejected').length;
-  return json({total:inventory.total,covered:inventory.covered+saved,next:inventory.next,saved,failed,unmatched:inventory.batch.length-saved-failed});
+  return json({total:inventory.total,covered:inventory.covered+saved,localCovered:inventory.localCovered,scanTotal:inventory.scanTotal,next:inventory.next,saved,failed,unmatched:inventory.batch.length-saved-failed});
  }
  if(url.pathname==='/api/library/work-posters'){
   if(env.DECLIC_LOCAL!=='true'||!env.workPosters)return json({error:'Les affiches nécessitent une installation locale.'},404);
@@ -316,7 +328,7 @@ export default {
     if(data.questions.some(q=>q?.universe!=='music'&&!(q?.universe==='film'&&q.target==='soundtrack')))return json({error:'Choisissez un jeu musical.'},400);
     for(const q of data.questions){if(typeof q.answer!=='string'||!q.answer.trim()||q.answer.length>180||typeof q.prompt!=='string'||q.prompt.length>300||!Array.isArray(q.options)||q.options.length>(q.target==='soundtrack'?5:4)||q.options.some(o=>typeof o!=='string'||o.length>180)||!q.options.includes(q.answer)||!Number.isFinite(q.duration)||q.duration<5||q.duration>90||!Number.isFinite(q.points)||q.points<1||q.points>1000)return json({error:'Question invalide : vérifiez les réponses, les points et la durée.'},400);}
     if(data.questions.some(q=>q.kind==='lyrics'&&(!Number.isFinite(q.cutAt)||q.cutAt<.1||q.cutAt>30||q.cutAt>=q.duration)))return json({error:'Choisissez une coupure entre 0,1 et 30 secondes, avant la fin de la manche.'},400);
-    const isCoverUrl=url=>typeof url==='string'&&url.length<=500&&/^https:\/\/[a-z0-9.-]+\.dzcdn\.net\//i.test(url);
+    const isCoverUrl=url=>typeof url==='string'&&url.length<=500&&(/^https:\/\/[a-z0-9.-]+\.dzcdn\.net\//i.test(url)||(env.DECLIC_LOCAL==='true'&&/^\/api\/music\/artwork\/[a-f0-9]{64}\.jpg$/.test(url)&&env.musicAssistant?.hasArtwork?.(url.slice(-68,-4))));
     if(data.questions.some(q=>q.target==='coverChoice'&&(data.input!=='qcm'||!Array.isArray(q.optionArtwork)||q.optionArtwork.length!==4||q.options.join(',')!=='A,B,C,D'||new Set(q.optionArtwork).size!==4||!q.optionArtwork.every(isCoverUrl)||q.optionArtwork[q.options.indexOf(q.answer)]!==q.artwork)))return json({error:'Ce jeu nécessite quatre pochettes distinctes.'},400);
     if(data.settings?.chain&&(data.input!=='qcm'||data.settings.bingo===true||data.settings.survival===true||data.questions.length<4))return json({error:'Ce jeu nécessite au moins quatre questions en QCM.'},400);
     if(data.settings?.bingo&&(data.input!=='qcm'||data.settings.survival===true||![BINGO_CARD_SIZE,BINGO_DRAW_SIZE].includes(data.questions.length)||data.questions.some(q=>q.kind!=='audio'||typeof q.title!=='string'||!q.title.trim()||typeof q.artist!=='string'||!q.artist.trim())||new Set(data.questions.map(q=>String(q.id).slice(0,80))).size!==data.questions.length))return json({error:'Le bingo nécessite 40 extraits distincts (16 pour une ancienne partie) et un salon sur téléphone.'},400);
