@@ -305,6 +305,16 @@ async function libraryRoute(req,env,url){
   if(req.method==='POST'&&url.pathname==='/api/library/refresh'){
    return json({import:await library.refresh(true)},202);
   }
+  if(req.method==='PATCH'&&url.pathname==='/api/library/correction'&&env.DECLIC_LOCAL==='true'){
+   let data;
+   try{data=JSON.parse(await boundedText(req,8192));}catch{return json({error:'Demande invalide.'},400);}
+   if(typeof data?.id!=='string'||data.id.length>360||!['save','reset'].includes(data.action))return json({error:'Correction invalide.'},400);
+   const evening=await env.ROOMS.getByName('host:'+await digest(credential)).evening('GET',{});
+   if(evening.body?.active)return json({error:'Clôturez la soirée avant de corriger les fiches musicales.'},409);
+   if(data.action==='reset')return await library.resetMusicCorrection(data.id)?json({ok:true}):json({error:'Titre introuvable.'},404);
+   const result=await library.saveMusicCorrection(data.id,data.changes);
+   return result.ok?json(result):json(result,400);
+  }
   if(req.method==='PATCH'&&url.pathname==='/api/library/tracks'){
    let data;
    try{data=JSON.parse(await boundedText(req,2048));}

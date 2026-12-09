@@ -134,14 +134,23 @@ export function openMusicLibrary(root, request, escape, options={}) {
       ${track.playlists.some(tag=>screenTags.includes(tag))?`<small>Œuvre · ${escape(track.work ? track.work+(track.workUnconfirmed?' (lien à confirmer)':'') : 'Lien à confirmer')}</small>`:''}
       <span>${escape(track.artist)} · ${track.year||'Année inconnue'}</span>
       <small>${escape(track.genres.map(label).join(', ')||'Genre inconnu')} · ${escape(track.origins.map(label).join(', ')||'Origine inconnue')}</small>
-      <small>${escape(trackStatus(track))}</small>${track.deezerLink?`<a href="${escape(track.deezerLink)}" target="_blank" rel="noopener noreferrer">Deezer</a>`:''}</div>
+      <small>${escape(trackStatus(track))}${track.manualCorrection?' · Correction manuelle':''}${track.classificationReview?' · Genre à vérifier':''}</small>${track.deezerLink?`<a href="${escape(track.deezerLink)}" target="_blank" rel="noopener noreferrer">Deezer</a>`:''}</div>
      <div class="row">${previewFor(track)?.url?button('Écouter','listen',track.id):button('Vérifier l’extrait','verify',track.id)}
-      ${button(track.excluded?'Réintégrer':'Exclure','exclude',track.id)}</div></li>`).join('')+'</ul>':'<p>Aucun titre ne correspond à cette sélection.</p>'}
+      ${summary.localAudio?button('Fiche musicale','edit-music',track.id):''}${button(track.excluded?'Réintégrer':'Exclure','exclude',track.id)}</div></li>`).join('')+'</ul>':'<p>Aucun titre ne correspond à cette sélection.</p>'}
     ${pageControls(offset?Math.max(0,offset-30):null,page.next,'page')}`;
    currentTracks=page.tracks;
   }catch(error){if(current===generation&&results())results().textContent=error.message;}
  }
- let currentTracks=[];
+ let currentTracks=[],editingTrack=null;
+ function showMusicEditor(track){
+  editingTrack=track;
+  generation++;clearTimeout(timer);
+  const editable=new Set(summary.manualMusicTags||[]);
+  const selected=new Set(track.playlists);
+  const categories=summary.categories.filter(group=>group.playlists.some(p=>editable.has(p.id)));
+  const cover=track.artwork&&(/^(https:\/\/[a-z0-9.-]+\.dzcdn\.net\/|\/api\/music\/artwork\/[a-f0-9]{64}\.jpg$)/i.test(track.artwork))?'<img src="'+escape(track.artwork)+'" alt="Pochette associée" width="100" height="100" loading="lazy">':'';
+  root.innerHTML='<section class="music-library"><div class="row">'+button('← Retour à la liste','music-editor-back')+'</div><h1>Fiche musicale</h1><div class="control">'+cover+'<h2>'+escape(track.artist+' — '+track.title)+'</h2><p>'+escape(track.album||'Album non renseigné')+' · '+escape(track.isrc||'ISRC non renseigné')+'</p><p>'+escape(trackStatus(track))+'</p>'+ (track.deezerLink?'<p><a href="'+escape(track.deezerLink)+'" target="_blank" rel="noopener noreferrer">Voir la version Deezer associée</a></p>':'')+'<p>Corrigez la présentation, la première année de sortie et les catégories. Ne remplacez pas un morceau par un autre : ses liens audio et son historique sont conservés.</p><label>Titre <input data-music-edit="title" maxlength="180" value="'+escape(track.title)+'"></label><label>Interprète <input data-music-edit="artist" maxlength="180" value="'+escape(track.artist)+'"></label><label>Année <input data-music-edit="year" type="number" min="1900" max="'+new Date().getFullYear()+'" value="'+(track.year||'')+'" placeholder="Inconnue"></label><p>'+escape(track.yearSource||'Année du catalogue ou à confirmer')+'</p><p>Genres déclarés : '+escape((track.genreLabels||[]).join(', ')||'non renseignés')+'</p></div><h2>Playlists et catégories modifiables</h2>'+categories.map(group=>'<fieldset class="control"><legend>'+escape(group.name)+'</legend><div class="row">'+group.playlists.filter(p=>editable.has(p.id)).map(p=>'<label><input type="checkbox" data-music-edit-tag value="'+escape(p.id)+'" '+(selected.has(p.id)?'checked':'')+'> '+escape(p.name)+'</label>').join('')+'</div></fieldset>').join('')+'<p>Les playlists Deezer importées, les liens cinéma/TV et les reprises vérifiées sont conservés. Les catégories d’année sont recalculées automatiquement.</p><div class="row">'+button('Enregistrer les corrections','music-editor-save',track.id)+(track.manualCorrection?button('Rétablir les données automatiques','music-editor-reset',track.id):'')+'</div><p data-library-message role="status"></p></section>';
+ }
  const message=value=>{const node=root.querySelector('[data-library-message]');if(node)node.textContent=value;};
 
  async function loadSummary() {
@@ -297,6 +306,28 @@ export function openMusicLibrary(root, request, escape, options={}) {
   if(!target||target.disabled)return;
   const {value,dataset:{library:action}}=target;
   try{
+   if(action==='edit-music'){
+    const track=currentTracks.find(t=>t.id===value);if(track)showMusicEditor(track);return;
+   }
+   if(action==='music-editor-back'){editingTrack=null;show();return;}
+   if(action==='music-editor-save'||action==='music-editor-reset'){
+    if(!editingTrack||editingTrack.id!==value)return;
+    target.disabled=true;
+    let payload={id:value,action:'reset'};
+    if(action==='music-editor-save'){
+     const changes={};
+     for(const key of ['title','artist']){const field=root.querySelector('[data-music-edit="'+key+'"]');if(field.value.trim()!==editingTrack[key])changes[key]=field.value.trim();}
+     const year=Number(root.querySelector('[data-music-edit="year"]').value||0);
+     if(year!==(editingTrack.year||0))changes.year=year;
+     const tags=[...root.querySelectorAll('[data-music-edit-tag]:checked')].map(e=>e.value);
+     const editable=new Set(summary.manualMusicTags||[]),old=editingTrack.playlists.filter(id=>editable.has(id));
+     if(tags.length!==old.length||tags.some(tag=>!old.includes(tag))||editingTrack.classificationReview)changes.tags=tags;
+     if(!Object.keys(changes).length){message('Aucune modification.');return;}
+     payload={id:value,action:'save',changes};
+    }else if(!confirm('Rétablir les informations automatiques de cette fiche ?'))return;
+    await request('/api/library/correction','PATCH',payload);
+    options.invalidate();await loadSummary();editingTrack=null;offset=0;show();message('Fiche musicale enregistrée.');return;
+   }
    if(action==='discover'){showDiscovery();return;}
    if(action==='discover-search'){
     if(discoveryBusy)return;

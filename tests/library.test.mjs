@@ -199,5 +199,17 @@ test('Le catalogue local croise les filtres, conserve les références et retrou
   assert.equal((await request('')).total,before.total+1);
   await app.close();app=null;await boot();
   assert.equal((await request('/discovery?mode=artist&q=Bee+Gees')).rows.find(r=>r.providerId==='45678').status,'existing');
+  const seed=(await request('/tracks?playlist=films&q=How+Deep+Is+Your+Love')).tracks.find(row=>row.artist==='Bee Gees');
+  await request('/correction',{id:seed.id,action:'save',changes:{title:'HOW DEEP IS YOUR LOVE',year:1978,tags:['rock','intl']}},'PATCH',200);
+  const edited=(await request('/tracks?playlist=rock&q=How+Deep+Is+Your+Love')).tracks.find(row=>row.id===seed.id);
+  assert.equal(edited.title,'HOW DEEP IS YOUR LOVE');assert.equal(edited.year,1978);assert.ok(edited.playlists.includes('year-1978'));assert.ok(!edited.playlists.includes('year-1977'));assert.ok(edited.playlists.includes('films'));assert.equal(edited.manualCorrection,true);
+  await request('/correction',{id:seed.id,action:'save',changes:{title:'Autre chanson'}},'PATCH',400);
+  await request('/correction',{id:seed.id,action:'save',changes:{tags:['films']}},'PATCH',400);
+  await request('/deezer-import',{id:'123',action:'apply'},'POST',200);
+  await app.close();app=null;await boot();
+  assert.equal((await request('/tracks?playlist=rock&q=How+Deep+Is+Your+Love')).tracks.find(row=>row.id===seed.id).year,1978);
+  await request('/correction',{id:seed.id,action:'reset'},'PATCH',200);
+  const restoredSeed=(await request('/tracks?playlist=films&q=How+Deep+Is+Your+Love')).tracks.find(row=>row.id===seed.id);
+  assert.equal(restoredSeed.title,seed.title);assert.equal(restoredSeed.year,seed.year);assert.equal(restoredSeed.manualCorrection,false);
  }finally{globalThis.fetch=realFetch;}
 });
