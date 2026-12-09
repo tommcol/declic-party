@@ -1,7 +1,7 @@
 import {returnToLobby,canCancelRound,canRestartRound,canSkipRound,bingoQuestionId,inChronologicalOrder,isOutOfCompetition,rehearsalAnswerKey} from './engine.js';
 import {qcmVerdictForGame} from './qcm-verdict.js';
 import {ruleDemoSteps,gameRuleSummary,gameExample,recordingCredit} from './rule-demo.js';
-import {emptyMusicPool,compatiblePlaylistGroups as filterPlaylistGroups,rouletteGameEligible,rouletteGameSettings} from './selection-plan.js';
+import {emptyMusicPool,compatiblePlaylistGroups as filterPlaylistGroups,requiredPlaylistSize,rouletteGameEligible,rouletteGameSettings} from './selection-plan.js';
 import {gameStatus,hostBack,liveGameWarning,afterGameState,roundStartKey,hostAutoStartAllowed} from './host-navigation.js';
 import {normalizeLobbyPreview,playlistShowTheme,showRoundSummary,roundHighlights,vinylVoteCounts,showScene,showVenue,stageReaction,playTVEntrance,playTVVerdict,updateTVRound,updateLobbyArrivals,updateShow,reactAvatars,regieLiveInstruction} from './show.js';
 import {teamCards,teamGather,teamHost} from './team-ui.js';
@@ -4465,7 +4465,7 @@ function home(){
    </div>
    ${rehearsal.active?
    `<a class="btn ghost" href="${esc(rehearsalUrl(rehearsal.livePort))}">Retour à la vraie soirée</a>
-    <section class="control" aria-label="Jouer en solo"><h2>Jouer en solo / tester les jeux</h2><p>Ouvrez votre écran joueur depuis la régie. Les résultats restent dans l’espace d’essai, séparé des soirées.</p><div class="row"><button class="btn primary" data-action="solo-start" data-value="bots" ${ready?'':'disabled'}>Jouer avec 3 adversaires virtuels · 9 jeux</button><button class="btn ghost" data-action="solo-start" data-value="alone" ${ready?'':'disabled'}>Jouer seul · 6 jeux</button><button class="btn primary" data-action="solo-start" data-value="humans" ${ready?'':'disabled'}>Répéter avec vos téléphones</button></div><p class="mini">Les figurants répondent et votent automatiquement. La régie reste disponible pour tester les commandes.</p></section>
+    <section class="control" aria-label="Jouer en solo"><h2>Jouer en solo / tester les jeux</h2><p>Ouvrez votre écran joueur depuis la régie. Les résultats restent dans l’espace d’essai, séparé des soirées.</p><div class="row"><button class="btn primary" data-action="solo-start" data-value="bots" ${ready?'':'disabled'}>Jouer avec 3 adversaires virtuels · 8 jeux</button><button class="btn ghost" data-action="solo-start" data-value="alone" ${ready?'':'disabled'}>Jouer seul · 5 jeux</button><button class="btn primary" data-action="solo-start" data-value="humans" ${ready?'':'disabled'}>Répéter avec vos téléphones</button></div><p class="mini">Les figurants répondent et votent automatiquement. La régie reste disponible pour tester les commandes.</p></section>
     <section class="control" aria-label="Répétition avec figurants">
      <label for="rehearsal-players">Nombre de joueurs fictifs</label>
      <select id="rehearsal-players" ${ready?'':'disabled'}>${rehearsalSizes.map(count=>`<option value="${count}" ${count===rehearsalSize?'selected':''}>${count} joueurs</option>`).join('')}</select>
@@ -4473,7 +4473,7 @@ function home(){
      <button class="btn ghost" data-action="rehearsal-start" data-value="choose" ${ready?'':'disabled'}>Choisir un autre jeu à répéter</button>
      ${changingEvening?`<p role="status" data-rehearsal-progress>Connexion de ${rehearsalSize} figurants…</p>`:''}
     </section>`:
-   rehearsal.port?`<div class="host-actions">${homeCard('solo-open','play','Jouer en solo / tester','Neuf jeux avec adversaires virtuels · espace séparé')}</div>`:''}
+   rehearsal.port?`<div class="host-actions">${homeCard('solo-open','play','Jouer en solo / tester','Huit jeux avec adversaires virtuels · espace séparé')}</div>`:''}
    <div class="host-secondary">
     ${homeCard('music-library','music','Bibliothèque musicale','',{disabled:changingEvening})}
     ${homeCard('evening-archives','history','Historique des soirées','',{disabled:changingEvening})}
