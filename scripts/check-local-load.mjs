@@ -20,6 +20,10 @@ if(roundOverride!==undefined){
  const count=Number(roundOverride);
  assert.ok(Number.isInteger(count)&&count>=3&&count<=100,'DECLIC_LOAD_ROUNDS doit être compris entre 3 et 100.');
 }
+const reconnectOverride=process.env.DECLIC_LOAD_RECONNECTS;
+const reconnectBatch=reconnectOverride===undefined?1:Number(reconnectOverride);
+assert.ok(Number.isInteger(reconnectBatch)&&reconnectBatch>=1&&reconnectBatch<=300,
+ 'DECLIC_LOAD_RECONNECTS doit être compris entre 1 et 300.');
 const quantile=(samples,p)=>samples.toSorted((a,b)=>a-b)[Math.ceil(samples.length*p)-1];
 const rounded=n=>Math.round(n*10)/10;
 const song={id:'charge',kind:'question',universe:'music',prompt:'Quel instrument ?',answer:'Piano',options:['Piano','Guitare'],points:100,duration:30};
@@ -129,14 +133,17 @@ for(const n of requested.length?requested:levels){
 
     if(index%3===1){
      const reconnectAt=performance.now();
-     await clients[0].disconnect();
-     const client=await connect(code);
-     clients[0]=client;
-     client.send({type:'join',token:joins[0].token,compactAnswer});
-     const session=await client.take(m=>m.type==='session');
-     assert.equal(session.id,joins[0].id);
-     assert.equal((await client.take(isRound('playing'))).state.endAt,state.endAt);
-     reconnects.push(performance.now()-reconnectAt);
+     const indices=Array.from({length:Math.min(reconnectBatch,n)},(_,i)=>(i+index-1)%n);
+     await Promise.all(indices.map(playerIndex=>clients[playerIndex].disconnect()));
+     await Promise.all(indices.map(async playerIndex=>{
+      const client=await connect(code);
+      clients[playerIndex]=client;
+      client.send({type:'join',token:joins[playerIndex].token,compactAnswer});
+      const session=await client.take(m=>m.type==='session');
+      assert.equal(session.id,joins[playerIndex].id);
+      assert.equal((await client.take(isRound('playing'))).state.endAt,state.endAt);
+      reconnects.push(performance.now()-reconnectAt);
+     }));
     }
 
     started=performance.now();
@@ -180,14 +187,27 @@ for(const n of requested.length?requested:levels){
   memory=Math.max(memory,rssEnd);
   assert.equal(unexpectedDisconnects,0);
   assert.deepEqual(errors,[]);
+  const roundDuration=performance.now()-eveningStart;
+  // Closing a finished evening can legitimately close the connected sockets.
+  for(const ws of sockets)expectedCloses.add(ws);
+  const archiveStarted=performance.now();
+  await api('/api/evening','DELETE',{expected:code});
+  const {archive}=await api('/api/evening?archive='+encodeURIComponent(code),'GET');
+  const played=archive.games.find(entry=>entry.game==='blind');
+  assert.equal(archive.participants.length,n);
+  assert.equal(played.roundsPlayed,rounds);
+  assert.equal(played.rounds.length,rounds);
+  assert.equal(played.rounds.at(-1).results.length,n);
+  assert.ok(played.rounds.every(round=>round.results.filter(row=>row.result.correct).length===Math.ceil(n/2)));
+  const archiveMs=performance.now()-archiveStarted;
   const percentiles=samples=>Object.fromEntries([50,95,99].map(p=>['p'+p,rounded(quantile(samples,p/100))]));
-  console.log(JSON.stringify({jeu:'blind',joueurs:n,manches:rounds,dureeS:rounded((performance.now()-eveningStart)/1000),inscrits:joins.length,confirmations:acknowledgements.length,
+  console.log(JSON.stringify({jeu:'blind',joueurs:n,manches:rounds,dureeS:rounded(roundDuration/1000),inscrits:joins.length,confirmations:acknowledgements.length,
    inscriptionP95Ms:rounded(quantile(joins.map(j=>j.ms),.95)),reponseP50Ms:rounded(quantile(acknowledgements,.5)),
    reponseP95Ms:rounded(quantile(acknowledgements,.95)),reponseP99Ms:rounded(quantile(acknowledgements,.99)),reponseMaxMs:rounded(Math.max(...acknowledgements)),
    tvPhaseMs:{depart:percentiles(tvStarts),reponses:percentiles(sync.map(sample=>sample.tv)),verdict:percentiles(tvReveals)},
    regieSyncMaxMs:rounded(Math.max(...sync.map(sample=>sample.regie))),tvSyncMaxMs:rounded(Math.max(...sync.map(sample=>sample.tv))),
-   reconnexions:reconnects.length,reconnexionMaxMs:rounded(Math.max(...reconnects)),erreurs:errors.length,deconnexionsInattendues:unexpectedDisconnects,
-   cpuMs:rounded((cpu.user+cpu.system)/1000),rssDebutMio:rounded(rssStart/2**20),rssPicMio:rounded(memory/2**20),rssFinMio:rounded(rssEnd/2**20),
+   reconnexions:reconnects.length,reconnexionsParRafale:Math.min(reconnectBatch,n),reconnexionMaxMs:rounded(Math.max(...reconnects)),erreurs:errors.length,deconnexionsInattendues:unexpectedDisconnects,
+   archiveMs:rounded(archiveMs),cpuMs:rounded((cpu.user+cpu.system)/1000),rssDebutMio:rounded(rssStart/2**20),rssPicMio:rounded(memory/2**20),rssFinMio:rounded(rssEnd/2**20),
    rssApresMancheMio:memorySamples,jitterP95Ms:rounded(delay.percentile(95)/1e6),mebibytes:rounded(bytes/2**20)}));
   for(const ws of sockets){
    expectedCloses.add(ws);
