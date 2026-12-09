@@ -16,9 +16,12 @@ const levels=[3,10,20,30,50,100,200,300];
 const requested=process.argv.slice(2).map(Number);
 assert.ok(requested.every(n=>levels.includes(n)),'Paliers acceptés : '+levels.join(', '));
 const gameId=process.env.DECLIC_LOAD_GAME||'blind';
-assert.ok(['blind','bingo','timeline'].includes(gameId),'Jeux de charge : blind, bingo et timeline.');
+assert.ok(['blind','bingo','timeline','covers','coversQuiz'].includes(gameId),'Jeux de charge : blind, bingo, timeline, covers et coversQuiz.');
 const bingo=gameId==='bingo';
 const timeline=gameId==='timeline';
+const covers=gameId==='covers';
+const coversQuiz=gameId==='coversQuiz';
+const selectionField=covers?'selectedCover':coversQuiz?'selectedArtist':null;
 const timelineMode=process.env.DECLIC_LOAD_TIMELINE_MODE||'collective';
 assert.ok(['collective','individual'].includes(timelineMode),'Modes Frise : collective ou individual.');
 const timelineAnchor={id:'charge-anchor',title:'Titre repère',artist:'Studio',year:1960};
@@ -38,10 +41,15 @@ const rounded=n=>Math.round(n*10)/10;
 const song={id:'charge',kind:'question',universe:'music',prompt:'Quel instrument ?',answer:'Piano',options:['Piano','Guitare'],points:100,duration:30};
 
 for(const n of requested.length?requested:levels){
- const compactAnswer=!timeline&&process.env.DECLIC_LOAD_LEGACY!=='1';
+ const compactAnswer=!timeline&&!selectionField&&process.env.DECLIC_LOAD_LEGACY!=='1';
  const rounds=bingo?40:roundOverride===undefined?(timeline?10:n===300?15:3):Number(roundOverride);
  const questions=Array.from({length:rounds},(_,index)=>{
   const title='Titre '+(index+1);
+  const optionArtwork=['a','b','c','d'].map(letter=>'https://cover.dzcdn.net/charge-'+index+'-'+letter);
+  if(covers)return {...song,id:'charge-'+index,kind:'audio',title,artist:'Studio',target:'coverChoice',
+   prompt:'Quelle pochette ?',answer:'A',options:['A','B','C','D'],optionArtwork,artwork:optionArtwork[0]};
+  if(coversQuiz)return {...song,id:'charge-'+index,kind:'audio',title,artist:'Studio',year:1990+index,
+   target:'coversQuiz',prompt:'Qui interprète cette version ?',answer:'Studio',options:['Studio','Guitare','Flûte','Orgue']};
   return {...song,id:'charge-'+index,...(bingo?{kind:'audio',title,artist:'Artiste '+(index+1),
    target:'title',prompt:'Quel titre ?',answer:title,options:[title,'Guitare','Flûte','Orgue']}:{}),
    ...(timeline?{kind:'audio',title,artist:'Studio',year:1961+index,target:'timeline',answer:title,options:[title,'Autre titre']}:{})};
@@ -147,7 +155,22 @@ for(const n of requested.length?requested:levels){
     assert.ok(Date.now()<state.endAt);
     await sleep(Math.max(0,state.startAt-Date.now())+35);
 
-    if(index%3===1){
+    const answerFor=playerIndex=>{
+     const slots=playing[playerIndex].state.timelineSlots;
+     if(timeline){
+      assert.ok(slots.length>=2);
+      return String(playerIndex%2?slots[0]:slots.at(-1));
+     }
+     return playerIndex%2?(covers?'B':'Guitare'):question.answer;
+    };
+    const checkSelection=(me,answer)=>{
+     assert.equal(me.attempts,1);
+     if(selectionField)assert.equal(me[selectionField],answer);
+     else assert.equal(me.selectedChoice,timeline?undefined:answer);
+     assert.equal(me.correct,undefined);
+    };
+    async function reconnectPlayers(){
+     if(index%3!==1)return;
      const reconnectAt=performance.now();
      const indices=Array.from({length:Math.min(reconnectBatch,n)},(_,i)=>(i+index-1)%n);
      await Promise.all(indices.map(playerIndex=>clients[playerIndex].disconnect()));
@@ -163,28 +186,29 @@ for(const n of requested.length?requested:levels){
        assert.deepEqual(resumed.timelineSlots,playing[playerIndex].state.timelineSlots);
        assert.deepEqual(resumed.timelineCards,playing[playerIndex].state.timelineCards);
       }
+      if(selectionField){
+       assert.equal(resumed.question.answer,undefined);
+       checkSelection(resumed.me,answerFor(playerIndex));
+      }
       reconnects.push(performance.now()-reconnectAt);
      }));
     }
 
+    if(!selectionField)await reconnectPlayers();
     started=performance.now();
     const results=await Promise.all([
      ...clients.map(async (client,playerIndex)=>{
-      const slots=playing[playerIndex].state.timelineSlots;
-      if(timeline)assert.ok(slots.length>=2);
-      const answer=timeline?String(playerIndex%2?slots[0]:slots.at(-1)):playerIndex%2?'Guitare':question.answer;
+      const answer=answerFor(playerIndex);
       client.send({type:'answer',questionId,answer});
       const reply=await client.take(m=>m.type==='received');
       assert.equal(reply.accepted,true);
       acknowledgements.push(performance.now()-started);
-      if(compactAnswer||bingo||timeline){
+      if(compactAnswer||bingo||timeline||selectionField){
        const response=await client.take(m=>compactAnswer
         ?m.type==='round-answer'&&m.questionId===questionId
         :isRound('playing')(m)&&m.state.me?.attempts===1);
-       const me=compactAnswer?response.me:response.state.me;
-       assert.equal(me.attempts,1);
-       assert.equal(me.selectedChoice,timeline?undefined:answer);
-       assert.equal(me.correct,undefined);
+       if(!compactAnswer)assert.equal(response.state.question.answer,undefined);
+       checkSelection(compactAnswer?response.me:response.state.me,answer);
       }
      }),
      ...[host,tv].map(async observer=>{
@@ -195,10 +219,12 @@ for(const n of requested.length?requested:levels){
     const [regie,television]=results.slice(-2);
     assert.equal(regie.revision,television.revision);
     sync.push({regie:regie.elapsed,tv:television.elapsed});
+    if(selectionField)await reconnectPlayers();
     const revealCommand=performance.now();
     host.send({type:'reveal'});
     const {state:result}=await tv.take(isRound('reveal'));
     tvReveals.push(performance.now()-revealCommand);
+    if(selectionField)assert.equal(result.question.answer,question.answer);
     assert.equal(result.history.at(-1).index,index);
     assert.equal(result.history.at(-1).results.length,n);
     assert.deepEqual(new Set(result.history.at(-1).results.map(row=>row.id)),new Set(joins.map(row=>row.id)));
