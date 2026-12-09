@@ -46,3 +46,17 @@ Décors et règles hors périmètre. Première itération : effets distincts de 
 
 ## Reprise fonctionnelle — 9 décembre
 Pochettes et décors reportés à la demande du créateur ; aucune modification de leur traitement. CI n°286 et n°287 réussies sur les itérations graphiques précédentes. Mode automatique : clé de tentative liée à la partie et à la manche, accès TV/cartoucheur, compteur de réponses et commandes de secours lors du verdict, sans affichage des solutions (c3773a0). Exemple et démo Bingo alignés sur le QCM et le marquage automatique (eabfdb5). Vérifications CI et essais de bout en bout à faire sur ces nouvelles modifications. Poursuivre la fiabilité des réponses, la régie, les enchaînements et les huit jeux actifs ; ne pas réactiver les jeux archivés.
+
+## Périmètre de clôture — 9 décembre
+Ne pas prolonger indéfiniment le chantier. Les huit jeux actifs sont blind, bingo, timeline, coversQuiz, chain, covers, survival et tyrolien. Pochettes (y compris étude d'une API), décors et remplacement des jeux archivés sont reportés et exclus de la clôture actuelle.
+| Lot | Critère de clôture technique |
+|---|---|
+| Mode automatique / animateur-joueur | Parcours des huit jeux : lancement, réponse, verdict, vote le cas échéant, passage, pause/reprise et fin ; aucune solution ni détail révélateur dans l'interface animateur-joueur avant verdict ; reprise manuelle possible en cas de blocage. |
+| Harmonisation / smartphone | Règles et démos conformes au moteur ; réponses et accusés de réception, reconnexion, score, élimination et bilan vérifiés pour chaque jeu. |
+| Régie | Commandes utiles accessibles sans chevauchement ni défilement principal à 16:9 ; suivi réponses, participants, scores et alertes ; contrôle TV et audio. |
+| Enchaînements | Rejouer, choix manuel, roulette, vote, surprise, retour salon et clôture ; sélection musicale et état cohérents, scores de soirée préservés. |
+| Reprises et métadonnées | Trois modes avec correspondances vérifiables, titres propres, absence de mauvaises associations ; données manquantes signalées. |
+| Animation et son | Séquences distinctes par jeu (intro, manche, verdict, victoire), pas de répétition lors d'une actualisation, effets audio synchronisés ; contrôle du rendu et mouvement réduit. |
+| Qualité | Compilation et tests automatisés réussis, tests navigateur de parcours et charge (objectif 300 joueurs), anomalies recensées. |
+La clôture technique et la validation physique par le créateur sont distinctes. Si un test ne peut pas être exécuté, documenter sa limite ; ne pas déclarer le lot validé. À la fin des lots, produire un bilan unique et s'arrêter, sans inventer de nouvelles tâches.
+CI n°290 réussie sur b76eb26. Correction supplémentaire 3d2c737 : en mode automatique sans pseudo associé, ne plus monter la console détaillée dans l'écran studio ; préserver l'ouverture des commandes de secours lors des mises à jour. Protection d'interface uniquement. Tests de cette correction à vérifier.
