@@ -266,12 +266,20 @@ try{
  await falling.waitFor({state:'attached'});
  assert.equal(await falling.evaluate(node=>getComputedStyle(node).animationName),'alpine-fall-to-floor');
  await scene.locator('.ty-live-map').evaluate(node=>node.dataset.testRetained='yes');
+ await falling.evaluate(node=>{node.testFallAnimation=node.getAnimations().find(animation=>animation.animationName==='alpine-fall-to-floor');});
  display([tyrolien,tyrolienQuestion,{mountain:{...mountain,teams:mountain.teams.map(team=>team.id==='b'?{...team,position:7,eliminated:true}:team)},answered:['a','b']}]);
  await scene.locator('.ty-live-map[data-test-retained="yes"]').waitFor();
+ assert.equal(await falling.evaluate(node=>Boolean(node.testFallAnimation)&&node.getAnimations().includes(node.testFallAnimation)),true);
  display([tyrolien,tyrolienQuestion,{mountain:{...mountain,phase:'attack',beneficiary:'a',target:'b',
   teams:mountain.teams.map(team=>team.id==='b'?{...team,position:4}:team)}}]);
  await scene.locator('.ty-live-map[data-moment="attack"] .ty-attack-route').waitFor();
  assert.equal(await scene.locator('.ty-live-map .ty-climber.climbing').count(),1);
+ const endedAttack={...mountain,phase:'attack',beneficiary:'a',target:'b',
+  showStartedAt:Date.now()-12000,showUntil:Date.now()-2000,
+  teams:mountain.teams.map(team=>team.id==='b'?{...team,position:4}:team)};
+ display([tyrolien,tyrolienQuestion,{mountain:endedAttack}]);
+ await scene.locator('.ty-live-map .ty-climber.climbing').waitFor({state:'detached'});
+ assert.equal(await scene.locator('.ty-live-map .ty-climber').count(),2);
 
  display(scenes[0],'reveal',true);
  await scene.locator('#app.no-show-animation .blind-reveal').waitFor();

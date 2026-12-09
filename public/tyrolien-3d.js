@@ -3,7 +3,7 @@ import * as T from '/vendor/three.module.min.js';
 import {course,walkContacts,clamp,mix,smooth,fear,verdict,COLORS,NAMES} from '/tyrolien-3d-motion.js';
 const $=id=>document.getElementById(id);
 const view=$('viewport'),stage=$('stage'),reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
-let renderer,scene,camera,world,actors=[],teams=[],path,quality='normal',sequence=null,auto=false,close=false,playerMode=false,lastAuto=0,lastFrame=0,frames=0,fps=0,lastFPS=0,stopped=false;
+let renderer,scene,camera,world,actors=[],teams=[],path,quality='normal',sequence=null,auto=false,close=false,playerMode=false,lastAuto=0,lastFrame=0,frames=0,fps=0,lastFPS=0,stopped=false,lostAt=null;
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
 const color=(value)=>new T.Color(value);
 const mat=(c,roughness=.74,metalness=0)=>new T.MeshStandardMaterial({color:c,roughness,metalness});
@@ -201,13 +201,48 @@ function tick(now){
 }
 function resize(){if(!renderer)return;const w=Math.max(1,view.clientWidth),h=Math.max(1,view.clientHeight);camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setPixelRatio(quality==='light'?.7:Math.min(devicePixelRatio||1,quality==='high'?1.5:1));renderer.setSize(w,h,false)}
 function applyQuality(){quality=$('quality').value;renderer.shadowMap.enabled=quality==='high';resize()}
-function fail(error){stopped=true;renderer?.setAnimationLoop(null);if(renderer?.domElement)renderer.domElement.hidden=true;$('fallback').hidden=false;$('diagnostic').textContent='Rendu 3D indisponible · '+(error?.message||'WebGL');for(const b of document.querySelectorAll('.controls button,.controls select'))b.disabled=true;}
+function showFallback(error){
+ stopped=true;
+ renderer?.setAnimationLoop(null);
+ if(renderer?.domElement)renderer.domElement.hidden=true;
+ $('fallback').hidden=false;
+ $('fallback-title').textContent=lostAt===null?'Rendu 3D indisponible':'Rendu 3D en pause';
+ $('fallback-detail').textContent=lostAt===null?'La version actuelle du jeu reste disponible.':'En attente de la restauration de WebGL.';
+ $('fallback-score').replaceChildren(...teams.map(team=>{
+  const row=document.createElement('li');
+  row.textContent=NAMES[team.id]+' · '+(team.out?'Éliminée':'Palier '+team.pos+' / '+path.levels);
+  return row;
+ }));
+ $('diagnostic').textContent='Rendu 3D indisponible · '+(error?.message||'WebGL');
+ for(const control of document.querySelectorAll('.controls button,.controls select'))control.disabled=true;
+}
+function loseContext(event){
+ event.preventDefault();
+ lostAt=performance.now();
+ showFallback(new Error('Contexte graphique perdu'));
+}
+function restoreContext(){
+ if(lostAt===null)return;
+ const now=performance.now();
+ if(sequence)sequence.start+=now-lostAt;
+ lastAuto+=now-lostAt;
+ lastFrame=now;
+ frames=0;lastFPS=0;
+ lostAt=null;stopped=false;
+ renderer.domElement.hidden=false;
+ $('fallback').hidden=true;
+ for(const control of document.querySelectorAll('.controls button,.controls select'))control.disabled=false;
+ updateControls();
+ resize();
+ if(!document.hidden)renderer.setAnimationLoop(tick);
+}
 try{
  renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setClearColor(0x102948);renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.25;renderer.shadowMap.type=T.PCFSoftShadowMap;view.append(renderer.domElement);
  scene=new T.Scene();scene.background=new T.Color(0x102947);scene.fog=new T.Fog(0x284560,19,49);camera=new T.PerspectiveCamera(42,16/9,.1,100);scene.add(new T.HemisphereLight(0xc4e4ff,0x4c3a36,2.0));
  const key=new T.DirectionalLight(0xffdfae,3.4);key.position.set(-4,12,8);key.castShadow=true;key.shadow.mapSize.set(1024,1024);key.shadow.camera.left=-13;key.shadow.camera.right=13;key.shadow.camera.top=12;key.shadow.camera.bottom=-12;scene.add(key);
  const rim=new T.DirectionalLight(0x63b5ff,2.2);rim.position.set(5,7,-6);scene.add(rim);
- renderer.domElement.addEventListener('webglcontextlost',event=>{event.preventDefault();fail(new Error('Contexte graphique perdu'))});
+ renderer.domElement.addEventListener('webglcontextlost',loseContext);
+ renderer.domElement.addEventListener('webglcontextrestored',restoreContext);
  new ResizeObserver(resize).observe(view);
  $('levels').addEventListener('change',rebuild);$('count').addEventListener('change',rebuild);$('team').addEventListener('change',updateScore);
  $('quality').addEventListener('change',applyQuality);
@@ -217,4 +252,4 @@ try{
  $('fullscreen').addEventListener('click',()=>stage.requestFullscreen?.().catch(()=>{}));
  applyQuality();rebuild();renderer.setAnimationLoop(tick);
  document.addEventListener('visibilitychange',()=>{if(document.hidden)renderer.setAnimationLoop(null);else if(!stopped){lastFrame=performance.now();renderer.setAnimationLoop(tick)}});
-}catch(error){fail(error)}
+}catch(error){showFallback(error)}

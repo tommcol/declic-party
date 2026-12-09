@@ -6,6 +6,23 @@ import {join} from 'node:path';
 import {chromium} from 'playwright';
 import {buildLocal} from '../build.mjs';
 import {createLocalServer} from '../local/server.mjs';
+async function loseWebGL(locator){
+ await locator.evaluate(canvas=>{
+  const gl=canvas.getContext('webgl2')||canvas.getContext('webgl');
+  const loss=gl?.getExtension('WEBGL_lose_context');
+  if(!loss)throw Error('WEBGL_lose_context indisponible');
+  canvas.restoreTestContext=()=>loss.restoreContext();
+  loss.loseContext();
+ });
+}
+async function restoreWebGL(locator){
+ // Chromium requires a lost-context frame before accepting restoration.
+ await locator.evaluate(async canvas=>{
+  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+  canvas.restoreTestContext();
+  delete canvas.restoreTestContext;
+ });
+}
 await buildLocal();
 const {default:worker,PartyRoom,MusicLibrary}=await import('../dist/local-worker.mjs');
 const directory=await mkdtemp(join(tmpdir(),'declic-cinema-'));
@@ -82,23 +99,12 @@ try{
  });
  await frame.locator('.show-backdrop[data-quality="spectacular"][data-renderer="webgl"][data-artwork-live="true"]').waitFor();
  const plateauText=await frame.locator('#app').textContent();
- await gpu.evaluate(canvas=>{
-  const gl=canvas.getContext('webgl');
-  const loss=gl?.getExtension('WEBGL_lose_context');
-  if(!loss)throw Error('WEBGL_lose_context indisponible');
-  canvas.restoreTestContext=()=>loss.restoreContext();
-  loss.loseContext();
- });
+ await loseWebGL(gpu);
  await frame.locator('.show-backdrop[data-quality="spectacular"][data-renderer="canvas2d"]').waitFor();
  assert.equal(await gpu.isVisible(),false);
  assert.equal(await artwork.evaluate(node=>getComputedStyle(node).visibility),'visible');
  assert.equal(await frame.locator('#app').textContent(),plateauText);
- // Chromium requires a lost-context frame before accepting restoration.
- await gpu.evaluate(async canvas=>{
-  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-  canvas.restoreTestContext();
-  delete canvas.restoreTestContext;
- });
+ await restoreWebGL(gpu);
  await frame.locator('.show-backdrop[data-quality="spectacular"][data-renderer="webgl"][data-artwork-live="true"]').waitFor();
  assert.equal(await gpu.isVisible(),true);
  assert.equal(await artwork.evaluate(node=>getComputedStyle(node).visibility),'hidden');
@@ -123,5 +129,34 @@ try{
   return {transition,style,reward,detail,repeated,cleared:!backdrop.querySelector('.broadcast-reward,.broadcast-transition')};
  });
  assert.deepEqual(overlay,{transition:true,style:'film',reward:true,detail:'Ambre · 1,25 s',repeated:false,cleared:true});
+ await tv.close();
+ const alpine=await browser.newPage({viewport:{width:960,height:540}});
+ alpine.on('pageerror',error=>errors.push(error.message));
+ await alpine.goto(origin+'/tyrolien-3d.html');
+ const canvas=alpine.locator('#viewport canvas');
+ const fallback=alpine.locator('#fallback');
+ const firstScore=alpine.locator('#score article').first();
+ await canvas.waitFor();
+ await alpine.locator('#climb').click();
+ await alpine.getByText('VERDICT',{exact:true}).waitFor();
+ await loseWebGL(canvas);
+ await fallback.getByText('Rendu 3D en pause').waitFor();
+ assert.equal(await canvas.isVisible(),false);
+ assert.match(await fallback.locator('#fallback-score li').first().textContent(),/Palier 0 \/ 6/);
+ await restoreWebGL(canvas);
+ await fallback.waitFor({state:'hidden'});
+ await canvas.waitFor();
+ assert.equal(await alpine.locator('#climb').isDisabled(),true);
+ await firstScore.getByText('Palier 1 / 6',{exact:true}).waitFor();
+ await loseWebGL(canvas);
+ await fallback.waitFor();
+ assert.match(await fallback.locator('#fallback-score li').first().textContent(),/Palier 1 \/ 6/);
+ await restoreWebGL(canvas);
+ await fallback.waitFor({state:'hidden'});
+ assert.equal(await alpine.locator('#climb').isEnabled(),true);
+ assert.equal(await alpine.locator('#phase').textContent(),'UN PALIER DE PLUS');
+ assert.match(await firstScore.textContent(),/Palier 1 \/ 6/);
+ assert.deepEqual(errors,[]);
+ console.log('Tyrolien 3D : perte WebGL pendant une montée et après arrivée, paliers conservés, reprise sans nouveau déplacement.');
  console.log('WebGL: 10 rendus distincts, 9 ouvertures TV, captures, habillage de diffusion, perte du contexte en qualité Spectaculaire et restauration après secours Canvas 2D.');
 }finally{await browser?.close();await app.close();await rm(directory,{recursive:true,force:true});}
