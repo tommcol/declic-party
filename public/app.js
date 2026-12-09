@@ -560,7 +560,7 @@ function render(){
    ...libraryLaunch,returnView:viewBeforeLibrary,favorites:()=>favoritePlaylists,
    favorite:togglePlaylistFavorite,isSelected:id=>selectedPlaylists.includes(id),
    select:(id,checked)=>{selectedPlaylists=checked?[...new Set([...selectedPlaylists,id])]:selectedPlaylists.filter(value=>value!==id);savePlaylistSelection();},
-   invalidate:()=>{playlistGroups=null;},match:matchSpecialTrack,checkPreview
+   invalidate:()=>{playlistGroups=null;vinylPreparation=undefined;blindPreparation=undefined;},match:matchSpecialTrack,checkPreview
   });
   return;
  }
@@ -2741,7 +2741,7 @@ async function loadVinylArtworkPool(){
  const {tracks}=await hostRequest('/api/library/candidates?playlist=mix');
  const available=tracks.filter(t=>(t.artwork||t.preview?.artwork)&&(config.explicit||!t.explicit));
  if(new Set(available.map(t=>t.artwork||t.preview?.artwork)).size<4){
-  try{const fallback=await apiJSON('/api/music/selection?themes=fr,pop,dance');available.push(...(fallback.tracks||[]));}catch{}
+  try{const fallback=await apiJSON('/api/music/selection?themes=fr,pop,dance');available.push(...(fallback.tracks||[]).filter(t=>config.explicit||!t.explicit));}catch{}
  }
  // Mix the profiles instead of randomly filling the entire reserve with
  // one category. Within each profile, favor the selected playlists.
@@ -2790,6 +2790,15 @@ function checkVinylImage(url){
  vinylImages.set(url,pending);
  return pending;
 }
+async function exactVinylArtwork(track){
+ if(/^\/api\/music\/preview\/\d{1,20}$/.test(track.preview||'')){
+  const id=track.preview.split('/').at(-1);
+  const resolved=await apiJSON('/api/music/artwork/deezer/'+id);
+  if(resolved.providerId!==id||!resolved.artwork)throw Error('Pochette de cette édition introuvable.');
+  return resolved.artwork;
+ }
+ return track.artwork;
+}
 async function prepareVinyl(){
  const key=vinylSelectionKey();
  if(vinylPreparation?.key===key)return vinylPreparation.questions;
@@ -2806,12 +2815,13 @@ async function prepareVinyl(){
   tracks=catalogPool.tracks;
  }else{
   if(!catalogPool.tracks.length||config.catalogFrom!=='explorer'&&catalogPool.themeKey!==config.themes.join(','))await loadThemes();
-  const candidates=catalogPool.tracks.filter(track=>track.artwork&&track.preview&&(settings.explicit||!track.explicit));
+  const candidates=catalogPool.tracks.filter(track=>track.preview&&(track.artwork||/^\/api\/music\/preview\/\d{1,20}$/.test(track.preview))&&(settings.explicit||!track.explicit));
   tracks=[];
   for(let offset=0;offset<candidates.length&&musicQuestions(tracks,settings).length<count;offset+=8){
    const batch=await Promise.allSettled(candidates.slice(offset,offset+8).map(async track=>{
-    await Promise.all([checkVinylImage(track.artwork),checkPreview(track.preview)]);
-    return track;
+    const artwork=await exactVinylArtwork(track);
+    await Promise.all([checkVinylImage(artwork),checkPreview(track.preview)]);
+    return {...track,artwork};
    }));
    tracks.push(...batch.filter(result=>result.status==='fulfilled').map(result=>result.value));
   }
@@ -3986,8 +3996,7 @@ async function resolvePlaylistSelection(selection,{allowPartial=false}={}){
    if(settings.musicGame==='covers'&&/^\/api\/music\/preview\/\d{1,20}$/.test(hit.preview)){
     // Cached library artwork can refer to a different edition. Use the actual
     // Deezer track played, not a title search or a possibly stale cover URL.
-    const resolved=await apiJSON('/api/music/artwork/deezer/'+hit.preview.split('/').at(-1));
-    artwork=resolved.artwork;
+    artwork=await exactVinylArtwork(hit);
    }
    if(settings.musicGame==='covers')await checkVinylImage(artwork);
    if(artwork&&!candidate.artwork&&candidate.id)try{await hostRequest('/api/library/artwork','POST',{action:'remember',rows:[{id:candidate.id,url:artwork}]});}catch{}

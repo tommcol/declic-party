@@ -57,3 +57,13 @@ test('Vinyl : une chanteuse privilégie trois chanteuses, sans choisir d’aprè
  assert.ok(fallback.optionArtwork.includes(peers[0].artwork));
  assert.ok(fallback.optionArtwork.includes(unknown.artwork));
 });
+
+test('Vinyl : une réserve suffisante privilégie des artistes distincts et écarte les visuels explicites',()=>{
+ const answer={...track(1),artist:'Hélène Ségara',year:2000,genres:['var']};
+ const peers=[{...track(2),artist:'Lara Fabian',year:2000,genres:['var']},{...track(3),artist:'Lara Fabian',year:2000,genres:['var']},{...track(4),artist:'Natasha St-Pier',year:2001,genres:['var']},{...track(5),artist:'Céline Dion',year:2002,genres:['var']}];
+ const forbidden={...track(6),artist:'Julie Zenatti',year:2000,genres:['var'],explicit:true};
+ const [q]=musicQuestions([answer],{challenge:'coverChoice',count:1,explicit:false,artworkPool:[...peers,forbidden]});
+ assert.ok(q.optionArtwork.includes(peers[2].artwork)&&q.optionArtwork.includes(peers[3].artwork));
+ assert.ok(!q.optionArtwork.includes(forbidden.artwork));
+ assert.equal(q.optionArtwork.filter(v=>[peers[0].artwork,peers[1].artwork].includes(v)).length,1);
+});

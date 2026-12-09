@@ -244,9 +244,11 @@ export function musicQuestions(tracks,config){
  }
  const screenMode=!['covers','timeline','coversQuiz','soundtrack'].includes(config.musicGame)&&pool.length>0&&pool.every(t=>t.screenSelection);
  if(screenMode)pool=pool.filter(t=>t.work&&!t.workUnconfirmed);
- const count=Number(config.count)||10;const chosen=shuffle(pool.slice(0,config.difficulty==='balanced'?pool.length:Math.max(count,Math.ceil(pool.length/2)))).slice(0,count),out=[];
+ const count=Number(config.count)||10;const preferred=Math.min(pool.length,config.difficulty==='balanced'?pool.length:Math.max(count,Math.ceil(pool.length/2)));
+ const chosen=config.challenge==='coverChoice'?[...shuffle(pool.slice(0,preferred)),...shuffle(pool.slice(preferred))]:shuffle(pool.slice(0,preferred)).slice(0,count),out=[];
  const usage=new Map();let recent=[];
  for(const [index,t] of chosen.entries()){
+  if(out.length>=count)break;
   let target=config.challenge||'title';if(target==='mix'){const variants=['title','artist','cover'];if(config.mode==='usb'||config.input==='text')variants.push('both');target=variants[index%variants.length];}
   if(target==='both'&&config.mode==='phone'&&config.input==='qcm')target='title';
    if(screenMode){
@@ -258,12 +260,21 @@ export function musicQuestions(tracks,config){
     continue;
    }
   if(target==='coverChoice'){
-   const eligible=shuffle([...pool,...(config.artworkPool||[])]).filter(v=>v.artwork&&vinylArtworkKey(v.artwork)!==vinylArtworkKey(t.artwork)&&vinylRecordingKey(v)!==vinylRecordingKey(t));
+   const eligible=shuffle([...pool,...(config.artworkPool||[])]).filter(v=>v.artwork&&(config.explicit!==false||!v.explicit)&&vinylArtworkKey(v.artwork)!==vinylArtworkKey(t.artwork)&&vinylRecordingKey(v)!==vinylRecordingKey(t));
    eligible.sort((a,b)=>{const av=vinylProximity(a,t),bv=vinylProximity(b,t);for(let i=0;i<av.length;i++)if(av[i]!==bv[i])return av[i]-bv[i];return 0;});
-   const images=new Map();
-   for(const v of eligible){const key=vinylArtworkKey(v.artwork);if(!images.has(key))images.set(key,v.artwork);}
+   const images=new Map(),artists=new Set([normalize(t.artist)]);
+   // Keep the comparable artist profile as the first criterion, then favor distinct artists.
+   const profile=vinylArtistProfile(t),tiers=profile==='unknown'?[eligible]:[eligible.filter(v=>vinylArtistProfile(v)===profile),eligible.filter(v=>vinylArtistProfile(v)==='unknown'),eligible.filter(v=>!['unknown',profile].includes(vinylArtistProfile(v)))];
+   for(const tier of tiers){
+    for(const distinct of [true,false])for(const v of tier){
+     if(images.size>=3)break;
+     const key=vinylArtworkKey(v.artwork),artist=normalize(v.artist);
+     if(images.has(key)||distinct&&artists.has(artist))continue;
+     images.set(key,v.artwork);artists.add(artist);
+    }
+   }
    if(images.size<3)continue;
-   const distractors=[...images.values()].slice(0,3);
+   const distractors=[...images.values()];
    const optionArtwork=shuffle([t.artwork,...distractors]);
    const options=['A','B','C','D'];
    out.push({id:randomUUID(),trackId:t.id,genre:t.genre,year:t.year,universe:'music',kind:'audio',target,
