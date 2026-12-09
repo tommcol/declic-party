@@ -9,6 +9,7 @@ import {promisify} from 'node:util';
 import {fileFingerprint,analyzeFile,openAnalysisStore,chooseCandidate,observedDifficulty,sampleIndices} from './music-analysis.mjs';
 import {analyzeStructure,attachStructure} from './music-structure.mjs';
 import {classifyGenreLabels} from '../src/music-classification.js';
+import {identifyMusicFile} from './music-identity.mjs';
 const run=promisify(execFile);
 const allowedTags=new Set(['fr','intl','var','pop','rock','disco','dance','rapfr','rapus','reggae','world','instrumental','party','summer','karaoke','duos','forgotten','alltime']);
 export function musicTags(value){return classifyGenreLabels(value);}
@@ -51,6 +52,8 @@ export function createMusicAssistant(directory,options={}){
  const folderFile=join(directory,'music-folders.json');
  const savedFolders=readJson(folderFile,{});
  let root=typeof savedFolders.root==='string'?savedFolders.root:options.root||process.env.DECLIC_MP3_DIR||'';
+ const identityClient=options.acoustidClient||process.env.DECLIC_ACOUSTID_CLIENT||'';
+ const identityBinary=options.fpcalcBinary||process.env.DECLIC_FPCALC_BIN||'fpcalc';
  const advancedBinary=options.advancedBinary||process.env.DECLIC_ALLIN1_BIN||'';
  const advancedDevice=options.advancedDevice||process.env.DECLIC_ALLIN1_DEVICE||'cpu';
  let share=typeof savedFolders.share==='string'?savedFolders.share:options.share||process.env.DECLIC_ANALYSIS_SHARE||'';
@@ -163,20 +166,39 @@ export function createMusicAssistant(directory,options={}){
    return {configured:true,total:paths.length,added,changed,removed,unchanged,issues};
   }finally{scanBusy=false;}
  }
- async function scan(offset=0){
+ async function scan(offset=0,{identify=false}={}){
   if(!root)throw Error('Le dossier DECLIC_MP3_DIR doit être configuré sur le serveur.');
   if(busy())throw Error('Une analyse MP3 est déjà en cours.');
   if(!Number.isSafeInteger(offset)||offset<0)throw Error('Position invalide.');
+  if(identify&&!identityClient)throw Error('Identification AcoustID non configurée sur le serveur.');
   scanBusy=true;
   try{
    const paths=await filesIn(await realpath(root)),tracks=[],issues=[];
+   let processed=0,identified=0,lookupAttempted=false;
    for(const path of paths.slice(offset,offset+20)){
+    if(identify&&lookupAttempted)break;
+    processed++;
     try{
      const {actual,info}=await safePath(path);
      let row=byPath.get(actual);
      if(!row||row.size!==info.size||row.mtime!==info.mtimeMs||!row.fingerprint){
       const {stdout}=await run('ffprobe',['-v','error','-show_entries','format=duration:format_tags:stream=codec_type','-of','json',actual],{timeout:8000,maxBuffer:512000});
-      const metadata=normalizeMusicProbe(JSON.parse(stdout));
+      const probe=JSON.parse(stdout);
+      let metadata=normalizeMusicProbe(probe);
+      if(!metadata&&identify&&probe.streams?.some(s=>s.codec_type==='audio')&&Number(probe.format?.duration)>=20){
+       lookupAttempted=true;
+       const tags=Object.fromEntries(Object.entries(probe.format?.tags||{}).map(([k,v])=>[k.toLowerCase(),String(v)]));
+       const partial={title:(tags.title||'').trim(),artist:(tags.artist||tags.album_artist||'').trim()};
+       try{
+        const match=await identifyMusicFile(actual,{client:identityClient,binary:identityBinary,partial});
+        if(match){
+         metadata={title:partial.title||match.title,artist:partial.artist||match.artist,year:0,playlists:musicTags(tags.genre),identitySource:'AcoustID · Chromaprint',recordingId:match.recordingId};
+         identified++;
+        }else{issues.push({file:relative(root,path),reason:'Identification acoustique incertaine : à vérifier'});continue;}
+       }catch(error){
+        issues.push({file:relative(root,path),reason:error.message});continue;
+       }
+      }
       if(!metadata){issues.push({file:relative(root,path),reason:'Artiste, titre ou audio manquant'});continue;}
       const fingerprint=await fileFingerprint(actual);
       const verified=await stat(actual);if(verified.size!==info.size||verified.mtimeMs!==info.mtimeMs)throw Error('Fichier modifié pendant l’indexation.');
@@ -190,10 +212,10 @@ export function createMusicAssistant(directory,options={}){
      issues.push({file:relative(root,path),reason:'Fichier non analysable'});
     }
    }
-   if(offset+20>=paths.length){const present=new Set(paths);for(const [path,row] of byPath){if(inside(resolve(root),path)&&!present.has(path)){byPath.delete(path);if(byId.get(row.localId)===row)byId.delete(row.localId);}}}
+   if(offset+processed>=paths.length){const present=new Set(paths);for(const [path,row] of byPath){if(inside(resolve(root),path)&&!present.has(path)){byPath.delete(path);if(byId.get(row.localId)===row)byId.delete(row.localId);}}}
    index=[...byPath.values()];
    await mkdir(directory,{recursive:true});await atomicJson(indexFile,index);
-   return {tracks,issues,total:paths.length,next:offset+20<paths.length?offset+20:null};
+   return {tracks,issues,identified,total:paths.length,next:offset+processed<paths.length?offset+processed:null};
   }finally{scanBusy=false;}
  }
  function hasAudio(id){
@@ -342,10 +364,10 @@ export function createMusicAssistant(directory,options={}){
   if(action==='sample')return {offsets:sampleIndices(all.length,50),total:all.length};
   if(action==='status'||action==='list'){
    const rows=all.filter(row=>hasAudio(row.localId));
-   if(action==='status')return {configured:Boolean(root),indexed:rows.length,analyzed:rows.filter(row=>store.get(row.fingerprint)).length,stored:store.export().tracks.length,shareConfigured:Boolean(shareFile),advancedConfigured:Boolean(advancedBinary),advancedAnalyzed:rows.filter(row=>store.get(row.fingerprint)?.structure).length,busy:busy()};
+   if(action==='status')return {configured:Boolean(root),indexed:rows.length,analyzed:rows.filter(row=>store.get(row.fingerprint)).length,stored:store.export().tracks.length,shareConfigured:Boolean(shareFile),advancedConfigured:Boolean(advancedBinary),identityConfigured:Boolean(identityClient),advancedAnalyzed:rows.filter(row=>store.get(row.fingerprint)?.structure).length,busy:busy()};
    const offset=Number(data.offset||0);
    if(!Number.isSafeInteger(offset)||offset<0)throw Error('Position invalide.');
-   return {total:rows.length,tracks:rows.slice(offset,offset+30).map(row=>({id:row.localId,title:row.title,artist:row.artist,analysis:store.get(row.fingerprint)||null,heard:recent(row.fingerprint).length,observations:(store.get(row.fingerprint)?.candidates||[]).flatMap(c=>['title','artist','both'].flatMap(target=>['text','qcm'].flatMap(input=>{const observed=observedDifficulty(recent(row.fingerprint),c.start,{target,input});return observed?[{start:c.start,target,input,...observed}]:[];})))}))};
+   return {total:rows.length,tracks:rows.slice(offset,offset+30).map(row=>({id:row.localId,title:row.title,artist:row.artist,identitySource:row.identitySource||null,analysis:store.get(row.fingerprint)||null,heard:recent(row.fingerprint).length,observations:(store.get(row.fingerprint)?.candidates||[]).flatMap(c=>['title','artist','both'].flatMap(target=>['text','qcm'].flatMap(input=>{const observed=observedDifficulty(recent(row.fingerprint),c.start,{target,input});return observed?[{start:c.start,target,input,...observed}]:[];})))}))};
   }
   const rows=all;
   if(action!=='analyze')throw Error('Action inconnue.');

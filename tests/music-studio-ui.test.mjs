@@ -32,3 +32,10 @@ test('La détection des fichiers respecte les verrous de soirée et de traitemen
  assert.ok(studioControlReasons({...ready,configured:false}).detect);
  assert.ok(studioControlReasons(ready,{running:true}).detect);
 });
+
+test('Identification acoustique facultative, verrouillée en réception et en soirée',()=>{
+ assert.ok(studioControlReasons(ready).identify);
+ assert.equal(studioControlReasons({...ready,identityConfigured:true}).identify,null);
+ assert.ok(studioControlReasons({...ready,identityConfigured:true},{mode:'receiver'}).identify);
+ assert.ok(studioControlReasons({...ready,identityConfigured:true,eveningActive:true}).identify);
+});

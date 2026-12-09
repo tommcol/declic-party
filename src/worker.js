@@ -198,9 +198,9 @@ async function libraryRoute(req,env,url){
     if(evening.body?.active)return json({error:'Clôturez la soirée avant de modifier ou analyser la bibliothèque sur ce serveur.'},409);
    }
    if(data.action==='index'){
-    const batch=await env.musicAssistant.scan(data.offset??0);
+    const batch=await env.musicAssistant.scan(data.offset??0,{identify:data.identify===true});
     const result=await library.attachLocalMusic(batch.tracks);
-    return result?json({...result,issues:batch.issues,total:batch.total,next:batch.next}):json({error:'Limite de la bibliothèque atteinte.'},409);
+    return result?json({...result,identified:batch.identified,issues:batch.issues,total:batch.total,next:batch.next}):json({error:'Limite de la bibliothèque atteinte.'},409);
    }
    return json(await env.musicAssistant.studio(data.action,data.action==='analyze'?{offset:data.offset}:data));
   }catch(error){return json({error:error.message},400);}
