@@ -1142,7 +1142,7 @@ export class PartyRoom extends DurableObject {
 
     if(s===previous)return {room:s,changed:false};
     if(s.teamPlan?.gather&&!['lobby','paused','finished'].includes(s.phase))s.teamPlan={...s.teamPlan,gather:false};
-    if((playerAnswer&&s.phase==='playing'||m.type==='chain-vote')&&s.history===previous.history&&tx.putRoomAnswer){
+    if((playerAnswer&&s.phase==='playing'||m.type==='chain-vote'||m.type==='ty-vote')&&s.history===previous.history&&tx.putRoomAnswer){
      await tx.putRoomAnswer(s);
     }else await tx.put('room',s);
     if(s.phase!==previous.phase||s.endAt!==previous.endAt||s.nextAt!==previous.nextAt)await this.schedule(s,tx);
@@ -1160,11 +1160,11 @@ export class PartyRoom extends DurableObject {
    else if(m.type==='answer'&&s.phase==='playing'){
     this.broadcastClassicAnswer(s,ws,a);
    }
-   else if(m.type==='chain-vote'){
+   else if(m.type==='chain-vote'||m.type==='ty-vote'){
     this.sendState(ws,s,a);
     this.queueLiveObservers(s);
    }
-   else this.broadcast(s,['answer','joker','ty-vote'].includes(m.type)?a.team:undefined);
+   else this.broadcast(s,['answer','joker'].includes(m.type)?a.team:undefined);
   }catch(e){this.send(ws,{type:'error',message:e.message,code:e.code==='player-session-missing'?e.code:undefined});}
  }
  async updateTyrolien(action,identity,now){

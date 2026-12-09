@@ -78,4 +78,4 @@ Six jeux ont été mesurés à 300 joueurs simulés sur le serveur local : [Blin
 
 [Maillon faible](CHARGE-300-MAILLON-FAIBLE.md) porte la couverture de charge à sept jeux sur huit. Le contrôle a inclus 300 votes, la sécurisation de points, le retour du choix privé après reconnexion et les points hors compétition en archive. Le Tyrolien reste à mesurer.
 
-[Tyrolien](CHARGE-300-TYROLIEN.md) porte la couverture de charge locale à huit jeux sur huit. L’essai couvre sept manches, deux équipes, le passage des six paliers, la chute et l’archive. Les animations, le vote d’attaque sous charge et les essais physiques restent à valider séparément. La matrice conserve ses preuves partielles sans certification intégrale.
+[Tyrolien](CHARGE-300-TYROLIEN.md) porte la couverture de charge locale à huit jeux sur huit. L’essai couvre sept manches, deux équipes, le passage des six paliers, la chute et l’archive. Un second scénario à trois équipes valide le vote d’attaque, les 100 confirmations, la reconnexion et le déplacement de la cible. Les animations et les essais physiques restent à valider. La matrice conserve ses preuves partielles sans certification intégrale.

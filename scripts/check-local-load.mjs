@@ -24,6 +24,8 @@ const coversQuiz=gameId==='coversQuiz';
 const survival=gameId==='survival';
 const chain=gameId==='chain';
 const alpine=gameId==='tyrolien';
+const alpineAttack=alpine&&process.env.DECLIC_LOAD_ALPINE_ATTACK==='1';
+assert.ok(!alpineAttack||requested.length&&requested.every(n=>n>=10),'Indiquez un palier d’au moins dix joueurs pour le vote alpin.');
 const selectionField=covers?'selectedCover':coversQuiz?'selectedArtist':survival||chain||alpine?'selectedChoice':null;
 const timelineMode=process.env.DECLIC_LOAD_TIMELINE_MODE||'collective';
 assert.ok(['collective','individual'].includes(timelineMode),'Modes Frise : collective ou individual.');
@@ -35,7 +37,7 @@ if(roundOverride!==undefined){
 }
 assert.ok(!timeline||roundOverride===undefined||Number(roundOverride)>=5,'La Frise nécessite au moins cinq titres.');
 assert.ok(!survival||roundOverride===undefined||Number(roundOverride)>=4,'Le Dernier survivant nécessite au moins quatre manches.');
-assert.ok(!alpine||roundOverride===undefined||Number(roundOverride)===7,'Le scénario Tyrolien utilise six paliers et la chute en septième manche.');
+assert.ok(!alpine||roundOverride===undefined||Number(roundOverride)===(alpineAttack?4:7),'Le scénario Tyrolien utilise quatre manches avec vote ou sept avec chute.');
 assert.ok(!chain||roundOverride===undefined||Number(roundOverride)===7,'Le scénario Maillon faible utilise un cycle de six et une manche finale.');
 assert.ok(!bingo||roundOverride===undefined||Number(roundOverride)===40,'Le Bingo QCM utilise exactement 40 tirages.');
 const reconnectOverride=process.env.DECLIC_LOAD_RECONNECTS;
@@ -50,7 +52,7 @@ for(const n of requested.length?requested:levels){
  const compactAnswer=!timeline&&(!selectionField||survival||alpine)&&process.env.DECLIC_LOAD_LEGACY!=='1';
  let alpineCorrect;
  let alpineTeams;
- const rounds=bingo?40:chain||alpine?7:roundOverride===undefined?(timeline||survival?10:n===300?15:3):Number(roundOverride);
+ const rounds=bingo?40:alpineAttack?4:chain||alpine?7:roundOverride===undefined?(timeline||survival?10:n===300?15:3):Number(roundOverride);
  const isSpectator=(index,playerIndex)=>survival&&index>=2&&playerIndex%2===1||chain&&index===6&&playerIndex===1;
  const survivalStatus=(index,playerIndex)=>{
   if(playerIndex%2&&index<2)return index===0?'lost':'eliminated';
@@ -156,12 +158,13 @@ for(const n of requested.length?requested:levels){
   }));
   assert.equal(new Set(joins.map(j=>j.id)).size,n);
   await tv.take(m=>m.state?.teams.length===n);
-  await api('/api/rooms','POST',{...(alpine?{mountain:{levels:6,bonuses:false},showAnimations:false}:{}),room:code,token,questions,input:'qcm',musicGame:gameId,settings:bingo?{bingo:true,bingoQcm:true}:timeline?{timelineMode,timelineAnchor}:survival?{survival:true,survivalLives:2,survivalSuddenDeath:true}:chain?{chain:true,chainCycle:6}:{}});
+  await api('/api/rooms','POST',{...(alpine?{mountain:{levels:6,bonuses:alpineAttack},showAnimations:false}:{}),room:code,token,questions,input:'qcm',musicGame:gameId,settings:bingo?{bingo:true,bingoQcm:true}:timeline?{timelineMode,timelineAnchor}:survival?{survival:true,survivalLives:2,survivalSuddenDeath:true}:chain?{chain:true,chainCycle:6}:{}});
   if(alpine){
-   host.send({type:'teams-config',count:2});
+   const count=alpineAttack?3:2;
+   host.send({type:'teams-config',count});
    host.send({type:'teams-mode',mode:'auto'});
    host.send({type:'teams-shuffle'});
-   await host.take(m=>m.teamPlan?.groups.length===2&&m.teamPlan.groups.every(group=>group.members.length>0));
+   await host.take(m=>m.teamPlan?.groups.length===count&&m.teamPlan.groups.every(group=>group.members.length>0));
   }
   let nextQuestionId;
   const eveningStart=performance.now();
@@ -174,6 +177,7 @@ for(const n of requested.length?requested:levels){
   const tvStarts=[], tvReveals=[];
   const reconnects=[];
   let voteMs;
+  let voteCount;
   const sampler=setInterval(()=>{memory=Math.max(memory,process.memoryUsage().rss);},50);
   sampler.unref();
   delay.reset();
@@ -187,12 +191,17 @@ for(const n of requested.length?requested:levels){
     tvStarts.push(performance.now()-startCommand);
     assert.equal(state.question.answer,undefined);
     const playing=await Promise.all(clients.map(client=>client.take(isRound('playing'))));
+    const alpineWinners=new Set();
     if(alpine){
      alpineTeams??=state.mountain.teams.map(team=>team.id);
      const [first,second]=state.mountain.teams;
      assert.deepEqual([first.position,second.position],[0,index]);
      assert.ok(playing.every(({state:personal})=>alpineTeams.includes(personal.mountain.team)));
-     alpineCorrect=playing.filter(({state:personal})=>personal.mountain.team===alpineTeams[0]).length;
+     const middle=alpineAttack?playing.findIndex(({state:personal})=>personal.mountain.team===alpineTeams[2]):-1;
+     for(const [i,{state:personal}] of playing.entries()){
+      if(personal.mountain.team===alpineTeams[0]||i===middle)alpineWinners.add(i);
+     }
+     alpineCorrect=alpineWinners.size;
     }
     if(bingo&&index===0)assert.ok(playing.every(({state:personal})=>personal.bingoCard?.card.length===16));
     const questionId=state.question.id;
@@ -205,7 +214,7 @@ for(const n of requested.length?requested:levels){
       assert.ok(slots.length>=2);
       return String(playerIndex%2?slots[0]:slots.at(-1));
      }
-     if(alpine)return playing[playerIndex].state.mountain.team===alpineTeams[0]?question.answer:state.question.options.find(option=>option!==question.answer);
+     if(alpine)return alpineWinners.has(playerIndex)?question.answer:state.question.options.find(option=>option!==question.answer);
      if(chain&&isSpectator(index,playerIndex))return question.answer;
      if(survival)return isSpectator(index,playerIndex)||survivalStatus(index,playerIndex)==='safe'?question.answer:'Guitare';
      return playerIndex%2?(covers?'B':'Guitare'):question.answer;
@@ -300,8 +309,10 @@ for(const n of requested.length?requested:levels){
      const [first,second]=result.mountain.teams;
      assert.deepEqual([first.position,second.position],[0,index+1]);
      assert.equal(result.mountain.loser,second.id);
-     assert.equal(second.eliminated,index===rounds-1);
-     assert.equal(result.mountain.winner,index===rounds-1?first.id:null);
+     const fallen=!alpineAttack&&index===rounds-1;
+     assert.equal(second.eliminated,fallen);
+     assert.equal(result.mountain.winner,fallen?first.id:null);
+     if(alpineAttack)assert.equal(result.mountain.teams[2].position,0);
     }
     if(survival){
      const players=new Map(result.teams.map(team=>[team.id,team]));
@@ -353,7 +364,49 @@ for(const n of requested.length?requested:levels){
      const {state:elimination}=await tv.take(m=>isRound('reveal')(m)&&m.state.chainResult);
      assert.deepEqual(elimination.chainResult,{eliminated:joins[1].id,votes:n,reason:'eliminated'});
     }
-    host.send({type:'next'});
+    if(alpineAttack&&index===rounds-1){
+     const [beneficiary,loser,target]=alpineTeams;
+     assert.equal(result.mountain.beneficiary,beneficiary);
+     host.send({type:'next'});
+     const {state:voting}=await tv.take(m=>isRound('reveal')(m)&&m.state.mountain.phase==='vote');
+     const members=playing.flatMap(({state:personal},i)=>personal.mountain.team===beneficiary?[i]:[]);
+     voteCount=members.length;
+     const outsider=playing.findIndex(({state:personal})=>personal.mountain.team!==beneficiary);
+     clients[outsider].clear();
+     clients[outsider].send({type:'ty-vote',questionId,value:loser});
+     const untouched=await clients[outsider].take(m=>m.state?.mountain?.phase==='vote');
+     assert.equal(untouched.state.mountain.voted,false);
+     assert.equal(untouched.state.mountain.voteCount,0);
+
+     const voteStarted=performance.now();
+     const confirmations=members.map(async i=>{
+      clients[i].send({type:'ty-vote',questionId,value:target});
+      return clients[i].take(m=>m.state?.mountain?.phase==='vote'&&m.state.mountain.voted);
+     });
+     const runningTally=observer=>observer.take(m=>m.state?.mountain?.phase==='vote'&&m.state.mountain.voteCount===voteCount);
+     const [hostTally,tvTally]=await Promise.all([runningTally(host),runningTally(tv),...confirmations]);
+     voteMs=rounded(performance.now()-voteStarted);
+     assert.equal(hostTally.state.revision,tvTally.state.revision);
+     assert.equal(hostTally.state.mountain.tallies[target],voteCount);
+     assert.equal(hostTally.state.mountain.tallies[loser],0);
+
+     const voter=members[0];
+     await clients[voter].disconnect();
+     clients[voter]=await connect(code);
+     clients[voter].send({type:'join',token:joins[voter].token,compactAnswer});
+     assert.equal((await clients[voter].take(m=>m.type==='session')).id,joins[voter].id);
+     const resumed=await clients[voter].take(m=>m.state?.mountain?.phase==='vote');
+     assert.equal(resumed.state.mountain.voted,true);
+     assert.equal(resumed.state.nextAt,voting.nextAt);
+     clients[voter].send({type:'ty-vote',questionId,value:loser});
+     const duplicate=await clients[voter].take(m=>m.state?.mountain?.phase==='vote');
+     assert.equal(duplicate.state.revision,resumed.state.revision);
+
+     const {state:attacked}=await tv.take(m=>m.state?.mountain?.phase==='attack');
+     assert.equal(attacked.mountain.target,target);
+     assert.deepEqual(attacked.mountain.teams.map(team=>team.position),[0,4,1]);
+     host.send({type:'stop'});
+    }else host.send({type:'next'});
     const advanced=await tv.take(m=>m.state?.phase===(index+1===rounds?'finished':'ready'));
     nextQuestionId=alpine?advanced.state.question?.id:undefined;
     if(timeline&&timelineMode==='individual'&&index+1===rounds){
@@ -398,8 +451,9 @@ for(const n of requested.length?requested:levels){
   if(alpine){
    assert.equal(played.status,'finished');
    assert.equal(played.teams.find(team=>team.id===alpineTeams[0]).position,0);
-   assert.equal(played.teams.find(team=>team.id===alpineTeams[1]).position,7);
-   assert.ok(played.teams.find(team=>team.id===alpineTeams[1]).eliminated);
+   assert.equal(played.teams.find(team=>team.id===alpineTeams[1]).position,alpineAttack?4:7);
+   assert.equal(played.teams.find(team=>team.id===alpineTeams[1]).eliminated,!alpineAttack);
+   if(alpineAttack)assert.equal(played.teams.find(team=>team.id===alpineTeams[2]).position,1);
   }
   if(chain){
    const eliminated=played.participants.find(row=>row.id===joins[1].id);
@@ -410,7 +464,7 @@ for(const n of requested.length?requested:levels){
   }
   const archiveMs=performance.now()-archiveStarted;
   const percentiles=samples=>Object.fromEntries([50,95,99].map(p=>['p'+p,rounded(quantile(samples,p/100))]));
-  console.log(JSON.stringify({jeu:gameId,...(chain?{voteMs}:{}),...(timeline?{modeFrise:timelineMode}:{}),joueurs:n,manches:rounds,dureeS:rounded(roundDuration/1000),inscrits:joins.length,confirmations:acknowledgements.length,
+  console.log(JSON.stringify({jeu:gameId,...(chain||alpineAttack?{voteMs,voteCount}:{}),...(timeline?{modeFrise:timelineMode}:{}),joueurs:n,manches:rounds,dureeS:rounded(roundDuration/1000),inscrits:joins.length,confirmations:acknowledgements.length,
    inscriptionP95Ms:rounded(quantile(joins.map(j=>j.ms),.95)),reponseP50Ms:rounded(quantile(acknowledgements,.5)),
    reponseP95Ms:rounded(quantile(acknowledgements,.95)),reponseP99Ms:rounded(quantile(acknowledgements,.99)),reponseMaxMs:rounded(Math.max(...acknowledgements)),
    tvPhaseMs:{depart:percentiles(tvStarts),reponses:percentiles(sync.map(sample=>sample.tv)),verdict:percentiles(tvReveals)},
