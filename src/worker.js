@@ -214,6 +214,11 @@ async function libraryRoute(req,env,url){
    if(!response)return json({error:'Playlist inconnue.'},404);
    return json(url.pathname.endsWith('/tracks')?response:{tracks:response});
   }
+  if(url.pathname==='/api/library/relations'&&env.DECLIC_LOCAL==='true'){
+   const id=url.searchParams.get('id');if(!id||id.length>360)return json({error:'Titre invalide.'},400);
+   const item=await library.musicRelationTrack(id);
+   return item?json({result:item.result}):json({error:'Titre introuvable.'},404);
+  }
   if(url.pathname==='/api/library/discovery'&&env.DECLIC_LOCAL==='true'){
    const query=(url.searchParams.get('q')||'').trim(),mode=url.searchParams.get('mode'),offset=Number(url.searchParams.get('offset')||0);
    if(query.length<2||query.length>120||!['artist','title'].includes(mode)||!Number.isSafeInteger(offset)||offset<0||offset>=10000)return json({error:'Recherche invalide.'},400);
@@ -248,6 +253,15 @@ async function libraryRoute(req,env,url){
      }
      const processed=await library.applyMusicMetadata(results);
      return json({processed,deferred:results.filter(row=>row.metadataRetry).length,remaining:(await library.metadataPending(10000)).length});
+    }
+    if(data?.action==='relations'){
+     const evening=await env.ROOMS.getByName('host:'+await digest(credential)).evening('GET',{});
+     if(evening.body?.active)return json({error:'Clôturez la soirée avant de chercher les reprises.'},409);
+     const item=typeof data.id==='string'&&data.id.length<=360?await library.musicRelationTrack(data.id):(await library.musicRelationPending()).track;
+     if(!item)return data.id?json({error:'Titre introuvable.'},404):json({processed:0,remaining:0});
+     const result=await env.musicAssistant.musicBrainzVersions(item);
+     await library.saveMusicRelations(item.id,item.isrc,result);
+     return json({processed:1,result,remaining:(await library.musicRelationPending()).remaining});
     }
     if(data?.action==='choose-link'&&typeof data.id==='string'&&data.id.length<=360&&typeof data.providerId==='string'&&/^\d{1,20}$/.test(data.providerId)){
      return await library.chooseMusicLink(data.id,data.providerId)?json({ok:true}):json({error:'Référence non proposée.'},400);

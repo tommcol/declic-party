@@ -34,19 +34,63 @@ export function musicBrainzMatch(data,isrc,title,artist){
  if(!years.length||years.some(y=>!Number.isInteger(y)||y<1900||y>new Date().getFullYear()))return 0;
  return new Set(years).size===1?years[0]:0;
 }
-export function musicBrainzYear(isrc,title,artist){
- if(!isrc)return Promise.resolve(0);
+function musicBrainzRequest(path,params){
  const task=musicBrainzTail.then(async()=>{
   await new Promise(resolve=>setTimeout(resolve,Math.max(0,1100-(Date.now()-musicBrainzLast))));
   musicBrainzLast=Date.now();
-  const url=new URL('https://musicbrainz.org/ws/2/recording');
-  url.search=new URLSearchParams({query:'isrc:'+isrc,fmt:'json',limit:'25'});
-  const response=await fetch(url,{headers:{'User-Agent':'DeclicParty/0.8 (https://github.com/tommcol/declic-party)'},signal:AbortSignal.timeout(10000)});
-  if(!response.ok)return 0;
-  return musicBrainzMatch(await response.json(),isrc,title,artist);
+  const url=new URL('https://musicbrainz.org/ws/2/'+path);
+  url.search=new URLSearchParams({...params,fmt:'json'});
+  const response=await fetch(url,{headers:{'User-Agent':'DeclicParty/0.8 (https://github.com/tommcol/declic-party)'},signal:AbortSignal.timeout(10000),redirect:'error'});
+  if(!response.ok)throw Error('MusicBrainz indisponible (HTTP '+response.status+').');
+  const reader=response.body.getReader(),chunks=[];let size=0;
+  try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>2*1024*1024){await reader.cancel();throw Error('Réponse MusicBrainz trop volumineuse.');}chunks.push(value);}}finally{reader.releaseLock();}
+  return JSON.parse(Buffer.concat(chunks).toString('utf8'));
  });
- musicBrainzTail=task.catch(()=>0);
- return task.catch(()=>0);
+ musicBrainzTail=task.catch(()=>null);
+ return task;
+}
+export function musicBrainzYear(isrc,title,artist){
+ if(!isrc)return Promise.resolve(0);
+ return musicBrainzRequest('recording',{query:'isrc:'+isrc,limit:'25'}).then(data=>musicBrainzMatch(data,isrc,title,artist)).catch(()=>0);
+}
+const relationKey=value=>String(value||'').normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+const relationUUID=value=>typeof value==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value);
+const relationArtist=r=>(r?.['artist-credit']||[]).map(a=>(a.name||a.artist?.name||'')+(a.joinphrase||'')).join('');
+const usablePerformance=r=>r?.type==='performance'&&!r.attributes?.some(a=>['live','medley','partial','karaoke','demo','instrumental'].includes(a));
+export function linkedPerformances(work,recording,sourceRelation){
+ const artist=relationArtist(recording),out=new Map();
+ for(const rel of work?.relations||[]){
+  if(!usablePerformance(rel))continue;
+  const r=rel.recording,name=relationArtist(r);
+  if(!relationUUID(r?.id)||r.id===recording.id||!r.title||!name||r.title.length>180||name.length>180||relationKey(name)===relationKey(artist))continue;
+  const cover=rel.attributes?.includes('cover')===true;
+  const kind=cover?'cover':'related';
+  const id=relationKey(name)+'|'+relationKey(r.title);
+  if(!out.has(id))out.set(id,{title:r.title,artist:name,recordingId:r.id,kind});
+ }
+ return {status:out.size?'found':'none',source:'MusicBrainz',workId:work.id,workTitle:String(work.title||'').slice(0,180),sourceIsCover:sourceRelation.attributes?.includes('cover')===true,versions:[...out.values()].sort((a,b)=>Number(b.kind==='cover')-Number(a.kind==='cover')).slice(0,20)};
+}
+export async function musicBrainzVersions(track){
+ const exact=(r)=>relationKey(r.title)===relationKey(track.title)&&relationKey(relationArtist(r))===relationKey(track.artist);
+ const quoted=v=>String(v||'').replace(/["\\]/g,' ').slice(0,180);
+ const isrc=/^[A-Z]{2}[A-Z0-9]{3}\d{7}$/i.test(track.isrc||'')?track.isrc.toUpperCase():null;
+ const query=isrc?'isrc:'+isrc:'recording:"'+quoted(track.title)+'" AND artist:"'+quoted(track.artist)+'"';
+ const search=await musicBrainzRequest('recording',{query,limit:'25'});
+ const empty=status=>({status,source:'MusicBrainz',versions:[]});
+ if(!Array.isArray(search.recordings))throw Error('Réponse MusicBrainz invalide.');
+ if(Number(search.count)>25)return empty('ambiguous');
+ const matches=search.recordings.filter(r=>relationUUID(r.id)&&exact(r)&&(!isrc||r.isrcs?.includes(isrc)));
+ if(!matches.length)return empty('none');
+ // Several distinct recordings with the same title/artist cannot be resolved by popularity.
+ const ids=[...new Set(matches.map(r=>r.id))];
+ if(ids.length!==1)return empty('ambiguous');
+ const recording=await musicBrainzRequest('recording/'+ids[0],{inc:'work-rels+artist-credits'});
+ if(recording.id!==ids[0]||!exact(recording))return empty('ambiguous');
+ const works=(recording.relations||[]).filter(r=>usablePerformance(r)&&relationUUID(r.work?.id));
+ if(works.length!==1)return empty(works.length?'ambiguous':'none');
+ const work=await musicBrainzRequest('work/'+works[0].work.id,{inc:'recording-rels+artist-credits'});
+ if(work.id!==works[0].work.id)throw Error('Œuvre MusicBrainz incohérente.');
+ return linkedPerformances(work,recording,works[0]);
 }
 export function createMusicAssistant(directory,options={}){
  const folderFile=join(directory,'music-folders.json');
@@ -432,7 +476,7 @@ export function createMusicAssistant(directory,options={}){
    return validateMusicClassification(JSON.parse(raw),tracks);
   }finally{aiBusy=false;}
  }
- return {configured,scan,hasAudio,excerpt,localArtworkUrl,hasArtwork,readArtwork,extractArtwork,classify,musicBrainzYear,studio,isProcessing:busy,sameAudio:(a,b)=>{const first=byId.get(a),second=byId.get(b);return Boolean(first?.fingerprint&&first.fingerprint===second?.fingerprint);}};
+ return {configured,scan,hasAudio,excerpt,localArtworkUrl,hasArtwork,readArtwork,extractArtwork,classify,musicBrainzYear,musicBrainzVersions,studio,isProcessing:busy,sameAudio:(a,b)=>{const first=byId.get(a),second=byId.get(b);return Boolean(first?.fingerprint&&first.fingerprint===second?.fingerprint);}};
 }
 export function validateMusicClassification(rows,tracks){
  if(!Array.isArray(rows))throw Error('Réponse Gemini invalide.');

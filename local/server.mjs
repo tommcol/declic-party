@@ -29,7 +29,7 @@ export function createLocalServer({worker, PartyRoom, MusicLibrary}, directory, 
       get:(_,method)=>(...args)=>runRoom(name,room=>room[method](...args))
     })},
     MUSIC_LIBRARY:{getByName:name=>new Proxy({},{
-      get:(_,method)=>(...args)=>storage.library(name,['setExcluded','saveMusicCorrection','resetMusicCorrection','savePlaylist','savePreview','saveArtwork','importDeezer','importDiscoveredTracks','undoImport','attachLocalMusic','applyMusicClassification','confirmMusicYear','applyMusicMetadata','chooseMusicLink','saveCartoucheurAsset','deleteCartoucheurAsset'].includes(method),state=>
+      get:(_,method)=>(...args)=>storage.library(name,['setExcluded','saveMusicRelations','saveMusicCorrection','resetMusicCorrection','savePlaylist','savePreview','saveArtwork','importDeezer','importDiscoveredTracks','undoImport','attachLocalMusic','applyMusicClassification','confirmMusicYear','applyMusicMetadata','chooseMusicLink','saveCartoucheurAsset','deleteCartoucheurAsset'].includes(method),state=>
         new MusicLibrary({storage:state},env)[method](...args))
     })}
   };

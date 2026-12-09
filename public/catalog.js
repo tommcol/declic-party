@@ -117,6 +117,15 @@ export function coverPair(title,artist){
  const key=value=>normalize(cleanTitle(value));
  return SPECIAL_TRACKS.coversQuiz.find(([name,cover,,,providerTitle])=>[name,providerTitle].filter(Boolean).some(value=>key(value)===key(title))&&exactCoverArtist(cover,artist))||null;
 }
+export function knownCoverRelations(title,artist){
+ const key=v=>normalize(cleanTitle(v));
+ const rows=[];
+ for(const [name,cover,original,originalTitle,providerTitle] of SPECIAL_TRACKS.coversQuiz){
+  if(exactCoverArtist(cover,artist)&&[name,providerTitle].filter(Boolean).some(v=>key(v)===key(title)))rows.push({title:originalTitle||name,artist:original,kind:'original'});
+  if(exactCoverArtist(original,artist)&&key(originalTitle||name)===key(title))rows.push({title:providerTitle||name,artist:cover,kind:'cover'});
+ }
+ return [...new Map(rows.map(r=>[key(r.title)+'|'+normalize(r.artist),r])).values()];
+}
 export function coverEntry(title,artist){const pair=coverPair(title,artist);return pair?[title,artist,pair[2],pair[3]||pair[0],pair[4]||pair[0]]:null;}
 export function orientCoverEntries(entries,direction='cover'){
  const ordered=shuffle(entries),out=[];

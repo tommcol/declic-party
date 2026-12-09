@@ -415,6 +415,27 @@ export class MusicLibrary extends DurableObject {
   return {added,matched,conflicts};
  }
 
+ musicRelationRows(){
+  if(!this.localAudio||!this.db.exec("SELECT 1 FROM sqlite_master WHERE type='table' AND name='library_music_relations'").toArray().length)return new Map();
+  return new Map(this.db.exec('SELECT id,data FROM library_music_relations').toArray().map(row=>[row.id,JSON.parse(row.data)]));
+ }
+ musicRelationTrack(id){
+  const item=this.allTracks().find(track=>track.id===id);
+  if(!item||this.exclusions().has(id))return null;
+  const stored=this.musicRelationRows().get(id);
+  return {id:item.id,title:item.title,artist:item.artist,isrc:item.isrc||null,result:stored?.isrc===(item.isrc||null)?stored.result:null};
+ }
+ musicRelationPending(){
+  const stored=this.musicRelationRows(),excluded=this.exclusions();
+  const pending=this.importState().tracks.filter(item=>item.metadataChecked&&!excluded.has(item.id)&&(!stored.has(item.id)||stored.get(item.id).isrc!==(item.isrc||null)));
+  return {remaining:pending.length,track:pending.length?{id:pending[0].id,title:pending[0].title,artist:pending[0].artist,isrc:pending[0].isrc||null}:null};
+ }
+ saveMusicRelations(id,isrc,result){
+  if(!this.localAudio||!this.allTracks().some(track=>track.id===id)||!['found','none','ambiguous'].includes(result?.status)||!Array.isArray(result.versions))return false;
+  this.db.exec('CREATE TABLE IF NOT EXISTS library_music_relations (id TEXT PRIMARY KEY, data TEXT NOT NULL)');
+  this.db.exec('INSERT INTO library_music_relations (id,data) VALUES (?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data',id,JSON.stringify({isrc:isrc||null,result,checked:Date.now()}));
+  return true;
+ }
  metadataPending(limit=5){
   return this.importState().tracks.filter(item=>!item.metadataChecked).sort((a,b)=>(a.metadataRetryAt||0)-(b.metadataRetryAt||0)).slice(0,limit).map(({id,title,artist,deezerId,year})=>({id,title,artist,deezerId,year:tracksById.get(id)?.year||year}));
  }
