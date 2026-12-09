@@ -77,6 +77,10 @@ try{
  await page.locator('[data-action="music-catalog-back"]').click();
  await page.locator('[data-action="library-back"]').click();
  await page.locator('[data-action="settings"]').click();
+ await page.getByRole('heading',{name:'Paramètres et outils'}).waitFor();
+ assert.equal(await page.locator('[data-action="music-hub"]').count(),0);
+ await page.goto(origin);
+ assert.equal(await page.locator('[data-action="music-hub"]').count(),1);
  await page.locator('[data-action="music-hub"]').click();
  await page.locator('[data-library="analysis"]').click();
  await page.locator('[data-music-studio="folders"]').click();
@@ -96,7 +100,6 @@ try{
  await page.locator('[data-folder-save]').click();
  await page.waitForFunction(value=>document.querySelector('[data-folder-current]')?.textContent.includes('Synchronisation : '+value),share);
  await page.reload();
- await page.locator('[data-action="settings"]').click();
  await page.locator('[data-action="music-hub"]').click();
  await page.locator('[data-library="analysis"]').click();
  await page.locator('[data-music-studio="folders"]').click();

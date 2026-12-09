@@ -4594,7 +4594,7 @@ function home(){
    <div class="host-secondary">
     ${homeCard('music-hub','music','Déclic Music Studio','Bibliothèque, imports et analyses',{disabled:changingEvening})}
     ${homeCard('evening-archives','history','Historique des soirées','',{disabled:changingEvening})}
-    ${homeCard('settings','gear','Paramètres et outils','Music Studio, Motion Studio et réglages',{disabled:changingEvening})}
+    ${homeCard('settings','gear','Paramètres et outils','Motion Studio et réglages',{disabled:changingEvening})}
    </div>
   </main>
   <footer class="host-join">
@@ -4610,8 +4610,6 @@ function musicHubMarkup(){
 function settingsScreen(){
  return `<main class="library"><h1>Paramètres et outils</h1>
   <div class="host-secondary">
-   ${homeCard('music-hub','music','Déclic Music Studio','Tous les outils musicaux')}
-   
    <a class="btn ghost" href="/motion-studio/" target="_blank" rel="noopener">Motion Studio · Animations et décors ↗</a><a class="btn ghost" href="/tyrolien-3d.html" target="_blank" rel="noopener">Tyrolien · Essai 3D Three.js ↗</a>
   </div>
   <h2>Audio et animations</h2>
