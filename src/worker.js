@@ -7,7 +7,7 @@ import { DurableObject } from 'cloudflare:workers';
 import {returnToLobby,hostPlayerControl,bingoQuestionId,createGame,applyAction,publicGame,publicRoundAnswer,normalizeQuizCredit,roundStatistics,BINGO_CARD_SIZE,BINGO_DRAW_SIZE,competitionRanking,eveningTotals,eveningGameResult,saveGameSnapshot,playedTrackIds,eveningDistinctions,musicPerformance} from '../public/engine.js';
 import {MusicLibrary,libraryRouteParams} from './library.js';
 export {MusicLibrary};
-import {musicRoute,libraryPreviews,deezerLibraryPlaylist,deezerLibraryMetadata} from './catalog.js';
+import {musicRoute,libraryPreviews,deezerLibraryPlaylist,deezerLibraryMetadata,deezerDiscovery,deezerDiscoveryTrack} from './catalog.js';
 import {ASSETS} from './assets.generated.js';
 async function boundedText(req,max){const reader=req.body?.getReader();if(!reader)return '';const chunks=[];let size=0;try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>max){await reader.cancel();throw Error('Partie trop volumineuse');}chunks.push(value);}}finally{reader.releaseLock();}const bytes=new Uint8Array(size);let at=0;for(const c of chunks){bytes.set(c,at);at+=c.byteLength;}return new TextDecoder().decode(bytes);}
 async function boundedBytes(req,max){
@@ -210,6 +210,12 @@ async function libraryRoute(req,env,url){
    if(!response)return json({error:'Playlist inconnue.'},404);
    return json(url.pathname.endsWith('/tracks')?response:{tracks:response});
   }
+  if(url.pathname==='/api/library/discovery'&&env.DECLIC_LOCAL==='true'){
+   const query=(url.searchParams.get('q')||'').trim(),mode=url.searchParams.get('mode'),offset=Number(url.searchParams.get('offset')||0);
+   if(query.length<2||query.length>120||!['artist','title'].includes(mode)||!Number.isSafeInteger(offset)||offset<0||offset>=10000)return json({error:'Recherche invalide.'},400);
+   try{const page=await deezerDiscovery(query,mode,offset);return json({rows:await library.discoveryReport(page.songs),next:page.next,total:page.total});}
+   catch(error){return json({error:'Recherche Deezer impossible : '+error.message},502);}
+  }
   if(url.pathname==='/api/library/previews'){
    const queries=url.searchParams.getAll('q');
    if(!queries.length||queries.length>8||queries.some(q=>q.length<2||q.length>180))return json({error:'Recherche invalide.'},400);
@@ -251,6 +257,17 @@ async function libraryRoute(req,env,url){
     }
     return json({error:'Action inconnue.'},400);
    }catch(error){return json({error:error.message},502);}
+  }
+  if(req.method==='POST'&&url.pathname==='/api/library/discovery'&&env.DECLIC_LOCAL==='true'){
+   let data;
+   try{data=JSON.parse(await boundedText(req,2048));}catch{return json({error:'Demande invalide.'},400);}
+   if(!Array.isArray(data?.ids)||!data.ids.length||data.ids.length>8||new Set(data.ids).size!==data.ids.length||data.ids.some(id=>typeof id!=='string'||!/^\d{1,20}$/.test(id)))return json({error:'Sélection invalide.'},400);
+   const fetched=await Promise.allSettled(data.ids.map(deezerDiscoveryTrack));
+   const songs=fetched.filter(result=>result.status==='fulfilled').map(result=>result.value);
+   const result=await library.importDiscoveredTracks(songs);
+   if(!result)return json({error:'Limite de la bibliothèque atteinte.'},409);
+   const failures=data.ids.filter((_,index)=>fetched[index].status==='rejected').map(providerId=>({providerId,status:'failed'}));
+   return json({results:[...result.results,...failures]});
   }
   if(req.method==='POST'&&url.pathname==='/api/library/deezer-import'&&env.DECLIC_LOCAL==='true'){
    let data;

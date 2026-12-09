@@ -161,6 +161,12 @@ test('Le catalogue local croise les filtres, conserve les références et retrou
    {id:12345,title:'How Deep Is Your Love',artist:{name:'Bee Gees'}},
    {id:12346,title:'Titre inédit de test',artist:{name:'Artiste de test'}}
   ]});
+  if(url.pathname==='/search')return Response.json({total:3,data:[
+   {id:12345,title:'How Deep Is Your Love',artist:{name:'Bee Gees'}},
+   {id:45678,title:'Titre inédit de recherche',artist:{name:'Bee Gees'}},
+   {id:45679,title:'Autre titre',artist:{name:'Autre artiste'}}
+  ]});
+  if(url.pathname==='/track/45678')return Response.json({id:45678,title:'Titre inédit de recherche',artist:{name:'Bee Gees'}});
   throw Error('Unexpected provider request');
  };
  try{
@@ -180,5 +186,18 @@ test('Le catalogue local croise les filtres, conserve les références et retrou
   assert.equal((await request('')).total,5381);
   await request('/deezer-import',{action:'undo'},'POST',200);
   assert.equal((await request('')).total,5381);
+  const page=await request('/discovery?mode=artist&q=Bee+Gees');
+  assert.equal(page.rows.length,2);assert.equal(page.rows.find(r=>r.providerId==='12345').status,'existing');
+  assert.equal(page.rows.find(r=>r.providerId==='45678').status,'new');
+  const before=await request('');
+  const added=await request('/discovery',{ids:['45678']},'POST',200);
+  assert.equal(added.results[0].status,'added');
+  assert.equal((await request('')).total,before.total+1);
+  assert.equal((await request('')).deezerSources.length,before.deezerSources.length);
+  const repeat=await request('/discovery',{ids:['45678']},'POST',200);
+  assert.equal(repeat.results[0].status,'existing');
+  assert.equal((await request('')).total,before.total+1);
+  await app.close();app=null;await boot();
+  assert.equal((await request('/discovery?mode=artist&q=Bee+Gees')).rows.find(r=>r.providerId==='45678').status,'existing');
  }finally{globalThis.fetch=realFetch;}
 });

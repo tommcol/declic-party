@@ -56,6 +56,28 @@ export async function deezerLibraryMetadata(input){
  return {id:input.id,providerId,album:String(t.album?.title||'').slice(0,180),genreLabels,artwork:libraryArtwork(t.album?.cover_medium||t.album?.cover_big),explicit:!!t.explicit_lyrics,
   hasPreview:Boolean(track(t)),isrc:/^[A-Z]{2}[A-Z0-9]{3}\d{7}$/i.test(t.isrc||'')?String(t.isrc).toUpperCase():null,proposedYear:Number.isInteger(year)&&year>=1900&&year<=new Date().getFullYear()?year:0};
 }
+// Catalogue discovery includes records whose excerpts are unavailable.
+function deezerDiscoveryRow(item){
+ const providerId=String(item?.id||''),title=String(item?.title||'').trim().slice(0,180),artist=String(item?.artist?.name||'').trim().slice(0,180);
+ if(!/^\d{1,20}$/.test(providerId)||!title||!artist)return null;
+ return {providerId,title,artist,album:String(item.album?.title||'').slice(0,180),explicit:!!item.explicit_lyrics,artwork:libraryArtwork(item.album?.cover_medium||item.album?.cover_big),hasPreview:Boolean(track(item))};
+}
+export async function deezerDiscovery(query,mode,offset){
+ const phrase=query.replace(/["\\:]/g,' ').replace(/\s+/g,' ').trim();
+ if(phrase.length<2)throw Error('Recherche trop courte.');
+ const data=await deezer('/search',{q:mode==='artist'?'artist:"'+phrase+'"':'track:"'+phrase+'"',limit:50,index:offset});
+ if(!Array.isArray(data.data))throw Error('Recherche Deezer indisponible.');
+ const rows=[...new Map(data.data.map(deezerDiscoveryRow).filter(Boolean).filter(row=>mode!=='artist'||musicExact(row.artist)===musicExact(phrase)).map(row=>[row.providerId,row])).values()];
+ const next=offset+data.data.length;
+ return {songs:rows,next:data.data.length&&next<10000&&(data.next||next<Number(data.total))?next:null,total:Number.isFinite(Number(data.total))?Number(data.total):null};
+}
+export async function deezerDiscoveryTrack(id){
+ if(!/^\d{1,20}$/.test(id))throw Error('Identifiant Deezer invalide.');
+ const t=await deezer('/track/'+id),row=deezerDiscoveryRow(t);
+ if(!row||row.providerId!==id)throw Error('Titre Deezer introuvable.');
+ const year=Number(String(t.release_date||'').match(/^\d{4}/)?.[0]);
+ return {...row,isrc:/^[A-Z]{2}[A-Z0-9]{3}\d{7}$/i.test(t.isrc||'')?String(t.isrc).toUpperCase():null,proposedYear:Number.isInteger(year)&&year>=1900&&year<=new Date().getFullYear()?year:0};
+}
 // Read all public playlist metadata, including recordings without previews.
 export async function deezerLibraryPlaylist(id){
  if(!/^\d{1,20}$/.test(id))throw Error('Identifiant Deezer invalide.');
