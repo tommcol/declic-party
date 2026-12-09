@@ -3033,3 +3033,10 @@ body:has(.desk-shell[data-live-desk]){overflow:hidden;}
  }
 }
 .phone-shell.bingo-phone:has(.phone-round-banner) .phone-game-label{display:none;}
+
+.cartoucheur-bank{
+ min-width:0;max-width:11em;padding:.45em .6em;border:1px solid #9c7948;
+ border-radius:8px;background:#282021;color:#fff4df;font:inherit;
+}
+html.cartoucheur-portrait .cartoucheur-section-head{gap:5px;}
+html.cartoucheur-portrait .cartoucheur-bank{font-size:10px;max-width:9em;}

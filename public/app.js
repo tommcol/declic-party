@@ -14,7 +14,7 @@ import {THEMES,CHALLENGES,musicQuestions,shuffle,SPECIAL_TRACKS,matchSpecialTrac
 import {randomUUID,createGame,applyAction,publicGame,DEMO,targets,gameSettings,isBuzzer,isProgressive,LISTEN_STEPS,audioRemaining,listeningLimit,roundOutcome,responseElapsed,roundStatistics,roundSuccessRates,bingoProgress,bingoGrandWinners,BINGO_CARD_SIZE,BINGO_DRAW_SIZE,competitionRanking,compareTimeline,eveningGameResult,eveningTotals,roundProgress,playedTrackIds,musicPerformance,eveningDistinctions,saveGameSnapshot} from './engine.js';
 import qrcode from './qrcode.js';
 import {SoundDesk,storeBlob,getBlob} from './audio.js';
-import {normalizeShowCue,SHOW_EFFECTS} from './spectacle.js';
+import {normalizeShowCue,SHOW_EFFECTS,CARTOUCHEUR_SAMPLES,cartoucheurSampleUrl} from './spectacle.js';
 import {triggerStageEvent} from './show-events.js';
 import {worldCue} from './show-sound.js';
 import {playFinale,clearFinale} from './show-finale.js';
@@ -328,6 +328,7 @@ let lastTvMarkup;
 let lastTvReduced;
 let lastTvRoot;
 
+let cartoucheurBank='standard';
 let cartoucheurAssets=[],cartoucheurEdit=false,cartoucheurLocal=false,cartoucheurToken='',cartoucheurSocket=null;
 const cartoucheurBuiltins={sound:[['applause','Applaudissements'],['suspense','Suspense'],['celebration','Célébration'],['vinyl','Vinyle'],['arrival','Entrée'],['streak','Série'],['tie','Égalité'],['final','Final']],visual:[['spotlight','Projecteur'],['opening','Ouverture'],['reveal','Révélation'],['suspense','Suspense'],['celebration','Célébration']]};
 function cartoucheurPairingMarkup(){return `<main class="cartoucheur-shell cartoucheur-pair-shell"><header class="cartoucheur-head"><div class="cartoucheur-brand"><span class="cartoucheur-mark">DP</span><div><small>DÉCLIC PARTY · LE GRAND SOIR</small><h1>Cartoucheur</h1></div></div></header><section class="cartoucheur-pair-card"><p class="cartoucheur-eyebrow">COMMANDE SUR TABLETTE</p><h2>Associer cette tablette</h2><p>Recopiez le code unique affiché dans la régie. L’adresse de cette page peut rester dans vos favoris.</p><label>Code cartoucheur<input id="cartoucheur-code" inputmode="text" autocomplete="off" maxlength="19" placeholder="Ex. ABCD2345-KLMNPQRST2"></label><button class="btn primary full" data-action="cartoucheur-connect">Associer la tablette</button><p class="cartoucheur-pair-status" role="status" aria-live="polite"></p></section><div class="cartoucheur-toast" aria-live="polite"></div></main>`;}
@@ -335,11 +336,15 @@ function cartoucheurMarkup(){
  if(!cartoucheurLocal&&(!room||!cartoucheurToken))return cartoucheurPairingMarkup();
  const sounds=cartoucheurAssets.filter(x=>x.kind==='sound'),visuals=cartoucheurAssets.filter(x=>x.kind==='visual');
  const assetButton=(asset,kind)=>`<button class="cartoucheur-button cartoucheur-custom" data-action="cartoucheur-fire" data-kind="${kind}" data-id="${esc(asset.id)}" title="${esc(asset.name)}">${kind==='visual'&&asset.url?`<img src="${esc(asset.url)}" alt="">`:''}<span>${esc(asset.name)}</span>${cartoucheurEdit?`<i data-action="cartoucheur-remove" data-value="${esc(asset.id)}" aria-label="Supprimer">×</i>`:''}</button>`;
- const built=kind=>cartoucheurBuiltins[kind].map(([value,label])=>`<button class="cartoucheur-button" data-action="cartoucheur-fire" data-kind="${kind}" data-value="${value}"><span class="cartoucheur-icon">${kind==='sound'?'♪':'✦'}</span><span>${label}</span></button>`).join('');
+ const soundsInBank=cartoucheurBank==='kenney'?Object.entries(CARTOUCHEUR_SAMPLES).map(([cue,[label]])=>[cue,label]):cartoucheurBuiltins.sound;
+ const built=kind=>(kind==='sound'?soundsInBank:cartoucheurBuiltins.visual).map(([value,label])=>`<button class="cartoucheur-button" data-action="cartoucheur-fire" data-kind="${kind}" data-value="${value}"><span class="cartoucheur-icon">${kind==='sound'?'♪':'✦'}</span><span>${label}</span></button>`).join('');
  return `<main class="cartoucheur-shell">
   <header class="cartoucheur-head"><div class="cartoucheur-brand"><span class="cartoucheur-mark">DP</span><div><small>DÉCLIC PARTY · LE GRAND SOIR</small><h1>Cartoucheur</h1></div></div><div class="cartoucheur-tools"><span class="cartoucheur-status">${cartoucheurLocal?'Ordinateur de régie':connected?'Connecté à la soirée':'Connexion…'}</span><button class="cartoucheur-tool" data-action="cartoucheur-edit" aria-pressed="${cartoucheurEdit}">${cartoucheurEdit?'Terminer':'Modifier'}</button><button class="cartoucheur-tool" data-action="cartoucheur-fullscreen">⛶</button></div></header>
   <div class="cartoucheur-layout">
-   <section class="cartoucheur-section sound"><div class="cartoucheur-section-head"><div><small>01 · À ENTENDRE</small><h2>Effets sonores</h2></div><label class="cartoucheur-add">＋ Ajouter un son<input type="file" accept="audio/mpeg,audio/wav,audio/ogg,.mp3,.wav,.ogg" data-cart-upload="sound"></label></div><div class="cartoucheur-grid">${built('sound')}${sounds.map(a=>assetButton(a,'sound')).join('')}</div><p class="cartoucheur-note">Le son sort par l’ordinateur de régie.</p></section>
+   <section class="cartoucheur-section sound"><div class="cartoucheur-section-head"><div><small>01 · À ENTENDRE</small><h2>Effets sonores</h2></div><select class="cartoucheur-bank" aria-label="Banque sonore">
+    <option value="standard"${cartoucheurBank==='standard'?' selected':''}>Grand Soir</option>
+    <option value="kenney"${cartoucheurBank==='kenney'?' selected':''}>Effets Kenney</option>
+   </select><label class="cartoucheur-add">＋ Ajouter un son<input type="file" accept="audio/mpeg,audio/wav,audio/ogg,.mp3,.wav,.ogg" data-cart-upload="sound"></label></div><div class="cartoucheur-grid">${built('sound')}${sounds.map(a=>assetButton(a,'sound')).join('')}</div><p class="cartoucheur-note">Le son suit la sortie choisie dans la régie.</p></section>
    <div class="cartoucheur-divider"></div>
    <section class="cartoucheur-section visual"><div class="cartoucheur-section-head"><div><small>02 · À VOIR</small><h2>Effets visuels</h2></div><label class="cartoucheur-add">＋ Ajouter un visuel<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" data-cart-upload="visual"></label></div><div class="cartoucheur-grid">${built('visual')}${visuals.map(a=>assetButton(a,'visual')).join('')}</div><p class="cartoucheur-note">Les visuels apparaissent sur l’écran TV.</p></section>
   </div><div class="cartoucheur-toast" aria-live="polite"></div></main>`;
@@ -384,7 +389,15 @@ async function cartoucheurDelete(id){
  }catch(error){cartoucheurToast(error.message||'Suppression impossible.');}
 }
 function showCartoucheurVisual(data){if(role!=='tv'||!data.url)return;document.querySelector('.cartoucheur-visual-overlay')?.remove();const wrap=document.createElement('div');wrap.className='cartoucheur-visual-overlay';const img=document.createElement('img');img.src=data.url;img.alt=data.name||'Visuel';wrap.append(img);document.body.append(wrap);setTimeout(()=>wrap.remove(),7000);}
-function handleCartoucheurCommand(message){if(role!=='host'||!['sound','sound-asset'].includes(message.kind))return;if(tvAudioOwner){channel.postMessage(message.assetId||message.kind==='sound-asset'?{type:'tv-sound-asset',owner:tvAudioOwner,url:message.url}:{type:'tv-jingle',owner:tvAudioOwner,cue:message.cue});return;}void desk.unlock().then(()=>message.assetId||message.kind==='sound-asset'?desk.playAsset(message.url):desk.jingle(message.cue)).catch(()=>toast('Son indisponible : vérifiez la sortie audio.'));}
+function handleCartoucheurCommand(message){
+ if(role!=='host'||!['sound','sound-asset'].includes(message.kind))return;
+ const url=message.assetId||message.kind==='sound-asset'?message.url:cartoucheurSampleUrl(message.cue);
+ if(tvAudioOwner){
+  channel.postMessage(url?{type:'tv-sound-asset',owner:tvAudioOwner,url}:{type:'tv-jingle',owner:tvAudioOwner,cue:message.cue});
+  return;
+ }
+ void desk.unlock().then(()=>url?desk.playAsset(url):desk.jingle(message.cue)).catch(()=>toast('Son indisponible : vérifiez la sortie audio.'));
+}
 function openCartoucheurHostSocket(code,token){try{cartoucheurSocket?.close();const socket=cartoucheurSocket=new WebSocket(`${location.protocol==='https:'?'wss:':'ws:'}//${location.host}/api/rooms/${code}`);socket.onopen=()=>socket.send(JSON.stringify({type:'cartoucheur-host',token}));socket.onmessage=event=>{try{const m=JSON.parse(event.data);if(m.type==='cartoucheur-command')handleCartoucheurCommand(m);}catch{}};socket.onclose=()=>{if(cartoucheurSocket===socket)cartoucheurSocket=null;};}catch{}}
 async function launchCartoucheur(){
  await desk.unlock();const popup=window.open('about:blank','declic-cartoucheur','popup,width=1200,height=760');if(!popup){toast('Autorisez l’ouverture de la fenêtre cartoucheur dans votre navigateur.');return;}
@@ -3258,11 +3271,17 @@ setInterval(()=>{
  document.querySelectorAll('[data-time]').forEach(el=>el.textContent=ph==='playing'?(now<game.startAt?Math.ceil((game.startAt-now)/1000)+' s':Math.ceil(remaining/1000)+' s'):ph==='paused'?Math.ceil((game.remaining||0)/1000)+' s restantes':ph==='buzzed'?'Buzz reçu':ph==='reveal'?'Réponse révélée':'À vous de jouer');document.querySelectorAll('[data-progress]').forEach(el=>el.style.width=pct+'%');
  document.querySelectorAll('[data-mystery]').forEach(el=>el.style.filter=((game.effect||config.effect)==='image'||q?.target==='cover')&&ph!=='reveal'?`blur(${ph==='playing'?Math.max(0,remaining/duration*22):22}px)`:'none');
 },150);
+document.addEventListener('change',event=>{
+ if(role!=='cartoucheur'||!event.target.matches('.cartoucheur-bank'))return;
+ cartoucheurBank=event.target.value==='kenney'?'kenney':'standard';
+ render();
+ $('.cartoucheur-bank')?.focus({preventScroll:true});
+});
 document.addEventListener('change',event=>{const input=event.target.closest('[data-cart-upload]');if(!input)return;void cartoucheurUpload(input.files?.[0],input.dataset.cartUpload);input.value='';});
 addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(!b||b.disabled)return;const act=b.dataset.action,v=b.dataset.value;
  try{
  if(role==='cartoucheur'&&act==='cartoucheur-connect'){await connectCartoucheurWithCode();return;}
- if(role==='cartoucheur'&&act==='cartoucheur-fire'){await desk.unlock();cartoucheurFire(b.dataset.kind,v,b.dataset.id);return;}
+ if(role==='cartoucheur'&&act==='cartoucheur-fire'){cartoucheurFire(b.dataset.kind,v,b.dataset.id);return;}
  if(role==='cartoucheur'&&act==='cartoucheur-remove'){await cartoucheurDelete(v||b.dataset.id);return;}
  if(role==='cartoucheur'&&act==='cartoucheur-edit'){cartoucheurEdit=!cartoucheurEdit;render();return;}
  if(role==='cartoucheur'&&act==='cartoucheur-fullscreen'){if(!document.fullscreenElement)await document.documentElement.requestFullscreen();else await document.exitFullscreen();return;}

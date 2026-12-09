@@ -125,6 +125,15 @@ test('Le serveur Node synchronise une manche et reprend ses données et alarmes 
  const fired=await tabletSocket.waitFor(message=>message.type==='cartoucheur-fired');
  assert.equal(fired.delivered,true);
  await hostCue;
+ const samplePath='/cartoucheur-audio/confirmation_001.ogg';
+ const sample=await fetch(origin+samplePath);
+ assert.equal(sample.status,200);
+ assert.equal(sample.headers.get('content-type'),'audio/ogg');
+ assert.equal(Buffer.from(await sample.arrayBuffer()).subarray(0,4).toString(),'OggS');
+ const sampleCue=cartoucheurHost.waitFor(message=>message.type==='cartoucheur-command'&&message.cue==='kenney-confirm');
+ tabletSocket.send({type:'cartoucheur-fire',kind:'sound',cue:'kenney-confirm'});
+ assert.equal((await tabletSocket.waitFor(message=>message.type==='cartoucheur-fired')).delivered,true);
+ assert.equal((await sampleCue).kind,'sound');
  tabletSocket.send({type:'cartoucheur-fire',kind:'visual',effect:'reveal'});
  const revealFired=await tabletSocket.waitFor(message=>message.type==='cartoucheur-fired');
  assert.equal(revealFired.delivered,true);

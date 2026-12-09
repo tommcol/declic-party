@@ -9,6 +9,21 @@ export const SHOW_EFFECTS = Object.freeze({
   card: 'À l’antenne'
 });
 
+export const CARTOUCHEUR_SAMPLES = Object.freeze({
+  'kenney-open': ['Ouverture', 'open_001.ogg'],
+  'kenney-question': ['Question', 'question_001.ogg'],
+  'kenney-confirm': ['Confirmation', 'confirmation_001.ogg'],
+  'kenney-error': ['Erreur', 'error_001.ogg'],
+  'kenney-close': ['Fermeture', 'close_001.ogg'],
+  'kenney-pluck': ['Corde pincée', 'pluck_001.ogg'],
+  'kenney-scratch': ['Scratch', 'scratch_001.ogg'],
+  'kenney-reward': ['Récompense', 'maximize_001.ogg']
+});
+
+export function cartoucheurSampleUrl(cue) {
+  return Object.hasOwn(CARTOUCHEUR_SAMPLES,cue)?'/cartoucheur-audio/'+CARTOUCHEUR_SAMPLES[cue][1]:null;
+}
+
 export function normalizeShowCue(message) {
   const {effect, title, detail, distribution} = message;
   if (!Object.hasOwn(SHOW_EFFECTS, effect)) return null;

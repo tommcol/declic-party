@@ -1,7 +1,7 @@
 import {mountainSettings,startMountain,applyMountain,mountainView} from './tyrolien-game.js';
 import {MAX_PARTICIPANTS,TYROLIEN_TEAMS,teamIdentity,teamCapacity,changeTeamPlan,fillTeams,startTeamPlan} from '../public/teams.js';
 import {changeRoulette,rouletteView,rouletteIndex,rouletteAdvanceAt} from '../public/roulette.js';
-import {normalizeShowCue} from '../public/spectacle.js';
+import {normalizeShowCue,cartoucheurSampleUrl} from '../public/spectacle.js';
 import {applyTyrolien,tyrolienView} from './tyrolien-room.js';
 import { DurableObject } from 'cloudflare:workers';
 import {returnToLobby,hostPlayerControl,bingoQuestionId,createGame,applyAction,publicGame,publicRoundAnswer,normalizeQuizCredit,roundStatistics,BINGO_CARD_SIZE,BINGO_DRAW_SIZE,competitionRanking,eveningTotals,eveningGameResult,saveGameSnapshot,playedTrackIds,eveningDistinctions,musicPerformance} from '../public/engine.js';
@@ -894,7 +894,7 @@ export class PartyRoom extends DurableObject {
     if(!session||session.expires<=now)throw Error('Cartoucheur expiré.');
     if(m.type!=='cartoucheur-fire')throw Error('Action cartoucheur invalide.');
     const sounds=new Set(['applause','suspense','celebration','vinyl','arrival','streak','tie','leader','round','final','start','correct','wrong','reveal','podium']);
-    if(m.kind==='sound'&&typeof m.cue==='string'&&sounds.has(m.cue)){
+    if(m.kind==='sound'&&typeof m.cue==='string'&&(sounds.has(m.cue)||cartoucheurSampleUrl(m.cue))){
      let delivered=0;
      for(const socket of this.ctx.getWebSockets()){
       if(socket.deserializeAttachment()?.role==='cartoucheur-host'){
