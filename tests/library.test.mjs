@@ -34,7 +34,13 @@ test('Le catalogue local croise les filtres, conserve les références et retrou
  await boot();
  const summary=await request('');
  assert.equal(summary.total,5521);
- assert.equal(summary.references,summary.total);
+ assert.ok(summary.references<summary.total);
+ assert.equal((await request('/tracks?playlist=mix&q=Le+Bleu+lumiere')).total,1);
+ assert.equal((await request('/tracks?playlist=disney&q=Let+It+Go+Idina')).total,0);
+ assert.equal((await request('/tracks?playlist=mix&q=Let+It+Go+Idina')).total,1);
+ assert.equal((await request('/tracks?playlist=disney&q=Liberee+delivree')).total,1);
+ assert.ok((await request('/tracks?playlist=mix&review=duplicates&q=Le+Bleu+lumiere')).total>=3);
+ assert.ok(summary.reviewCounts.duplicates>=3);
  assert.ok(summary.disneyFilms.length>=60);
  const disney=await request('/tracks?playlist=disney&work='+encodeURIComponent('Dumbo'));
  assert.ok(disney.tracks.some(track=>track.title==='Baby Mine'&&track.artist==='Betty Noyes'));
@@ -151,7 +157,7 @@ test('Le catalogue local croise les filtres, conserve les références et retrou
  await app.close();app=null;await boot();
  const restored=await request('');
  assert.equal(restored.total,5521);
- assert.equal(restored.references,5520);
+ assert.equal(restored.references,summary.references-1);
  assert.ok(restored.categories.find(item=>item.id==='custom').playlists.some(item=>item.id===playlist.id));
  assert.equal((await request('/tracks?playlist='+playlist.id)).total,initial.length-1);
  assert.equal((await request('/tracks?playlist='+playlist.id+'&excluded=1')).tracks[0].id,initial[0].id);

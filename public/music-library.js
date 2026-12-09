@@ -7,7 +7,7 @@ const familyNames={origin:'Origine',period:'Période',genres:'Genres',artists:'A
 export function openMusicLibrary(root, request, escape, options={}) {
  let summary, entries, category='', playlist=options.playlist||'', dynamic=Boolean(options.dynamic);
  let query='', sort='title', offset=0, excluded=false, filters={}, artistQuery='', letter='', categoryPage=0,review='',disneyWork='';
- const reviewLabels={genre:'Genres à vérifier',year:'Années inconnues',artwork:'Pochettes manquantes',audio:'Sans source audio associée',corrected:'Fiches corrigées'};
+ const reviewLabels={genre:'Genres à vérifier',year:'Années inconnues',artwork:'Pochettes manquantes',audio:'Sans source audio associée',corrected:'Fiches corrigées',duplicates:'Doublons et éditions à vérifier'};
  let generation=0, timer;
  let discoveryQuery='',discoveryMode='artist',discoveryPage=0,discoveryNext=null,discoveryHistory=[],discoveryRows=[],discoveryBusy=false;
  const discoverySelected=new Map();
@@ -51,7 +51,7 @@ export function openMusicLibrary(root, request, escape, options={}) {
  function showArtwork(){generation++;clearTimeout(timer);root.innerHTML='<section class="music-library">'+navigation()+'<h1>Pochettes et extraits musicaux</h1><p>Compléter les pochettes depuis Deezer, extraire celles des MP3 et vérifier les extraits. Les données existantes sont conservées.</p>'+artworkControls()+'<p data-library-message role="status"></p></section>';}
  function showDisney(){
   generation++;clearTimeout(timer);disneyWork='';
-  root.innerHTML='<section class="music-library">'+navigation()+'<h1>Disney & Pixar</h1><p>Chansons de films, versions originales et françaises, génériques et musiques instrumentales. La disponibilité des extraits est à vérifier.</p><div class="row">'+button('Toutes les chansons Disney','playlist','disney')+'</div><h2>Par film ou œuvre</h2><div class="music-hub-grid">'+(summary.disneyFilms||[]).map(film=>'<button type="button" class="music-hub-card" data-library="disney-film" value="'+escape(film.name)+'"><strong>'+escape(film.name)+'</strong><span>'+format.format(film.count)+' référence(s)</span><span>Consulter →</span></button>').join('')+'</div><p data-library-message role="status"></p></section>';
+  root.innerHTML='<section class="music-library">'+navigation()+'<h1>Disney & Pixar</h1><p>Priorité aux versions françaises confirmées ; versions originales conservées lorsqu’aucun remplacement n’a été validé. Génériques et musiques instrumentales.</p><div class="row">'+button('Toutes les chansons Disney','playlist','disney')+'</div><h2>Par film ou œuvre</h2><div class="music-hub-grid">'+(summary.disneyFilms||[]).map(film=>'<button type="button" class="music-hub-card" data-library="disney-film" value="'+escape(film.name)+'"><strong>'+escape(film.name)+'</strong><span>'+format.format(film.count)+' référence(s)</span><span>Consulter →</span></button>').join('')+'</div><p data-library-message role="status"></p></section>';
  }
  function showReview(){
   generation++;clearTimeout(timer);
@@ -210,7 +210,8 @@ export function openMusicLibrary(root, request, escape, options={}) {
  async function verify(track,automatic=false) {
   let hit,status;
   try{
-   if(track.localFile&&track.preview){await options.checkPreview(track.preview.preview);return {message:'MP3 local vérifié',url:track.preview.preview};}
+   if(track.localFile&&track.preview){return {message:'MP3 local disponible',url:track.preview.preview};}
+   if(automatic&&track.audioReviewed&&track.preview)return {message:'Extrait vérifié',url:track.preview.preview};
    if(summary.localAudio){const result=await request('/api/library/preview-match?id='+encodeURIComponent(track.id));hit=result.hit;status=result.status;}
    else{
     const p=new URLSearchParams({q:(track.title+' '+track.artist).slice(0,180)});
@@ -221,7 +222,7 @@ export function openMusicLibrary(root, request, escape, options={}) {
   }catch(error){return {message:'Erreur fournisseur · '+error.message,retry:true};}
   if(hit){
    try{await options.checkPreview(hit.preview);}
-   catch{return {message:'Titre trouvé · lecture indisponible, à réessayer',retry:true};}
+   catch{return {message:'Lecture temporairement indisponible · association conservée',url:track.preview?.preview,retry:true};}
    if(summary.localAudio)await request('/api/library/verified-preview','POST',{id:track.id,providerId:hit.id,explicit:Boolean(hit.explicit),status:'verified'});
    if(summary.localAudio&&hit.artwork&&!track.artwork)try{await request('/api/library/artwork','POST',{action:'remember',rows:[{id:track.id,url:hit.artwork}]});}catch{}
    return {message:'Extrait vérifié',url:hit.preview};
@@ -267,7 +268,7 @@ export function openMusicLibrary(root, request, escape, options={}) {
     const {tracks}=await request('/api/library/candidates?playlist=mix');
     const pending=tracks.filter(track=>!track.audioReviewed||!track.preview&&['legacy','unavailable'].includes(track.audioStatus));
     let processed=0, retry=0;
-    let verified=tracks.filter(track=>track.preview).length;
+    let verified=tracks.filter(track=>track.preview&&track.audioReviewed).length;
     for(let offset=0;offset<pending.length&&!pauseScan&&root.isConnected;offset+=500){
      const batch=pending.slice(offset,offset+500);
      for(const track of batch){
@@ -551,7 +552,7 @@ export function openMusicLibrary(root, request, escape, options={}) {
     try{await player.play();}
     catch(error){
      if(player.error){
-      previews.set(value,{message:'Lecture indisponible · revérifier l’extrait'});
+      previews.set(value,{message:'Lecture temporairement indisponible · association conservée',url:preview.url});
       await loadTracks();
      }
      throw error;

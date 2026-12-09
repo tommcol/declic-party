@@ -60,6 +60,42 @@ export function libraryGroups(year = new Date().getUTCFullYear()) {
 const normalizeLibraryText = value => value.normalize('NFKD')
  .replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
 
+
+// Editorial aliases only: keep historical IDs and saved audio intact.
+// Distinct recordings, covers and translations are not merged by title alone.
+const recordingKey=(title,artist)=>normalizeLibraryText(artist)+'|'+normalizeLibraryText(title);
+const editorialAliasGroups=[
+ [['Libérée, délivrée','Anaïs Delva'],['Libérée, délivrée','Anaïs Delva (VF)']],
+ [['Le Bleu lumière','Cerise Calixte'],['Le Bleu lumière (Vaiana)','Cerise Calixte'],['Le Bleu lumière','Cerise Calixte (VF)']],
+ [['Je voudrais un bonhomme de neige','Emmylou Homs'],['Je voudrais un bonhomme de neige','Emmylou Homs (VF)']],
+ [['Ne parlons pas de Bruno','Distribution Encanto'],['Ne parlons pas de Bruno','VF Encanto']],
+ [['A Star Is Born (Shallow)','Lady Gaga & Bradley Cooper'],['Shallow','Lady Gaga & Bradley Cooper']],
+ [["L'Air du vent",'Laura Mayne'],["L'Air du vent",'Laura Mayne (VF)']]
+].map(group=>group.map(([title,artist])=>recordingKey(title,artist)));
+// Verified translated song pairs. Remove only screen categories, never the VO recording.
+// Original-language songs with no confirmed replacement remain untouched.
+const frenchScreenPairs=[
+ ['Libérée, délivrée','Anaïs Delva',[['Let It Go','Idina Menzel'],['Let It Go','Demi Lovato']]],
+ ['Je voudrais un bonhomme de neige','Emmylou Homs',[['Do You Want to Build a Snowman?','Kristen Bell, Agatha Lee Monn & Katie Lopez']]],
+ ['En été','Dany Boon',[['In Summer','Josh Gad']]],
+ ['Le Bleu lumière','Cerise Calixte',[["How Far I'll Go","Auli'i Cravalho"],["How Far I'll Go",'Alessia Cara']]],
+ ['Pour les hommes','Anthony Kavanagh',[["You're Welcome",'Dwayne Johnson']]],
+ ['Ne parlons pas de Bruno','Distribution Encanto',[["We Don't Talk About Bruno",'Carolina Gaitán & cast']]],
+ ['Dans un autre monde','Charlotte Hervieux',[['Into the Unknown','Idina Menzel & AURORA'],['Into the Unknown','Panic! at the Disco']]]
+].map(([title,artist,rows])=>[recordingKey(title,artist),rows.map(([t,a])=>recordingKey(t,a))]);
+function duplicateReviewKeys(tracks){
+ const groups=new Map();
+ for(const track of tracks){
+  const keys=[];
+  if(track.deezerId)keys.push('deezer:'+track.deezerId);
+  if(track.isrc)keys.push('isrc:'+String(track.isrc).toUpperCase());
+  const artist=normalizeLibraryText(track.artist.replace(/\s*\(VF\)\s*$/i,''));
+  keys.push('text:'+artist+'|'+normalizeLibraryText(track.title));
+  for(const key of keys){if(!groups.has(key))groups.set(key,[]);groups.get(key).push(track.id);}
+ }
+ return new Set([...groups.values()].filter(ids=>ids.length>1).flat());
+}
+
 const editablePlaylistIds=new Set(groups.filter(([id])=>!['artists','decades'].includes(id))
  .flatMap(([, , , entries])=>entries.map(([id])=>id)).filter(id=>id!=='mix'));
 const manualMusicTags=new Set([...editablePlaylistIds].filter(id=>!screenPlaylistTags.has(id)&&id!=='covers'&&id!=='duos'));
@@ -179,7 +215,7 @@ export function libraryRouteParams(url) {
  const playlists=p.getAll('playlist').map(legacyYear);
  const sort=p.get('sort')||'title',review=p.get('review')||'',work=p.get('work')||'';
  if(!filters||playlists.some(id=>!isPlaylist(id))||!Number.isSafeInteger(offset)||offset<0||offset>100000||
-    !['title','artist','year','year-desc'].includes(sort)||!['','genre','year','artwork','audio','corrected'].includes(review)||work.length>200)return null;
+    !['title','artist','year','year-desc'].includes(sort)||!['','genre','year','artwork','audio','corrected','duplicates'].includes(review)||work.length>200)return null;
  return {playlists,filters,offset,sort,query:normalizeLibraryText((p.get('q')||'').slice(0,100)),
   excluded:p.get('excluded')==='1',review,work};
 }
@@ -192,6 +228,7 @@ function musicReviewMatch(track,review,preview){
   case 'artwork':return !track.artwork;
   case 'audio':return !preview.preview;
   case 'corrected':return track.manualCorrection===true;
+  case 'duplicates':return track.duplicateReview===true;
   default:return true;
  }
 }
@@ -585,7 +622,35 @@ export class MusicLibrary extends DurableObject {
   return item;
  }
 
- matches({playlists,filters}) {
+ catalogView(all=this.allTracks(),review=''){
+  const excluded=this.exclusions(),previews=this.previews();
+  const byId=new Map(all.map(t=>[t.id,t]));
+  const suppressed=new Set();
+  for(const [preferred,alternatives] of frenchScreenPairs){
+   const vf=byId.get(preferred);
+   if(vf&&!excluded.has(preferred)&&vf.playlists.some(tag=>screenPlaylistTags.has(tag)))for(const id of alternatives)suppressed.add(id);
+  }
+  const screenView=item=>suppressed.has(item.id)&&!item.manualCorrection?{...item,playlists:item.playlists.filter(tag=>!screenPlaylistTags.has(tag))}:item;
+  const raw=all.map(screenView);
+  const known=new Map(raw.map(t=>[t.id,t]));
+  const active=raw.filter(t=>!excluded.has(t.id));
+  const reviewIds=duplicateReviewKeys(active);
+  for(const group of editorialAliasGroups)if(group.filter(id=>known.has(id)&&!excluded.has(id)).length>1)for(const id of group)reviewIds.add(id);
+  if(review==='duplicates')return raw.map(t=>({...t,duplicateReview:reviewIds.has(t.id)}));
+  const hidden=new Set(),replacement=new Map();
+  const score=t=>t.localId&&this.musicAssistant?.hasAudio(t.localId)?3:previews.get(t.id)?.provider_id?2:t.hasPreview&&t.deezerId?1:0;
+  for(const group of editorialAliasGroups){
+   const members=group.map(id=>known.get(id)).filter(t=>t&&!excluded.has(t.id));
+   if(members.length<2)continue;
+   const best=members.reduce((a,b)=>score(b)>score(a)?b:a);
+   const canonical=members[0];
+   for(const t of members)if(t.id!==best.id)hidden.add(t.id);
+   replacement.set(best.id,{...best,work:canonical.work||best.work,workSource:canonical.workSource||best.workSource,search:members.map(t=>t.search).join(' '),playlists:[...new Set(members.flatMap(t=>t.playlists))]});
+  }
+  return raw.filter(t=>!hidden.has(t.id)).map(t=>replacement.get(t.id)||t);
+ }
+
+ matches({playlists,filters,review=''}) {
   const needsSaved=[...playlists,...(filters.base||[])].some(customId);
   const saved=needsSaved?new Map(this.savedPlaylists().map(item=>[item.id,item])):new Map();
   if([...playlists,...(filters.base||[])].some(id=>customId(id)&&!saved.has(id)))return null;
@@ -604,12 +669,12 @@ export class MusicLibrary extends DurableObject {
   }
   const selected=[...selectedFamilies.values()];
   const extra=byFilters(filters);
-  return this.allTracks().filter(track=>selected.every(family=>family.some(match=>match(track)))&&extra(track));
+  return this.catalogView(this.allTracks(),review).filter(track=>selected.every(family=>family.some(match=>match(track)))&&extra(track));
  }
 
  summary() {
   const excluded=this.exclusions();
-  const all=this.allTracks(),counts=new Map(),correctedYears=new Set([...this.manualCorrections()].filter(([,row])=>Object.hasOwn(row,'year')).map(([id])=>id));
+  const historical=this.allTracks(),all=this.catalogView(historical),counts=new Map(),correctedYears=new Set([...this.manualCorrections()].filter(([,row])=>Object.hasOwn(row,'year')).map(([id])=>id));
   for(const track of all)if(!excluded.has(track.id))for(const id of new Set([...track.playlists,'mix']))counts.set(id,(counts.get(id)||0)+1);
   const categories=libraryGroups().map(group=>({...group,playlists:group.playlists.map(playlist=>({
    ...playlist,references:counts.get(playlist.id)||0,
@@ -617,6 +682,7 @@ export class MusicLibrary extends DurableObject {
   }))}));
   const active=all.filter(track=>!excluded.has(track.id)),previews=this.previews();
   const reviewCounts=Object.fromEntries(['genre','year','artwork','audio','corrected'].map(review=>[review,active.filter(track=>musicReviewMatch(track,review,review==='audio'?this.previewInfo(previews,track):{})).length]));
+  reviewCounts.duplicates=this.catalogView(historical,'duplicates').filter(t=>!excluded.has(t.id)&&t.duplicateReview).length;
   const disneyFilms=new Map();
   for(const track of active)if(track.playlists.includes('disney')&&track.work&&!track.workUnconfirmed){const name=cleanScreenWorkTitle(track.work),key=screenWorkKey(name);const old=disneyFilms.get(key)||{name,count:0};old.count++;disneyFilms.set(key,old);}
   const saved=this.savedPlaylists();
@@ -624,7 +690,7 @@ export class MusicLibrary extends DurableObject {
    playlists:saved.map(item=>({...item,icon:'🎛️',references:this.matches({playlists:[item.id],filters:{}})
     .filter(track=>!excluded.has(track.id)).length,playable:null}))});
   return {...(this.localAudio?{localAudio:true}:{}),categories,references:categories.find(group=>group.id==='hits').playlists.find(item=>item.id==='mix').references,
-   total:all.length,artworkCovered:all.filter(track=>!excluded.has(track.id)&&track.artwork).length,artworkLocal:all.filter(track=>!excluded.has(track.id)&&track.artwork?.startsWith('/api/music/artwork/')).length,playable:null,filterFamilies,deezerSources:this.importedSources(),assistant:this.musicAssistant?.configured(),musicPending:this.importState().tracks.filter(item=>!tracksById.has(item.id)&&item.classificationVersion!==1).length,musicClassificationReview:all.filter(item=>!excluded.has(item.id)&&item.classificationReview===true).length,reviewCounts,disneyFilms:[...disneyFilms.values()].sort((a,b)=>a.name.localeCompare(b.name,'fr')),manualMusicTags:[...manualMusicTags],manualCorrectionCount:all.filter(item=>item.manualCorrection).length,metadataPending:this.importState().tracks.filter(item=>!item.metadataChecked).length,linkProposals:this.linkProposals(),yearProposals:this.yearProposals().filter(row=>!correctedYears.has(row.id)).slice(0,100),import:this.refresh()};
+   total:historical.length,artworkCovered:all.filter(track=>!excluded.has(track.id)&&track.artwork).length,artworkLocal:all.filter(track=>!excluded.has(track.id)&&track.artwork?.startsWith('/api/music/artwork/')).length,playable:null,filterFamilies,deezerSources:this.importedSources(),assistant:this.musicAssistant?.configured(),musicPending:this.importState().tracks.filter(item=>!tracksById.has(item.id)&&item.classificationVersion!==1).length,musicClassificationReview:all.filter(item=>!excluded.has(item.id)&&item.classificationReview===true).length,reviewCounts,disneyFilms:[...disneyFilms.values()].sort((a,b)=>a.name.localeCompare(b.name,'fr')),manualMusicTags:[...manualMusicTags],manualCorrectionCount:all.filter(item=>item.manualCorrection).length,metadataPending:this.importState().tracks.filter(item=>!item.metadataChecked).length,linkProposals:this.linkProposals(),yearProposals:this.yearProposals().filter(row=>!correctedYears.has(row.id)).slice(0,100),import:this.refresh()};
  }
 
  list(params) {
@@ -666,7 +732,7 @@ export class MusicLibrary extends DurableObject {
  candidates(params) {
   const excluded=this.exclusions();
   const previews=this.previews();
-  return this.matches(params)?.filter(track=>!excluded.has(track.id))
+  return this.matches({...params,review:''})?.filter(track=>!excluded.has(track.id))
    .map(track=>({...this.describe(track),...this.previewInfo(previews,track)}))??null;
  }
 
