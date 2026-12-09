@@ -85,7 +85,10 @@ try{
   const [id,question,context]=fixture;
   const extra={...context};
   if(id==='timeline')extra.timelineCards=context.timelineCards.slice(0,1);
-  if(id==='bingo')extra.audienceRound={nearFirstLine:1};
+  if(id==='bingo'){
+   extra.settings={...extra.settings,bingoQcm:true};
+   extra.audienceRound={nearFirstLine:1};
+  }
   if(id==='chain')extra.audienceRound={atRisk:80,secured:120};
   if(id==='tyrolien')extra.mountain={...context.mountain,teams:context.mountain.teams.map(row=>
    row.id==='b'?{...row,position:context.mountain.levels}:row)};
@@ -93,8 +96,10 @@ try{
   display([id,question,{...extra,startAt:Date.now()+60000,endAt:Date.now()+90000}],'playing');
   await band.getByText(/^Départ dans /).waitFor();
   assert.equal(await band.locator('[data-tv-live-count]').textContent(),'');
+  if(captures&&id==='blind')await television.screenshot({path:join(captures,'blind-decompte.jpg'),type:'jpeg',quality:86});
   display([id,question,{...extra,endAt:Date.now()+4500}],'playing');
   await band.getByText('Dernières secondes',{exact:true}).waitFor();
+  if(captures&&id==='blind')await television.screenshot({path:join(captures,'blind-suspense.jpg'),type:'jpeg',quality:86});
   display([id,question,extra],'playing');
   await band.getByText('Réponses ouvertes',{exact:true}).waitFor();
   const panel=await band.boundingBox();
@@ -120,6 +125,7 @@ try{
   }
   if(id==='coversQuiz')assert.equal(await scene.locator('.battle-live-decks .battle-turntable').count(),2);
   if(id==='tyrolien')assert.equal(await scene.locator('.ty-climber[data-at-precipice]').count(),1);
+  if(captures&&id!=='soundtrack')await television.screenshot({path:join(captures,id+'-manche.jpg'),type:'jpeg',quality:86});
  }
  for(const fixture of scenes){
   const [id,,,target]=fixture;

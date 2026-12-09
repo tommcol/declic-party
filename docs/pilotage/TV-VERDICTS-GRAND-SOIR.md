@@ -23,3 +23,16 @@ Le lot utilise le moteur TV existant. Les dernières secondes sont pilotées par
 - Mesures sur GPU physique, son de la TV, charge de 300 joueurs et validation en soirée restent ouverts. La planche atteste le rendu avec des données simulées, dans le cadre de la matrice des 72 contrôles.
 
 Les animations de ce lot sont pilotées par les événements de la partie. Les décors existants restent la référence. La géométrie de la pochette s’appuie sur la perspective du navigateur. Les travaux de refonte des cérémonies, de la régie et d’intégration de la banque sonore restent à faire.
+
+## Captures pendant les manches
+
+- [Huit jeux, réponses ouvertes](captures/tv-manches-huit-jeux.webp)
+- [Grand Studio, du décompte au podium](captures/tv-grand-studio-phases.webp)
+
+Captures obtenues dans Chromium sur la TV de l’application, avec états simulés et qualité légère. Le navigateur a affiché le plateau dans une fenêtre de 1280 × 1024. Les bandes noires ont été retirées des planches en recadrant les captures au format 1280 × 720, puis les légendes ont été ajoutées hors du plateau. Les images du Grand Studio proviennent de cinq états de recette distincts.
+
+Le scénario a aussi vérifié le cadre fixe à quatre résolutions, les verdicts et le mouvement réduit. Ces captures documentent les états visibles. Les performances GPU sur téléviseur et l’écoute physique restent à vérifier.
+
+```sh
+DECLIC_TV_CAPTURES=/tmp/declic-tv-captures node tests/browser-tv-verdicts.mjs
+```
