@@ -29,15 +29,18 @@ export function cuePlan(cue){
   const end=t*5;
   for(const note of [n[2],n[3],n[4]])tone(note,end,kind==='victory'?.9:.48,.042);
   hit(0,.085,kind==='victory'?100:145,.24);hit(end,.06,1100,.23);
+  if(kind==='victory'){tone(n[0]-12,end,.65,.065,'sine');tone(n[4]+12,end+.12,.55,.027,'sine');hit(end+.18,.045,3200,.19);}
  }else if(kind==='elimination'){
   for(let i=0;i<3;i++)tone(n[3-i]-12,i*t,.27,.055,'triangle');
   hit(0,.11,95,.27);hit(t*2,.055,2200,.15);
  }else if(kind==='suspense'){
   tone(n[0]-12,0,.24,.055,'sine');tone(n[1]-12,.31,.25,.045,'sine');hit(.08,.028,850,.09);
+  for(let i=0;i<3;i++)hit(.48+i*.13,.022+i*.004, p.texture==='clock'?2400:120,.07);
  }else{
   tone(n[0]-12,0,.23,.065,'sine');
   for(let i=1;i<5;i++)tone(n[i],(i-1)*t*.65,.22+t*.6,.05);
   hit(0,.075,150,.17);hit(t*2.2,.04,1400,.14);
+  if(kind==='bank'){tone(n[4],t*3,.32,.045,'sine');hit(t*3,.045,2600,.09);}
  }
  if(p.texture==='clock'){for(let i=0;i<5;i++)hit(i*t,.032,2400,.035);}
  if(p.texture==='disco'){for(let i=0;i<5;i++)hit(i*t,.035,i%2?4800:95,.08);}
