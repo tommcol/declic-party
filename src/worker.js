@@ -713,7 +713,8 @@ export class PartyRoom extends DurableObject {
  }
  broadcastClassicAnswer(room,socket,identity){
   const player=identity.team;
-  if(identity.compactAnswer&&room.musicGame==='blind'&&room.input==='qcm'){
+  const compactGame=room.musicGame==='blind'||(room.musicGame==='bingo'&&room.settings?.bingoQcm===true);
+  if(identity.compactAnswer&&compactGame&&room.input==='qcm'){
    const answer=room.answers[player];
    const joker=room.teams.find(team=>team.id===player)?.joker;
    this.send(socket,{type:'round-answer',questionId:this.displayQuestionId(room),revision:room.revision,

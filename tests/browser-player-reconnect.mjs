@@ -92,6 +92,12 @@ try{
  const captures=process.env.DECLIC_PHONE_CAPTURES;
  if(captures)await mkdir(captures,{recursive:true});
  const errors=[];
+ const compactReceipts=[];
+ mobile.on('websocket',socket=>socket.on('framereceived',({payload})=>{
+  if(typeof payload!=='string'||!payload.startsWith('{'))return;
+  const message=JSON.parse(payload);
+  if(message.type==='round-answer')compactReceipts.push(message);
+ }));
  mobile.on('pageerror',error=>errors.push(error.message));
  host.on('pageerror',error=>errors.push(error.message));
  const playerName='Camille mobile';
@@ -200,6 +206,7 @@ try{
   await banner.getByText('Réponses ouvertes',{exact:true}).waitFor();
   assert.match(await banner.textContent(),/Manche 1/);
   if(captures)await mobile.screenshot({path:join(captures,musicGame+'-manche.png')});
+  const receiptCount=compactReceipts.length;
   const choice=mobile.locator(`[data-action="${action}"][data-value="${value}"]:enabled`);
   if(musicGame==='covers'){
    await choice.focus();
@@ -207,6 +214,12 @@ try{
   }else await choice.click();
   const stage=mobile.locator('.phone-shell .stage');
   await stage.getByRole('status').filter({hasText:receipt}).first().waitFor();
+  if(settings.bingo){
+   const frames=compactReceipts.slice(receiptCount);
+   assert.equal(frames.length,1);
+   assert.match(frames[0].questionId,/^bingo-round-/);
+   assert.deepEqual(frames[0].me,{attempts:1,selectedChoice:value});
+  }
   send('sync-state');
   const live=await state(s=>inGame(s)&&s.answers?.[playerId]?.attempts===1,musicGame+' réponse acceptée');
   assert.equal(live.answers[playerId].correct,true,musicGame);

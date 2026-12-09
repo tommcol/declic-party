@@ -33,7 +33,7 @@ const rounded=n=>Math.round(n*10)/10;
 const song={id:'charge',kind:'question',universe:'music',prompt:'Quel instrument ?',answer:'Piano',options:['Piano','Guitare'],points:100,duration:30};
 
 for(const n of requested.length?requested:levels){
- const compactAnswer=!bingo&&process.env.DECLIC_LOAD_LEGACY!=='1';
+ const compactAnswer=process.env.DECLIC_LOAD_LEGACY!=='1';
  const rounds=bingo?40:roundOverride===undefined?(n===300?15:3):Number(roundOverride);
  const questions=Array.from({length:rounds},(_,index)=>{
   const title='Titre '+(index+1);
