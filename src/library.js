@@ -2,7 +2,7 @@ import { DurableObject } from "cloudflare:workers";
 import { LIBRARY_ARTISTS, LIBRARY_MASTER } from './library-master.js';
 
 import {LIBRARY_CORRECTED_TRACKS,LIBRARY_ADDED_TRACKS,LIBRARY_ADDED_ARTISTS,LIBRARY_UNCONFIRMED_WORKS,LIBRARY_VERIFIED_COVERS} from './library-corrections.js';
-import {screenWorkByRecording,SCREEN_WORKS} from './library-screen-works.js';
+import {screenWorkByRecording,SCREEN_WORKS,DISNEY_FILM_RECORDINGS,disneyAlbumCredit} from './library-screen-works.js';
 import {classifyMusicRecord,buildArtistGenreIndex} from './music-classification.js';
 import {cleanScreenWorkTitle,screenWorkKey} from '../public/screen-titles.js';
 
@@ -98,6 +98,26 @@ export function seedLibrary() {
   const period=year?[decadeId(year-year%10),'year-'+year]:[];
   tracks.set(id,{id,title,artist,year:year||0,playlists:[...new Set([...playlists,...period])],work,source:null,workSource});
  }
+ // Do not remove any reference; remove incorrect studio tags only (DreamWorks, Illumination, Morgan Creek).
+ for(const [title,artist] of [["Can’t Stop the Feeling!","Justin Timberlake"],["Happy","Pharrell Williams"],["(Everything I Do) I Do It for You","Bryan Adams"]]){
+  const item=tracks.get(normalizeLibraryText(artist)+'|'+normalizeLibraryText(title));
+  if(item)item.playlists=item.playlists.filter(id=>id!=='disney');
+ }
+ for(const [work,en,year,animated,source,rows] of DISNEY_FILM_RECORDINGS){
+  for(const [title,artist,recordingYear=year] of rows){
+   const id=normalizeLibraryText(artist)+'|'+normalizeLibraryText(title),existing=tracks.get(id);
+   const tags=['disney','films',...(animated?['cartoons']:[])];
+   if(existing){
+    if(!existing.work||screenWorkKey(existing.work)===screenWorkKey(work)){
+     existing.playlists=[...new Set([...existing.playlists,...tags])];
+     if(!existing.work){existing.work=work;existing.workSource=source;}
+    }
+    continue;
+   }
+   const period=recordingYear?[decadeId(recordingYear-recordingYear%10),'year-'+recordingYear]:[];
+   tracks.set(id,{id,title,artist,year:recordingYear||0,playlists:[...tags,'intl',...period],work,source:null,workSource:source});
+  }
+ }
  tracksById=tracks;
  seedTracks=[...tracks.values()].sort((a,b)=>a.title.localeCompare(b.title,'fr')||a.id.localeCompare(b.id,'fr'));
  tracksByPlaylist=new Map();
@@ -157,11 +177,11 @@ export function libraryRouteParams(url) {
  const p=url.searchParams, offset=Number(p.get('offset')||0);
  const filters=parseLibraryFilters(Object.fromEntries(Object.keys(filterFamilies).map(key=>[key,p.getAll(key)])));
  const playlists=p.getAll('playlist').map(legacyYear);
- const sort=p.get('sort')||'title',review=p.get('review')||'';
+ const sort=p.get('sort')||'title',review=p.get('review')||'',work=p.get('work')||'';
  if(!filters||playlists.some(id=>!isPlaylist(id))||!Number.isSafeInteger(offset)||offset<0||offset>100000||
-    !['title','artist','year','year-desc'].includes(sort)||!['','genre','year','artwork','audio','corrected'].includes(review))return null;
+    !['title','artist','year','year-desc'].includes(sort)||!['','genre','year','artwork','audio','corrected'].includes(review)||work.length>200)return null;
  return {playlists,filters,offset,sort,query:normalizeLibraryText((p.get('q')||'').slice(0,100)),
-  excluded:p.get('excluded')==='1',review};
+  excluded:p.get('excluded')==='1',review,work};
 }
 
 const libraryPage=30;
@@ -297,7 +317,7 @@ export class MusicLibrary extends DurableObject {
   const combined=new Map(seedTracks.map(item=>[item.id,item]));
   for(const item of state.tracks){
    const existing=combined.get(item.id);
-   combined.set(item.id,existing?{...existing,deezerId:item.deezerId,localId:item.localId,artwork:item.artwork,explicit:item.explicit,hasPreview:item.hasPreview,album:item.album,isrc:item.isrc,genreLabels:item.genreLabels}:item);
+   combined.set(item.id,existing?{...existing,deezerId:item.deezerId,localId:item.localId,artwork:item.artwork,explicit:item.explicit,hasPreview:item.hasPreview,album:item.album,isrc:item.isrc,genreLabels:item.genreLabels,...(!existing.work&&item.work?{work:item.work,workSource:item.workSource,workUnconfirmed:item.workUnconfirmed,playlists:[...new Set([...existing.playlists,...item.playlists])],search:normalizeLibraryText(existing.title+' '+existing.artist+' '+item.work)}:{})}:item);
   }
   return [...combined.values()].map(withArtwork).map(item=>this.applyManualCorrection(item,corrections.get(item.id))).map(item=>({...item,playlists:[...new Set([...item.playlists,...(memberships.get(item.id)||[])])]}))
    .sort((a,b)=>a.title.localeCompare(b.title,'fr')||a.id.localeCompare(b.id,'fr'));
@@ -408,6 +428,8 @@ export class MusicLibrary extends DurableObject {
    if(row.providerId&&(!item.deezerId||item.deezerId===row.providerId)){
     item.deezerId=row.providerId;item.artwork=row.artwork||item.artwork;item.explicit=row.explicit;item.hasPreview=row.hasPreview;
     if(row.album)item.album=row.album;
+    const disney=disneyAlbumCredit(row.album,row.albumLabel);
+    if(disney&&!item.work){item.work=disney.work;item.workSource=disney.source;item.workUnconfirmed=false;item.playlists=[...new Set([...item.playlists,...disney.tags])];item.search=normalizeLibraryText(item.title+' '+item.artist+' '+item.work);}
     if(row.isrc)item.isrc=row.isrc;
     if(row.genreLabels?.length){item.genreLabels=row.genreLabels;item.classificationVersion=0;}
     if(!tracksById.has(row.id)&&!item.year){
@@ -525,22 +547,24 @@ export class MusicLibrary extends DurableObject {
   }))}));
   const active=all.filter(track=>!excluded.has(track.id)),previews=this.previews();
   const reviewCounts=Object.fromEntries(['genre','year','artwork','audio','corrected'].map(review=>[review,active.filter(track=>musicReviewMatch(track,review,review==='audio'?this.previewInfo(previews,track):{})).length]));
+  const disneyFilms=new Map();
+  for(const track of active)if(track.playlists.includes('disney')&&track.work&&!track.workUnconfirmed){const name=cleanScreenWorkTitle(track.work),key=screenWorkKey(name);const old=disneyFilms.get(key)||{name,count:0};old.count++;disneyFilms.set(key,old);}
   const saved=this.savedPlaylists();
   if(saved.length)categories.push({id:'custom',name:'Playlists personnalisées',icon:'🎛️',
    playlists:saved.map(item=>({...item,icon:'🎛️',references:this.matches({playlists:[item.id],filters:{}})
     .filter(track=>!excluded.has(track.id)).length,playable:null}))});
   return {...(this.localAudio?{localAudio:true}:{}),categories,references:categories.find(group=>group.id==='hits').playlists.find(item=>item.id==='mix').references,
-   total:all.length,artworkCovered:all.filter(track=>!excluded.has(track.id)&&track.artwork).length,artworkLocal:all.filter(track=>!excluded.has(track.id)&&track.artwork?.startsWith('/api/music/artwork/')).length,playable:null,filterFamilies,deezerSources:this.importedSources(),assistant:this.musicAssistant?.configured(),musicPending:this.importState().tracks.filter(item=>!tracksById.has(item.id)&&item.classificationVersion!==1).length,musicClassificationReview:all.filter(item=>!excluded.has(item.id)&&item.classificationReview===true).length,reviewCounts,manualMusicTags:[...manualMusicTags],manualCorrectionCount:all.filter(item=>item.manualCorrection).length,metadataPending:this.importState().tracks.filter(item=>!item.metadataChecked).length,linkProposals:this.linkProposals(),yearProposals:this.yearProposals().filter(row=>!correctedYears.has(row.id)).slice(0,100),import:this.refresh()};
+   total:all.length,artworkCovered:all.filter(track=>!excluded.has(track.id)&&track.artwork).length,artworkLocal:all.filter(track=>!excluded.has(track.id)&&track.artwork?.startsWith('/api/music/artwork/')).length,playable:null,filterFamilies,deezerSources:this.importedSources(),assistant:this.musicAssistant?.configured(),musicPending:this.importState().tracks.filter(item=>!tracksById.has(item.id)&&item.classificationVersion!==1).length,musicClassificationReview:all.filter(item=>!excluded.has(item.id)&&item.classificationReview===true).length,reviewCounts,disneyFilms:[...disneyFilms.values()].sort((a,b)=>a.name.localeCompare(b.name,'fr')),manualMusicTags:[...manualMusicTags],manualCorrectionCount:all.filter(item=>item.manualCorrection).length,metadataPending:this.importState().tracks.filter(item=>!item.metadataChecked).length,linkProposals:this.linkProposals(),yearProposals:this.yearProposals().filter(row=>!correctedYears.has(row.id)).slice(0,100),import:this.refresh()};
  }
 
  list(params) {
-  const {offset,query,excluded,sort,review}=params;
+  const {offset,query,excluded,sort,review,work}=params;
   const exclusions=this.exclusions();
   const pool=this.matches(params);
   if(!pool)return null;
   const terms=query.split(' ').filter(Boolean);
   const previews=this.previews();
-  const matches=pool.filter(track=>exclusions.has(track.id)===excluded&&terms.every(term=>track.search.includes(term))&&musicReviewMatch(track,review,review==='audio'?this.previewInfo(previews,track):{}));
+  const matches=pool.filter(track=>exclusions.has(track.id)===excluded&&terms.every(term=>track.search.includes(term))&&(!work||screenWorkKey(track.work)===screenWorkKey(work))&&musicReviewMatch(track,review,review==='audio'?this.previewInfo(previews,track):{}));
   if(sort==='artist')matches.sort((a,b)=>a.artist.localeCompare(b.artist,'fr'));
   if(sort.startsWith('year'))matches.sort((a,b)=>Number(!a.year)-Number(!b.year)||
    (sort==='year'?a.year-b.year:b.year-a.year));

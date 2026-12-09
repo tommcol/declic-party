@@ -33,8 +33,14 @@ test('Le catalogue local croise les filtres, conserve les références et retrou
  }
  await boot();
  const summary=await request('');
- assert.equal(summary.total,5380);
+ assert.equal(summary.total,5521);
  assert.equal(summary.references,summary.total);
+ assert.ok(summary.disneyFilms.length>=60);
+ const disney=await request('/tracks?playlist=disney&work='+encodeURIComponent('Dumbo'));
+ assert.ok(disney.tracks.some(track=>track.title==='Baby Mine'&&track.artist==='Betty Noyes'));
+ assert.ok(disney.tracks.every(track=>track.work==='Dumbo'));
+ assert.equal((await request('/tracks?playlist=disney&q=Happy+Pharrell+Williams')).total,0);
+ assert.ok((await request('/tracks?playlist=disney&q=Nobody+Like+U')).total>0);
  for(const [title,artist] of LIBRARY_VERIFIED_COVERS){
   const result=await request('/tracks?playlist=covers&q='+encodeURIComponent(title));
   assert.ok(result.tracks.some(track=>track.title===title&&track.artist===artist),artist+' / '+title);
@@ -144,8 +150,8 @@ test('Le catalogue local croise les filtres, conserve les références et retrou
  await request('/tracks',{id:initial[0].id,excluded:true},'PATCH',200);
  await app.close();app=null;await boot();
  const restored=await request('');
- assert.equal(restored.total,5380);
- assert.equal(restored.references,5379);
+ assert.equal(restored.total,5521);
+ assert.equal(restored.references,5520);
  assert.ok(restored.categories.find(item=>item.id==='custom').playlists.some(item=>item.id===playlist.id));
  assert.equal((await request('/tracks?playlist='+playlist.id)).total,initial.length-1);
  assert.equal((await request('/tracks?playlist='+playlist.id+'&excluded=1')).tracks[0].id,initial[0].id);
@@ -176,9 +182,9 @@ test('Le catalogue local croise les filtres, conserve les références et retrou
  try{
   const inspected=await request('/deezer-import',{id:'123',action:'inspect'},'POST',200);
   assert.equal(inspected.existing,1);assert.equal(inspected.added,1);
-  assert.equal((await request('')).total,5380);
+  assert.equal((await request('')).total,5521);
   const imported=await request('/deezer-import',{id:'123',action:'apply'},'POST',200);
-  assert.equal((await request('')).total,5381);
+  assert.equal((await request('')).total,5522);
   const tracks=await request('/candidates?playlist='+imported.playlistId);
   assert.equal(tracks.tracks.length,2);
   assert.ok(tracks.tracks.some(track=>track.deezerId==='12346'&&track.classificationReview===true&&track.classificationSource==='unknown'));
@@ -207,9 +213,9 @@ test('Le catalogue local croise les filtres, conserve les références et retrou
   await app.close();app=null;await boot();
   const second=await request('/deezer-import',{id:'123',action:'apply'},'POST',200);
   assert.equal(second.playlistId,imported.playlistId);
-  assert.equal((await request('')).total,5381);
+  assert.equal((await request('')).total,5522);
   await request('/deezer-import',{action:'undo'},'POST',200);
-  assert.equal((await request('')).total,5381);
+  assert.equal((await request('')).total,5522);
   const page=await request('/discovery?mode=artist&q=Bee+Gees');
   assert.equal(page.rows.length,2);assert.equal(page.rows.find(r=>r.providerId==='12345').status,'existing');
   assert.equal(page.rows.find(r=>r.providerId==='45678').status,'new');

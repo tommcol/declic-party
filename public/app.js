@@ -3579,7 +3579,7 @@ addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(
   if(view!=='music-hub')return;
   if(v==='analysis'||v==='posters'){musicToolReturn='music-hub';view=v==='analysis'?'music-studio':'work-posters';}
   else if(v==='selection'){catalogReturn='music-hub';view='catalog';}
-  else if(['library','discover','import','artwork','review'].includes(v)){libraryLaunch={initialSection:v,...(v==='library'?{playlist:'mix'}:{})};viewBeforeLibrary='music-hub';view='music-library';}
+  else if(['library','discover','import','artwork','review','disney'].includes(v)){libraryLaunch={initialSection:v,...(v==='library'?{playlist:'mix'}:{})};viewBeforeLibrary='music-hub';view='music-library';}
   render();return;
  }
  if(role==='host'&&act==='work-posters'){musicToolReturn=view==='music-hub'?'music-hub':'settings';view='work-posters';render();return;}
@@ -4594,7 +4594,7 @@ function home(){
  </div>`;
 }
 function musicHubMarkup(){
- const cards=[['library','Bibliothèque & playlists','Consulter, rechercher et corriger les titres.'],['discover','Ajouter des titres','Rechercher un artiste ou une chanson sur Deezer.'],['import','Importer une playlist Deezer','Importer, synchroniser et classer les nouveautés.'],['review','Vérifications & classement','Compléter les fiches et confirmer les informations.'],['artwork','Pochettes & extraits','Récupérer les pochettes et vérifier les extraits.'],['analysis','Analyse MP3','Indexer, identifier, analyser et transférer les résultats.'],['posters','Affiches cinéma & TV','Compléter les visuels des œuvres.'],['selection','Sélection rapide pour jouer','Utiliser les extraits Deezer sans les importer.']];
+ const cards=[['library','Bibliothèque & playlists','Consulter, rechercher et corriger les titres.'],['disney','Disney & Pixar','Toutes les chansons Disney et navigation par film.'],['discover','Ajouter des titres','Rechercher un artiste ou une chanson sur Deezer.'],['import','Importer une playlist Deezer','Importer, synchroniser et classer les nouveautés.'],['review','Vérifications & classement','Compléter les fiches et confirmer les informations.'],['artwork','Pochettes & extraits','Récupérer les pochettes et vérifier les extraits.'],['analysis','Analyse MP3','Indexer, identifier, analyser et transférer les résultats.'],['posters','Affiches cinéma & TV','Compléter les visuels des œuvres.'],['selection','Sélection rapide pour jouer','Utiliser les extraits Deezer sans les importer.']];
  return '<button class="btn ghost" data-action="music-hub-back">← Retour</button><span class="eyebrow">DÉCLIC PARTY</span><h1>Music Studio</h1><p>Un seul centre musical pour préparer vos soirées.</p><p data-music-hub-summary role="status">Inventaire de la bibliothèque…</p><div class="music-hub-grid">'+cards.map(([id,title,detail])=>'<button type="button" class="music-hub-card" data-action="music-section" data-value="'+id+'"><strong>'+title+'</strong><span>'+detail+'</span><span aria-hidden="true">Ouvrir →</span></button>').join('')+'</div>';
 }
 function settingsScreen(){

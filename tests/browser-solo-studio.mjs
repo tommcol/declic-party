@@ -23,7 +23,11 @@ try{
  // The unified entry links to the existing tools, with explicit return routes.
  await page.locator('[data-action="music-hub"]').click();
  await page.locator('[data-music-hub-summary]').getByText(/titres actifs/).waitFor();
- assert.equal(await page.locator('[data-action="music-section"]').count(),8);
+ assert.equal(await page.locator('[data-action="music-section"]').count(),9);
+ await page.locator('[data-action="music-section"][data-value="disney"]').click();
+ await page.locator('[data-library="disney-film"]').filter({hasText:'Dumbo'}).click();
+ await page.getByText('Baby Mine',{exact:true}).first().waitFor();
+ await page.locator('[data-action="library-back"]').click();
  await page.locator('[data-action="music-section"][data-value="discover"]').click();
  await page.locator('[data-discovery-query]').waitFor();
  await page.locator('[data-action="library-back"]').click();

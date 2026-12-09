@@ -51,15 +51,15 @@ export async function deezerLibraryMetadata(input){
  catch(error){if(error.providerCode===800)return {id:input.id,choices:[]};throw error;}
  if(String(t.id)!==providerId||musicExact(t.title)!==musicExact(input.title)||musicExact(t.artist?.name)!==musicExact(input.artist))return {id:input.id,choices:[]};
  const year=Number(String(t.release_date||'').match(/^\d{4}/)?.[0]);
- let genreLabels=[],genreRetry=false;
+ let genreLabels=[],genreRetry=false,albumLabel='';
  const albumId=String(t.album?.id||'');
  if(/^\d{1,20}$/.test(albumId))try{
   const album=await deezer('/album/'+albumId);
   if(String(album.id)!==albumId)genreRetry=true;
-  else genreLabels=(album.genres?.data||[]).map(g=>String(g.name||'').trim().slice(0,100)).filter(Boolean).slice(0,12);
+  else {genreLabels=(album.genres?.data||[]).map(g=>String(g.name||'').trim().slice(0,100)).filter(Boolean).slice(0,12);albumLabel=String(album.label||'').slice(0,180);}
  }catch(error){genreRetry=error.providerCode!==800;}
 
- return {id:input.id,providerId,album:String(t.album?.title||'').slice(0,180),genreLabels,metadataRetry:genreRetry,artwork:libraryArtwork(t.album?.cover_medium||t.album?.cover_big),explicit:!!t.explicit_lyrics,
+ return {id:input.id,providerId,album:String(t.album?.title||'').slice(0,180),genreLabels,albumLabel,metadataRetry:genreRetry,artwork:libraryArtwork(t.album?.cover_medium||t.album?.cover_big),explicit:!!t.explicit_lyrics,
   hasPreview:Boolean(track(t)),isrc:/^[A-Z]{2}[A-Z0-9]{3}\d{7}$/i.test(t.isrc||'')?String(t.isrc).toUpperCase():null,proposedYear:Number.isInteger(year)&&year>=1900&&year<=new Date().getFullYear()?year:0};
 }
 // Catalogue discovery includes records whose excerpts are unavailable.
