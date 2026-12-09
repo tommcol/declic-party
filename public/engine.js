@@ -161,7 +161,7 @@ export function canCancelRound(state,question){
   !state.mountain&&!settings.bingo&&!settings.chain&&!settings.survival&&(!settings.timelineMode||state.musicGame==='timeline')&&
   ['ready','playing','paused','buzzed'].includes(state.phase));
 }
-export function bingoQuestionId(state){return `bingo-round-${state.index}${state.bingoDrawSerial?'-'+state.bingoDrawSerial:''}`;}
+export function bingoQuestionId(state){return `bingo-round-${state.gameId?state.gameId+'-':''}${state.index}${state.bingoDrawSerial?'-'+state.bingoDrawSerial:''}`;}
 export function rehearsalAnswerKey(state){
  const question=state?.questions?.[state.index];
  if(!question)return null;
