@@ -39,6 +39,32 @@ try{
  await page.locator('[data-action="music-tool-back"]').click();
  await page.locator('[data-action="music-section"][data-value="selection"]').click();
  await page.locator('#catalog-search').waitFor();
+ // Search UI regression: light text must never sit on the old white result cards.
+ const fixture={id:'123456',title:'Popcorn Salé',artist:'SANTA',artwork:'',link:'https://www.deezer.com/track/123456',preview:'/api/music/preview/123456',explicit:false};
+ const searchPattern='**/api/music/search?*';
+ await page.route(searchPattern,route=>route.fulfill({json:new URL(route.request().url()).searchParams.get('type')==='playlists'?{playlists:[{id:'123',title:'Playlist test',author:'Déclic',tracks:1,artwork:''}]}:{tracks:[fixture]}}));
+ const search=page.locator('#catalog-search');
+ await search.locator('[name="query"]').fill('santa');
+ await search.getByRole('button',{name:'Rechercher'}).click();
+ const first=page.locator('.track-row').first();
+ await first.getByText('Popcorn Salé',{exact:true}).waitFor();
+ const readable=async locator=>{
+  const ratios=await locator.evaluate(row=>{
+   const lum=rgb=>{const values=rgb.match(/\d+(?:\.\d+)?/g).slice(0,3).map(Number).map(v=>{v/=255;return v<=.04045?v/12.92:Math.pow((v+.055)/1.055,2.4);});return .2126*values[0]+.7152*values[1]+.0722*values[2];};
+   const bg=lum(getComputedStyle(row).backgroundColor);
+   return [...row.querySelectorAll('strong,small,a')].map(node=>{const fg=lum(getComputedStyle(node).color);return (Math.max(bg,fg)+.05)/(Math.min(bg,fg)+.05);});
+  });
+  assert.ok(ratios.length>=2&&ratios.every(ratio=>ratio>=4.5),JSON.stringify(ratios));
+ };
+ await readable(first);
+ await first.locator('[data-action="v2-add-track"]').click();
+ await page.locator('.track-row').last().getByText('Popcorn Salé',{exact:true}).waitFor();
+ await readable(page.locator('.track-row').last());
+ await search.locator('[name="type"]').selectOption('playlists');
+ await search.getByRole('button',{name:'Rechercher'}).click();
+ await first.getByText('Playlist test',{exact:true}).waitFor();
+ await readable(first);
+ await page.unroute(searchPattern);
  await page.locator('[data-action="music-catalog-back"]').click();
  await page.locator('[data-action="music-hub-back"]').click();
  await page.locator('[data-action="settings"]').click();

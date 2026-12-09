@@ -189,7 +189,7 @@
 .party-interface .podium > div:first-child { color: #16182a; }
 .party-interface .btn:not(.primary,.lime,.good,.bad),
 .party-interface :is(.sidebar,.control,.scorecard,.qcard,.theme-card,.effect,.challenge,.joincard,
-.choice,.music-library-tracks li,.catalog-banner,.bottomstrip,.answerbox,.segmented,.settings-details,.playlist-import) {
+.choice,.music-library-tracks li,.track-row,.catalog-banner,.bottomstrip,.answerbox,.segmented,.settings-details,.playlist-import) {
   background: var(--party-card);
   color: var(--ink);
   border-color: var(--line);
@@ -727,3 +727,10 @@
 .music-hub-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:1rem;margin:1.5rem 0;}
 .music-hub-card{font:inherit;text-align:left;color:#f5eee3;background:#24242b;border:1px solid #625746;border-radius:12px;padding:1.2rem;display:flex;flex-direction:column;align-items:flex-start;gap:.65rem;min-height:145px;cursor:pointer;}
 .music-hub-card strong{font-size:1.1rem;}.music-hub-card span{line-height:1.4;color:#d9d4cd;}.music-hub-card span:last-child{margin-top:auto;color:#e8c995;font-weight:600;}.music-hub-card:hover,.music-hub-card:focus-visible{border-color:#e8c995;background:#302c27;outline-offset:3px;}
+
+/* Deezer search, imported playlists and selected tracks: readable Grand Soir panels. */
+.party-interface .track-row { background: #1d2b3c; border-color: #435367; color: #f7e6bd; }
+.party-interface .track-row strong { color: #f7e6bd; }
+.party-interface .track-row small { color: #d3dce6; }
+.party-interface .track-row a { color: #f0c77d; }
+.party-interface .track-row a:hover { text-decoration: underline; }
