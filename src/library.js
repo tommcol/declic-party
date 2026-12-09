@@ -120,7 +120,13 @@ function importIdentityIndex(tracks,previews){
   let item=exact;
   if(stable.size===1)item=known.get([...stable][0]);
   else if(stable.size>1)item=[...(alias||[])].filter(id=>stable.has(id)).map(id=>known.get(id))[0]||exact;
-  if(!item&&alias)item=alias.map(id=>known.get(id)).find(Boolean);
+  if(alias&&!stable.size){
+   const members=alias.map(id=>known.get(id)).filter(Boolean);
+   const linked=members.filter(t=>previews.get(t.id)?.provider_id||t.deezerId);
+   if(linked.length>1&&song.providerId)return {id:rawId,conflict:true};
+   if(linked.length===1)item=linked[0];
+   else item=item||members[0];
+  }
   if(!item&&(soft.get(softKey(song.title,song.artist))?.size||0)>0)return {id:rawId,conflict:true};
   if(item){
    const code=validRecordingIsrc(item.isrc),incoming=validRecordingIsrc(song.isrc);
