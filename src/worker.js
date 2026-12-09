@@ -240,12 +240,14 @@ async function libraryRoute(req,env,url){
     if(data?.action==='enrich'){
      const pending=await library.metadataPending(),results=[];
      for(const item of pending){
-      const metadata=await deezerLibraryMetadata(item);
-      if(!item.year&&metadata.isrc)metadata.verifiedYear=await env.musicAssistant.musicBrainzYear(metadata.isrc,item.title,item.artist);
-      results.push(metadata);
+      try{
+       const metadata=await deezerLibraryMetadata(item);
+       if(!item.year&&metadata.isrc)metadata.verifiedYear=await env.musicAssistant.musicBrainzYear(metadata.isrc,item.title,item.artist);
+       results.push(metadata);
+      }catch{results.push({id:item.id,metadataRetry:true});}
      }
      const processed=await library.applyMusicMetadata(results);
-     return json({processed,remaining:(await library.metadataPending(10000)).length});
+     return json({processed,deferred:results.filter(row=>row.metadataRetry).length,remaining:(await library.metadataPending(10000)).length});
     }
     if(data?.action==='choose-link'&&typeof data.id==='string'&&data.id.length<=360&&typeof data.providerId==='string'&&/^\d{1,20}$/.test(data.providerId)){
      return await library.chooseMusicLink(data.id,data.providerId)?json({ok:true}):json({error:'Référence non proposée.'},400);

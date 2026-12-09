@@ -152,6 +152,7 @@ test('Le catalogue local croise les filtres, conserve les références et retrou
  await request('/tracks',{id:initial[0].id,excluded:false},'PATCH',200);
  assert.equal((await request('/tracks?playlist='+playlist.id)).total,initial.length);
  // Mock the public provider; no external service or key is needed in CI.
+ let musicFailure='track';
  const realFetch=globalThis.fetch;
  globalThis.fetch=async (input,options)=>{
   const url=new URL(input instanceof Request?input.url:input);
@@ -166,6 +167,9 @@ test('Le catalogue local croise les filtres, conserve les références et retrou
    {id:45678,title:'Titre inédit de recherche',artist:{name:'Bee Gees'}},
    {id:45679,title:'Autre titre',artist:{name:'Autre artiste'}}
   ]});
+  if(url.pathname==='/track/12345')return Response.json({id:12345,title:'How Deep Is Your Love',artist:{name:'Bee Gees'}});
+  if(url.pathname==='/track/12346')return musicFailure==='track'?new Response(null,{status:503}):Response.json({id:12346,title:'Titre inédit de test',artist:{name:'Artiste de test'},album:{id:5,title:'Album test'}});
+  if(url.pathname==='/album/5')return musicFailure==='album'?new Response(null,{status:503}):Response.json({id:5,genres:{data:[{name:'Alternative Rock'}]}});
   if(url.pathname==='/track/45678')return Response.json({id:45678,title:'Titre inédit de recherche',artist:{name:'Bee Gees'}});
   throw Error('Unexpected provider request');
  };
@@ -186,6 +190,20 @@ test('Le catalogue local croise les filtres, conserve les références et retrou
   assert.equal((await request('/tracks?playlist=mix&review=audio&q=Titre+inédit+de+test')).total,1);
   assert.ok((await request('')).reviewCounts.genre>=1);
   assert.equal((await request('/assistant',{action:'classify'},'POST',200)).remaining,0);
+  const partial=await request('/assistant',{action:'enrich'},'POST',200);
+  assert.deepEqual(partial,{processed:1,deferred:1,remaining:1});
+  musicFailure='album';
+  const deferred=await request('/assistant',{action:'enrich'},'POST',200);
+  assert.deepEqual(deferred,{processed:0,deferred:1,remaining:1});
+  const retained=(await request('/tracks?playlist=mix&q=Titre+inédit+de+test')).tracks[0];
+  assert.equal(retained.album,'Album test');assert.equal(retained.deezerId,'12346');
+  await app.close();app=null;await boot();
+  musicFailure='';
+  const recovered=await request('/assistant',{action:'enrich'},'POST',200);
+  assert.deepEqual(recovered,{processed:1,deferred:0,remaining:0});
+  assert.equal((await request('/assistant',{action:'classify'},'POST',200)).remaining,0);
+  const enriched=(await request('/tracks?playlist=rock&q=Titre+inédit+de+test')).tracks[0];
+  assert.equal(enriched.classificationReview,false);assert.deepEqual(enriched.genreLabels,['Alternative Rock']);
   await app.close();app=null;await boot();
   const second=await request('/deezer-import',{id:'123',action:'apply'},'POST',200);
   assert.equal(second.playlistId,imported.playlistId);

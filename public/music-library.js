@@ -267,8 +267,10 @@ export function openMusicLibrary(root, request, escape, options={}) {
    let count=0;
    for(let batch=0;batch<10&&active();batch++){
     const data=await request('/api/library/assistant','POST',{action:'enrich'});
-    count+=data.processed;message(count+' titres enrichis avec Deezer.');
+    count+=data.processed;message(count+' fiches traitées · '+data.remaining+' restantes.');
+    if(data.deferred){notice='Service musical temporairement indisponible pour '+data.deferred+' fiche(s) du dernier lot. '+data.remaining+' fiche(s) restent à traiter ; les informations déjà obtenues sont conservées. Relancez l’enrichissement plus tard.';break;}
     if(!data.remaining)break;
+    if(batch===9)notice=data.remaining+' fiche(s) à enrichir après ce passage. Relancez pour poursuivre.';
    }
   }catch(error){notice='Enrichissement Deezer interrompu : '+error.message;}
   {
@@ -276,8 +278,9 @@ export function openMusicLibrary(root, request, escape, options={}) {
     let count=0;
     for(let batch=0;batch<10&&active();batch++){
      const data=await request('/api/library/assistant','POST',{action:'classify'});
-     count+=data.classified;message(count+' titres examinés par le classement automatique.');
+     count+=data.classified;message(count+' titres examinés par le classement automatique · '+data.remaining+' restants.');
      if(!data.remaining)break;
+     if(batch===9)notice+=(notice?' · ':'')+data.remaining+' fiche(s) à classer après ce passage.';
     }
    }catch(error){notice+=(notice?' · ':'')+'Classement automatique interrompu : '+error.message;}
   }

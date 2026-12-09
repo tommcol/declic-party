@@ -77,3 +77,23 @@ test('Deezer : métadonnées de genre de l’album, sans dépendance à une IA',
   assert.equal(row.album,'Album');assert.deepEqual(row.genreLabels,['Alternative Rock']);
  }finally{globalThis.fetch=original;globalThis.caches=cache;}
 });
+
+test('Métadonnées : une panne temporaire de l’album conserve le titre et permet un nouvel essai',async()=>{
+ const original=globalThis.fetch,cache=globalThis.caches;
+ globalThis.caches={default:{match:async()=>undefined,put:async()=>{}}};
+ let offline=true;
+ try{
+  globalThis.fetch=async input=>{
+   const path=new URL(input).pathname;
+   if(path==='/track/42')return Response.json({id:42,title:'Titre',artist:{name:'Artiste'},album:{id:5,title:'Album'}});
+   if(path==='/album/5')return offline?new Response(null,{status:503}):Response.json({id:5,genres:{data:[{name:'Rock'}]}});
+   throw Error('Route inattendue');
+  };
+  const input={id:'ref',title:'Titre',artist:'Artiste',deezerId:'42'};
+  const partial=await deezerLibraryMetadata(input);
+  assert.equal(partial.providerId,'42');assert.equal(partial.album,'Album');assert.equal(partial.metadataRetry,true);
+  offline=false;
+  const recovered=await deezerLibraryMetadata(input);
+  assert.equal(recovered.metadataRetry,false);assert.deepEqual(recovered.genreLabels,['Rock']);
+ }finally{globalThis.fetch=original;globalThis.caches=cache;}
+});

@@ -396,14 +396,15 @@ export class MusicLibrary extends DurableObject {
  }
 
  metadataPending(limit=5){
-  return this.importState().tracks.filter(item=>!item.metadataChecked).slice(0,limit).map(({id,title,artist,deezerId,year})=>({id,title,artist,deezerId,year:tracksById.get(id)?.year||year}));
+  return this.importState().tracks.filter(item=>!item.metadataChecked).sort((a,b)=>(a.metadataRetryAt||0)-(b.metadataRetryAt||0)).slice(0,limit).map(({id,title,artist,deezerId,year})=>({id,title,artist,deezerId,year:tracksById.get(id)?.year||year}));
  }
  applyMusicMetadata(rows){
   const previous=this.importState(),next=structuredClone(previous),known=new Map(next.tracks.map(item=>[item.id,item]));
-  let count=0;
+  let count=0,changed=false;
   for(const row of rows){
    const item=known.get(row.id);
    if(!item||item.metadataChecked)continue;
+   changed=true;
    if(row.providerId&&(!item.deezerId||item.deezerId===row.providerId)){
     item.deezerId=row.providerId;item.artwork=row.artwork||item.artwork;item.explicit=row.explicit;item.hasPreview=row.hasPreview;
     if(row.album)item.album=row.album;
@@ -416,10 +417,12 @@ export class MusicLibrary extends DurableObject {
      }else if(!item.proposedYear&&row.proposedYear)item.proposedYear=row.proposedYear;
     }
    }
+   if(row.choices!==undefined)item.linkChoices=row.choices;
+   if(row.metadataRetry===true){item.metadataRetryAt=Date.now();continue;}
    item.linkChoices=row.choices||[];
-   item.metadataChecked=true;count++;
+   item.metadataChecked=true;delete item.metadataRetryAt;count++;
   }
-  if(count)this.writeImportState(next,previous,false);
+  if(changed)this.writeImportState(next,previous,false);
   return count;
  }
  linkProposals(){
