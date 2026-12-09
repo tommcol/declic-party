@@ -15,11 +15,15 @@ const authorization='Bearer '+'a'.repeat(64);
 const levels=[3,10,20,30,50,100,200,300];
 const requested=process.argv.slice(2).map(Number);
 assert.ok(requested.every(n=>levels.includes(n)),'Paliers acceptés : '+levels.join(', '));
+const gameId=process.env.DECLIC_LOAD_GAME||'blind';
+assert.ok(['blind','bingo'].includes(gameId),'Jeux de charge : blind et bingo.');
+const bingo=gameId==='bingo';
 const roundOverride=process.env.DECLIC_LOAD_ROUNDS;
 if(roundOverride!==undefined){
  const count=Number(roundOverride);
  assert.ok(Number.isInteger(count)&&count>=3&&count<=100,'DECLIC_LOAD_ROUNDS doit être compris entre 3 et 100.');
 }
+assert.ok(!bingo||roundOverride===undefined||Number(roundOverride)===40,'Le Bingo QCM utilise exactement 40 tirages.');
 const reconnectOverride=process.env.DECLIC_LOAD_RECONNECTS;
 const reconnectBatch=reconnectOverride===undefined?1:Number(reconnectOverride);
 assert.ok(Number.isInteger(reconnectBatch)&&reconnectBatch>=1&&reconnectBatch<=300,
@@ -29,9 +33,13 @@ const rounded=n=>Math.round(n*10)/10;
 const song={id:'charge',kind:'question',universe:'music',prompt:'Quel instrument ?',answer:'Piano',options:['Piano','Guitare'],points:100,duration:30};
 
 for(const n of requested.length?requested:levels){
- const compactAnswer=process.env.DECLIC_LOAD_LEGACY!=='1';
- const rounds=roundOverride===undefined?(n===300?15:3):Number(roundOverride);
- const questions=Array.from({length:rounds},(_,index)=>({...song,id:'charge-'+index}));
+ const compactAnswer=!bingo&&process.env.DECLIC_LOAD_LEGACY!=='1';
+ const rounds=bingo?40:roundOverride===undefined?(n===300?15:3):Number(roundOverride);
+ const questions=Array.from({length:rounds},(_,index)=>{
+  const title='Titre '+(index+1);
+  return {...song,id:'charge-'+index,...(bingo?{kind:'audio',title,artist:'Artiste '+(index+1),
+   target:'title',prompt:'Quel titre ?',answer:title,options:[title,'Guitare','Flûte','Orgue']}:{})};
+ });
  const data=await mkdtemp(join(tmpdir(),'declic-charge-'));
  const app=createLocalServer({worker:runtime.default,PartyRoom:runtime.PartyRoom,MusicLibrary:runtime.MusicLibrary},data);
  const delay=monitorEventLoopDelay({resolution:10});
@@ -105,7 +113,7 @@ for(const n of requested.length?requested:levels){
   }));
   assert.equal(new Set(joins.map(j=>j.id)).size,n);
   await tv.take(m=>m.state?.teams.length===n);
-  await api('/api/rooms','POST',{room:code,token,questions,input:'qcm',musicGame:'blind'});
+  await api('/api/rooms','POST',{room:code,token,questions,input:'qcm',musicGame:gameId,settings:bingo?{bingo:true,bingoQcm:true}:{}});
   const eveningStart=performance.now();
   const cpuStart=process.cpuUsage();
   const rssStart=process.memoryUsage().rss;
@@ -127,7 +135,9 @@ for(const n of requested.length?requested:levels){
     const {state}=await tv.take(isRound('playing'));
     tvStarts.push(performance.now()-startCommand);
     assert.equal(state.question.answer,undefined);
-    await Promise.all(clients.map(client=>client.take(isRound('playing'))));
+    const playing=await Promise.all(clients.map(client=>client.take(isRound('playing'))));
+    if(bingo&&index===0)assert.ok(playing.every(({state:personal})=>personal.bingoCard?.card.length===16));
+    const questionId=state.question.id;
     assert.ok(Date.now()<state.endAt);
     await sleep(Math.max(0,state.startAt-Date.now())+35);
 
@@ -149,14 +159,18 @@ for(const n of requested.length?requested:levels){
     started=performance.now();
     const results=await Promise.all([
      ...clients.map(async (client,playerIndex)=>{
-      client.send({type:'answer',questionId:question.id,answer:playerIndex%2?'Guitare':'Piano'});
+      const answer=playerIndex%2?'Guitare':question.answer;
+      client.send({type:'answer',questionId,answer});
       const reply=await client.take(m=>m.type==='received');
       assert.equal(reply.accepted,true);
       acknowledgements.push(performance.now()-started);
-      if(compactAnswer){
-       const {me}=await client.take(m=>m.type==='round-answer'&&m.questionId===question.id);
+      if(compactAnswer||bingo){
+       const response=await client.take(m=>compactAnswer
+        ?m.type==='round-answer'&&m.questionId===questionId
+        :isRound('playing')(m)&&m.state.me?.attempts===1);
+       const me=compactAnswer?response.me:response.state.me;
        assert.equal(me.attempts,1);
-       assert.equal(me.selectedChoice,playerIndex%2?'Guitare':'Piano');
+       assert.equal(me.selectedChoice,answer);
        assert.equal(me.correct,undefined);
       }
      }),
@@ -176,9 +190,18 @@ for(const n of requested.length?requested:levels){
     assert.equal(result.history.at(-1).results.length,n);
     assert.deepEqual(new Set(result.history.at(-1).results.map(row=>row.id)),new Set(joins.map(row=>row.id)));
     assert.equal(result.history.at(-1).results.filter(row=>row.result.correct).length,Math.ceil(n/2));
+    if(bingo){
+     const {state:verdict}=await host.take(isRound('reveal'));
+     for(const player of verdict.teams){
+      const onCard=player.bingo.card.some(entry=>entry.id===question.id);
+      assert.equal(player.bingo.marked.includes(question.id),onCard);
+      if(index+1===rounds)assert.equal(player.bingo.marked.length,16);
+     }
+    }
     host.send({type:'next'});
     await tv.take(m=>m.state?.phase===(index+1===rounds?'finished':'ready'));
     memorySamples.push(rounded(process.memoryUsage().rss/2**20));
+    if(process.env.DECLIC_LOAD_PROGRESS==='1')console.error(gameId+' · '+n+' joueurs · '+(index+1)+'/'+rounds);
     if(index+1<rounds)await sleep(1500);
    }
   }finally{clearInterval(sampler);}
@@ -193,7 +216,7 @@ for(const n of requested.length?requested:levels){
   const archiveStarted=performance.now();
   await api('/api/evening','DELETE',{expected:code});
   const {archive}=await api('/api/evening?archive='+encodeURIComponent(code),'GET');
-  const played=archive.games.find(entry=>entry.game==='blind');
+  const played=archive.games.find(entry=>entry.game===gameId);
   assert.equal(archive.participants.length,n);
   assert.equal(played.roundsPlayed,rounds);
   assert.equal(played.rounds.length,rounds);
@@ -201,7 +224,7 @@ for(const n of requested.length?requested:levels){
   assert.ok(played.rounds.every(round=>round.results.filter(row=>row.result.correct).length===Math.ceil(n/2)));
   const archiveMs=performance.now()-archiveStarted;
   const percentiles=samples=>Object.fromEntries([50,95,99].map(p=>['p'+p,rounded(quantile(samples,p/100))]));
-  console.log(JSON.stringify({jeu:'blind',joueurs:n,manches:rounds,dureeS:rounded(roundDuration/1000),inscrits:joins.length,confirmations:acknowledgements.length,
+  console.log(JSON.stringify({jeu:gameId,joueurs:n,manches:rounds,dureeS:rounded(roundDuration/1000),inscrits:joins.length,confirmations:acknowledgements.length,
    inscriptionP95Ms:rounded(quantile(joins.map(j=>j.ms),.95)),reponseP50Ms:rounded(quantile(acknowledgements,.5)),
    reponseP95Ms:rounded(quantile(acknowledgements,.95)),reponseP99Ms:rounded(quantile(acknowledgements,.99)),reponseMaxMs:rounded(Math.max(...acknowledgements)),
    tvPhaseMs:{depart:percentiles(tvStarts),reponses:percentiles(sync.map(sample=>sample.tv)),verdict:percentiles(tvReveals)},
