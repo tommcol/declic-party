@@ -1973,7 +1973,7 @@ function tvLobbyPresentation(){
 function tvInvitation(){
  if(!room||game?.mode!=='phone')return '';
  const count=game.teams.length;
- return `<aside class="show-tv-invite" aria-label="Rejoindre la soirée">${invitationMarkup()}
+ return `<aside class="show-tv-invite" aria-label="Rejoindre la soirée">${invitationMarkup(room,true)}
   <span>${count} inscrit${count===1?'':'s'}</span></aside>`;
 }
 function lobbyCast(){
@@ -4428,16 +4428,18 @@ function musicGames(){
  `<button class="game-picker-card" data-action="music-game" data-value="${id}" aria-pressed="${config.musicGame===id}">
  <span class="game-picker-icon">${homeIcon(id)}</span><strong>${name}</strong><small>${description}</small></button>`).join('')}<button class="game-picker-card" data-action="selection-panel" data-value="game" aria-expanded="${selectionPanel==='game'}"><span class="game-picker-icon">🎲</span><strong>Roulette / Vote</strong></button><button class="game-picker-card" data-action="surprise-total"><span class="game-picker-icon">✨</span><strong>Surprise totale</strong></button></div>${selectionPanel==='game'?selectionControls('game'):''}</section>`;
 }
-function invitationMarkup(code=room){
+function invitationMarkup(code=room,linked=false){
  if(!code)return '';
+ const destination='/join?'+new URLSearchParams({code});
  if(invitationCode!==code){
   const qr=qrcode(0,'M');
-  qr.addData(location.origin+'/join?code='+code);
+  qr.addData(location.origin+destination);
   qr.make();
   invitationSvg=qr.createSvgTag(4,16,'Scannez pour rejoindre la soirée');
   invitationCode=code;
  }
- return `<div class="answerbox room-code">${esc(code)}</div>${invitationSvg}`;
+ const qrLink=linked?`<a class="room-qr" href="${esc(destination)}" target="_blank" rel="noopener" aria-label="Ouvrir le formulaire pour rejoindre la soirée">${invitationSvg}</a>`:invitationSvg;
+ return `<div class="answerbox room-code">${esc(code)}</div>${qrLink}`;
 }
 const homeIcons={
  screen:'<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/>',

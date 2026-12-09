@@ -761,9 +761,13 @@
   color: #ffdfaa;
   font-size: .85rem;
 }
-.show-tv-invite svg {
+.show-tv-invite .room-qr {
   grid-column: 2;
   grid-row: 1 / 3;
+  display: block;
+  line-height: 0;
+}
+.show-tv-invite svg {
   width: clamp(76px, 9vw, 145px);
   height: auto;
   background: white;
@@ -976,7 +980,7 @@
   letter-spacing: .12em;
   box-shadow: none;
 }
-.lobby-tv .show-tv-invite svg { width: clamp(128px, 14vw, 320px); }
+.lobby-tv .show-tv-invite svg { width: clamp(160px, 17vw, 360px); }
 .tv-choice .show-tv-invite svg { width: clamp(76px, 9vw, 280px); }
 .lobby-cast {
   display: flex;
@@ -985,7 +989,7 @@
   gap: clamp(.35rem, 1.4vw, 2.5rem);
   min-width: 0;
 }
-.lobby-tv[data-lobby-arrivals="true"] .lobby-cast { margin-right: clamp(116px, 20vw, 620px); }
+.lobby-tv[data-lobby-arrivals="true"] .lobby-cast { margin-right: clamp(160px, 26vw, 620px); }
 .lobby-portrait {
   display: grid;
   justify-items: center;

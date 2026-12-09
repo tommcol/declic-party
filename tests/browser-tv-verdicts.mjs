@@ -305,6 +305,38 @@ try{
   assert.deepEqual(await canvas.evaluate(stageLayout),nativeStage);
   assert.deepEqual(await television.evaluate(()=>[document.documentElement.scrollWidth,document.documentElement.scrollHeight]),[width,height]);
  }
+ const arrivals=Array.from({length:8},(_,i)=>({id:'arrival-'+i,name:'Participant '+(i+1),score:0,avatar:i}));
+ display(['blind',base,{question:null,teams:arrivals}],'lobby');
+ const welcome=scene.locator('[data-lobby-moment="welcome"]');
+ await welcome.waitFor();
+ const invitation=welcome.locator('.show-tv-invite');
+ const qrLink=invitation.getByRole('link',{name:'Ouvrir le formulaire pour rejoindre la soirée'});
+ const qr=qrLink.locator('svg');
+ assert.equal(await invitation.locator('.room-code').textContent(),'ABCDEFGH');
+ await invitation.getByText('8 inscrits',{exact:true}).waitFor();
+ for(const [width,height] of [[1280,1024],[1920,1080],[3840,2160],[768,1024]]){
+  await television.setViewportSize({width,height});
+  const scale=Math.min(width/1920,height/1080);
+  await television.waitForFunction(expected=>Math.abs(document.querySelector('iframe').getBoundingClientRect().width-expected)<1,1920*scale);
+  const [tile,portraits,plateau]=await Promise.all([
+   invitation.boundingBox(),Promise.all((await welcome.locator('.lobby-cast > *').all()).map(item=>item.boundingBox())),frame.boundingBox()
+  ]);
+  assert.ok(portraits.every(p=>p.x+p.width<=tile.x+1||p.y+p.height<=tile.y||p.y>=tile.y+tile.height),'Les portraits ne couvrent pas le QR code');
+  assert.ok(tile.x>=plateau.x&&tile.y>=plateau.y&&tile.x+tile.width<=plateau.x+plateau.width+1&&tile.y+tile.height<=plateau.y+plateau.height+1);
+  assert.ok((await qr.boundingBox()).width>=300*scale,'Le QR code occupe au moins 300 pixels du cadre de référence');
+ }
+ await television.setViewportSize({width:1280,height:1024});
+ await television.waitForFunction(()=>Math.abs(document.querySelector('iframe').getBoundingClientRect().width-1280)<1);
+ if(captures){
+  await television.screenshot({path:join(captures,'accueil-tv.jpg'),type:'jpeg',quality:90});
+  await qr.screenshot({path:join(captures,'accueil-qr.png')});
+ }
+ const popup=television.context().waitForEvent('page');
+ await qrLink.click();
+ const joinPage=await popup;
+ await joinPage.waitForURL(origin+'/join?code=ABCDEFGH');
+ await joinPage.locator('#join-name').waitFor();
+ await joinPage.close();
  assert.deepEqual(errors,[]);
  console.log('Chromium : entrée et résultats des huit jeux actifs, suivi et verdicts des neuf univers, entractes hors Tyrolien, Bingo ex æquo, mouvement réduit et cadre fixe sur quatre résolutions.');
 }finally{

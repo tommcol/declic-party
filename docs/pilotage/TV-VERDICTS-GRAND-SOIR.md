@@ -42,3 +42,11 @@ DECLIC_TV_CAPTURES=/tmp/declic-tv-captures node tests/browser-tv-verdicts.mjs
 Le scénario `tests/browser-show-cinema.mjs`, exécuté dans Chromium avec WebGL logiciel (SwiftShader), contrôle dix rendus distincts et les neuf ouvertures TV prises en charge. La TV de test passe ensuite de Standard à Spectaculaire sur l’ouverture du Tyrolien. Une perte de contexte déclenchée par `WEBGL_lose_context` affiche le décor statique et masque le canevas WebGL. Lorsque Chromium restaure le contexte, le décor animé reprend et le contenu du plateau reste identique. Le passage au niveau Léger est aussi vérifié séparément.
 
 Le prototype Three.js du Tyrolien conserve le tableau des paliers pendant une perte WebGL. Chromium vérifie la suspension et la reprise d’une montée en cours, puis une seconde perte au palier atteint sans redémarrage du mouvement. La recette TV, distincte du prototype, vérifie qu’une actualisation conserve la même animation de chute et qu’un ancien état d’attaque est affiché sans rejouer la montée. Les performances GPU sur appareil physique restent à mesurer.
+
+## Accueil et inscription
+
+L’accueil TV affiche un QR code de 326 pixels dans le cadre de référence de 1920 × 1080. Le code de la soirée reste lisible à côté. Le QR code est aussi un lien accessible au clavier qui ouvre le formulaire d’inscription dans un nouvel onglet.
+
+Le scénario Chromium exerce l’accueil avec huit inscrits. Il contrôle la place du QR code, la séparation des portraits et du panneau d’inscription dans quatre fenêtres, puis l’ouverture du formulaire pour le bon code de soirée. Le scan avec un téléphone à distance reste à essayer.
+
+[Capture de l’accueil TV avec huit inscrits](captures/tv-accueil-qr.webp). Le QR de la capture Chromium a également été décodé avec jsQR. Il contient l’adresse locale et le code de soirée attendus.
