@@ -723,13 +723,14 @@ export class PartyRoom extends DurableObject {
  }
  broadcastClassicAnswer(room,socket,identity){
   const player=identity.team;
-  const compactGame=room.musicGame==='blind'||(room.musicGame==='bingo'&&room.settings?.bingoQcm===true);
+  const compactGame=room.musicGame==='blind'||(room.musicGame==='survival'&&room.settings?.survival===true)||(room.musicGame==='bingo'&&room.settings?.bingoQcm===true);
   if(identity.compactAnswer&&compactGame&&room.input==='qcm'){
-   const answer=room.answers[player];
+   const answer=room.answers[player]||room.spectatorAnswers?.[player];
    const joker=room.teams.find(team=>team.id===player)?.joker;
    this.send(socket,{type:'round-answer',questionId:this.displayQuestionId(room),revision:room.revision,
     me:publicRoundAnswer(room,player),canRetry:joker?.held==='retry'&&!!answer?.attempts&&!answer.correct});
   }else this.sendState(socket,room,identity);
+  if(room.spectatorAnswers?.[player])return;
   this.pendingAnswerState=room;
   if(this.answerObserverTimer)return;
   this.answerObserverTimer=setTimeout(()=>{
@@ -1139,7 +1140,7 @@ export class PartyRoom extends DurableObject {
     if(m.type==='answer'||m.type==='bingo-mark'||m.type==='ty-vote')this.sendState(ws,s,a);
     return;
    }
-   if(m.type==='answer'&&s.spectatorAnswers?.[a.team])this.sendState(ws,s,a);
+   if(m.type==='answer'&&s.spectatorAnswers?.[a.team]&&s.musicGame!=='survival')this.sendState(ws,s,a);
    else if(m.type==='answer'&&s.mountain)this.broadcastMountainAnswer(s,a.team);
    else if(m.type==='bingo-mark')this.broadcastBingoAnswer(s,a.team);
    else if(m.type==='answer'&&s.phase==='playing'){
