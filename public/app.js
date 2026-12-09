@@ -175,6 +175,7 @@ let eveningUsage={games:[],playlists:[],songs:[],spinners:[]};
 const compatiblePlaylistId=id=>/^20[2-9][0-9]$/.test(id)?'year-'+id:id;
 let selectedPlaylists=read('declic.playlistSelection',catalogPool.playlistIds||[]).map(compatiblePlaylistId),viewBeforeLibrary='home';
 let libraryLaunch={}, playlistLoadedAt=0;
+let musicHubReturn='home',musicToolReturn='settings',catalogReturn='';
 let playlistGroups=null, playlistRequest=null, playlistSearch='', playlistCategory='decades', playlistLetter='', playlistPage=0;
 let favoritePlaylists=read('declic.playlistFavorites',[]).map(compatiblePlaylistId);
 let recentPlaylists=read('declic.playlistRecent',[]).map(compatiblePlaylistId);
@@ -525,22 +526,35 @@ function render(){
   }
  a.classList.toggle('party-interface',role!=='host'||view!=='home');
  if($('#catalog-player'))desk.stop();
+ if(role==='host'&&view==='music-hub'){
+  if($('#official-music-hub'))return;
+  a.innerHTML='<div class="shell"><main id="official-music-hub" class="music-library music-hub">'+musicHubMarkup()+'</main></div>';
+  const region=$('#official-music-hub');
+  void hostRequest('/api/library').then(summary=>{
+   if(!region.isConnected)return;
+   const node=region.querySelector('[data-music-hub-summary]');
+   const number=new Intl.NumberFormat('fr-FR');
+   node.textContent=number.format(summary.references)+' titres actifs · '+number.format(summary.artworkCovered||0)+' pochettes référencées · '+number.format(summary.musicClassificationReview||0)+' genres à vérifier';
+  },error=>{if(region.isConnected)region.querySelector('[data-music-hub-summary]').textContent=error.message;});
+  return;
+ }
  if(role==='host'&&view==='work-posters'){
   if($('#official-work-posters'))return;
   a.innerHTML='<div class="shell"><main id="official-work-posters"></main></div>';
-  openWorkPosters($('#official-work-posters'),hostRequest);return;
+  openWorkPosters($('#official-work-posters'),hostRequest,{backToHub:musicToolReturn==='music-hub'});return;
  }
  if(role==='host'&&view==='music-studio'){
   if($('#official-music-studio'))return;
   a.innerHTML='<div class="shell"><main id="official-music-studio"></main></div>';
-  openMusicStudio($('#official-music-studio'),hostRequest,esc);
+  openMusicStudio($('#official-music-studio'),hostRequest,esc,{backToHub:musicToolReturn==='music-hub',backToLibrary:musicToolReturn==='music-library'});
   return;
  }
  if(view==='music-library'){
   if($('#official-music-library'))return;
   a.innerHTML=`<div class="shell"><main id="official-music-library"></main></div>`;
   const region=$('#official-music-library');
-  region.addEventListener('legacy-music',()=>{view='catalog';render();});
+  region.addEventListener('legacy-music',()=>{catalogReturn='music-library';view='catalog';render();});
+  region.addEventListener('music-analysis',()=>{musicToolReturn=viewBeforeLibrary==='music-hub'?'music-hub':'music-library';view='music-studio';render();});
   region.addEventListener('play-library-selection',event=>void prepareLibrarySelection(event.detail));
   openMusicLibrary(region,hostRequest,esc,{
    ...libraryLaunch,returnView:viewBeforeLibrary,favorites:()=>favoritePlaylists,
@@ -3547,8 +3561,19 @@ addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(
  if(act==='retry-evening'){await loadEvening();return;}
  if(act==='resume-evening'){await resumeEvening();return;}
  if(act==='settings'){view='settings';render();return;}
- if(role==='host'&&act==='work-posters'){view='work-posters';render();return;}
- if(role==='host'&&act==='music-studio'){view='music-studio';render();return;}
+ if(role==='host'&&act==='music-hub'){if(view!=='music-hub')musicHubReturn=view;view='music-hub';render();return;}
+ if(role==='host'&&act==='music-hub-back'){view=musicHubReturn||'home';render();return;}
+ if(role==='host'&&act==='music-tool-back'){view=musicToolReturn||'settings';render();return;}
+ if(role==='host'&&act==='music-catalog-back'){view=catalogReturn||'music-hub';catalogReturn='';render();return;}
+ if(role==='host'&&act==='music-section'){
+  if(view!=='music-hub')return;
+  if(v==='analysis'||v==='posters'){musicToolReturn='music-hub';view=v==='analysis'?'music-studio':'work-posters';}
+  else if(v==='selection'){catalogReturn='music-hub';view='catalog';}
+  else if(['library','discover','import','artwork','review'].includes(v)){libraryLaunch={initialSection:v,...(v==='library'?{playlist:'mix'}:{})};viewBeforeLibrary='music-hub';view='music-library';}
+  render();return;
+ }
+ if(role==='host'&&act==='work-posters'){musicToolReturn=view==='music-hub'?'music-hub':'settings';view='work-posters';render();return;}
+ if(role==='host'&&act==='music-studio'){musicToolReturn=view==='music-hub'?'music-hub':'settings';view='music-studio';render();return;}
  if(act==='home'){if(role!=='host'&&game)return;view='home';void loadEvening();return;}
  if(act==='library'||act==='help'){view=act;render();return;}
  if(act==='teams-config'){send({type:act,count:Number(v)});return;}
@@ -3859,7 +3884,7 @@ document.addEventListener('keydown',e=>{
  if(role!=='host'||view!=='studio'||game?.mode!=='usb'||e.repeat||e.target.closest('input,textarea,select')||$('.dialog'))return;
  const t=game.teams.find(t=>t.key.toLowerCase()===e.key.toLowerCase());if(!t)return;e.preventDefault();if(game.phase==='lobby'){toast(t.name+' : buzzer reconnu !');void desk.unlock().then(()=>desk.jingle('buzz'));return;}send({type:'buzz',team:t.id});
 });
-function catalogScreen(){return `<main class="library"><div class="row"><div><span class="eyebrow">LA BOÎTE À TUBES</span><h1>Trouvez les sons de votre soirée.</h1><p class="help">Recherche de titres et de playlists Deezer. Les extraits sont écoutés à la demande.</p></div><div class="row"><button class="btn primary" data-action="v2-use-catalog">Utiliser ma sélection →</button></div></div><form id="catalog-search" class="catalog-search"><input name="query" placeholder="Un artiste, un titre…" aria-label="Rechercher des musiques" value="${esc(catalogQuery)}" minlength="2" required maxlength="120"><select name="type" aria-label="Type de recherche"><option value="tracks" ${catalogSearchType==='tracks'?'selected':''}>Titres</option><option value="playlists" ${catalogSearchType==='playlists'?'selected':''}>Playlists</option></select><button class="btn primary" ${busy?'disabled':''}>Rechercher</button></form><form id="playlist-import" class="playlist-import"><label for="playlist-url">Ou collez le lien d’une playlist Deezer publique</label><div class="row"><input id="playlist-url" name="url" placeholder="https://www.deezer.com/fr/playlist/…" required><button class="btn ghost" ${busy?'disabled':''}>Importer</button></div></form>${catalogMessage?`<div class="catalog-message" role="status">${esc(catalogMessage)}</div>`:''}<div class="catalog-meta"><strong>${esc(catalogPool.name||'Ma sélection')} · ${catalogPool.tracks.length} titre(s)</strong><div class="row"><button class="textbtn" data-action="v2-add-all" ${!catalogResults.tracks?.length?'disabled':''}>＋ Tous les résultats</button><button class="textbtn" data-action="v2-clear-pool" ${!catalogPool.tracks.length?'disabled':''}>Vider la sélection</button></div></div><div id="catalog-player" class="callout hidden" role="status"><span></span> <button class="btn ghost" data-action="v2-stop-preview">■ Arrêter l’écoute</button></div><div class="track-list">${(catalogSearchType==='playlists'?catalogResults.playlists:catalogResults.tracks||[]).map(t=>catalogSearchType==='playlists'?`<article class="track-row"><img src="${esc(t.artwork||'')}" alt="" loading="lazy"><div><strong>${esc(t.title)}</strong><small>${esc(t.author||'')} · ${t.tracks||'?'} titres</small></div><button class="btn ghost" data-action="v2-playlist" data-value="${esc(t.id)}">Importer</button></article>`:trackRow(t)).join('')}</div>${!catalogResults.tracks?.length&&!catalogResults.playlists?.length?'<div class="empty">Recherchez un artiste ou chargez vos thèmes depuis le studio.<br>Votre sélection est conservée dans ce navigateur.</div>':''}${catalogPool.tracks.length?`<div class="sectiontitle"><h2>Dans votre sélection</h2><span class="badge">${catalogPool.tracks.length} TITRES</span></div><div class="track-list">${catalogPool.tracks.map(t=>trackRow(t,true)).join('')}</div>`:''}<div class="callout">La connexion musicale active est Deezer. Spotify et Apple Music ne sont pas connectés dans cette version. Les fichiers audio personnels restent disponibles dans « Mes questions ».</div></main>`;}
+function catalogScreen(){return `<main class="library">${catalogReturn?'<button class="btn ghost" data-action="music-catalog-back">← Retour à Music Studio / bibliothèque</button>':''}<div class="row"><div><span class="eyebrow">LA BOÎTE À TUBES</span><h1>Trouvez les sons de votre soirée.</h1><p class="help">Recherche de titres et de playlists Deezer. Les extraits sont écoutés à la demande.</p></div><div class="row"><button class="btn primary" data-action="v2-use-catalog">Utiliser ma sélection →</button></div></div><form id="catalog-search" class="catalog-search"><input name="query" placeholder="Un artiste, un titre…" aria-label="Rechercher des musiques" value="${esc(catalogQuery)}" minlength="2" required maxlength="120"><select name="type" aria-label="Type de recherche"><option value="tracks" ${catalogSearchType==='tracks'?'selected':''}>Titres</option><option value="playlists" ${catalogSearchType==='playlists'?'selected':''}>Playlists</option></select><button class="btn primary" ${busy?'disabled':''}>Rechercher</button></form><form id="playlist-import" class="playlist-import"><label for="playlist-url">Ou collez le lien d’une playlist Deezer publique</label><div class="row"><input id="playlist-url" name="url" placeholder="https://www.deezer.com/fr/playlist/…" required><button class="btn ghost" ${busy?'disabled':''}>Importer</button></div></form>${catalogMessage?`<div class="catalog-message" role="status">${esc(catalogMessage)}</div>`:''}<div class="catalog-meta"><strong>${esc(catalogPool.name||'Ma sélection')} · ${catalogPool.tracks.length} titre(s)</strong><div class="row"><button class="textbtn" data-action="v2-add-all" ${!catalogResults.tracks?.length?'disabled':''}>＋ Tous les résultats</button><button class="textbtn" data-action="v2-clear-pool" ${!catalogPool.tracks.length?'disabled':''}>Vider la sélection</button></div></div><div id="catalog-player" class="callout hidden" role="status"><span></span> <button class="btn ghost" data-action="v2-stop-preview">■ Arrêter l’écoute</button></div><div class="track-list">${(catalogSearchType==='playlists'?catalogResults.playlists:catalogResults.tracks||[]).map(t=>catalogSearchType==='playlists'?`<article class="track-row"><img src="${esc(t.artwork||'')}" alt="" loading="lazy"><div><strong>${esc(t.title)}</strong><small>${esc(t.author||'')} · ${t.tracks||'?'} titres</small></div><button class="btn ghost" data-action="v2-playlist" data-value="${esc(t.id)}">Importer</button></article>`:trackRow(t)).join('')}</div>${!catalogResults.tracks?.length&&!catalogResults.playlists?.length?'<div class="empty">Recherchez un artiste ou chargez vos thèmes depuis le studio.<br>Votre sélection est conservée dans ce navigateur.</div>':''}${catalogPool.tracks.length?`<div class="sectiontitle"><h2>Dans votre sélection</h2><span class="badge">${catalogPool.tracks.length} TITRES</span></div><div class="track-list">${catalogPool.tracks.map(t=>trackRow(t,true)).join('')}</div>`:''}<div class="callout">La connexion musicale active est Deezer. Spotify et Apple Music ne sont pas connectés dans cette version. Les fichiers audio personnels restent disponibles dans « Mes questions ».</div></main>`;}
 function trackRow(t,inPool=false){const added=catalogPool.tracks.some(v=>v.id===t.id);return `<article class="track-row"><img src="${esc(t.artwork||'')}" alt="" loading="lazy"><div><strong>${esc(t.title)}</strong><small>${esc(t.artist)} ${t.explicit?'<b class="explicit">E</b>':''}</small><a href="${esc(t.link)}" target="_blank" rel="noopener noreferrer">Sur Deezer ↗</a></div><button class="btn ghost" data-action="v2-preview" data-value="${esc(t.id)}" aria-label="Écouter ${esc(t.title)}">▶</button><button class="btn ${inPool?'ghost':added?'good':'primary'}" data-action="${inPool?'v2-remove-track':'v2-add-track'}" data-value="${esc(t.id)}" ${!inPool&&added?'disabled':''}>${inPool?'Retirer':added?'✓ Ajouté':'＋ Ajouter'}</button></article>`;}
 function scoreBreakdown(r){const labels={title:'Titre',artist:'Artiste',answer:'Réponse',speed:'Rapidité',streak:'Série',joker:'Joker',bingoLine:'Bonus ligne/colonne'};return `<div class="score-breakdown">${Object.entries(r.breakdown||{}).filter(([,v])=>v>0).map(([id,v])=>`<span>${labels[id]} <b>+${v}</b></span>`).join('')}</div>`;}
 let archivedEvenings=[],selectedArchive=null;
@@ -4066,8 +4091,8 @@ async function withBusy(task){if(busy)return;busy=true;render();try{await task()
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(!b||b.disabled)return;const act=b.dataset.action,v=b.dataset.value;
  if(view==='catalog'&&act!=='v2-preview'){desk.stop();$('#catalog-player')?.classList.add('hidden');}
  if(act==='v3-buzz'){if(showAnimations&&game?.showAnimations!==false&&!matchMedia('(prefers-reduced-motion: reduce)').matches)navigator.vibrate?.(30);send({type:'buzz'});return;}
- if(act==='v2-catalog'){view='catalog';render();}
- if(act==='music-library'){libraryLaunch={};viewBeforeLibrary=view;view='music-library';render();}
+ if(act==='v2-catalog'){catalogReturn='';view='catalog';render();}
+ if(act==='music-library'){libraryLaunch={};viewBeforeLibrary=view==='music-studio'?(musicToolReturn==='music-hub'?'music-hub':'settings'):view;view='music-library';render();}
  if(act==='library-back'){playlistGroups=null;view=viewBeforeLibrary;render();}
  if(act==='v2-return'){view=role==='player'?'phone':'studio';render();}
  if(act==='v2-history'){if(role==='host'&&game?.settings?.autoHost&&game.phase!=='finished')return;view='history';render();}
@@ -4548,7 +4573,7 @@ function home(){
     </section>`:
    rehearsal.port?`<div class="host-actions">${homeCard('solo-open','play','Jouer en solo / tester','Huit jeux avec adversaires virtuels · espace séparé')}</div>`:''}
    <div class="host-secondary">
-    ${homeCard('music-library','music','Bibliothèque musicale','',{disabled:changingEvening})}
+    ${homeCard('music-hub','music','Déclic Music Studio','Bibliothèque, imports et analyses',{disabled:changingEvening})}
     ${homeCard('evening-archives','history','Historique des soirées','',{disabled:changingEvening})}
     ${homeCard('settings','gear','Paramètres et outils','Music Studio, Motion Studio et réglages',{disabled:changingEvening})}
    </div>
@@ -4559,9 +4584,14 @@ function home(){
   </footer>
  </div>`;
 }
+function musicHubMarkup(){
+ const cards=[['library','Bibliothèque & playlists','Consulter, rechercher et corriger les titres.'],['discover','Ajouter des titres','Rechercher un artiste ou une chanson sur Deezer.'],['import','Importer une playlist Deezer','Importer, synchroniser et classer les nouveautés.'],['review','Vérifications & classement','Compléter les fiches et confirmer les informations.'],['artwork','Pochettes & extraits','Récupérer les pochettes et vérifier les extraits.'],['analysis','Analyse MP3','Indexer, identifier, analyser et transférer les résultats.'],['posters','Affiches cinéma & TV','Compléter les visuels des œuvres.'],['selection','Sélection rapide pour jouer','Utiliser les extraits Deezer sans les importer.']];
+ return '<button class="btn ghost" data-action="music-hub-back">← Retour</button><span class="eyebrow">DÉCLIC PARTY</span><h1>Music Studio</h1><p>Un seul centre musical pour préparer vos soirées.</p><p data-music-hub-summary role="status">Inventaire de la bibliothèque…</p><div class="music-hub-grid">'+cards.map(([id,title,detail])=>'<button type="button" class="music-hub-card" data-action="music-section" data-value="'+id+'"><strong>'+title+'</strong><span>'+detail+'</span><span aria-hidden="true">Ouvrir →</span></button>').join('')+'</div>';
+}
 function settingsScreen(){
  return `<main class="library"><h1>Paramètres et outils</h1>
   <div class="host-secondary">
+   ${homeCard('music-hub','music','Déclic Music Studio','Tous les outils musicaux')}
    ${homeCard('music-library','music','Bibliothèque musicale','MP3, Deezer et playlists')}
    ${homeCard('music-studio','music','Music Studio','Analyse musicale locale et transfert des résultats')}
    ${homeCard('work-posters','music','Affiches cinéma et télévision','Recherche, crédits et visuels manquants')}

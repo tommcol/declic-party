@@ -719,3 +719,11 @@
 .phone-timeline .music-timeline li {flex:0 0 auto;width:100%;min-width:0;}
 .phone-timeline .music-timeline li .option {width:100%;min-height:52px;font-size:1rem;}
 .phone-timeline .music-timeline li p {font-size:1.05rem;text-align:left;}
+
+/* Music Studio: a single entry point; existing editors retain their own lifecycle. */
+.music-hub{max-width:1180px;margin-inline:auto;}
+.music-hub>.eyebrow{display:block;margin-top:1.2rem;}
+.music-hub h1{margin:.5rem 0;}
+.music-hub-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:1rem;margin:1.5rem 0;}
+.music-hub-card{font:inherit;text-align:left;color:#f5eee3;background:#24242b;border:1px solid #625746;border-radius:12px;padding:1.2rem;display:flex;flex-direction:column;align-items:flex-start;gap:.65rem;min-height:145px;cursor:pointer;}
+.music-hub-card strong{font-size:1.1rem;}.music-hub-card span{line-height:1.4;color:#d9d4cd;}.music-hub-card span:last-child{margin-top:auto;color:#e8c995;font-weight:600;}.music-hub-card:hover,.music-hub-card:focus-visible{border-color:#e8c995;background:#302c27;outline-offset:3px;}

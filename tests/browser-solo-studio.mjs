@@ -20,6 +20,23 @@ try{
  browser=await chromium.launch({args:['--disable-gpu']});
  const page=await browser.newPage({viewport:{width:1440,height:900}});
  await page.goto(origin);
+ // The unified entry links to the existing tools, with explicit return routes.
+ await page.locator('[data-action="music-hub"]').click();
+ await page.locator('[data-music-hub-summary]').getByText(/titres actifs/).waitFor();
+ assert.equal(await page.locator('[data-action="music-section"]').count(),8);
+ await page.locator('[data-action="music-section"][data-value="discover"]').click();
+ await page.locator('[data-discovery-query]').waitFor();
+ await page.locator('[data-action="library-back"]').click();
+ await page.locator('[data-action="music-section"][data-value="artwork"]').click();
+ await page.locator('[data-library="scan-artwork"]').waitFor();
+ await page.locator('[data-action="library-back"]').click();
+ await page.locator('[data-action="music-section"][data-value="analysis"]').click();
+ await page.locator('[data-music-studio="folders"]').waitFor();
+ await page.locator('[data-action="music-tool-back"]').click();
+ await page.locator('[data-action="music-section"][data-value="selection"]').click();
+ await page.locator('#catalog-search').waitFor();
+ await page.locator('[data-action="music-catalog-back"]').click();
+ await page.locator('[data-action="music-hub-back"]').click();
  await page.locator('[data-action="settings"]').click();
  await page.locator('[data-action="music-studio"]').click();
  await page.locator('[data-music-studio="folders"]').click();
