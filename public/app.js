@@ -231,7 +231,10 @@ let channel=new BroadcastChannel('declic-screen');
 const tvInstanceId=randomUUID();
 let tvAudioEnabled=false,tvAudioOwner=null,tvAudioReady=null;
 const tvAudioClips=new Map();let tvAudioRequestedId=null;
-addEventListener('pagehide',()=>{if(role==='tv'&&tvAudioEnabled)channel.postMessage({type:'tv-audio-owner',owner:null,previous:tvInstanceId});});
+addEventListener('pagehide',()=>{
+ desk.stopCartoucheur();
+ if(role==='tv'&&tvAudioEnabled)channel.postMessage({type:'tv-audio-owner',owner:null,previous:tvInstanceId});
+});
 let remoteEnergy=0,remoteEnergyAt=0;
 const stageSound=()=>desk.source?desk.visualEnergy():performance.now()-remoteEnergyAt<450?remoteEnergy:0;
 channel.addEventListener('message',({data})=>{
@@ -245,12 +248,12 @@ channel.addEventListener('message',({data})=>{
  if(data.type==='tv-audio-owner'&&role==='host'){
   if(data.owner===null&&data.previous&&data.previous!==tvAudioOwner)return;
   tvAudioOwner=data.owner||null;tvAudioReady=null;
-  if(tvAudioOwner){desk.stop();broadcastTV();}
+  if(tvAudioOwner){desk.stopCartoucheur();desk.stop();broadcastTV();}
   channel.postMessage({type:'tv-audio-owner-state',owner:tvAudioOwner});
  }
  if(data.type==='tv-audio-owner-state'&&role==='tv'){
   tvAudioOwner=data.owner||null;
-  if(tvAudioOwner!==tvInstanceId){tvAudioEnabled=false;desk.stop();}
+  if(tvAudioOwner!==tvInstanceId){tvAudioEnabled=false;desk.stopCartoucheur();desk.stop();}
   render();
  }
  if(data.type==='tv-audio-ready'&&role==='host'&&data.owner===tvAudioOwner)tvAudioReady=data.questionId;
@@ -416,7 +419,8 @@ function handleCartoucheurCommand(message){
   channel.postMessage(url?{type:'tv-sound-asset',owner:tvAudioOwner,url}:{type:'tv-jingle',owner:tvAudioOwner,cue:message.cue});
   return;
  }
- void desk.unlock().then(()=>url?desk.playAsset(url):desk.jingle(message.cue)).catch(error=>toast(error.message||'Son indisponible : vérifiez la sortie audio.'));
+ const playing=url?desk.playAsset(url):desk.unlock().then(()=>{if(!tvAudioOwner)desk.jingle(message.cue);});
+ void playing.catch(error=>toast(error.message||'Son indisponible : vérifiez la sortie audio.'));
 }
 async function launchCartoucheur(){
  await desk.unlock();const popup=window.open('about:blank','declic-cartoucheur','popup,width=1200,height=760');if(!popup){toast('Autorisez l’ouverture de la fenêtre cartoucheur dans votre navigateur.');return;}
@@ -3738,7 +3742,7 @@ addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(
  if(act==='timeline-anchor'){await playTimelineAnchor();return;}
  if(act==='new-game'){desk.stop();resetMusicForNextGame();setupStep='game';view='setup';publishLobbyPreview('welcome');render();return;}
  if(act==='tv-audio'&&role==='tv'){
-  if(tvAudioEnabled&&tvAudioOwner===tvInstanceId){tvAudioEnabled=false;tvAudioOwner=null;desk.stop();channel.postMessage({type:'tv-audio-owner',owner:null,previous:tvInstanceId});render();return;}
+  if(tvAudioEnabled&&tvAudioOwner===tvInstanceId){tvAudioEnabled=false;tvAudioOwner=null;desk.stopCartoucheur();desk.stop();channel.postMessage({type:'tv-audio-owner',owner:null,previous:tvInstanceId});render();return;}
   desk.configureOutput(null);await desk.unlock();await desk.testOutput();tvAudioEnabled=true;tvAudioOwner=tvInstanceId;channel.postMessage({type:'tv-audio-owner',owner:tvInstanceId});channel.postMessage({type:'request'});toast('Test sonore : vérifiez que le son sort de la TV. Diffusez cet onglet Chrome, pas le bureau.');render();if(game)void receive();return;
  }
  if(act==='screen'){const tvCode=game?.mode==='usb'||activeEvening?.usb?.state?null:room||activeEvening?.code;const win=window.open(tvCode?'/tv?code='+encodeURIComponent(tvCode):'/tv','_blank','width=1280,height=800');if(!win)toast('Autorisez les fenêtres pour ouvrir l’écran public.');return;}

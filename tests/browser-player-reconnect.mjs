@@ -256,10 +256,23 @@ try{
    assert.equal(await cart.locator('#cartoucheur-code').count(),0);
    console.log('Cartoucheur : WAV personnel importé et conservé, erreur de décodage signalée, extrait continu.');
 
+   let releaseSound;
+   const holdSound=new Promise(resolve=>{releaseSound=resolve;});
+   let notifySound;
+   const startedSound=new Promise(resolve=>{notifySound=resolve;});
+   // Hold the personal file on TV1 until after TV2 takes ownership.
+   await tv.route('**/api/cartoucheur/media/**',async route=>{
+    notifySound();
+    await holdSound;
+    await route.fulfill({contentType:'audio/wav',body:testWave(.731)});
+   },{times:1});
+   await personal.click();
+   await Promise.race([startedSound,sleep(5000).then(()=>assert.fail('Chargement du son personnel absent'))]);
    const secondSound=muteTv.locator('.tv-display-audio');
    await secondSound.click();
    await muteCanvas.waitForFunction(()=>window.testExcerptStarts.length===1);
    await canvas.waitForFunction(()=>window.testExcerptStops===1);
+   releaseSound();
    const secondTvStart=await muteCanvas.evaluate(()=>window.testExcerptStarts[0]);
    assert.ok(secondTvStart.offset>=onTV.offset&&secondTvStart.offset<22);
    await host.waitForFunction(()=>window.testTvOwners.length===2);
@@ -272,6 +285,7 @@ try{
    await muteCanvas.waitForFunction(()=>window.testCartStarts===1);
    assert.equal(await canvas.evaluate(()=>window.testCartStarts),2);
    assert.equal(await host.evaluate(()=>window.testCartStarts),0);
+   assert.equal(await tv.frameLocator('iframe').locator('#toast.show').filter({hasText:/aborted|interrompu/i}).count(),0);
 
    await secondSound.click();
    await host.waitForFunction(()=>window.testExcerptStarts.length===3);

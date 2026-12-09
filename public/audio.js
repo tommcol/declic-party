@@ -214,15 +214,29 @@ export class SoundDesk {
   }
   playShowCue(this.ctx,type,this.effectGain);
  }
+ stopCartoucheur(){
+  this.cartoucheurRoute?.abort();
+  this.cartoucheurRoute=null;
+  for(const source of this.cartoucheurSources||[])source.stop();
+  this.cartoucheurSources?.clear();
+ }
  async playAsset(url){
   if(this.muted)return;
-  await this.unlock();
-  const response=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(15000)});
-  if(!response.ok)throw Error('Ce son personnalisé est indisponible.');
-  const bytes=await response.arrayBuffer();
+  this.cartoucheurRoute??=new AbortController();
+  const route=this.cartoucheurRoute.signal;
   let buffer;
-  try{buffer=await this.ctx.decodeAudioData(bytes);}
-  catch{throw Error('Ce son est illisible. Essayez un fichier MP3, WAV ou OGG valide.');}
+  try{
+   await this.unlock();
+   const response=await fetch(url,{cache:'no-store',signal:AbortSignal.any([route,AbortSignal.timeout(15000)])});
+   if(!response.ok)throw Error('Ce son personnalisé est indisponible.');
+   const bytes=await response.arrayBuffer();
+   try{buffer=await this.ctx.decodeAudioData(bytes);}
+   catch{throw Error('Ce son est illisible. Essayez un fichier MP3, WAV ou OGG valide.');}
+  }catch(error){
+   if(route.aborted)return;
+   throw error;
+  }
+  if(route.aborted||this.muted)return;
   if(!this.effectGain){
    this.effectGain=this.ctx.createGain();
    this.effectGain.gain.value=this.effects;

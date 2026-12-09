@@ -15,3 +15,9 @@ Le scénario emploie des fichiers audio synthétiques pour distinguer de manièr
 ## Fichiers audio personnels pendant une manche
 
 Le scénario Chromium importe deux fichiers WAV via le Cartoucheur, recharge la fenêtre et retrouve les deux commandes avec l’association existante. Sur la TV active, le fichier illisible affiche un message en français. Le fichier valide joué ensuite se superpose à l’extrait, sans redémarrage ni arrêt de la musique et sans lecture côté régie ou TV secondaire. Le fichier valide passe par le stockage et la route média du Cartoucheur. Les WAV sont des données de test générées à la volée.
+
+## Changement de sortie pendant le chargement d’un son
+
+Lorsque la régie ou une TV cède la sortie audio, elle annule les téléchargements de sons du cartoucheur et arrête ceux qu’elle joue déjà. Un décodage entamé ne peut plus démarrer un son après le transfert. La sortie active traite normalement les nouvelles commandes.
+
+Le scénario Chromium retient la réponse d’un fichier audio personnel sur la première TV, transfère le son vers la seconde, puis libère la réponse. Il vérifie qu’aucune lecture tardive ne démarre sur la première TV et que la seconde diffuse toujours la prochaine commande.
