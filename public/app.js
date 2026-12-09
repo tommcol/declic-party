@@ -553,8 +553,14 @@ function render(){
   if(previous&&next&&previous.dataset.tyReactionKey===next.dataset.tyReactionKey&&previous.dataset.animate===next.dataset.animate)next.replaceWith(previous);
   return;
  }
- if(role==='host'&&game?.hostPlayer&&view==='studio'){
-  const markup=hostPlayerStudio();if(a._safeHostMarkup!==markup||!a.querySelector('.host-player-studio')){a.innerHTML=markup;a._safeHostMarkup=markup;}return;
+ if(role==='host'&&view==='studio'&&(game?.hostPlayer||game?.settings?.autoHost)){
+  // Never mount the detailed host console while the host is playing.
+  const markup=game.hostPlayer?hostPlayerStudio():automaticStudio();
+  if(a._safeHostMarkup!==markup||!a.querySelector('.host-player-studio,.automatic-safe-studio')){
+   const rescueOpen=a.querySelector('.automatic-rescue')?.open;
+   a.innerHTML=markup;a._safeHostMarkup=markup;
+   if(rescueOpen)a.querySelector('.automatic-rescue')?.setAttribute('open','');
+  }return;
  }
  const openRegieDetails=['.regie-extra','.show-regie-stats','.regie-exit','.regie-round-details']
   .filter(selector=>a.querySelector(selector)?.open);
@@ -1739,9 +1745,9 @@ function automaticStudio(){
   playing:'À vous de jouer',paused:'Partie en pause',reveal:'Réponse révélée sur la TV',finished:'Partie terminée'
  }[phase];
 
- return `<main class="studio regie-studio"><section class="control regie-controls">
+ return `<main class="studio regie-studio automatic-safe-studio"><section class="control regie-controls">
  <h2>Je joue aussi</h2><p role="status">${status||''}</p>
- <div class="row"><button class="btn ghost" data-action="screen">Écran TV</button><button class="btn ghost" data-action="cartoucheur-open">Cartoucheur</button></div>
+ <div class="row"><button class="btn ghost" data-action="evening-salon">← Salon</button><button class="btn ghost" data-action="screen">Écran TV</button><button class="btn ghost" data-action="cartoucheur-open">Cartoucheur</button></div>
  ${['playing','paused','reveal'].includes(phase)?`<p>Manche ${questionNumber()} · ${received} / ${total} réponses</p>${timerMarkup()}`:''}
  ${phase==='lobby'?hostPlayerSelector()+`<div class="automatic-invite">${invitationMarkup()}<button class="btn ghost" data-action="copy-link">Copier le lien d’invitation</button><p>${game.teams.length} participant(s) · Rejoins la soirée sur ton téléphone.</p></div>${teamAdmin()}`:''}
  <p class="help">Les réponses restent masquées ici. Garde cet onglet ouvert pour diffuser les extraits.</p>
@@ -1750,7 +1756,7 @@ function automaticStudio(){
  ${['lobby','ready'].includes(phase)?`<button class="btn primary" data-action="play" ${busy||Boolean(startConditions())?'disabled':''}>${busy?'Chargement de l’extrait…':phase==='lobby'?'Démarrer la première manche':'Lancer la manche'}</button>`:''}
  ${pauseControl(phase)}
  ${phase==='paused'?'<button class="btn primary" data-action="resume">Reprendre</button>':''}
- ${phase==='reveal'&&game.mountain?.phase!=='vote'?`<details><summary>Commandes de secours</summary><button class="btn ghost" data-action="${game.chainVote?'chain-close-vote':'next'}">${game.chainVote?'Clore le vote':'Manche suivante'}</button></details>`:''}
+ ${phase==='reveal'&&game.mountain?.phase!=='vote'?`<details class="automatic-rescue"><summary>Commandes de secours</summary><button class="btn ghost" data-action="${game.chainVote?'chain-close-vote':'next'}">${game.chainVote?'Clore le vote':'Manche suivante'}</button></details>`:''}
  ${roundExitControls(phase,currentQ())}${phase==='finished'?nextGameActions():''}
  </section></main>`;
 }
