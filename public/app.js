@@ -87,8 +87,8 @@ let custom=read('declic.library',[]), view='home', game=null, room=null, ws=null
 let joinMessage='';
 let catalogPool=read('declic.musicPool',{name:'',tracks:[],themeKey:''}),catalogResults={tracks:[],playlists:[]},catalogQuery='',catalogSearchType='tracks',catalogMessage='',audioError='',replyDraft={},audioSegment='';
 const MUSIC_GAMES=[
- ['tyrolien','Le Tyrolien','Blind test en équipes, ascension et bonus d’attaque.'],
- ['bingo','Bingo musical','Identifiez les extraits et cochez votre grille de 16 chansons.'],
+ ['tyrolien','Le Tyrolien','En individuel ou en équipes, restez le plus bas et déclenchez des attaques.'],
+ ['bingo','Bingo musical','Répondez au QCM : vos bonnes réponses complètent automatiquement votre carton.'],
  ['timeline','Frise musicale','Placez le titre entre les chansons déjà datées.'],
  ['coversQuiz','Les reprises','Reliez la version originale et la reprise.'],
  ['blind','Blind test','Retrouvez le titre ou l’artiste.'],
@@ -3400,6 +3400,7 @@ addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(
  }
  if(act==='question-count'){customQuestionCount=v==='custom';if(!customQuestionCount){config[config.musicGame==='timeline'?'timelineCount':'count']=questionCount(v);saveConfig();}render();return;}
  if(act==='replay-playlist'){
+  if(!availableGame(game?.musicGame)){toast('Ce jeu n’est plus disponible dans ce mode. Choisissez un jeu actif.');return;}
   resetMusicForNextGame();
   view='setup';
   if(game?.musicGame)selectGame(game.musicGame,false);setupStep='music';publishSetupPreview();render();
@@ -3447,7 +3448,7 @@ addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(
   const dialog=document.createElement('dialog');
   dialog.className='evening-dialog';
   dialog.setAttribute('aria-labelledby','setup-rules-title');
-  dialog.innerHTML=`<h2 id="setup-rules-title">${name}</h2><p>${description}</p><form method="dialog"><button class="btn ghost">Fermer</button></form>`;
+  dialog.innerHTML=`<h2 id="setup-rules-title">${esc(name)}</h2><p>${esc(description)}</p><p>${esc(gameRuleSummary(config.musicGame))}</p><p>${esc(gameExample(config.musicGame))}</p><form method="dialog"><button class="btn ghost">Fermer</button></form>`;
   dialog.addEventListener('close',()=>dialog.remove(),{once:true});
   document.body.append(dialog);
   dialog.showModal();
@@ -4341,7 +4342,7 @@ function settingsScreen(){
 function automaticChoicesAvailable(){
  return config.mode==='phone'&&['qcm','text'].includes(config.input)&&
   config.settings.listening!=='progressive'&&
-  ['blind','covers','coversQuiz','soundtrack','survival','bingo','timeline','tyrolien','chain'].includes(config.musicGame);
+  MUSIC_GAMES.some(([id])=>id===config.musicGame);
 }
 let setupStep='game';
 const GAME_RULES={
