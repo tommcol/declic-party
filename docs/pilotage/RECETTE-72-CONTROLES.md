@@ -9,14 +9,14 @@ Le menu client proposait huit jeux, mais le serveur acceptait encore progressive
 NT = contrôle complet non attesté ; P = preuve partielle réussie sur données synthétiques ou test moteur, pas une recette complète ; OK = parcours complet attesté. Enregistrer le commit, le scénario, la preuve et le résultat. La présence d'un P ne garantit pas la validation en soirée. 
 | Jeu | Démarrage | Règles | Audio | Réponses | Révélation | Auto | Passer | Fin | Rejouer |
 |---|---|---|---|---|---|---|---|---|---|
-| Blind test | P | P | NT | P | P | P | P | P | P |
-| Bingo musical | P | P | NT | P | P | P | P | P | P |
-| Frise musicale | P | P | NT | P | P | P | P | P | P |
-| La bonne pochette | P | P | NT | P | P | P | P | P | P |
-| Les reprises | P | P | NT | P | P | P | P | P | P |
-| Maillon faible | P | P | NT | P | P | P | P | P | P |
-| Dernier survivant | P | P | NT | P | P | P | P | P | P |
-| Le Tyrolien | P | P | NT | P | P | P | P | P | P |
+| Blind test | P | P | P | P | P | P | P | P | P |
+| Bingo musical | P | P | P | P | P | P | P | P | P |
+| Frise musicale | P | P | P | P | P | P | P | P | P |
+| La bonne pochette | P | P | P | P | P | P | P | P | P |
+| Les reprises | P | P | P | P | P | P | P | P | P |
+| Maillon faible | P | P | P | P | P | P | P | P | P |
+| Dernier survivant | P | P | P | P | P | P | P | P | P |
+| Le Tyrolien | P | P | P | P | P | P | P | P | P |
 
 ### Critères communs
 Démarrage : configuration compatible, participants et playlist ; règles : texte cohérent avec moteur ; audio : MP3 local et repli Deezer, sortie TV ; réponses : confirmation, refus doublons et tardives, reconnexion ; révélation : bonne solution, scores cohérents ; auto : enchaînement jusqu'à fin ; passer : aucun point ni pénalité, rejet réponse obsolète ; fin : classement et bilan archivés ; rejouer : nouvelle sélection sans perte scores soirée.
@@ -56,3 +56,12 @@ CI [48258029821](https://github.com/tommcol/declic-party/actions/runs/4825802982
 - [Run 48268905876](https://github.com/tommcol/declic-party/actions/runs/48268905876) : job check réussi, 248 tests, aucun échec ni ignoré ; étape Chromium smartphone/reconnexion réussie, incluant les huit nouveaux scénarios de rejeu (2d8b470). Le scénario vérifie le bouton rejouer, la purge du pool et des playlists, la conservation des favoris, la nouvelle sélection après rechargement, puis la préparation serveur avec questions synthétiques de cette playlist, nouveaux identifiants de partie, participants conservés, scores de manche remis à zéro, total soirée identique. Ce n'est pas une validation des extraits audio réels ni de la résolution complète d'une playlist. Dernière étape GPU en cours au moment de la rédaction.
 - a429585 : Music Studio, verrouillage des corrections pendant la soirée et le traitement, protection de la navigation et des réponses de pagination concurrentes, pause après fichier en cours ; test unitaire des raisons de verrouillage ajouté. CI 48269141401 en cours lors de la rédaction. Moteur acoustique et MP3 inchangés.
 - Matrice : 64/72 contrôles avec preuve partielle, 8 sans preuve spécifique audio bout en bout. Toujours aucun parcours intégral certifié. La prochaine priorité est l'audio accessible depuis Chat : tests locaux synthétiques FFmpeg/navigateur, distinction source locale/Deezer, pause/reprise et secours. Sortie réelle TV, données MP3 utilisateur, charge 300 et validation artistique avancée demeurent ouverts. Aucune intervention sur Batocera, Cloudflare ou main.
+
+## Audio — reprise du 9 décembre
+- Les CI 48268905876, 48269141401 et 48269404466 sont réussies : rejeu et Music Studio.
+- 2ef5d06 : position de lecture alignée sur le temps serveur (incluant le cumul des pauses), arrêt à l'échéance de la manche, libération de la source Web Audio et protection des notifications de fin obsolètes. Tests unitaires de reprise et fin programmée ; CI 48272710884 réussie.
+- 5b65678 : test Chromium réel du décodage WAV, de la lecture Web Audio, de la fin programmée, de la reprise à une position donnée, du silence et du fichier illisible ; CI 48272814484 réussie.
+- d724ebc : les huit scénarios navigateur démarrent maintenant la manche par la régie (et non par injection de la commande play), avec des WAV de 30 secondes générés pour les tests. Les chemins locaux avec repère de coupe et les chemins Deezer sont vérifiés via interceptions HTTP : aucune requête Deezer réelle ni lecture de fichiers utilisateur. Le test Blind vérifie pause/reprise et la position audio. [CI 48273034843](https://github.com/tommcol/declic-party/actions/runs/48273034843) réussie, 251 tests sur 251 et huit lectures effectives Web Audio, sans erreur. Preuve partielle Audio pour chacun des huit jeux.
+- 554e790 : scénario PC → TV → PC dans un même navigateur. CI 48273284879 : échec du dispositif de test Playwright avant le transfert (création de page dans un contexte implicite). Corrigé dans 9908019 par contexte explicite ; nouveau résultat à confirmer.
+- 0348780 : la Frise avance d'abord vers l'état prêt avant de charger le titre suivant, utilise le pipeline audio/TV commun et offre la possibilité de passer un extrait indisponible. Test de l'identité de la demande ajouté. 9908019 active le scénario navigateur de secours sur le Tyrolien et l'étend à la Frise. CI 48273875767 en cours au moment de la rédaction.
+- Matrice : 72/72 contrôles disposent désormais de preuves partielles. Aucun des 72 parcours n'est certifié intégralement : une simulation d'horloge, une source WAV interceptée et un navigateur sans matériel ne remplacent ni un vrai choix musical, ni une diffusion TV physique, ni une soirée complète. Vérifier les derniers jobs, puis transmettre les limites à Work sans rouvrir les chantiers validés. Aucun déploiement Batocera, Cloudflare ou main.
