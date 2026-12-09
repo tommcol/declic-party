@@ -159,16 +159,16 @@ export function openMusicLibrary(root, request, escape, options={}) {
   }catch(error){if(current===generation&&results())results().textContent=error.message;}
  }
  let currentTracks=[],editingTrack=null;
- function versionMarkup(track,result){
+ function versionMarkup(track,result,confirmedCover=track.confirmedCover){
   const known=knownCoverRelations(track.title,track.artist),seen=new Set(known.map(v=>normalizeSearch(v.artist+'|'+v.title)));
   const related=(result?.versions||[]).filter(v=>!seen.has(normalizeSearch(v.artist+'|'+v.title)));
-  const line=v=>'<div class="row"><span>'+escape(v.artist+' — '+v.title)+' · '+escape(v.kind==='original'?'Version originale connue':v.kind==='cover'?'Reprise':'Interprétation liée · original à vérifier')+'</span>'+button('Rechercher sur Deezer','version-discover',v.title)+'</div>';
-  return (known.length?'<h3>Correspondances du catalogue Reprises</h3>'+known.map(line).join(''):'')+(result?'<h3>MusicBrainz</h3><p>'+escape(result.status==='ambiguous'?'Plusieurs enregistrements possibles : aucune relation déduite.':result.status==='none'?'Aucune autre interprétation trouvée dans cette recherche.':result.sourceIsCover?'Cet enregistrement est signalé comme une reprise. La première version n’est pas nécessairement identifiée.':'Autres interprétations de la même composition. L’absence de marqueur reprise ne prouve pas une version originale.')+'</p>'+related.map(line).join(''):'<p>Recherche complémentaire non effectuée.</p>');
+  const line=v=>'<div class="row"><span>'+escape(v.artist+' — '+v.title)+' · '+escape(v.kind==='original'?'Version originale connue':v.kind==='cover'?'Reprise':'Interprétation liée · original à vérifier')+'</span>'+button('Rechercher sur Deezer','version-discover',v.title)+(v.recordingId&&(result?.sourceIsCover?v.kind==='related':v.kind==='cover')?button('Valider la paire pour le jeu','confirm-cover',v.recordingId):'')+'</div>';
+  return (confirmedCover?'<p>Original validé : '+escape(confirmedCover.artist+' — '+confirmedCover.title)+' '+button('Retirer la validation','remove-cover',track.id)+'</p>':'')+(known.length?'<h3>Correspondances du catalogue Reprises</h3>'+known.map(line).join(''):'')+(result?'<h3>MusicBrainz</h3><p>'+escape(result.status==='ambiguous'?'Plusieurs enregistrements possibles : aucune relation déduite.':result.status==='none'?'Aucune autre interprétation trouvée dans cette recherche.':result.sourceIsCover?'Cet enregistrement est signalé comme une reprise. La première version n’est pas nécessairement identifiée.':'Autres interprétations de la même composition. L’absence de marqueur reprise ne prouve pas une version originale.')+'</p>'+related.map(line).join(''):'<p>Recherche complémentaire non effectuée.</p>');
  }
  async function loadVersions(track,lookup=false){
   const panel=root.querySelector('[data-music-versions]');if(!panel)return;
   if(lookup)panel.innerHTML=versionMarkup(track,null)+'<p>Recherche MusicBrainz…</p>';
-  try{const data=lookup?await request('/api/library/assistant','POST',{action:'relations',id:track.id}):await request('/api/library/relations?id='+encodeURIComponent(track.id));if(panel.isConnected&&editingTrack?.id===track.id)panel.innerHTML=versionMarkup(track,data.result);}
+  try{const data=lookup?await request('/api/library/assistant','POST',{action:'relations',id:track.id}):await request('/api/library/relations?id='+encodeURIComponent(track.id));if(panel.isConnected&&editingTrack?.id===track.id)panel.innerHTML=versionMarkup(track,data.result,data.confirmedCover===undefined?track.confirmedCover:data.confirmedCover);}
   catch(error){if(panel.isConnected)panel.innerHTML=versionMarkup(track,null)+'<p>'+escape(error.message)+'</p>';}
  }
  function showMusicEditor(track){
@@ -348,6 +348,13 @@ export function openMusicLibrary(root, request, escape, options={}) {
   try{
    if(action==='edit-music'){
     const track=currentTracks.find(t=>t.id===value);if(track)showMusicEditor(track);return;
+   }
+   if(action==='confirm-cover'||action==='remove-cover'){
+    if(!editingTrack)return;
+    if(!confirm(action==='confirm-cover'?'Confirmez-vous que la version proposée comme originale est bien la première version de la chanson ? Les deux titres doivent être présents dans la bibliothèque.':'Retirer cette paire du jeu Reprises ?'))return;
+    target.disabled=true;
+    await request('/api/library/assistant','POST',{action,id:editingTrack.id,...(action==='confirm-cover'?{recordingId:value}:{})});
+    options.invalidate();await loadSummary();await loadVersions(editingTrack);message('Validation enregistrée.');return;
    }
    if(action==='music-versions'){if(editingTrack?.id!==value)return;target.disabled=true;await loadVersions(editingTrack,true);return;}
    if(action==='version-discover'){editingTrack=null;showDiscovery();const mode=root.querySelector('[data-discovery-mode]'),input=root.querySelector('[data-discovery-query]');mode.value='title';input.value=value;root.querySelector('[data-library="discover-search"]').click();return;}

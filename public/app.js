@@ -4001,7 +4001,7 @@ async function resolvePlaylistSelection(selection,{allowPartial=false}={}){
    if(settings.musicGame==='covers')await checkVinylImage(artwork);
    if(artwork&&!candidate.artwork&&candidate.id)try{await hostRequest('/api/library/artwork','POST',{action:'remember',rows:[{id:candidate.id,url:artwork}]});}catch{}
    await checkPreview(hit.preview);
-   return {...hit,artwork,referenceId:candidate.id,year:candidate.year,genre:candidate.genre,genres:candidate.genres,origins:candidate.origins,timelineWork:settings.musicGame==='timeline'&&screenSelected,work:candidate.work,workUnconfirmed:candidate.workUnconfirmed,screenSelection:screenMode,screenPlaylists:screenMode?screenPlaylists:undefined,screenOptions:screenMode?screenOptions:undefined,choiceTitles,choiceArtists,entry:specialEntry(candidate)};
+   return {...hit,artwork,referenceId:candidate.id,year:candidate.year,genre:candidate.genre,genres:candidate.genres,origins:candidate.origins,timelineWork:settings.musicGame==='timeline'&&screenSelected,work:candidate.work,workUnconfirmed:candidate.workUnconfirmed,screenSelection:screenMode,screenPlaylists:screenMode?screenPlaylists:undefined,screenOptions:screenMode?screenOptions:undefined,choiceTitles,choiceArtists,entry:specialEntry(candidate),confirmedCover:candidate.confirmedCover};
   }));
   for(const result of checked){
    const track=result.status==='fulfilled'&&result.value;
@@ -4037,18 +4037,20 @@ function specialEntry(candidate){
    return work&&!workUnconfirmed&&tags.some(tag=>playlists?.includes(tag))?[title,artist,frenchScreenTitle(work)]:null;
   }
   case 'coversQuiz':{
-   return coverEntry(title,artist);
+   return coverEntry(title,artist)||(candidate.confirmedCover?[title,artist,candidate.confirmedCover.artist,candidate.confirmedCover.title,title]:null);
   }
   default:return [];
  }
 }
 async function completeCoverEntries(entries){
  const completed=[];
+ let originals=new Map();
+ if(entries.some(row=>row.track.confirmedCover))try{const data=await hostRequest('/api/library/candidates?playlist=mix');originals=new Map(data.tracks.map(t=>[t.id,t.preview]));}catch{}
  for(let offset=0;offset<entries.length;offset+=6){
   const batch=entries.slice(offset,offset+6);
   const queries=new URLSearchParams(batch.map(({entry})=>['q',((entry[3]||entry[0])+' '+entry[2]).slice(0,180)]));
   let results=[];try{results=(await hostRequest('/api/library/previews?'+queries)).results||[];}catch{}
-  const checked=await Promise.all(batch.map(async (row,i)=>{const originalTrack=matchSpecialTrack(results[i]||[],row.entry[3]||row.entry[0],row.entry[2],undefined,{exactArtist:true});if(originalTrack&&(config.explicit||!originalTrack.explicit)){try{await checkPreview(originalTrack.preview);return {...row,originalTrack};}catch{}}return row;}));
+  const checked=await Promise.all(batch.map(async (row,i)=>{const originalTrack=originals.get(row.track.confirmedCover?.originalId)||matchSpecialTrack(results[i]||[],row.entry[3]||row.entry[0],row.entry[2],undefined,{exactArtist:true});if(originalTrack&&(config.explicit||!originalTrack.explicit)){try{await checkPreview(originalTrack.preview);return {...row,originalTrack};}catch{}}return row;}));
   completed.push(...checked);
  }
  return orientCoverEntries(completed,config.coversDirection);
