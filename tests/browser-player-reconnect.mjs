@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
-import {mkdtemp,rm} from 'node:fs/promises';
+import {mkdir,mkdtemp,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
@@ -49,6 +49,8 @@ try{
  browser=await chromium.launch({executablePath:process.env.DECLIC_CHROMIUM_PATH,args:['--disable-gpu']});
  const mobile=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
  mobile.setDefaultTimeout(7500);
+ const captures=process.env.DECLIC_PHONE_CAPTURES;
+ if(captures)await mkdir(captures,{recursive:true});
  const errors=[];
  mobile.on('pageerror',error=>errors.push(error.message));
  const playerName='Camille mobile';
@@ -83,6 +85,7 @@ try{
     options:[title,'Autre titre','Troisième titre','Quatrième titre'],points:100,duration:settings.timelineMode?10:25,...details};
   });
   const questionId=questions[0].id;
+  await mobile.setViewportSize(musicGame==='bingo'||musicGame==='covers'?{width:320,height:680}:{width:390,height:844});
   await post('/api/rooms',{room:code,token,musicGame,questions,settings,input:'qcm'});
   const inGame=s=>s.musicGame===musicGame;
   await state(s=>inGame(s)&&s.phase==='lobby',musicGame+' salon');
@@ -94,6 +97,10 @@ try{
   }
   send('play',{questionId});
   await state(s=>inGame(s)&&s.phase==='playing',musicGame+' départ');
+  const banner=mobile.locator(`[data-phone-game="${musicGame}"][data-phone-round-state="open"]`);
+  await banner.getByText('Réponses ouvertes',{exact:true}).waitFor();
+  assert.match(await banner.textContent(),/Manche 1/);
+  if(captures)await mobile.screenshot({path:join(captures,musicGame+'-manche.png')});
   const choice=mobile.locator(`[data-action="${action}"][data-value="${value}"]:enabled`);
   if(musicGame==='covers'){
    await choice.focus();
@@ -120,6 +127,7 @@ try{
    assert.equal(player.score,0);
   }
   await stage.getByText(verdict).first().waitFor();
+  await mobile.locator('[data-phone-round-state="reveal"]').getByText('Verdict',{exact:true}).waitFor();
   await mobile.reload();
   await stage.getByText(verdict).first().waitFor();
   if(!['timeline','bingo'].includes(musicGame)){
@@ -138,9 +146,13 @@ try{
  send('play',{questionId:'written'});
  const form=mobile.locator('#answer-form');
  await form.locator('input[name="title"]').fill('Mélodie');
- await form.locator('input[name="artist"]').fill('Autre');
+ const artist=form.locator('input[name="artist"]');
+ await artist.fill('Autre');
+ await artist.evaluate(node=>{node.focus();node.setSelectionRange(1,3);});
  await form.evaluate(node=>{node.requestSubmit();node.requestSubmit();});
  await mobile.getByText(/Réponse partielle validée/).waitFor();
+ assert.deepEqual(await artist.evaluate(node=>[node===document.activeElement,node.selectionStart,node.selectionEnd]),
+  [true,1,3],'Une mise à jour de la réponse partielle conserve la saisie active');
  const partial=await state(s=>s.questions?.[0]?.id==='written'&&s.answers?.[playerId]?.attempts===1,'une seule tentative écrite');
  assert.deepEqual(partial.answers[playerId].parts,['title']);
  await form.locator('input[name="artist"]').fill('Studio');

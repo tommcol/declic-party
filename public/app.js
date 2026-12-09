@@ -409,7 +409,7 @@ function paintPendingAnswer(root){
  }
  if(form)for(const button of form.querySelectorAll('button[type="submit"]'))button.disabled=true;
  if(root.querySelector('.pending-answer-status'))return;
- const status=document.createElement('p');status.className='pending-answer-status';status.setAttribute('role','status');status.textContent='Envoi de votre réponse…';(form||chosen.parentElement).after(status);
+ const status=document.createElement('p');status.className='pending-answer-status';status.setAttribute('role','status');status.textContent='Envoi de votre réponse…';(form||chosen.parentElement).before(status);
 }
 function clearPendingAnswer(){
  pendingAnswer=null;
@@ -578,10 +578,28 @@ function render(){
  }
  if(view==='join'){a.innerHTML=joinScreen();return;}
  if(role==='player'&&view!=='history'){
-  const markup=phoneScreen().replace('</main>',hostPlayerCommands()+'</main>');
+  const markup=phoneScreen().replace(/<section class="stage(?: [^"]*)?">/,stage=>phoneRoundBanner()+stage)
+   .replace('</main>',hostPlayerCommands()+'</main>');
   if(a._lastPhoneMarkup===markup&&a.firstElementChild?.classList.contains('phone-shell'))return;
-  const previous=a.querySelector('[data-ty-reaction-key]');a.innerHTML=markup;a._lastPhoneMarkup=markup;paintPendingAnswer(a);const next=a.querySelector('[data-ty-reaction-key]');
+  const roundKey=JSON.stringify([game?.gameId,game?.index,currentQ()?.id]);
+  const input=a.querySelector('#answer-form input:focus');
+  const writing=input&&a.phoneRoundKey===roundKey?{
+   name:input.name,start:input.selectionStart,end:input.selectionEnd,direction:input.selectionDirection
+  }:null;
+  const previous=a.querySelector('[data-ty-reaction-key]');
+  a.innerHTML=markup;
+  a._lastPhoneMarkup=markup;
+  a.phoneRoundKey=roundKey;
+  paintPendingAnswer(a);
+  const next=a.querySelector('[data-ty-reaction-key]');
   if(previous&&next&&previous.dataset.tyReactionKey===next.dataset.tyReactionKey&&previous.dataset.animate===next.dataset.animate)next.replaceWith(previous);
+  if(writing){
+   const replacement=[...a.querySelectorAll('#answer-form input')].find(field=>field.name===writing.name&&!field.disabled);
+   if(replacement){
+    replacement.focus({preventScroll:true});
+    if(writing.start!==null)replacement.setSelectionRange(writing.start,writing.end,writing.direction);
+   }
+  }
   return;
  }
  const openRegieDetails=['.regie-extra','.show-regie-stats','.regie-exit','.regie-round-details']
@@ -2192,6 +2210,22 @@ function chainControls(me){
    </section>`;
  }
  return bankPanel+chainVotePanel();
+}
+function phoneRoundBanner(){
+ const {phase,musicGame,index,total}=game||{};
+ const window=roundWindow();
+ const state=phase==='playing'?typeof window==='number'?'countdown':window:phase;
+ const label={
+  ready:'Prochain extrait',countdown:'Départ imminent',open:'Réponses ouvertes',
+  closed:'Réponses closes',paused:'En pause',buzzed:'Buzz en cours',reveal:'Verdict'
+ }[state];
+ if(!label||!Number.isInteger(index))return '';
+ const name=MUSIC_GAMES.find(([id])=>id===musicGame)?.[1];
+ const number=questionNumber();
+ const progress=musicGame==='tyrolien'?number:Number.isInteger(total)&&total>0?`${index+1} / ${total}`:index+1;
+ return `<div class="phone-round-banner" data-phone-round-state="${state}" data-phone-game="${esc(musicGame)}">
+  <span>${name?`<strong>${esc(name)}</strong>`:''} <span>Manche ${esc(progress)}</span></span>
+  <span class="phone-round-state">${label}</span></div>`;
 }
 function phoneScore({showPoints=true}={}){
  const me=game?.teams?.find(t=>t.id===teamId);

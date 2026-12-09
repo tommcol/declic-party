@@ -3010,3 +3010,26 @@ body:has(.desk-shell[data-live-desk]){overflow:hidden;}
 }
 .desk-command-options button{min-height:42px;margin:0;}
 .desk-content .host-player-studio{width:auto;max-width:none;margin:0;padding:10px;}
+
+.phone-shell .phone-round-banner{
+ --phone-phase:#e9ba78;
+ display:flex;justify-content:space-between;align-items:center;gap:8px;
+ margin:0 0 12px;padding:8px 10px;
+ background:#102036;color:#f5e9d4;border-inline-start:3px solid var(--phone-phase);
+ font-size:.8rem;line-height:1.2;text-align:left;
+}
+.phone-round-banner > span:first-child{min-width:0;display:grid;gap:3px;}
+.phone-round-banner > span:first-child > span{color:#d7c6ae;}
+.phone-round-banner .phone-round-state{color:var(--phone-phase);font-weight:750;text-align:right;}
+.phone-shell .phone-round-banner[data-phone-round-state="open"]{--phone-phase:#a3ead2;}
+.phone-shell .phone-round-banner[data-phone-round-state="closed"]{--phone-phase:#f5b5a7;}
+.phone-shell .pending-answer-status{
+ margin:.5em 0;padding:.5em .75em;background:#1a3045;color:#f8e0b2;border-radius:6px;
+}
+@media(prefers-reduced-motion:no-preference){
+ .phone-shell :is(.option,.vinyl-choice)[data-action="answer"]:active:enabled{
+  transform:scale(.97);
+  outline:2px solid #f6cc92;
+ }
+}
+.phone-shell.bingo-phone:has(.phone-round-banner) .phone-game-label{display:none;}
