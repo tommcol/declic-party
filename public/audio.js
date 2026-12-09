@@ -182,8 +182,28 @@ export class SoundDesk {
   for(let i=0;i<Math.min(2048,data.length);i+=16){const sample=data[(start+i)%data.length];power+=sample*sample;count++;}
   return Math.min(1,Math.sqrt(power/Math.max(1,count))*3.4);
  }
- play(limit=Infinity){if(!this.buffer||this.source||limit<=0)return;this.setLobbyAmbience(false);const s=this.ctx.createBufferSource(),g=this.ctx.createGain();s.buffer=this.buffer;s.loop=true;s.playbackRate.value=this.rate;g.gain.value=this.master*(this.excerptAnalysis?.gain??1);s.connect(g);g.connect(this.ctx.destination);s.start(0,this.offset%this.buffer.duration);if(Number.isFinite(limit))s.stop(this.ctx.currentTime+limit);this.started=this.ctx.currentTime;this.source=s;this.excerptGain=g;}
- pause(){if(this.source){this.offset+=(this.ctx.currentTime-this.started)*this.rate;this.source.stop();this.source.disconnect();this.excerptGain?.disconnect?.();this.source=null;this.excerptGain=null;}}
+ play(limit=Infinity,elapsed){
+  if(!this.buffer||this.source||limit<=0)return;
+  if(Number.isFinite(elapsed))this.offset=Math.max(0,elapsed)*this.rate;
+  this.setLobbyAmbience(false);
+  const s=this.ctx.createBufferSource(),g=this.ctx.createGain();
+  s.buffer=this.buffer;s.loop=true;s.playbackRate.value=this.rate;
+  g.gain.value=this.master*(this.excerptAnalysis?.gain??1);s.connect(g);g.connect(this.ctx.destination);
+  s.start(0,this.offset%this.buffer.duration);
+  if(Number.isFinite(limit))s.stop(this.ctx.currentTime+limit);
+  this.started=this.ctx.currentTime;this.source=s;this.excerptGain=g;
+  s.onended=()=>{
+   if(this.source!==s)return;
+   this.offset+=Math.max(0,this.ctx.currentTime-this.started)*this.rate;
+   this.source=null;this.excerptGain=null;s.disconnect();g.disconnect?.();
+  };
+ }
+ pause(){if(this.source){
+  const source=this.source,gain=this.excerptGain;
+  this.offset+=Math.max(0,this.ctx.currentTime-this.started)*this.rate;
+  this.source=null;this.excerptGain=null;
+  try{source.stop();}catch{}source.disconnect();gain?.disconnect?.();
+ }}
  stop(){this.pause();this.offset=0;}
  jingle(type,{preview=false}={}){
   if((this.muted&&!preview)||!this.ctx)return;

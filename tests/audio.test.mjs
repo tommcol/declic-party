@@ -86,3 +86,17 @@ test('Des octets audio illisibles ou un extrait silencieux ne passent pas la pr�
  desk.ctx.decodeAudioData=async()=>decodedAudio(new Float32Array(1000));
  await assert.rejects(()=>desk.checkExcerpt(url),/pas de son audible/);
 });
+
+test('Une reprise audio suit le temps serveur et non le début du morceau',()=>{
+ const starts=[],desk=new SoundDesk();desk.buffer={duration:30};
+ desk.ctx={currentTime:10,destination:{},createBufferSource(){return {playbackRate:{},connect(){},disconnect(){},start(...args){starts.push(args);},stop(){}};},createGain(){return {gain:{},connect(){},disconnect(){}};}};
+ desk.play(12,5.25);assert.deepEqual(starts,[[0,5.25]]);
+ desk.ctx.currentTime=12;desk.pause();desk.play(8,9.5);assert.deepEqual(starts.at(-1),[0,9.5]);
+ desk.stop();desk.rate=1.35;desk.play(2,32);assert.ok(Math.abs(starts.at(-1)[1]-13.2)<1e-8);
+});
+test('La fin programmée libère la source et une ancienne notification ne coupe pas la suivante',()=>{
+ const desk=new SoundDesk();desk.buffer={duration:30};
+ desk.ctx={currentTime:10,destination:{},createBufferSource(){return {playbackRate:{},connect(){},disconnect(){},start(){},stop(){}};},createGain(){return {gain:{},connect(){},disconnect(){}};}};
+ desk.play(1);const old=desk.source;desk.ctx.currentTime=11;old.onended();assert.equal(desk.source,null);
+ desk.play(2,0);const next=desk.source;old.onended();assert.equal(desk.source,next);desk.stop();assert.equal(desk.source,null);
+});
