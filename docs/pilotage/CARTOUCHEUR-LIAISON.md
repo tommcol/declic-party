@@ -11,3 +11,7 @@ Le test serveur simule la disparition des destinataires, une commande inconnue e
 Le scénario Chromium du Blind test ouvre deux écrans TV dans le même profil navigateur que la régie. Il déclenche un cartoucheur associé pendant un extrait et compte les démarrages des sons dans Web Audio. La première TV active joue le jingle une fois et l’extrait continue. La deuxième TV prend ensuite la sortie, avec reprise à la position courante. Une commande audio encore destinée à la première est ignorée. La régie reprend l’extrait et les jingles lorsque la deuxième TV libère le son.
 
 Le scénario emploie des fichiers audio synthétiques pour distinguer de manière fiable le jingle et l’extrait. La disponibilité du fichier Kenney d’origine est contrôlée par la répétition du Cartoucheur. Les sorties physiques et la diffusion hors de ce profil navigateur restent à vérifier.
+
+## Fichiers audio personnels pendant une manche
+
+Le scénario Chromium importe deux fichiers WAV via le Cartoucheur, recharge la fenêtre et retrouve les deux commandes avec l’association existante. Sur la TV active, le fichier illisible affiche un message en français. Le fichier valide joué ensuite se superpose à l’extrait, sans redémarrage ni arrêt de la musique et sans lecture côté régie ou TV secondaire. Le fichier valide passe par le stockage et la route média du Cartoucheur. Les WAV sont des données de test générées à la volée.

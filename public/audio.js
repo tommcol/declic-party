@@ -220,7 +220,9 @@ export class SoundDesk {
   const response=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(15000)});
   if(!response.ok)throw Error('Ce son personnalisé est indisponible.');
   const bytes=await response.arrayBuffer();
-  const buffer=await this.ctx.decodeAudioData(bytes);
+  let buffer;
+  try{buffer=await this.ctx.decodeAudioData(bytes);}
+  catch{throw Error('Ce son est illisible. Essayez un fichier MP3, WAV ou OGG valide.');}
   if(!this.effectGain){
    this.effectGain=this.ctx.createGain();
    this.effectGain.gain.value=this.effects;

@@ -416,7 +416,7 @@ function handleCartoucheurCommand(message){
   channel.postMessage(url?{type:'tv-sound-asset',owner:tvAudioOwner,url}:{type:'tv-jingle',owner:tvAudioOwner,cue:message.cue});
   return;
  }
- void desk.unlock().then(()=>url?desk.playAsset(url):desk.jingle(message.cue)).catch(()=>toast('Son indisponible : vérifiez la sortie audio.'));
+ void desk.unlock().then(()=>url?desk.playAsset(url):desk.jingle(message.cue)).catch(error=>toast(error.message||'Son indisponible : vérifiez la sortie audio.'));
 }
 async function launchCartoucheur(){
  await desk.unlock();const popup=window.open('about:blank','declic-cartoucheur','popup,width=1200,height=760');if(!popup){toast('Autorisez l’ouverture de la fenêtre cartoucheur dans votre navigateur.');return;}

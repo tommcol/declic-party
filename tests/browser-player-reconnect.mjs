@@ -180,6 +180,16 @@ try{
    const cart=await openingCart;
    await cart.locator('.cartoucheur-status').getByText('Connecté à la soirée').waitFor();
    await host.locator('dialog.modal [data-action="close-modal"]').click();
+   const upload=cart.locator('input[data-cart-upload="sound"]');
+   await upload.setInputFiles({name:'Essai personnel.wav',mimeType:'audio/wav',buffer:testWave(.731)});
+   const personal=cart.getByRole('button',{name:'Essai personnel.wav',exact:true});
+   await personal.waitFor();
+   await upload.setInputFiles({name:'Essai illisible.wav',mimeType:'audio/wav',buffer:Buffer.from('WAV invalide')});
+   const broken=cart.getByRole('button',{name:'Essai illisible.wav',exact:true});
+   await broken.waitFor();
+   await cart.reload();
+   await cart.locator('.cartoucheur-status').getByText('Connecté à la soirée').waitFor();
+   await personal.waitFor();
    await cart.getByRole('combobox',{name:'Banque sonore'}).selectOption('kenney');
    const cue=cart.locator('[data-action="cartoucheur-fire"][data-value="kenney-confirm"]');
    await host.context().route('**/cartoucheur-audio/confirmation_001.ogg',route=>
@@ -235,6 +245,17 @@ try{
    assert.deepEqual(await muteCanvas.evaluate(()=>[window.testCartStarts,window.testExcerptStarts.length]),[0,0]);
    assert.equal(await host.evaluate(()=>window.testCartStarts),0);
 
+   await broken.click();
+   await tv.frameLocator('iframe').locator('#toast').getByText('Ce son est illisible.',{exact:false}).waitFor();
+   assert.equal(await canvas.evaluate(()=>window.testCartStarts),1);
+   await personal.click();
+   await canvas.waitForFunction(()=>window.testCartStarts===2);
+   assert.deepEqual(await canvas.evaluate(()=>[window.testExcerptStarts.length,window.testExcerptStops]),[1,0]);
+   assert.equal(await muteCanvas.evaluate(()=>window.testCartStarts),0);
+   assert.equal(await host.evaluate(()=>window.testCartStarts),0);
+   assert.equal(await cart.locator('#cartoucheur-code').count(),0);
+   console.log('Cartoucheur : WAV personnel importé et conservé, erreur de décodage signalée, extrait continu.');
+
    const secondSound=muteTv.locator('.tv-display-audio');
    await secondSound.click();
    await muteCanvas.waitForFunction(()=>window.testExcerptStarts.length===1);
@@ -249,7 +270,7 @@ try{
    assert.equal(await muteCanvas.evaluate(()=>window.testCartStarts),0,'Un son destiné à la première TV ne doit pas suivre le transfert');
    await cue.click();
    await muteCanvas.waitForFunction(()=>window.testCartStarts===1);
-   assert.equal(await canvas.evaluate(()=>window.testCartStarts),1);
+   assert.equal(await canvas.evaluate(()=>window.testCartStarts),2);
    assert.equal(await host.evaluate(()=>window.testCartStarts),0);
 
    await secondSound.click();
@@ -258,7 +279,7 @@ try{
    assert.ok(back.offset>=secondTvStart.offset&&back.offset<25);
    await cue.click();
    await host.waitForFunction(()=>window.testCartStarts===1);
-   assert.equal(await canvas.evaluate(()=>window.testCartStarts),1);
+   assert.equal(await canvas.evaluate(()=>window.testCartStarts),2);
    assert.equal(await muteCanvas.evaluate(()=>window.testCartStarts),1);
    await muteTv.close();
    await tv.close();
