@@ -3248,7 +3248,7 @@ setInterval(()=>{
   if(renderedWindow!==windowNow){render();void prepareImage();}
   acknowledgeQuestion();
   if(typeof windowNow==='number'&&role==='host'&&showAnimations&&windowNow!==countdown){
-   playOnAirCue('tick');countdown=windowNow;
+   playOnAirCue(worldCue(game.musicGame,'tick')||'tick');countdown=windowNow;
   }
   if(((role==='host'&&!tvAudioOwner)||(role==='tv'&&tvAudioEnabled&&tvAudioOwner===tvInstanceId))&&audioReady&&desk.id===currentQ()?.id&&now>=game.startAt&&now<game.endAt){const segment=currentQ()?.id+':'+(game.listenStep||0);if(audioSegment!==segment){desk.stop();audioSegment=segment;}const left=Math.min(audioRemaining(game,now),Math.max(0,(game.endAt-now)/1000));if(left>0)desk.play(left,((game.audioElapsed||0)+now-game.startAt)/1000);else desk.pause();}
   if(now>=game.endAt&&role==='host'&&game.mode==='usb'){send({type:'timeout'});return;}

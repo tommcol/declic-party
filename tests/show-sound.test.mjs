@@ -3,9 +3,16 @@ import assert from 'node:assert/strict';
 import {SOUND_WORLDS,worldCue,cuePlan,playWorldCue} from '../public/show-sound.js';
 test('nine distinct original sonic signatures and bounded levels',()=>{
  assert.equal(SOUND_WORLDS.length,9);
- assert.equal(new Set(SOUND_WORLDS.map(id=>JSON.stringify(cuePlan(worldCue(id,'intro'))))).size,9);
- for(const id of SOUND_WORLDS)for(const kind of ['intro','victory','reveal','suspense','elimination','bank']){
+ for(const kind of ['intro','victory','reveal','tick']){
+  assert.equal(new Set(SOUND_WORLDS.map(id=>JSON.stringify(cuePlan(worldCue(id,kind))))).size,9);
+ }
+ for(const kind of ['intro','victory','reveal']){
+  const rhythms=SOUND_WORLDS.map(id=>cuePlan(worldCue(id,kind)).voices.map(voice=>voice.at).join(','));
+  assert.equal(new Set(rhythms).size,9);
+ }
+ for(const id of SOUND_WORLDS)for(const kind of ['intro','victory','reveal','suspense','elimination','bank','tick']){
   const plan=cuePlan(worldCue(id,kind));assert.ok(plan.voices.length);
+  if(kind==='tick')assert.ok([...plan.voices,...plan.hits].every(v=>v.at+v.length<=.1));
   for(const v of plan.voices){assert.ok(v.volume>0&&v.volume<=.12);assert.ok(v.at>=0&&v.at+v.length<3);}
  }
  assert.equal(cuePlan('world:unknown:intro'),null);assert.equal(cuePlan('tick'),null);

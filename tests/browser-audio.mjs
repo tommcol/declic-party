@@ -87,6 +87,27 @@ try{
  assert.match(result.corrupt,/illisible/);
  assert.equal(result.started,true);assert.equal(result.offset,1.1);
  assert.equal(result.ended,true);assert.equal(result.resumed,true);assert.equal(result.paused,true);
+ const cues=await page.evaluate(async()=>{
+  const {SOUND_WORLDS,worldCue,playWorldCue}=await import('/show-sound.js');
+  const tests=[];
+  for(const game of SOUND_WORLDS)for(const kind of ['intro','tick','reveal','victory']){
+   const context=new OfflineAudioContext(1,48000,16000);
+   playWorldCue(context,worldCue(game,kind),context.destination);
+   const samples=(await context.startRendering()).getChannelData(0);
+   let peak=0,last=0;
+   for(let i=0;i<samples.length;i++){
+    peak=Math.max(peak,Math.abs(samples[i]));
+    if(Math.abs(samples[i])>.001)last=i;
+   }
+   tests.push({game,kind,peak,duration:last/16000});
+  }
+  return tests;
+ });
+ for(const {game,kind,peak,duration} of cues){
+  assert.ok(peak>.005&&peak<.85,`${game}/${kind} : niveau ${peak}`);
+  if(kind==='tick')assert.ok(duration<=.11,`${game} : décompte trop long`);
+ }
+ console.log('Chromium : 36 jingles rendus par Web Audio, niveau non saturé et décomptes courts.');
  console.log('Chromium : décodage WAV, durée, silence initial conservé, fichier silencieux et fichier corrompu refusés.');
 }finally{
  await browser?.close();

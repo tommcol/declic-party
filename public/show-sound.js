@@ -1,19 +1,19 @@
 // Original short broadcast stings. No third-party recordings or audio downloads.
 // All sounds use the existing effects channel. Never change excerpt gain or game clocks.
 const profiles={
- blind:{notes:[48,55,60,67,72],wave:'triangle',tempo:.14,texture:'brass'},
- bingo:{notes:[48,60,55,67,72],wave:'triangle',tempo:.12,texture:'disco'},
- timeline:{notes:[57,64,69,76,81],wave:'sine',tempo:.16,texture:'clock'},
- coversQuiz:{notes:[40,47,52,59,64],wave:'sawtooth',tempo:.13,texture:'duel'},
- soundtrack:{notes:[43,50,55,62,67],wave:'triangle',tempo:.22,texture:'cinema'},
- covers:{notes:[45,57,60,64,69],wave:'sine',tempo:.15,texture:'vinyl'},
- survival:{notes:[38,45,50,57,62],wave:'triangle',tempo:.18,texture:'arena'},
- chain:{notes:[41,48,53,60,65],wave:'triangle',tempo:.17,texture:'metal'},
- tyrolien:{notes:[50,57,62,69,74],wave:'triangle',tempo:.19,texture:'alpine'}
+ blind:{notes:[48,55,60,67,72],wave:'triangle',tempo:.14,texture:'brass', rhythm:[0,1,1.5,2.7,3.8]},
+ bingo:{notes:[48,60,55,67,72],wave:'triangle',tempo:.12,texture:'disco', rhythm:[0,.8,2,2.8,4]},
+ timeline:{notes:[57,64,69,76,81],wave:'sine',tempo:.16,texture:'clock', rhythm:[0,.55,1.1,2.7,3.25]},
+ coversQuiz:{notes:[40,47,52,59,64],wave:'sawtooth',tempo:.13,texture:'duel', rhythm:[0,.85,2.4,3.25,4.2]},
+ soundtrack:{notes:[43,50,55,62,67],wave:'triangle',tempo:.22,texture:'cinema', rhythm:[0,1.35,2.2,3.8,4.4]},
+ covers:{notes:[45,57,60,64,69],wave:'sine',tempo:.15,texture:'vinyl', rhythm:[0,1.2,1.8,3.1,4.5]},
+ survival:{notes:[38,45,50,57,62],wave:'triangle',tempo:.18,texture:'arena', rhythm:[0,.5,1.8,3.25,4.6]},
+ chain:{notes:[41,48,53,60,65],wave:'triangle',tempo:.17,texture:'metal', rhythm:[0,.68,1.55,3.2,4.25]},
+ tyrolien:{notes:[50,57,62,69,74],wave:'triangle',tempo:.19,texture:'alpine', rhythm:[0,1.25,2.6,3.06,4.55]}
 };
 export const SOUND_WORLDS=Object.freeze(Object.keys(profiles));
 export function worldCue(game,kind){
- return Object.hasOwn(profiles,game)&&['intro','victory','reveal','suspense','elimination','bank'].includes(kind)?'world:'+game+':'+kind:null;
+ return Object.hasOwn(profiles,game)&&['intro','victory','reveal','suspense','elimination','bank','tick'].includes(kind)?'world:'+game+':'+kind:null;
 }
 export function cuePlan(cue){
  const parts=typeof cue==='string'?cue.split(':'):[];
@@ -23,11 +23,20 @@ export function cuePlan(cue){
  const voices=[],hits=[];
  const tone=(note,at,length,volume,wave=p.wave)=>voices.push({note,at,length,volume,wave});
  const hit=(at,volume,frequency,length=.14)=>hits.push({at,volume,frequency,length});
+ if(kind==='tick'){
+  tone(n[2]+12,0,.07,.045,p.texture==='duel'?'triangle':p.wave);
+  hit(.004,.028,p.texture==='disco'?4400:p.texture==='metal'?1800:950,.045);
+  return {voices,hits};
+ }
  if(kind==='intro'||kind==='victory'){
   tone(n[0]-12,0,t*3.4,.09,'sine');tone(n[0],0,t*3.8,.045);
-  for(let i=0;i<n.length;i++)tone(n[i],i*t,t*2.15,.056);
+  for(let i=0;i<n.length;i++)tone(n[i],p.rhythm[i]*t,t*1.72,.056);
   const end=t*5;
-  for(const note of [n[2],n[3],n[4]])tone(note,end,kind==='victory'?.9:.48,.042);
+  const sustain=kind==='victory'?.9:.48;
+  for(const [index,note] of [n[2],n[3],n[4]].entries()){
+   const offset=p.texture==='clock'||p.texture==='vinyl'?index*.04:0;
+   tone(note,end+offset,sustain,.042);
+  }
   hit(0,.085,kind==='victory'?100:145,.24);hit(end,.06,1100,.23);
   if(kind==='victory'){tone(n[0]-12,end,.65,.065,'sine');tone(n[4]+12,end+.12,.55,.027,'sine');hit(end+.18,.045,3200,.19);}
  }else if(kind==='elimination'){
@@ -38,7 +47,7 @@ export function cuePlan(cue){
   for(let i=0;i<3;i++)hit(.48+i*.13,.022+i*.004, p.texture==='clock'?2400:120,.07);
  }else{
   tone(n[0]-12,0,.23,.065,'sine');
-  for(let i=1;i<5;i++)tone(n[i],(i-1)*t*.65,.22+t*.6,.05);
+  for(let i=1;i<5;i++)tone(n[i],p.rhythm[i-1]*t*.7,.22+t*.6,.05);
   hit(0,.075,150,.17);hit(t*2.2,.04,1400,.14);
   if(kind==='bank'){tone(n[4],t*3,.32,.045,'sine');hit(t*3,.045,2600,.09);}
  }
@@ -59,7 +68,8 @@ export function playWorldCue(context,cue,destination){
   const osc=context.createOscillator(),gain=context.createGain(),at=start+v.at;
   osc.type=v.wave;osc.frequency.value=440*2**((v.note-69)/12);
   gain.gain.setValueAtTime(.0001,at);
-  gain.gain.exponentialRampToValueAtTime(v.volume,at+.018);
+  const attack=v.wave==='sawtooth'?.026:v.wave==='sine'?.010:.018;
+  gain.gain.exponentialRampToValueAtTime(v.volume,at+attack);
   gain.gain.exponentialRampToValueAtTime(.0001,at+v.length);
   osc.connect(gain);gain.connect(destination);
   osc.onended=()=>{osc.disconnect();gain.disconnect();};
