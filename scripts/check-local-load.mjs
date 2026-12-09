@@ -16,13 +16,18 @@ const levels=[3,10,20,30,50,100,200,300];
 const requested=process.argv.slice(2).map(Number);
 assert.ok(requested.every(n=>levels.includes(n)),'Paliers acceptés : '+levels.join(', '));
 const gameId=process.env.DECLIC_LOAD_GAME||'blind';
-assert.ok(['blind','bingo'].includes(gameId),'Jeux de charge : blind et bingo.');
+assert.ok(['blind','bingo','timeline'].includes(gameId),'Jeux de charge : blind, bingo et timeline.');
 const bingo=gameId==='bingo';
+const timeline=gameId==='timeline';
+const timelineMode=process.env.DECLIC_LOAD_TIMELINE_MODE||'collective';
+assert.ok(['collective','individual'].includes(timelineMode),'Modes Frise : collective ou individual.');
+const timelineAnchor={id:'charge-anchor',title:'Titre repère',artist:'Studio',year:1960};
 const roundOverride=process.env.DECLIC_LOAD_ROUNDS;
 if(roundOverride!==undefined){
  const count=Number(roundOverride);
  assert.ok(Number.isInteger(count)&&count>=3&&count<=100,'DECLIC_LOAD_ROUNDS doit être compris entre 3 et 100.');
 }
+assert.ok(!timeline||roundOverride===undefined||Number(roundOverride)>=5,'La Frise nécessite au moins cinq titres.');
 assert.ok(!bingo||roundOverride===undefined||Number(roundOverride)===40,'Le Bingo QCM utilise exactement 40 tirages.');
 const reconnectOverride=process.env.DECLIC_LOAD_RECONNECTS;
 const reconnectBatch=reconnectOverride===undefined?1:Number(reconnectOverride);
@@ -33,12 +38,13 @@ const rounded=n=>Math.round(n*10)/10;
 const song={id:'charge',kind:'question',universe:'music',prompt:'Quel instrument ?',answer:'Piano',options:['Piano','Guitare'],points:100,duration:30};
 
 for(const n of requested.length?requested:levels){
- const compactAnswer=process.env.DECLIC_LOAD_LEGACY!=='1';
- const rounds=bingo?40:roundOverride===undefined?(n===300?15:3):Number(roundOverride);
+ const compactAnswer=!timeline&&process.env.DECLIC_LOAD_LEGACY!=='1';
+ const rounds=bingo?40:roundOverride===undefined?(timeline?10:n===300?15:3):Number(roundOverride);
  const questions=Array.from({length:rounds},(_,index)=>{
   const title='Titre '+(index+1);
   return {...song,id:'charge-'+index,...(bingo?{kind:'audio',title,artist:'Artiste '+(index+1),
-   target:'title',prompt:'Quel titre ?',answer:title,options:[title,'Guitare','Flûte','Orgue']}:{})};
+   target:'title',prompt:'Quel titre ?',answer:title,options:[title,'Guitare','Flûte','Orgue']}:{}),
+   ...(timeline?{kind:'audio',title,artist:'Studio',year:1961+index,target:'timeline',answer:title,options:[title,'Autre titre']}:{})};
  });
  const data=await mkdtemp(join(tmpdir(),'declic-charge-'));
  const app=createLocalServer({worker:runtime.default,PartyRoom:runtime.PartyRoom,MusicLibrary:runtime.MusicLibrary},data);
@@ -113,7 +119,7 @@ for(const n of requested.length?requested:levels){
   }));
   assert.equal(new Set(joins.map(j=>j.id)).size,n);
   await tv.take(m=>m.state?.teams.length===n);
-  await api('/api/rooms','POST',{room:code,token,questions,input:'qcm',musicGame:gameId,settings:bingo?{bingo:true,bingoQcm:true}:{}});
+  await api('/api/rooms','POST',{room:code,token,questions,input:'qcm',musicGame:gameId,settings:bingo?{bingo:true,bingoQcm:true}:timeline?{timelineMode,timelineAnchor}:{}});
   const eveningStart=performance.now();
   const cpuStart=process.cpuUsage();
   const rssStart=process.memoryUsage().rss;
@@ -151,7 +157,12 @@ for(const n of requested.length?requested:levels){
       client.send({type:'join',token:joins[playerIndex].token,compactAnswer});
       const session=await client.take(m=>m.type==='session');
       assert.equal(session.id,joins[playerIndex].id);
-      assert.equal((await client.take(isRound('playing'))).state.endAt,state.endAt);
+      const resumed=(await client.take(isRound('playing'))).state;
+      assert.equal(resumed.endAt,state.endAt);
+      if(timeline){
+       assert.deepEqual(resumed.timelineSlots,playing[playerIndex].state.timelineSlots);
+       assert.deepEqual(resumed.timelineCards,playing[playerIndex].state.timelineCards);
+      }
       reconnects.push(performance.now()-reconnectAt);
      }));
     }
@@ -159,18 +170,20 @@ for(const n of requested.length?requested:levels){
     started=performance.now();
     const results=await Promise.all([
      ...clients.map(async (client,playerIndex)=>{
-      const answer=playerIndex%2?'Guitare':question.answer;
+      const slots=playing[playerIndex].state.timelineSlots;
+      if(timeline)assert.ok(slots.length>=2);
+      const answer=timeline?String(playerIndex%2?slots[0]:slots.at(-1)):playerIndex%2?'Guitare':question.answer;
       client.send({type:'answer',questionId,answer});
       const reply=await client.take(m=>m.type==='received');
       assert.equal(reply.accepted,true);
       acknowledgements.push(performance.now()-started);
-      if(compactAnswer||bingo){
+      if(compactAnswer||bingo||timeline){
        const response=await client.take(m=>compactAnswer
         ?m.type==='round-answer'&&m.questionId===questionId
         :isRound('playing')(m)&&m.state.me?.attempts===1);
        const me=compactAnswer?response.me:response.state.me;
        assert.equal(me.attempts,1);
-       assert.equal(me.selectedChoice,answer);
+       assert.equal(me.selectedChoice,timeline?undefined:answer);
        assert.equal(me.correct,undefined);
       }
      }),
@@ -190,6 +203,11 @@ for(const n of requested.length?requested:levels){
     assert.equal(result.history.at(-1).results.length,n);
     assert.deepEqual(new Set(result.history.at(-1).results.map(row=>row.id)),new Set(joins.map(row=>row.id)));
     assert.equal(result.history.at(-1).results.filter(row=>row.result.correct).length,Math.ceil(n/2));
+    if(timeline&&timelineMode==='collective'){
+     assert.equal(result.timelineCards.at(-1).id,question.id);
+     assert.equal(result.collectivePlacements[index+1],Math.ceil(n/2));
+     assert.equal(Object.values(result.collectivePlacements).reduce((total,count)=>total+count,0),n);
+    }
     if(bingo){
      const {state:verdict}=await host.take(isRound('reveal'));
      for(const player of verdict.teams){
@@ -200,6 +218,14 @@ for(const n of requested.length?requested:levels){
     }
     host.send({type:'next'});
     await tv.take(m=>m.state?.phase===(index+1===rounds?'finished':'ready'));
+    if(timeline&&timelineMode==='individual'&&index+1===rounds){
+     const playerVerdicts=await Promise.all(clients.map(client=>client.take(message=>message.state?.phase==='finished')));
+     for(const [playerIndex,{state:personal}] of playerVerdicts.entries()){
+      assert.equal(personal.timelineCards.length,playerIndex%2?1:rounds+1);
+      assert.equal(personal.timelineReview.length,rounds+1);
+      assert.equal(personal.timelineResult.correct,playerIndex%2?0:rounds);
+     }
+    }
     memorySamples.push(rounded(process.memoryUsage().rss/2**20));
     if(process.env.DECLIC_LOAD_PROGRESS==='1')console.error(gameId+' · '+n+' joueurs · '+(index+1)+'/'+rounds);
     if(index+1<rounds)await sleep(1500);
@@ -224,7 +250,7 @@ for(const n of requested.length?requested:levels){
   assert.ok(played.rounds.every(round=>round.results.filter(row=>row.result.correct).length===Math.ceil(n/2)));
   const archiveMs=performance.now()-archiveStarted;
   const percentiles=samples=>Object.fromEntries([50,95,99].map(p=>['p'+p,rounded(quantile(samples,p/100))]));
-  console.log(JSON.stringify({jeu:gameId,joueurs:n,manches:rounds,dureeS:rounded(roundDuration/1000),inscrits:joins.length,confirmations:acknowledgements.length,
+  console.log(JSON.stringify({jeu:gameId,...(timeline?{modeFrise:timelineMode}:{}),joueurs:n,manches:rounds,dureeS:rounded(roundDuration/1000),inscrits:joins.length,confirmations:acknowledgements.length,
    inscriptionP95Ms:rounded(quantile(joins.map(j=>j.ms),.95)),reponseP50Ms:rounded(quantile(acknowledgements,.5)),
    reponseP95Ms:rounded(quantile(acknowledgements,.95)),reponseP99Ms:rounded(quantile(acknowledgements,.99)),reponseMaxMs:rounded(Math.max(...acknowledgements)),
    tvPhaseMs:{depart:percentiles(tvStarts),reponses:percentiles(sync.map(sample=>sample.tv)),verdict:percentiles(tvReveals)},
