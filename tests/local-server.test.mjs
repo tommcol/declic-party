@@ -45,6 +45,11 @@ test('Le serveur Node synchronise une manche et reprend ses données et alarmes 
   await once(ws,'open');
   return {
    close:()=>ws.close(),
+   async closeAndWait(){
+    const closed=once(ws,'close');
+    ws.close();
+    await closed;
+   },
    messages,
    send:message=>ws.send(typeof message==='string'?message:JSON.stringify(message)),
    async waitFor(predicate,timeout=2500){
@@ -138,10 +143,22 @@ test('Le serveur Node synchronise une manche et reprend ses données et alarmes 
  const revealFired=await tabletSocket.waitFor(message=>message.type==='cartoucheur-fired');
  assert.equal(revealFired.delivered,true);
  assert.equal((await revealCue).visualOnly,true);
- tabletSocket.close();
- cartoucheurHost.close();
- cartoucheurTV.close();
+ await cartoucheurHost.closeAndWait();
+ const triggerSample=()=>tabletSocket.send({type:'cartoucheur-fire',kind:'sound',cue:'kenney-confirm'});
+ triggerSample();
+ assert.equal((await tabletSocket.waitFor(message=>message.type==='cartoucheur-fired'&&message.kind==='sound')).delivered,false);
+ await cartoucheurTV.closeAndWait();
+ tabletSocket.send({type:'cartoucheur-fire',kind:'visual',effect:'reveal'});
+ assert.equal((await tabletSocket.waitFor(message=>message.type==='cartoucheur-fired'&&message.kind==='visual')).delivered,false);
+ tabletSocket.send({type:'cartoucheur-fire',kind:'sound',cue:'inconnu'});
+ await tabletSocket.waitFor(message=>message.type==='error'&&message.message==='Effet cartoucheur indisponible.');
  const host=await connect(code);
+ host.send({type:'host',token});
+ await phase(host,'lobby');
+ triggerSample();
+ assert.equal((await tabletSocket.waitFor(message=>message.type==='cartoucheur-fired'&&message.kind==='sound')).delivered,true);
+ assert.equal((await host.waitFor(message=>message.type==='cartoucheur-command')).cue,'kenney-confirm');
+ tabletSocket.close();
  const tv=await connect(code);
  const players=await Promise.all([connect(code),connect(code)]);
  host.send({type:'host',token});

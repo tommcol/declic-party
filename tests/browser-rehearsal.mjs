@@ -77,6 +77,11 @@ try {
  assert.equal(await host.locator('dialog.modal').count(),0);
  const revealButton=cartoucheurPopup.locator('[data-action="cartoucheur-fire"][data-kind="visual"][data-value="reveal"]');
  await cartoucheurPopup.locator('.cartoucheur-status').getByText('Connecté à la soirée').waitFor();
+ await cartoucheurPopup.waitForURL(url=>!url.hash);
+ await cartoucheurPopup.reload();
+ await cartoucheurPopup.locator('.cartoucheur-status').getByText('Connecté à la soirée').waitFor();
+ await revealButton.click();
+ await cartoucheurPopup.getByText('Aucun écran TV connecté.',{exact:true}).waitFor();
  const bank=cartoucheurPopup.getByRole('combobox',{name:'Banque sonore'});
  await bank.selectOption('kenney');
  const sampleButton=cartoucheurPopup.locator('[data-action="cartoucheur-fire"][data-value="kenney-confirm"]');
@@ -92,8 +97,9 @@ try {
  const acceptingTv=tvPage.waitForResponse(response=>new URL(response.url()).pathname===samplePath);
  await sampleButton.click();
  assert.equal((await acceptingTv).status(),200);
- await tvPage.close();
  await revealButton.click();
+ await cartoucheurPopup.getByText('Commande transmise.',{exact:true}).waitFor();
+ await tvPage.close();
  await revealButton.waitFor();
  assert.equal(await cartoucheurPopup.locator('#cartoucheur-code').count(),0);
  await cartoucheurPopup.close();

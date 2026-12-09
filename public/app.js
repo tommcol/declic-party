@@ -329,7 +329,7 @@ let lastTvReduced;
 let lastTvRoot;
 
 let cartoucheurBank='standard';
-let cartoucheurAssets=[],cartoucheurEdit=false,cartoucheurLocal=false,cartoucheurToken='',cartoucheurSocket=null;
+let cartoucheurAssets=[],cartoucheurEdit=false,cartoucheurLocal=false,cartoucheurToken='';
 const cartoucheurBuiltins={sound:[['applause','Applaudissements'],['suspense','Suspense'],['celebration','Célébration'],['vinyl','Vinyle'],['arrival','Entrée'],['streak','Série'],['tie','Égalité'],['final','Final']],visual:[['spotlight','Projecteur'],['opening','Ouverture'],['reveal','Révélation'],['suspense','Suspense'],['celebration','Célébration']]};
 function cartoucheurPairingMarkup(){return `<main class="cartoucheur-shell cartoucheur-pair-shell"><header class="cartoucheur-head"><div class="cartoucheur-brand"><span class="cartoucheur-mark">DP</span><div><small>DÉCLIC PARTY · LE GRAND SOIR</small><h1>Cartoucheur</h1></div></div></header><section class="cartoucheur-pair-card"><p class="cartoucheur-eyebrow">COMMANDE SUR TABLETTE</p><h2>Associer cette tablette</h2><p>Recopiez le code unique affiché dans la régie. L’adresse de cette page peut rester dans vos favoris.</p><label>Code cartoucheur<input id="cartoucheur-code" inputmode="text" autocomplete="off" maxlength="19" placeholder="Ex. ABCD2345-KLMNPQRST2"></label><button class="btn primary full" data-action="cartoucheur-connect">Associer la tablette</button><p class="cartoucheur-pair-status" role="status" aria-live="polite"></p></section><div class="cartoucheur-toast" aria-live="polite"></div></main>`;}
 function cartoucheurMarkup(){
@@ -350,8 +350,27 @@ function cartoucheurMarkup(){
   </div><div class="cartoucheur-toast" aria-live="polite"></div></main>`;
 }
 function renderCartoucheur(root){root.innerHTML=cartoucheurMarkup();}
-function cartoucheurToast(message){const n=document.querySelector('.cartoucheur-toast');if(n){n.textContent=message;n.classList.add('visible');setTimeout(()=>n.classList.remove('visible'),2200);}}
+let cartoucheurToastTimer;
+function cartoucheurToast(message){
+ const node=$('.cartoucheur-toast');
+ if(!node)return;
+ clearTimeout(cartoucheurToastTimer);
+ node.textContent=message;
+ node.classList.add('visible');
+ cartoucheurToastTimer=setTimeout(()=>node.classList.remove('visible'),2200);
+}
 function cartoucheurHeaders(token){return {'Authorization':'Bearer '+token};}
+function resetCartoucheurPairing(message){
+ connected=false;
+ cartoucheurToken='';
+ cartoucheurAssets=[];
+ room=null;
+ auth=null;
+ try{sessionStorage.removeItem('declic.cartoucheur');}catch{}
+ render();
+ const status=$('.cartoucheur-pair-status');
+ if(status)status.textContent=message;
+}
 async function connectCartoucheurWithCode(){
  const codeInput=$('#cartoucheur-code'),status=$('.cartoucheur-pair-status');
  const codeValue=(codeInput?.value||'').trim().toUpperCase().replace(/[\s-]/g,'');
@@ -373,7 +392,7 @@ async function cartoucheurLoadAssets(){
 }
 function cartoucheurFire(kind,value,id){
  if(cartoucheurLocal){if(kind==='sound'){const asset=id?cartoucheurAssets.find(x=>x.id===id):null;channel.postMessage({type:'cartoucheur-local-fire',kind,cue:id?undefined:value,assetId:id||undefined,url:asset?.url});}else if(id){const a=cartoucheurAssets.find(x=>x.id===id);channel.postMessage({type:'cartoucheur-visual',name:a?.name||'Visuel',url:a?.url});}else channel.postMessage({type:'spectacle',effect:value,visualOnly:true});}
- else {const socket=role==='cartoucheur'?ws:cartoucheurSocket;if(socket?.readyState===WebSocket.OPEN)socket.send(JSON.stringify({type:'cartoucheur-fire',kind,...(id?{assetId:id}:kind==='sound'?{cue:value}:{effect:value})}));else cartoucheurToast('La liaison avec la régie n’est pas disponible.');}
+ else {if(connected&&ws?.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type:'cartoucheur-fire',kind,...(id?{assetId:id}:kind==='sound'?{cue:value}:{effect:value})}));else cartoucheurToast('La liaison avec la régie n’est pas disponible.');}
 }
 async function cartoucheurUpload(file,kind){
  if(!file)return;if(file.size>10*1024*1024){cartoucheurToast('Fichier limité à 10 Mo.');return;}
@@ -398,10 +417,9 @@ function handleCartoucheurCommand(message){
  }
  void desk.unlock().then(()=>url?desk.playAsset(url):desk.jingle(message.cue)).catch(()=>toast('Son indisponible : vérifiez la sortie audio.'));
 }
-function openCartoucheurHostSocket(code,token){try{cartoucheurSocket?.close();const socket=cartoucheurSocket=new WebSocket(`${location.protocol==='https:'?'wss:':'ws:'}//${location.host}/api/rooms/${code}`);socket.onopen=()=>socket.send(JSON.stringify({type:'cartoucheur-host',token}));socket.onmessage=event=>{try{const m=JSON.parse(event.data);if(m.type==='cartoucheur-command')handleCartoucheurCommand(m);}catch{}};socket.onclose=()=>{if(cartoucheurSocket===socket)cartoucheurSocket=null;};}catch{}}
 async function launchCartoucheur(){
  await desk.unlock();const popup=window.open('about:blank','declic-cartoucheur','popup,width=1200,height=760');if(!popup){toast('Autorisez l’ouverture de la fenêtre cartoucheur dans votre navigateur.');return;}
- if(role==='host'&&room&&auth?.type==='host'){try{const paired=await hostRequest('/api/cartoucheur/pair','POST',{room,roomToken:auth.token});const target=new URL('/cartoucheur',location.origin);target.hash=new URLSearchParams({room,token:paired.token}).toString();popup.location=target.href;openCartoucheurHostSocket(room,auth.token);const address=new URL('/cartoucheur',location.origin).href;const displayCode=paired.code.slice(0,8)+'-'+paired.code.slice(8);modal(`<div class="top"><h2>Cartoucheur prêt</h2><button class="iconbtn" data-action="close-modal" aria-label="Fermer">×</button></div><p>Sur la tablette, ouvrez cette adresse et ajoutez-la aux favoris :</p><div class="cartoucheur-address-row"><input id="cartoucheur-address" aria-label="Adresse fixe du cartoucheur" readonly value="${esc(address)}"><button class="btn ghost" data-action="cartoucheur-copy-address">Copier l’adresse</button></div><p class="cartoucheur-access-code"><span>Code cartoucheur</span><strong>${esc(displayCode)}</strong></p><p class="help">Saisissez ce code sur la tablette. Il change à chaque soirée. La fenêtre de commande reste ouverte sur cet ordinateur.</p>`);}catch(error){popup.close();toast(error.message||'Impossible d’associer le cartoucheur.');}}
+ if(role==='host'&&room&&auth?.type==='host'){try{const paired=await hostRequest('/api/cartoucheur/pair','POST',{room,roomToken:auth.token});const target=new URL('/cartoucheur',location.origin);target.hash=new URLSearchParams({room,token:paired.token}).toString();popup.location=target.href;const address=new URL('/cartoucheur',location.origin).href;const displayCode=paired.code.slice(0,8)+'-'+paired.code.slice(8);modal(`<div class="top"><h2>Cartoucheur prêt</h2><button class="iconbtn" data-action="close-modal" aria-label="Fermer">×</button></div><p>Sur la tablette, ouvrez cette adresse et ajoutez-la aux favoris :</p><div class="cartoucheur-address-row"><input id="cartoucheur-address" aria-label="Adresse fixe du cartoucheur" readonly value="${esc(address)}"><button class="btn ghost" data-action="cartoucheur-copy-address">Copier l’adresse</button></div><p class="cartoucheur-access-code"><span>Code cartoucheur</span><strong>${esc(displayCode)}</strong></p><p class="help">Saisissez ce code sur la tablette. Il change à chaque soirée. La fenêtre de commande reste ouverte sur cet ordinateur.</p>`);}catch(error){popup.close();toast(error.message||'Impossible d’associer le cartoucheur.');}}
  else{cartoucheurLocal=true;popup.location=new URL('/cartoucheur#local=1',location.origin).href;}
 }
 
@@ -3035,7 +3053,7 @@ function connect(){
  let syncTimeout;
  socket.onopen=()=>{
   opened=true;
-  connected=!playerConnection;
+  connected=!playerConnection&&role!=='cartoucheur';
   requestedAt=performance.now();
   socket.send(JSON.stringify(playerConnection?{...auth,compactAnswer:true}:auth));
  };
@@ -3044,6 +3062,12 @@ function connect(){
   try{
    const message=JSON.parse(event.data);
    if(message.type==='cartoucheur-visual'){showCartoucheurVisual(message);return;}
+   if(message.type==='cartoucheur-command'){handleCartoucheurCommand(message);return;}
+   if(message.type==='cartoucheur-fired'){
+    if(role==='cartoucheur')cartoucheurToast(message.delivered?'Commande transmise.':
+     message.kind==='visual'?'Aucun écran TV connecté.':'Régie indisponible. Réessayez après sa reconnexion.');
+    return;
+   }
    if(message.type==='cartoucheur-ready'){connected=true;void cartoucheurLoadAssets();render();return;}
    if(message.type==='spectacle'){receiveShowCue(message);return;}
    if(message.type==='question-display'){
@@ -3085,9 +3109,8 @@ function connect(){
     busy=false;
     if(role==='cartoucheur'){
      if(/cartoucheur expir|accès au cartoucheur refusé/i.test(message.message||'')){
-      socket.onclose=null;socket.close();connected=false;cartoucheurToken='';room=null;auth=null;
-      try{sessionStorage.removeItem('declic.cartoucheur');}catch{}
-      render();return;
+      socket.onclose=null;socket.close();
+      resetCartoucheurPairing(message.message);return;
      }
      cartoucheurToast(message.message||'Cette commande n’a pas pu être envoyée.');return;
     }
@@ -3182,6 +3205,7 @@ function connect(){
    busy=false;
    if(playerConnection)returnToJoin('Cette soirée est terminée. Saisissez un autre code.');
    else if(role==='host'&&!changingEvening){clearEvening();view='home';void loadEvening();}
+   else if(role==='cartoucheur')resetCartoucheurPairing('La soirée est terminée. Saisissez le code de la nouvelle soirée.');
    else if(role==='tv'){
     if(publicMonitor){
      game=null;room=null;wheel=null;ceremony=null;localLobbyPreview=null;
@@ -4804,7 +4828,16 @@ const params=new URLSearchParams(location.search);
 if(location.pathname==='/cartoucheur'){
  role='cartoucheur';view='cartoucheur';const handoff=new URLSearchParams(location.hash.slice(1));room=(handoff.get('room')||'').toUpperCase();cartoucheurToken=handoff.get('token')||'';cartoucheurLocal=handoff.get('local')==='1';
  if(!cartoucheurLocal&&!cartoucheurToken){try{const saved=JSON.parse(sessionStorage.getItem('declic.cartoucheur'));if(/^[A-Z2-9]{8}$/.test(saved?.room||'')&&/^[0-9a-f]{64}$/.test(saved?.token||'')){room=saved.room;cartoucheurToken=saved.token;}}catch{}}
- if(!cartoucheurLocal&&/^[A-Z2-9]{8}$/.test(room)&&/^[0-9a-f]{64}$/.test(cartoucheurToken)){auth={type:'cartoucheur',token:cartoucheurToken};connect();}else if(cartoucheurLocal)cartoucheurLoadAssets();
+ if(!cartoucheurLocal&&/^[A-Z2-9]{8}$/.test(room)&&/^[0-9a-f]{64}$/.test(cartoucheurToken)){
+  auth={type:'cartoucheur',token:cartoucheurToken};
+  if(handoff.has('token')){
+   try{
+    sessionStorage.setItem('declic.cartoucheur',JSON.stringify({room,token:cartoucheurToken}));
+    history.replaceState(null,'',location.pathname+location.search);
+   }catch{}
+  }
+  connect();
+ }else if(cartoucheurLocal)cartoucheurLoadAssets();
 }
 else if(location.pathname==='/tv'){
  role='tv';view='tv';
