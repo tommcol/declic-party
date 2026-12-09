@@ -238,3 +238,15 @@ test('Les votes et les choix uniques ne nécessitent pas de lancement supplémen
  const single=changeRoulette(null,{...start,options:[choices[0]],preview:true},host,players,[],1000);
  assert.ok(rouletteView(single,1000).result);
 });
+
+test('Un vote sans voix lancé depuis la régie poursuit le tirage sans rester en aperçu',()=>{
+ const groups=[{id:'genres',name:'Genres'},{id:'artists',name:'Artistes'}];
+ const vote=changeRoulette(null,{...start,kind:'playlist',mode:'vote',preview:true,options:groups,
+  categories:groups.map(group=>({...group,playlists:choices}))},host,players,[],1000);
+ const stopped=changeRoulette(vote,{type:'roulette-stop',id:vote.id},{role:'server'},players,[],vote.deadline);
+ const stage=changeRoulette(stopped,{type:'roulette-advance',id:vote.id},{role:'server'},players,[],stopped.revealAt+1600);
+ assert.equal(stage.mode,'automatic');assert.equal(stage.preview,false);
+ assert.equal(stage.deadline,stage.startAt+3400);
+ const result=changeRoulette(stage,{type:'roulette-stop',id:stage.id},{role:'server'},players,[],stage.deadline);
+ assert.ok(choices.some(choice=>choice.id===rouletteView(result,result.revealAt).result.id));
+});

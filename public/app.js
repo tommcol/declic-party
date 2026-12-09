@@ -1,6 +1,7 @@
 import {returnToLobby,canCancelRound,canRestartRound,canSkipRound,bingoQuestionId,inChronologicalOrder,isOutOfCompetition,rehearsalAnswerKey} from './engine.js';
 import {qcmVerdictForGame} from './qcm-verdict.js';
 import {ruleDemoSteps,gameRuleSummary,gameExample,recordingCredit} from './rule-demo.js';
+import {emptyMusicPool,compatiblePlaylistGroups as filterPlaylistGroups,rouletteGameEligible,rouletteGameSettings} from './selection-plan.js';
 import {gameStatus,hostBack,liveGameWarning,afterGameState,roundStartKey,hostAutoStartAllowed} from './host-navigation.js';
 import {normalizeLobbyPreview,playlistShowTheme,showRoundSummary,roundHighlights,vinylVoteCounts,showScene,showVenue,stageReaction,playTVEntrance,playTVVerdict,updateTVRound,updateLobbyArrivals,updateShow,reactAvatars,regieLiveInstruction} from './show.js';
 import {teamCards,teamGather,teamHost} from './team-ui.js';
@@ -1227,7 +1228,8 @@ function eveningSalon(){
 }
 
 function resetMusicForNextGame(){
- selectedPlaylists=[];catalogPool={name:'',tracks:[],themeKey:'',playlistIds:[]};config.catalogFrom='themes';savePlaylistSelection();saveConfig();
+ selectedPlaylists=[];catalogPool=emptyMusicPool();config.catalogFrom='themes';persistPool();savePlaylistSelection();saveConfig();
+ playlistShortlist=null;surprisePending=false;
  blindPreparation=undefined;cinemaPreparation=undefined;battlePreparation=undefined;vinylPreparation=undefined;
 }
 function nextGameActions(){
@@ -2577,6 +2579,10 @@ function resetEveningSetup(reused){
  };
  config.teams=defaultTeams();
  if(!reused||config.musicGame==='soundtrack')delete config.musicGame;
+ if(config.musicGame==='progressive'){
+  config.musicGame='blind';config.settings=gameSettings({...config.settings,listening:'progressive'});
+ }
+ catalogPool=emptyMusicPool();config.catalogFrom='themes';persistPool();
  gamePreferences=structuredClone(reused?.gamePreferences||{});
  selectedPlaylists=(reused?.playlists||[]).map(compatiblePlaylistId);
  write('declic.gamePreferences',gamePreferences);
@@ -3376,7 +3382,7 @@ addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(
  }
  if(act.startsWith('ty-')){
   if(act==='ty-home'){view='salon';render();return;}
-  if(act==='ty-new-game'){setupStep='game';view='setup';publishLobbyPreview('welcome');render();return;}
+  if(act==='ty-new-game'){resetMusicForNextGame();setupStep='game';view='setup';publishLobbyPreview('welcome');render();return;}
   if(act==='ty-replay'){await playTyrolienClip();return;}
   if(act==='ty-resume')await desk.unlock();
   if(act==='ty-stop'&&!window.confirm('Terminer la partie du Tyrolien ?'))return;
@@ -3533,7 +3539,7 @@ addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(
   if(!selectedPlaylists.length){config.catalogFrom='themes';saveConfig();}
   savePlaylistSelection();render();return;
  }
- if(act==='playlist-clear'){selectedPlaylists=[];config.catalogFrom='themes';savePlaylistSelection();saveConfig();render();return;}
+ if(act==='playlist-clear'){selectedPlaylists=[];catalogPool=emptyMusicPool();config.catalogFrom='themes';persistPool();savePlaylistSelection();saveConfig();render();return;}
  if(act==='playlist-favorite'){togglePlaylistFavorite(v);render();return;}
  if(act==='playlist-reload'){playlistGroups=null;loadPlaylistGroups();render();return;}
  if(act==='playlist-category'){
@@ -4063,16 +4069,8 @@ function recordLaunch(){
   write('declic.playlistRecent',recentPlaylists);
  }
 }
-function requiredPlaylistSize(settings){
- if(settings.musicGame==='bingo')return BINGO_DRAW_SIZE;
- if(settings.musicGame==='timeline')return Math.max(5,Number(settings.timelineCount)||5)+1;
- return Number(settings.count)||10;
-}
 function compatiblePlaylistGroups(settings=config, shortlist=selectedPlaylists){
- const required=requiredPlaylistSize(settings);
- return (playlistGroups||[]).filter(group=>settings.musicGame!=='timeline'||group.id!=='decades').map(group=>({...group,playlists:group.playlists.filter(item=>
-  item.references>=required&&(!shortlist.length||shortlist.includes(item.id)))}))
-  .filter(group=>group.playlists.length);
+ return filterPlaylistGroups(playlistGroups,settings,shortlist);
 }
 let startingWheel=false;
 async function startWheel(kind,mode='participatory',shortlist=selectedPlaylists,categoryFirst=false){
@@ -4092,8 +4090,8 @@ async function sendWheelStart(kind,mode,shortlist,categoryFirst){
  let options=kind==='game'?MUSIC_GAMES
   .filter(([id])=>availableGame(id))
   .filter(([id])=>!wheelGameSelection.length||wheelGameSelection.includes(id))
-  .filter(([id])=>!surprisePending||preferredModes.playlist==='manual'||compatiblePlaylistGroups({...config,...gamePreferences[id],musicGame:id}).length)
-  .filter(([id])=>id!=='survival'||(game?.teams?.length||0)>=2)
+  .filter(([id])=>!surprisePending||preferredModes.playlist==='manual'||compatiblePlaylistGroups(rouletteGameSettings(id,gamePreferences[id])).length)
+  .filter(([id])=>rouletteGameEligible(id,{players:game?.teams?.length||0,mode:config.mode,allowPracticeFill:rehearsal.active&&soloMode==='humans'}))
   .map(([id,name])=>({id,name})):byCategory?groups:groups.flatMap(group=>group.playlists);
  if(!options.length)throw Error(kind==='game'?'Aucun jeu compatible avec ces filtres.':'Aucune playlist assez fournie pour ce jeu.');
  if(wheel?.result)await wheelAction({type:'roulette-dismiss',id:wheel.id});
