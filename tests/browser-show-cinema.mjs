@@ -14,7 +14,7 @@ let browser;
 try{
  app.server.listen(0,'127.0.0.1');await once(app.server,'listening');
  const origin='http://127.0.0.1:'+app.server.address().port;
- browser=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+ browser=await chromium.launch({executablePath:process.env.DECLIC_CHROMIUM_PATH,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  const page=await browser.newPage({viewport:{width:1280,height:720}});
  await page.goto(origin+'/');
  await mkdir('.tv-visuals',{recursive:true});
@@ -73,7 +73,37 @@ try{
   // The actual GPU backgrounds were captured synchronously above. Avoid full-page
   // screenshots of continuous software GPU animation (CI timeout, not a game failure).
  }
- await frame.locator('.show-backdrop').evaluate(async backdrop=>{
+ const backdrop=frame.locator('.show-backdrop');
+ const gpu=frame.locator('.show-cinema-plane');
+ const artwork=frame.locator('.show-artwork');
+ await backdrop.evaluate(async node=>{
+  const {updateStageMotion}=await import('/show-motion.js');
+  updateStageMotion(node,'alpine-preview',{phase:'playing'},Date.now(),false,'spectacular');
+ });
+ await frame.locator('.show-backdrop[data-quality="spectacular"][data-renderer="webgl"][data-artwork-live="true"]').waitFor();
+ const plateauText=await frame.locator('#app').textContent();
+ await gpu.evaluate(canvas=>{
+  const gl=canvas.getContext('webgl');
+  const loss=gl?.getExtension('WEBGL_lose_context');
+  if(!loss)throw Error('WEBGL_lose_context indisponible');
+  canvas.restoreTestContext=()=>loss.restoreContext();
+  loss.loseContext();
+ });
+ await frame.locator('.show-backdrop[data-quality="spectacular"][data-renderer="canvas2d"]').waitFor();
+ assert.equal(await gpu.isVisible(),false);
+ assert.equal(await artwork.evaluate(node=>getComputedStyle(node).visibility),'visible');
+ assert.equal(await frame.locator('#app').textContent(),plateauText);
+ // Chromium requires a lost-context frame before accepting restoration.
+ await gpu.evaluate(async canvas=>{
+  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+  canvas.restoreTestContext();
+  delete canvas.restoreTestContext;
+ });
+ await frame.locator('.show-backdrop[data-quality="spectacular"][data-renderer="webgl"][data-artwork-live="true"]').waitFor();
+ assert.equal(await gpu.isVisible(),true);
+ assert.equal(await artwork.evaluate(node=>getComputedStyle(node).visibility),'hidden');
+ assert.equal(await frame.locator('#app').textContent(),plateauText);
+ await backdrop.evaluate(async backdrop=>{
   const {updateStageMotion}=await import('/show-motion.js');
   updateStageMotion(backdrop,'studio',{phase:'playing'},Date.now(),false,'light');
  });
@@ -93,5 +123,5 @@ try{
   return {transition,style,reward,detail,repeated,cleared:!backdrop.querySelector('.broadcast-reward,.broadcast-transition')};
  });
  assert.deepEqual(overlay,{transition:true,style:'film',reward:true,detail:'Ambre · 1,25 s',repeated:false,cleared:true});
- console.log('WebGL: 10 rendus distincts, 9 ouvertures TV, captures, habillage de diffusion et secours Canvas 2D.');
+ console.log('WebGL: 10 rendus distincts, 9 ouvertures TV, captures, habillage de diffusion, perte du contexte en qualité Spectaculaire et restauration après secours Canvas 2D.');
 }finally{await browser?.close();await app.close();await rm(directory,{recursive:true,force:true});}

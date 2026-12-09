@@ -36,3 +36,9 @@ Le scénario a aussi vérifié le cadre fixe à quatre résolutions, les verdict
 ```sh
 DECLIC_TV_CAPTURES=/tmp/declic-tv-captures node tests/browser-tv-verdicts.mjs
 ```
+
+## Continuité du rendu graphique
+
+Le scénario `tests/browser-show-cinema.mjs`, exécuté dans Chromium avec WebGL logiciel (SwiftShader), contrôle dix rendus distincts et les neuf ouvertures TV prises en charge. La TV de test passe ensuite de Standard à Spectaculaire sur l’ouverture du Tyrolien. Une perte de contexte déclenchée par `WEBGL_lose_context` affiche le décor statique et masque le canevas WebGL. Lorsque Chromium restaure le contexte, le décor animé reprend et le contenu du plateau reste identique. Le passage au niveau Léger est aussi vérifié séparément.
+
+Ce contrôle exerce le moteur graphique partagé. Les performances GPU sur appareil physique et la perte de contexte des grimpeurs Three.js nécessitent des essais séparés.
