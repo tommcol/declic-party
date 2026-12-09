@@ -2707,13 +2707,19 @@ const vinylImages=new Map();
 let vinylArtworkPool=[];
 async function loadVinylArtworkPool(){
  const {tracks}=await hostRequest('/api/library/candidates?playlist=mix');
- const available=tracks.filter(t=>t.artwork||t.preview?.artwork);
+ const available=tracks.filter(t=>(t.artwork||t.preview?.artwork)&&(config.explicit||!t.explicit));
  if(new Set(available.map(t=>t.artwork||t.preview?.artwork)).size<4){
   try{const fallback=await apiJSON('/api/music/selection?themes=fr,pop,dance');available.push(...(fallback.tracks||[]));}catch{}
  }
  const rows=shuffle(available).slice(0,160);
  const verified=[];
- for(let offset=0;offset<rows.length&&verified.length<36;offset+=8){const batch=await Promise.allSettled(rows.slice(offset,offset+8).map(async t=>{const artwork=t.artwork||t.preview?.artwork;await checkVinylImage(artwork);return {...t,artwork};}));verified.push(...batch.filter(x=>x.status==='fulfilled').map(x=>x.value));}
+ const unique=()=>new Set(verified.map(t=>t.artwork.match(/\/images\/cover\/([^/]+)\//i)?.[1]||t.artwork)).size;
+ const verify=async rows=>{for(let offset=0;offset<rows.length&&unique()<36;offset+=8){
+  const batch=await Promise.allSettled(rows.slice(offset,offset+8).map(async t=>{const artwork=t.artwork||t.preview?.artwork;await checkVinylImage(artwork);return {...t,artwork};}));
+  verified.push(...batch.filter(x=>x.status==='fulfilled').map(x=>x.value));
+ }};
+ await verify(rows);
+ if(unique()<4){try{const fallback=await apiJSON('/api/music/selection?themes=fr,pop,dance');await verify((fallback.tracks||[]).filter(t=>config.explicit||!t.explicit).slice(0,80));}catch{}}
  return verified;
 }
 function vinylSelectionKey(){
@@ -3914,11 +3920,16 @@ async function resolvePlaylistSelection(selection,{allowPartial=false}={}){
    if(!hit||!config.explicit&&hit.explicit)return null;
    if(settings.musicGame==='coversQuiz'&&!matchSpecialTrack([hit],candidate.title,candidate.artist,coverPair(candidate.title,candidate.artist)?.[4],{exactArtist:true}))return null;
    let artwork=candidate.artwork?.startsWith('/api/music/artwork/')?candidate.artwork:hit.artwork||candidate.artwork;
-   if(settings.musicGame==='covers'&&!artwork){const lookup=await hostRequest('/api/library/previews?'+new URLSearchParams([['q',(candidate.title+' '+candidate.artist).slice(0,180)]]));artwork=matchSpecialTrack(lookup.results?.[0]||[],candidate.title,candidate.artist,undefined,{exactArtist:true})?.artwork;}
+   if(settings.musicGame==='covers'&&/^\/api\/music\/preview\/\d{1,20}$/.test(hit.preview)){
+    // Cached library artwork can refer to a different edition. Use the actual
+    // Deezer track played, not a title search or a possibly stale cover URL.
+    const resolved=await apiJSON('/api/music/artwork/deezer/'+hit.preview.split('/').at(-1));
+    artwork=resolved.artwork;
+   }
    if(settings.musicGame==='covers')await checkVinylImage(artwork);
    if(artwork&&!candidate.artwork&&candidate.id)try{await hostRequest('/api/library/artwork','POST',{action:'remember',rows:[{id:candidate.id,url:artwork}]});}catch{}
    await checkPreview(hit.preview);
-   return {...hit,artwork,referenceId:candidate.id,year:candidate.year,genre:candidate.genre,timelineWork:settings.musicGame==='timeline'&&screenSelected,work:candidate.work,workUnconfirmed:candidate.workUnconfirmed,screenSelection:screenMode,screenPlaylists:screenMode?screenPlaylists:undefined,screenOptions:screenMode?screenOptions:undefined,choiceTitles,choiceArtists,entry:specialEntry(candidate)};
+   return {...hit,artwork,referenceId:candidate.id,year:candidate.year,genre:candidate.genre,genres:candidate.genres,timelineWork:settings.musicGame==='timeline'&&screenSelected,work:candidate.work,workUnconfirmed:candidate.workUnconfirmed,screenSelection:screenMode,screenPlaylists:screenMode?screenPlaylists:undefined,screenOptions:screenMode?screenOptions:undefined,choiceTitles,choiceArtists,entry:specialEntry(candidate)};
   }));
   for(const result of checked){
    const track=result.status==='fulfilled'&&result.value;

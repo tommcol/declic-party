@@ -30,7 +30,7 @@ export async function libraryPreviews(queries){
  return results;
 }
 function libraryArtwork(value){
- try{const url=new URL(value);return url.protocol==='https:'&&url.hostname.endsWith('.dzcdn.net')&&url.href.length<=500?url.href:null;}catch{return null;}
+ try{const url=new URL(value);return url.protocol==='https:'&&url.hostname.endsWith('.dzcdn.net')&&!url.username&&!url.password&&!url.port&&url.href.length<=500?url.href:null;}catch{return null;}
 }
 const musicExact=value=>String(value||'').normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
 export async function deezerLibraryMetadata(input){
@@ -38,7 +38,11 @@ export async function deezerLibraryMetadata(input){
  if(!providerId){
   const found=await deezer('/search',{q:(input.artist+' '+input.title).slice(0,180),limit:40});
   const matches=[...new Map((found.data||[]).filter(t=>musicExact(t.title)===musicExact(input.title)&&musicExact(t.artist?.name)===musicExact(input.artist)&&/^\d{1,20}$/.test(String(t.id))).map(t=>[String(t.id),t])).values()];
-  if(matches.length!==1)return {id:input.id,choices:matches.slice(0,8).map(t=>({providerId:String(t.id),album:String(t.album?.title||'').slice(0,120)}))};
+  // Different track IDs can point to exactly the same cover. Only resolve
+  // automatically if the album artwork is unambiguous, not by popularity.
+  const keyOf=t=>{const url=libraryArtwork(t.album?.cover_medium||t.album?.cover_big);return url&&(url.match(/\/images\/cover\/([^/]+)\//i)?.[1]||url);};
+  const coverKeys=matches.map(keyOf);
+  if(matches.length!==1&&(!matches.length||coverKeys.some(key=>!key)||new Set(coverKeys).size!==1))return {id:input.id,choices:matches.slice(0,8).map(t=>({providerId:String(t.id),album:String(t.album?.title||'').slice(0,120)}))};
   providerId=String(matches[0].id);
  }
  if(!/^\d{1,20}$/.test(providerId))throw Error('Référence Deezer invalide.');
@@ -88,6 +92,15 @@ export async function musicRoute(req){const url=new URL(req.url),path=url.pathna
    const queries=[...new Set(ids.flatMap(id=>THEMES[id].queries))];let tracks=[];
    for(let i=0;i<queries.length;i+=3){const batch=await Promise.allSettled(queries.slice(i,i+3).map(q=>deezer('/search',{q:q.replace(/artist:|track:/g,'').replaceAll('\"',''),limit:25})));for(let j=0;j<batch.length;j++){const r=batch[j];if(r.status==='fulfilled'){const query=queries[i+j],wantedArtist=query.match(/artist:"([^"]+)"/)?.[1],wantedTitle=query.match(/track:"([^"]+)"/)?.[1];const list=(r.value.data||[]).map(track).filter(t=>t&&(!wantedArtist||catalogKey(t.artist)===catalogKey(wantedArtist))&&(!wantedTitle||catalogKey(t.title).includes(catalogKey(wantedTitle))));tracks.push(...(ids.length===1&&ids[0]==='eighties'?list.slice(0,1):list));}}}
    tracks=uniqueTracks(tracks);if(!tracks.length)return catalogError();return reply({name:ids.map(id=>THEMES[id].name).join(' + '),tracks});
+  }
+  const artwork=path.match(/^\/api\/music\/artwork\/deezer\/(\d{1,20})$/);
+  if(artwork){
+   let t;
+   try{t=await deezer('/track/'+artwork[1]);}
+   catch(error){if(error.providerCode===800)return reply({error:'Titre Deezer introuvable.'},404);throw error;}
+   const image=libraryArtwork(t.album?.cover_medium||t.album?.cover_big);
+   if(String(t.id)!==artwork[1]||!image)return reply({error:'Pochette Deezer indisponible.'},404);
+   return reply({providerId:String(t.id),artwork:image,album:String(t.album?.title||'').slice(0,180)});
   }
   const preview=path.match(/^\/api\/music\/preview\/(\d{1,20})$/);
   if(preview){

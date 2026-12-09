@@ -29,3 +29,13 @@ test('Une adaptation avec un autre titre retrouve la première version',()=>{
  assert.equal(coverPair("I'm a Believer",'Smash Mouth')[2],'The Monkees');
  assert.equal(coverPair("Tu m'oublieras",'Larusso')[2],'Irma Jackson');
 });
+
+
+test('Vinyl : pochettes proches du genre et de l’époque, sans autre édition du même titre',()=>{
+ const answer={...track(1),title:'Extrait choisi',artist:'Artiste choisi',year:1990,genres:['rock']};
+ const peers=[2,3,4].map((id,i)=>({...track(id),year:1989+i,genres:['rock'],preview:undefined}));
+ const wrong=[{...track(5),title:answer.title,artist:answer.artist,year:1990,genres:['rock']},{...track(6),year:1990,genres:['disco']},{...track(7),year:1970,genres:['rock']}];
+ const [q]=musicQuestions([answer],{challenge:'coverChoice',count:1,artworkPool:[...wrong,...peers]});
+ assert.equal(q.trackId,answer.id);assert.deepEqual(new Set(q.optionArtwork),new Set([answer.artwork,...peers.map(t=>t.artwork)]));
+ assert.deepEqual(musicQuestions([answer],{challenge:'coverChoice',count:1,artworkPool:[wrong[0],...peers.slice(0,2)]}),[]);
+});

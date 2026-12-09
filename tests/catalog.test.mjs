@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {musicRoute} from '../src/catalog.js';
+import {musicRoute,deezerLibraryMetadata} from '../src/catalog.js';
 
 test('Une sélection à thème écarte les artistes sans rapport renvoyés par le fournisseur',async()=>{
  const previousFetch=globalThis.fetch,previousCaches=globalThis.caches;
@@ -32,4 +32,33 @@ test('Le lecteur distingue un titre introuvable d’une panne du fournisseur',as
   globalThis.fetch=async()=>new Response(null,{status:503});
   assert.equal((await preview()).status,502);
  }finally{globalThis.fetch=previousFetch;}
+});
+
+
+test('Pochette Deezer : l’identifiant joué détermine l’album, même sans extrait',async()=>{
+ const original=globalThis.fetch,cache=globalThis.caches;
+ globalThis.caches={default:{match:async()=>undefined,put:async()=>{}}};
+ const image='https://cdn-images.dzcdn.net/images/cover/albumA/250x250.jpg';
+ try{
+  globalThis.fetch=async input=>{
+   assert.equal(new URL(input).pathname,'/track/42');
+   return Response.json({id:42,title:'Titre',artist:{name:'Artiste'},album:{title:'Album A',cover_medium:image}});
+  };
+  const response=await musicRoute(new Request('https://declic.test/api/music/artwork/deezer/42'));
+  assert.equal(response.status,200);assert.deepEqual(await response.json(),{providerId:'42',artwork:image,album:'Album A'});
+  assert.equal((await deezerLibraryMetadata({id:'local-ref',title:'Titre',artist:'Artiste',deezerId:'42'})).artwork,image);
+ }finally{globalThis.fetch=original;globalThis.caches=cache;}
+});
+test('Pochette Deezer : éditions identiques acceptées, albums différents non devinés',async()=>{
+ const original=globalThis.fetch,cache=globalThis.caches;
+ globalThis.caches={default:{match:async()=>undefined,put:async()=>{}}};
+ let ambiguous=false;
+ const row=(id,hash)=>({id,title:'Titre',artist:{name:'Artiste'},album:{title:hash,cover_medium:'https://cdn-images.dzcdn.net/images/cover/'+hash+'/250x250.jpg'}});
+ try{
+  globalThis.fetch=async input=>Response.json(new URL(input).pathname==='/search'?{data:[row(1,'same'),row(2,ambiguous?'different':'same')]}:row(1,'same'));
+  const input={id:'ref',title:'Titre',artist:'Artiste'};
+  assert.equal((await deezerLibraryMetadata(input)).providerId,'1');
+  ambiguous=true;
+  const result=await deezerLibraryMetadata(input);assert.equal(result.artwork,undefined);assert.equal(result.choices.length,2);
+ }finally{globalThis.fetch=original;globalThis.caches=cache;}
 });

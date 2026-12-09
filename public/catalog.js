@@ -198,6 +198,14 @@ export function specialQuestions(mode,entries,config){
  }
  return out.slice(0,config.count);
 }
+function vinylRecordingKey(track){return normalize(track.artist)+'|'+normalize(cleanTitle(track.title));}
+function vinylGenres(track){return new Set([...(Array.isArray(track.genres)?track.genres:[]),track.genre].filter(Boolean));}
+function vinylProximity(candidate,answer){
+ const genres=vinylGenres(answer),shared=[...vinylGenres(candidate)].some(g=>genres.has(g));
+ const year=Number(candidate.year),answerYear=Number(answer.year);
+ const distance=year>=1900&&answerYear>=1900?Math.abs(year-answerYear):1000;
+ return [shared?0:1,distance];
+}
 function vinylArtworkKey(url){
  return url.match(/\/images\/cover\/([^/]+)\//i)?.[1]||url;
 }
@@ -234,9 +242,12 @@ export function musicQuestions(tracks,config){
     continue;
    }
   if(target==='coverChoice'){
-   const images=new Map([...pool,...(config.artworkPool||[])].filter(v=>v.artwork).sort((a,b)=>Number(b.genre===t.genre)-Number(a.genre===t.genre)||Math.abs((a.year||t.year||0)-(t.year||0))-Math.abs((b.year||t.year||0)-(t.year||0))).map(v=>[vinylArtworkKey(v.artwork),v.artwork]));
-   images.delete(vinylArtworkKey(t.artwork));
-   const distractors=shuffle([...images.values()].slice(0,Math.max(3,Math.min(16,images.size)))).slice(0,3);
+   const eligible=shuffle([...pool,...(config.artworkPool||[])]).filter(v=>v.artwork&&vinylArtworkKey(v.artwork)!==vinylArtworkKey(t.artwork)&&vinylRecordingKey(v)!==vinylRecordingKey(t));
+   eligible.sort((a,b)=>{const [ag,ay]=vinylProximity(a,t),[bg,by]=vinylProximity(b,t);return ag-bg||ay-by;});
+   const images=new Map();
+   for(const v of eligible){const key=vinylArtworkKey(v.artwork);if(!images.has(key))images.set(key,v.artwork);}
+   if(images.size<3)continue;
+   const distractors=[...images.values()].slice(0,3);
    const optionArtwork=shuffle([t.artwork,...distractors]);
    const options=['A','B','C','D'];
    out.push({id:randomUUID(),trackId:t.id,genre:t.genre,year:t.year,universe:'music',kind:'audio',target,

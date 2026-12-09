@@ -199,7 +199,8 @@ export class MusicLibrary extends DurableObject {
   const localCovered=tracks.filter(t=>t.artwork?.startsWith('/api/music/artwork/')).length;
   const pool=local?tracks.filter(t=>t.localId):tracks;
   const next=Math.min(pool.length,offset+(local?2:5));
-  const batch=pool.slice(offset,next).filter(t=>local||!t.artwork).map(({id,title,artist,deezerId,localId})=>({id,title,artist,deezerId,localId}));
+  const previews=local?new Map():this.previews();
+  const batch=pool.slice(offset,next).filter(t=>local||!t.artwork).map(({id,title,artist,deezerId,localId})=>({id,title,artist,deezerId:previews.get(id)?.provider_id||deezerId,localId}));
   return {total:tracks.length,covered:tracks.filter(t=>t.artwork).length,localCovered,scanTotal:pool.length,next,batch};
  }
  saveArtwork(rows){
