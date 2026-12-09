@@ -1808,14 +1808,14 @@ function regieRoundStatus(){
  const issue=phase==='lobby'?startConditions():'';
  const status={
   lobby:issue|| (q?'Les participants sont prêts.':'Préparez le premier jeu.'),
-  ready:'Prêt pour la prochaine manche',
+  ready:audioError?'L’extrait n’est pas prêt':'Prêt pour la prochaine manche',
   playing:countingDown?'Décompte':windowNow==='closed'?'Réponses closes':game.input==='buzzer'?'Buzzers ouverts':'Réponses ouvertes',
   paused:'En pause', buzzed:'Buzz reçu · validez la réponse',
   reveal:'Révélation', finished:'Résultats'
  }[phase];
  const nextAction=busy?'Attendez la fin de la vérification audio.':{
   lobby:issue?'Terminez l’inscription ou la répartition des équipes.':q?'Démarrer la première manche.':'Choisir et préparer un jeu.',
-  ready:game.settings?.autoHost?'Lancement automatique dès que l’extrait est prêt.':'Lancer la manche quand le son est prêt.',
+  ready:audioError?'Réessayer l’extrait ou passer à la manche suivante.':game.settings?.autoHost?'Lancement automatique dès que l’extrait est prêt.':'Lancer la manche quand le son est prêt.',
   playing:countingDown?'Attendez la fin du décompte.':windowNow==='closed'?'Attendez la révélation.':regieLiveInstruction(game),
   paused:'Reprendre la manche quand les joueurs sont prêts.',
   buzzed:'Valider la réponse entendue.',
@@ -1908,7 +1908,7 @@ function automaticStudio(){
  const phase=game.phase;
  const {received,total}=deskAnswerCount();
  const status={
-  lobby:'En attente des participants',ready:'Préparation de la prochaine manche',
+  lobby:'En attente des participants',ready:audioError?'Lancement automatique en attente':'Préparation de la prochaine manche',
   playing:'À vous de jouer',paused:'Partie en pause',reveal:'Réponse révélée sur la TV',finished:'Partie terminée'
  }[phase];
 
@@ -1919,7 +1919,7 @@ function automaticStudio(){
  <p class="help">Les réponses restent masquées ici. Garde cet onglet ouvert pour diffuser les extraits.</p>
  ${audioError?`<p role="alert">${esc(audioError)}</p>`:''}
  ${audioIntroNotice()}
- ${['lobby','ready'].includes(phase)?`<button class="btn primary" data-action="play" ${busy||Boolean(startConditions())?'disabled':''}>${busy?'Chargement de l’extrait…':phase==='lobby'?'Démarrer la première manche':'Lancer la manche'}</button>`:''}
+ ${['lobby','ready'].includes(phase)?`<button class="btn primary" data-action="play" ${busy||Boolean(startConditions())?'disabled':''}>${busy?'Chargement de l’extrait…':phase==='lobby'?'Démarrer la première manche':audioError?'Réessayer l’extrait':'Lancer la manche'}</button>`:''}
  ${pauseControl(phase)}
  ${phase==='paused'?'<button class="btn primary" data-action="resume">Reprendre</button>':''}
  ${phase==='reveal'&&game.mountain?.phase!=='vote'?`<details class="automatic-rescue"><summary>Commandes de secours</summary><button class="btn ghost" data-action="${game.chainVote?'chain-close-vote':'next'}">${game.chainVote?'Clore le vote':'Manche suivante'}</button></details>`:''}

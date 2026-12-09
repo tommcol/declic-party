@@ -79,3 +79,7 @@ Six jeux ont été mesurés à 300 joueurs simulés sur le serveur local : [Blin
 [Maillon faible](CHARGE-300-MAILLON-FAIBLE.md) porte la couverture de charge à sept jeux sur huit. Le contrôle a inclus 300 votes, la sécurisation de points, le retour du choix privé après reconnexion et les points hors compétition en archive. Le Tyrolien reste à mesurer.
 
 [Tyrolien](CHARGE-300-TYROLIEN.md) porte la couverture de charge locale à huit jeux sur huit. L’essai couvre sept manches, deux équipes, le passage des six paliers, la chute et l’archive. Un second scénario à trois équipes valide le vote d’attaque, les 100 confirmations, la reconnexion et le déplacement de la cible. Les animations et les essais physiques restent à valider. La matrice conserve ses preuves partielles sans certification intégrale.
+
+## Frise automatique — régie de secours
+
+La recette Chromium de la Frise individuelle joue une première manche en automatique puis reçoit un fichier illisible pour l’extrait suivant. Elle vérifie une seule tentative automatique, l’arrêt en attente, l’affichage du bouton « Réessayer l’extrait », la réponse masquée dans la régie et le redémarrage automatique après « Passer l’extrait », avec les scores et l’historique précédents préservés. Le scénario utilise des extraits de test et complète la preuve partielle du contrôle Auto.

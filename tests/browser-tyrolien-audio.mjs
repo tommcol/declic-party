@@ -89,9 +89,11 @@ try{
  host.setDefaultTimeout(10000);
  await host.addInitScript(key=>localStorage.setItem('declic.hostKey',JSON.stringify(key)),credential);
  const sound=wave();
+ let failedLoads=0;
  await host.route('**/api/music/preview/*',async route=>{
   const track=new URL(route.request().url()).pathname.split('/').at(-1);
   if(track==='2'){
+   failedLoads++;
    await new Promise(resolve=>setTimeout(resolve,1800));
    await route.fulfill({contentType:'audio/wav',body:'extrait illisible'});
   }else await route.fulfill({contentType:'audio/wav',body:sound});
@@ -140,6 +142,31 @@ try{
  await host.locator('[data-action="play"]:enabled').click();
  await control.take(m=>m.state?.phase==='playing'&&m.state.musicGame==='timeline'&&m.state.index===2);
  console.log('Chromium : la Frise avance vers un extrait prêt, refuse le fichier illisible et autorise son remplacement.');
+ control.send({type:'stop'});
+ await control.take(m=>m.state?.phase==='finished'&&m.state.musicGame==='timeline');
+ const autoQuestions=timelineQuestions.map(q=>({...q,id:'auto-'+q.id}));
+ await request('/api/rooms',{room:code,token,musicGame:'timeline',input:'qcm',questions:autoQuestions,
+  settings:{autoHost:true,autoNextSeconds:3,timelineMode:'individual',timelineAnchor:{id:'anchor',title:'Ancre',artist:'Studio',year:1960}}});
+ await control.take(m=>m.state?.phase==='lobby'&&m.state.settings?.autoHost);
+ const attemptsBefore=failedLoads;
+ await host.locator('[data-action="play"]:enabled').click();
+ const autoFirst=(await control.take(m=>m.state?.phase==='playing'&&m.state.settings?.autoHost&&m.state.index===0)).state;
+ await control.take(m=>m.state?.phase==='reveal'&&m.state.settings?.autoHost&&m.state.index===0);
+ await host.getByText('Lancement automatique en attente',{exact:true}).waitFor();
+ await host.getByRole('button',{name:'Réessayer l’extrait',exact:true}).waitFor();
+ assert.equal(await host.getByText('Titre chronologique 1',{exact:true}).count(),0);
+ await host.waitForTimeout(650);
+ assert.equal(failedLoads,attemptsBefore+1,'Une seule tentative automatique sur le fichier illisible');
+ control.send({type:'sync-state'});
+ const blocked=(await control.take(m=>m.state?.phase==='ready'&&m.state.settings?.autoHost&&m.state.index===1)).state;
+ assert.equal(blocked.history.length,1);
+ assert.ok(blocked.startAt===0||blocked.startAt===autoFirst.startAt);
+ await host.locator('[data-action="skip"]:enabled').click();
+ const automaticReplacement=(await control.take(m=>m.state?.phase==='playing'&&m.state.settings?.autoHost&&m.state.index===2)).state;
+ assert.equal(automaticReplacement.history.length,1);
+ assert.deepEqual(automaticReplacement.teams.map(t=>t.score),blocked.teams.map(t=>t.score));
+ console.log('Chromium : la Frise automatique s’arrête sur le fichier illisible, garde les réponses masquées et repart seule après remplacement.');
+
 }finally{
  for(const socket of sockets)socket.close();
  await browser?.close();
