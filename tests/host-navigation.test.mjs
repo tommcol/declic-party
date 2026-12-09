@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {gameStatus,hostBack,liveGameWarning,afterGameState,roundStartKey,hostAutoStartAllowed} from '../public/host-navigation.js';
+import {gameStatus,hostBack,liveGameWarning,afterGameState,roundStartKey,hostAutoStartAllowed,nextTimelineStartKey} from '../public/host-navigation.js';
 test('Retour depuis la régie : salon, dans une vraie soirée comme en répétition',()=>{
  for(const mode of ['live','rehearsal'])assert.deepEqual(hostBack('studio','game',!!mode),{view:'salon',step:'game'});
  assert.deepEqual(hostBack('setup','game',true),{view:'salon',step:'game'});
@@ -40,4 +40,13 @@ test('Relance automatique uniquement après synchronisation et une fois par manc
  assert.equal(hostAutoStartAllowed({...ready,phase:'playing'},options),false);
  assert.equal(hostAutoStartAllowed({...ready,settings:{}},options),false);
  assert.equal(hostAutoStartAllowed({...ready,settings:{},hostPlayer:'p'},options),true);
+});
+
+test('La demande Frise cible exclusivement l’extrait suivant de la même partie',()=>{
+ const game={gameId:'first',index:0,phase:'reveal',settings:{timelineMode:'individual'},questions:[{id:'a'},{id:'b'}]};
+ const ready={...game,index:1,phase:'ready'};
+ assert.equal(nextTimelineStartKey(game,'ABC'),roundStartKey(ready,'ABC'));
+ assert.notEqual(nextTimelineStartKey(game,'ABC'),roundStartKey({...ready,gameId:'second'},'ABC'));
+ assert.equal(nextTimelineStartKey(ready,'ABC'),null);
+ assert.equal(nextTimelineStartKey({...game,index:1},'ABC'),null);
 });

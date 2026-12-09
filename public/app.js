@@ -2,7 +2,7 @@ import {returnToLobby,canCancelRound,canRestartRound,canSkipRound,bingoQuestionI
 import {qcmVerdictForGame} from './qcm-verdict.js';
 import {ruleDemoSteps,gameRuleSummary,gameExample,recordingCredit} from './rule-demo.js';
 import {emptyMusicPool,compatiblePlaylistGroups as filterPlaylistGroups,requiredPlaylistSize,rouletteGameEligible,rouletteGameSettings} from './selection-plan.js';
-import {gameStatus,hostBack,liveGameWarning,afterGameState,roundStartKey,hostAutoStartAllowed} from './host-navigation.js';
+import {gameStatus,hostBack,liveGameWarning,afterGameState,roundStartKey,hostAutoStartAllowed,nextTimelineStartKey} from './host-navigation.js';
 import {normalizeLobbyPreview,playlistShowTheme,showRoundSummary,roundHighlights,vinylVoteCounts,showScene,showVenue,stageReaction,playTVEntrance,playTVVerdict,updateTVRound,updateLobbyArrivals,updateShow,reactAvatars,regieLiveInstruction} from './show.js';
 import {teamCards,teamGather,teamHost} from './team-ui.js';
 import {changeRoulette,rouletteView,rouletteAdvanceAt,wheelChoices,wheelSector,wheelTurn,roulettePresentation,wheelReel} from './roulette.js';
@@ -2432,7 +2432,7 @@ async function ensureAudio(q=currentQ()){
  audioLoading=loading;
  try{await loading.promise;}finally{if(audioLoading===loading)audioLoading=null;}
 }
-let autoAttempt=null;
+let autoAttempt=null,pendingTimelineStart=null;
 async function startStudioRound(automatic=false){
  const question=currentQ(), code=room, phase=game?.phase, connection=ws;
  const attemptKey=roundStartKey(game,code);
@@ -3099,6 +3099,7 @@ function connect(){
    const firstState=!socket.stateReceived;
    socket.stateReceived=true;
    game=message.state;
+   if(pendingTimelineStart&&pendingTimelineStart!==roundStartKey(game,room)&&pendingTimelineStart!==nextTimelineStartKey(game,room))pendingTimelineStart=null;
    // A previous launch may have been lost during transport. Retry only after
    // the server confirms the round is still ready, never after an audio error.
    if(firstState&&role==='host'&&game.phase==='ready'&&!audioError)autoAttempt=null;
@@ -3141,6 +3142,7 @@ function connect(){
   syncTimeout=setTimeout(()=>{if(ws===socket)connect();},5000);
  };
  socket.onclose=async event=>{
+  pendingTimelineStart=null;
   clearTimeout(syncTimeout);
   connected=false;
   if(event.code===4001){
@@ -3220,7 +3222,10 @@ setInterval(()=>{
    soloVoteKey=key;void rehearsalRequest({type:'game-vote',questionId:q.id}).catch(error=>toast(error.message));
   }
  }
- if(role==='host'&&ph==='ready'&&(game.mountain||game.settings?.autoHost||game.hostPlayer))void startStudioRound(true);
+ if(role==='host'&&ph==='ready'&&!busy&&pendingTimelineStart===roundStartKey(game,room)&&connected&&(game.mode!=='phone'||ws?.stateReceived)){
+  pendingTimelineStart=null;
+  void startStudioRound(false);
+ }else if(role==='host'&&ph==='ready'&&(game.mountain||game.settings?.autoHost||game.hostPlayer))void startStudioRound(true);
  if(game.tyrolien){
   const clock=$('[data-ty-clock]');
   if(clock)clock.textContent=Math.max(0,Math.ceil((game.tyrolien.nextAt-now)/1000))+' s';
@@ -3624,12 +3629,12 @@ addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(
  if(act==='launch'){if(ceremony)publishCeremony(false);await launch();return;}
  if(act==='next'&&game?.settings?.timelineMode&&game.phase==='reveal'&&game.questions[game.index+1]){
   if(busy)return;
-  busy=true;render();
-  try{
-   await ensureAudio(game.questions[game.index+1]);
-   send({type:'timeline-next'});
-  }catch(error){toast(error.message);}
-  finally{busy=false;render();}
+  const next=nextTimelineStartKey(game,room);
+  if(pendingTimelineStart===next)return;
+  pendingTimelineStart=next;
+  // Advance to a ready state first. If decoding fails, Skip is available,
+  // and a successful launch follows the common audio/TV readiness checks.
+  send({type:'next',questionId:currentQ()?.id});
   return;
  }
  if(act==='timeline-anchor'){await playTimelineAnchor();return;}
