@@ -471,16 +471,17 @@ export function playTVVerdict(root, game, previousTimeline=new Map()) {
    node.animate(frames,{duration,delay:delay+stagger*position,fill:'backwards',easing:'cubic-bezier(.18,.74,.28,1)'});
   }
  };
- const stage=root.querySelector('.tv-shell .stage');
- if(stage){
-  // Brief controlled camera push on the existing content plane; no layout reflow.
-  stage.animate([{filter:'brightness(.94)'},{filter:'brightness(1.09)',offset:.28},{filter:'none'}],{duration:900,easing:'ease-out'});
- }
  const up=(distance,scale=1)=>[
   {opacity:0,transform:`translateY(${distance}px) scale(${scale})`},
   {opacity:1,transform:'none'}
  ];
- enter('[data-qcm-verdict="true"] .tv-qcm-card',up(12,.98),320,260,90);
+ const statisticsAt=musicGame==='blind'?720:260;
+ if(!elimination){
+  enter('[data-qcm-verdict="true"] .tv-qcm-card',up(12,.98),320,statisticsAt,70);
+  enter('.tv-qcm-meter',[
+   {transform:'scaleX(0)'},{transform:'scaleX(1)'}
+  ],420,statisticsAt+160,70);
+ }
  switch(musicGame){
   case 'blind':
    enter('.blind-choice-breakdown li',up(12,.97),340,450,65);
@@ -517,14 +518,23 @@ export function playTVVerdict(root, game, previousTimeline=new Map()) {
     {transform:'none'}
    ],620,170);
    enter('.chronoscope-placement,.stage-content > h2',up(12),360,760);
+   enter('.chronoscope-placement [data-placement-valid]',[
+    {opacity:.25,transform:'translateX(-20px)'},{opacity:1,transform:'none'}
+   ],360,910,45);
    enter('.chronoscope-revealed .chronoscope-year',[{transform:'scale(.72)',opacity:.2},{transform:'scale(1.09)',offset:.7},{transform:'none',opacity:1}],540,240);
    break;
   case 'coversQuiz':
-   enter('.battle-heard',[{opacity:0,transform:'translateX(-48px)'},{opacity:1,transform:'none'}],480);
+   enter('.battle-heard',[
+    {opacity:0,transform:'perspective(1000px) translateX(-58px) rotateY(13deg)'},
+    {opacity:1,transform:'none'}
+   ],470);
    enter('.battle-answer',[
-    {opacity:0,clipPath:'inset(0 0 0 100%)',transform:'translateX(20px)'},
+    {opacity:0,clipPath:'inset(0 0 0 100%)',transform:'perspective(1000px) translateX(58px) rotateY(-16deg)'},
     {opacity:1,clipPath:'inset(0)',transform:'none'}
-   ],560,420);
+   ],610,460);
+   enter('.battle-answer .battle-turntable i',[
+    {rotate:'-150deg'},{rotate:'18deg',offset:.82},{rotate:'0deg'}
+   ],820,520);
    break;
   case 'soundtrack':
    enter('.cinema-reveal h1',[
@@ -538,10 +548,10 @@ export function playTVVerdict(root, game, previousTimeline=new Map()) {
   case 'covers':
    enter('.vinyl-stage .vinyl-choice:not(.is-correct)',[{opacity:1},{opacity:.42,offset:.6},{opacity:1}],850);
    enter('.vinyl-stage .is-correct .vinyl-sleeve',[
-    {transform:'perspective(900px) rotateY(-48deg) scale(.92)'},
-    {transform:'perspective(900px) rotateY(8deg) translateY(-8px) scale(1.06)',offset:.66},
-    {transform:'none'}
-   ],720,140);
+    {transform:'perspective(900px) translateZ(-105px) rotateY(-64deg)'},
+    {transform:'perspective(900px) translateZ(120px) rotateY(9deg) translateY(-8px)',offset:.67},
+    {transform:'perspective(900px) translateZ(0) rotateY(0deg)'}
+   ],910,85);
    enter('.vinyl-pullout',[
     {opacity:0,transform:'translateX(-54%) rotate(-24deg)'},
     {opacity:1,transform:'none'}
@@ -573,8 +583,14 @@ export function playTVVerdict(root, game, previousTimeline=new Map()) {
      {opacity:1,transform:'translateY(5px) scale(1.16)',offset:.71},
      {transform:'none'}
     ],610);
+    enter('.chain-lock-actuator i:first-child',[
+     {transform:'translateX(-28px)'},{transform:'none'}
+    ],430);
+    enter('.chain-lock-actuator i:last-child',[
+     {transform:'translateX(28px)'},{transform:'none'}
+    ],430);
     enter('.chain-vault-bolt',[
-     {opacity:.25,transform:'translateX(19px)'},{opacity:1,transform:'translateX(-2px)',offset:.75},
+     {opacity:.25,transform:'translateY(-13px)'},{opacity:1,transform:'translateY(3px)',offset:.75},
      {opacity:1,transform:'none'}
     ],310,430);
     enter('.chain-tv-locked[data-secured="false"]',up(9),360);

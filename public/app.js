@@ -1,4 +1,4 @@
-import {returnToLobby,canCancelRound,canRestartRound,canSkipRound,bingoQuestionId,isOutOfCompetition,rehearsalAnswerKey} from './engine.js';
+import {returnToLobby,canCancelRound,canRestartRound,canSkipRound,bingoQuestionId,inChronologicalOrder,isOutOfCompetition,rehearsalAnswerKey} from './engine.js';
 import {qcmVerdictForGame} from './qcm-verdict.js';
 import {ruleDemoSteps,gameRuleSummary,gameExample,recordingCredit} from './rule-demo.js';
 import {gameStatus,hostBack,liveGameWarning,afterGameState} from './host-navigation.js';
@@ -928,7 +928,7 @@ function vinylGrid(q,phase,{selected,canAnswer=false,host=false,counts}={}){
   const chosen=selected===letter;
   const label=correct?(chosen?'Votre choix · Bonne réponse':'Bonne réponse'):chosen?'Votre choix':!image?'Retirée':'';
   const record=role==='tv'&&correct&&image?'<i class="vinyl-pullout" aria-hidden="true"></i>':'';
-  const content=`${record}<span class="vinyl-sleeve">${image?`<img src="${esc(image)}" alt="Pochette ${letter}" draggable="false">`:''}</span><span class="vinyl-letter">${letter}</span>${stats?`<span class="vinyl-votes" data-votes="${stats.choices.find(row=>row.option===letter)?.count??0}">${stats.choices.find(row=>row.option===letter)?.count??0} vote(s) · ${stats.choices.find(row=>row.option===letter)?.percent??0} %</span>`:voting?`<span class="vinyl-votes">${counts[letter]||0} choix</span>`:''}${label?`<small>${label}</small>`:''}`;
+  const content=`${record}<span class="vinyl-sleeve">${record?'<i class="vinyl-sleeve-spine" aria-hidden="true"></i><i class="vinyl-sleeve-back" aria-hidden="true"></i>':''}${image?`<img src="${esc(image)}" alt="Pochette ${letter}" draggable="false">`:''}</span><span class="vinyl-letter">${letter}</span>${stats?`<span class="vinyl-votes" data-votes="${stats.choices.find(row=>row.option===letter)?.count??0}">${stats.choices.find(row=>row.option===letter)?.count??0} vote(s) · ${stats.choices.find(row=>row.option===letter)?.percent??0} %</span>`:voting?`<span class="vinyl-votes">${counts[letter]||0} choix</span>`:''}${label?`<small>${label}</small>`:''}`;
   const style=`vinyl-choice${correct?' is-correct':''}${chosen?' is-selected':''}${record?' vinyl-has-pullout':''}`;
   return canAnswer&&image?`<button class="${style}" data-action="answer" data-value="${letter}" aria-label="Pochette ${letter}">${content}</button>`:`<div class="${style}">${content}</div>`;
  }).join('')}</div>`;
@@ -2015,9 +2015,13 @@ function chronoscopeReveal(q){
  const entries=Object.entries(counts).sort(([a],[b])=>Number(a)-Number(b));
  const top=Math.max(0,...entries.map(([,count])=>count));
  const leaders=entries.filter(([,count])=>count===top);
+ const previousCards=cards.filter((_,index)=>index!==placed);
  return `<section class="chronoscope-placement"><p><strong>Placement chronologique</strong> · ${position}</p>
   ${entries.length?`<p>${leaders.length>1?'Votes en tête à égalité':'Choix le plus voté'} · ${leaders.map(([slot])=>Number(slot)+1).join(' et ')}</p>
-  <ul>${entries.map(([slot,count])=>`<li>Position ${Number(slot)+1} · <strong>${count}</strong></li>`).join('')}</ul>`:'<p>Aucun placement proposé.</p>'}</section>`;
+  <ul>${entries.map(([slot,count])=>{
+   const valid=inChronologicalOrder(previousCards,Number(slot),q.year);
+   return `<li data-placement-valid="${valid}"><span>Position ${Number(slot)+1} · ${valid?'dans l’ordre':'hors ordre'}</span><meter min="0" max="${top}" value="${count}" aria-label="Votes pour la position ${Number(slot)+1}"></meter><strong>${count}</strong></li>`;
+  }).join('')}</ul>`:'<p>Aucun placement proposé.</p>'}</section>`;
 }
 function timelineDistribution(){
  if(!game.distribution?.length)return '';
@@ -2069,7 +2073,7 @@ function chainTVReveal(){
  if(role!=='tv'||!game.settings?.chain||game.phase!=='reveal')return '';
  const secured=game.chainBankedTotal??Object.values(game.chainBanked||{}).reduce((sum,points)=>sum+points,0);
  return `<div class="chain-tv-locked" data-secured="${Boolean(secured)}"><span>${secured?'Points sécurisés sur la manche':'Chaîne en jeu'}</span>
- <strong>${secured?`+${secured} pts`:'—'}</strong>${secured?'<i class="chain-vault-bolt" aria-hidden="true"></i>':''}</div>`;
+ <strong>${secured?`+${secured} pts`:'—'}</strong>${secured?'<span class="chain-lock-actuator" aria-hidden="true"><i></i><i class="chain-vault-bolt"></i><i></i></span>':''}</div>`;
 }
 function chainVotePanel(regie=false){
  const vote=game.chainVote||game.chainVoting;

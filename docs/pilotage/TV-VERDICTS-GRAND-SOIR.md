@@ -1,0 +1,25 @@
+# Grand Soir — dernières secondes et verdicts TV
+
+Le lot utilise le moteur TV existant. Les dernières secondes sont pilotées par l’heure de fin de manche, et le navigateur reprend au temps écoulé s’il reçoit l’état tardivement. Une fermeture déjà terminée ne redémarre pas à la reconnexion. La couche d’effets respecte le mouvement réduit et les trois niveaux de qualité.
+
+| Jeu | Mise en scène |
+|---|---|
+| Blind test | Les faisceaux convergent. Le titre et l’artiste partagent un bandeau de plateau, puis les votes apparaissent avec leurs barres de répartition. |
+| Bingo musical | Les dalles disco s’allument du centre vers les bords. La scène conserve le tracé de chaque ligne ou colonne confirmée et l’annonce du palier. |
+| Frise musicale | Les aiguilles se resserrent sur le verdict. La frise accueille le titre et affiche le nombre de votes par emplacement proposé, avec la justesse selon la même règle que le moteur, y compris les égalités d’année. |
+| La bonne pochette | Le bras de platine clôture l’écoute. La pochette gagnante possède une tranche en perspective et avance avant de retrouver sa position de lecture. Le disque sort de la pochette. |
+| Les reprises | Les deux côtés du plateau réagissent séparément, puis la version diffusée et la réponse entrent successivement. La seconde platine s’anime sur le verdict. |
+| Maillon faible | Les maillons se tendent. Les points effectivement sécurisés déclenchent la fermeture mécanique. Après un vote, seul le verdict d’élimination entre en scène. |
+| Dernier survivant | Les spots se resserrent et les rampes progressent. La perte d’une vie et l’élimination gardent des réactions distinctes. |
+| Le Tyrolien | Les repères du chemin s’illuminent. Une montée commence avec le décalage du personnage sur son ancien palier et conserve l’arrivée exacte au nouveau. Le cadrage alpin existant rattrape le temps serveur et la légende de gros plan libère le QCM en bas de l’écran. |
+
+[Captures des huit verdicts](captures/tv-verdicts-huit-jeux.webp). Planche composée à partir de captures Chromium en qualité légère, sur parties simulées, avec les marges de la fenêtre retirées. Les pochettes du scénario sont des images de test.
+
+## Vérification
+
+- Serveur local compilé par le scénario Chromium. Huit univers vérifiés pour leur dessin de fermeture, les entrées, la lisibilité des éléments de verdict, l’affichage fixe sur quatre résolutions et le mouvement réduit.
+- Les deux emplacements de la frise sont vérifiés via un état simulé, avec un vote correct et un vote incorrect. Le scénario vérifie aussi le tracé de deux cartes Bingo ex æquo et l’arrivée du personnage alpin.
+- Pour refaire les captures avec Playwright installé, lancer `DECLIC_TV_CAPTURES=/tmp/declic-tv-captures node tests/browser-tv-verdicts.mjs`. Ajouter `DECLIC_CHROMIUM_PATH` si Chromium est installé hors de Playwright.
+- Mesures sur GPU physique, son de la TV, charge de 300 joueurs et validation en soirée restent ouverts. La planche atteste le rendu avec des données simulées, dans le cadre de la matrice des 72 contrôles.
+
+Les animations de ce lot sont pilotées par les événements de la partie. Les décors existants restent la référence. La géométrie de la pochette s’appuie sur la perspective du navigateur. Les travaux de refonte des cérémonies, de la régie et d’intégration de la banque sonore restent à faire.

@@ -375,7 +375,7 @@ function timelineInsert(cards,question){
 function timelineCards(state,team){
  return state.settings.timelineMode==='individual'?team?.timelineCards||[]:state.timelineCards||[];
 }
-function inChronologicalOrder(cards,slot,year){
+export function inChronologicalOrder(cards,slot,year){
  return (cards[slot-1]?.year??-Infinity)<=year&&year<=(cards[slot]?.year??Infinity);
 }
 function timelineSlots(cards,question){

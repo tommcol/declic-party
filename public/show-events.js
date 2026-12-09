@@ -40,7 +40,7 @@ const scenes={
  laboratory(c,p,a,b,n){const q=ease(p);for(const side of [-1,1]){const x=960+side*820;for(let i=0;i<8;i++){const y=180+i*100;stroke(c,x,y,x-side*(30+q*100),y,b+'99',3);}ring(c,x,540,80+q*110,a+'99',4);}sparks(c,p,Math.floor(n/2),a,b,'burst');},
  plateau(c,p,a,b,n){scenes.studio(c,p,a,b,n);}
 };
-export function eventDuration(kind){return ['victory','podium'].includes(kind)?4.2:kind==='closed'?.9:kind==='suspense'?4.5:['fall','attack','elimination','bingo'].includes(kind)?2.5:1.75;}
+export function eventDuration(kind){return ['victory','podium'].includes(kind)?4.2:kind==='closed'?.9:kind==='suspense'?5:['fall','attack','elimination','bingo'].includes(kind)?2.5:1.75;}
 // Only authoritative clocks determine whether the answer window is ending.
 export function clockStageCue(state,now){
  if(!state?.active||!Number.isFinite(state.until)||now<state.before)return null;
@@ -48,24 +48,75 @@ export function clockStageCue(state,now){
  if(state.until-now<=5000)return 'suspense';
  return null;
 }
+// Paint in the wings and on the apron so the question and vote counts stay legible.
+const closingActs={
+ studio(c,q,a,b){
+  for(let i=0;i<6;i++){
+   const x=90+i*348;
+   beam(c,x,0,960+(x-960)*(1-q*.83),1040,95,(i%2?a:b)+'c5');
+  }
+  for(const side of [-1,1])stroke(c,960+side*840,1010,960+side*(840-700*q),1010,a,6);
+ },
+ disco(c,q,a,b){
+  for(let row=0;row<3;row++)for(let col=0;col<16;col++){
+   const x=85+col*110,y=938+row*42;
+   const lit=q>Math.abs(col-7.5)/13+row*.12;
+   poly(c,[[x,y],[x+99,y],[x+105,y+30],[x-6,y+30]],lit?a+'ee':b+'39');
+  }
+ },
+ chronology(c,q,a,b){
+  for(const x of [165,1755]){
+   ring(c,x,520,135,a+'aa',4);
+   for(let i=0;i<12;i++){
+    const angle=i*TAU/12;
+    stroke(c,x+Math.cos(angle)*113,520+Math.sin(angle)*113,x+Math.cos(angle)*129,520+Math.sin(angle)*129,b+'ac',4);
+   }
+   const angle=-PI/2-q*TAU;
+   stroke(c,x,520,x+Math.cos(angle)*103,520+Math.sin(angle)*103,a,7);
+  }
+ },
+ gallery(c,q,a,b){
+  for(const x of [195,1725]){
+   ring(c,x,535,152,a+'af',3);
+   for(let i=0;i<6;i++)ring(c,x,535,45+i*18,b+'62',2);
+   const angle=-PI*.75+q*.58;
+   stroke(c,x+115,412,x+115+Math.cos(angle)*190,412-Math.sin(angle)*190,a,8);
+  }
+ },
+ duel(c,q,a,b){
+  for(const side of [-1,1])for(let i=0;i<4;i++){
+   const x=960+side*(905-i*56),height=34+q*(i+1)*25;
+   stroke(c,x,960,x,960-height,side<0?a:b,31);
+  }
+  stroke(c,960-q*350,984,960+q*350,984,a,5);
+ },
+ chain(c,q,a,b){
+  for(const x of [125,1795])for(let i=0;i<6;i++){
+   const y=125+i*(150+q*9);
+   ring(c,x,y,i%2?20:52,i/6<q?a:b+'7b',9,66);
+  }
+ },
+ arena(c,q,a,b){
+  for(const side of [-1,1]){
+   const x=960+side*825;
+   poly(c,[[x,975],[x-side*(42+q*180),975],[x-side*(140+q*180),890],[x-side*110,890]],b+'99');
+   beam(c,x,75,x-side*(130+q*150),950,110,a+'a8');
+  }
+ },
+ 'alpine-preview'(c,q,a,b){
+  for(const side of [-1,1]){
+   const x=960+side*880;
+   for(let i=0;i<5;i++){
+    const y=930-i*47,edge=x-side*i*27;
+    stroke(c,edge,y,edge-side*65,y,i/5<q?b:a+'60',5);
+   }
+  }
+ }
+};
 function suspenseFrame(c,p,a,b,scene,closed){
- const spread=closed?ease(p):clamp(p*1.5),alpha=closed?fade(p):(.3+.7*p)*(.78+.22*Math.sin(TAU*(p*3+p*p*2)));
- c.globalAlpha=alpha*.85;
- const col=closed?b:p>.72?'#ffad72':a;
- for(const side of [-1,1]){
-  const x=960+side*904;
-  stroke(c,x,95,x,985,col+'a0',5+spread*8);
-  const reach=105+spread*130;
-  if(closed)stroke(c,x,540-420*spread,x-side*reach,540-420*spread,col+'aa',7);
-  stroke(c,x,95,x-side*reach,95,col+'d0',5);
-  stroke(c,x,985,x-side*reach,985,col+'d0',5);
-  if(!closed)beam(c,x,60,x-side*(110+spread*320),H,90,col+'55');
- }
- if(scene==='arena'||scene==='chain'||scene==='alpine-preview'){
-  for(let i=0;i<5;i++)ring(c,960,1035,590+spread*380+i*32,col+'56',3,95+i*15);
- }else{
-  for(let i=0;i<14;i++){const x=205+i*116;const lit=closed||i/14>=p;c.globalAlpha=alpha*(lit?.75:.14);stroke(c,x,1010,x+78,1010,col,5);}
- }
+ const spread=closed?1:ease(p);
+ c.globalAlpha=closed?fade(p):(.3+.7*p)*(.85+.15*Math.sin(TAU*(p*2+p*p)));
+ (closingActs[scene]||closingActs.studio)(c,spread,a,b);
 }
 function championLights(c,p,a,b,count){
  const q=ease(p);
@@ -118,7 +169,7 @@ export function paintEvent(c,{scene,kind,progress,count=64}){
  c.restore();
 }
 export function eventAllowed(kind){return ['opening','reveal','bank','bingo','elimination','climb','attack','fall','vote','victory','spotlight','suspense','closed','celebration','applause','podium'].includes(kind);}
-export function triggerStageEvent(backdrop,scene,kind,quality,key){
+export function triggerStageEvent(backdrop,scene,kind,quality,key,elapsed=0){
  if(!backdrop||!eventAllowed(kind)||backdrop.hidden)return;
  if(typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches)return;
  let unit=units.get(backdrop);
@@ -131,7 +182,9 @@ export function triggerStageEvent(backdrop,scene,kind,quality,key){
  unit.key=key||null;cancelAnimationFrame(unit.frame);
  const scale=quality==='light'?.5:quality==='standard'?.75:1;
  unit.canvas.width=W*scale;unit.canvas.height=H*scale;unit.canvas.hidden=false;
- const start=performance.now(),duration=eventDuration(kind)*1000;
+ const duration=eventDuration(kind)*1000;
+ if(elapsed>=duration){unit.canvas.hidden=true;unit.frame=0;return;}
+ const start=performance.now()-Math.max(0,elapsed);
  unit.canvas.dataset.effect=kind;
  unit.canvas.dataset.world=scene;
  const loop=now=>{

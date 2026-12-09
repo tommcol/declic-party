@@ -291,7 +291,13 @@ function paint(unit,time){
   const clockCue=clockStageCue(state,clock);
   if(clockCue){
    const key=state.roundKey+':clock:'+clockCue+':'+state.until;
-   if(unit.clockKey!==key){unit.clockKey=key;unit.canvas.parentElement.dataset.clockCue=clockCue;triggerStageEvent(unit.canvas.parentElement,state.scene,clockCue,unit.level,key);}
+   if(unit.clockKey!==key){
+    const backdrop=unit.canvas.parentElement;
+    unit.clockKey=key;
+    backdrop.dataset.clockCue=clockCue;
+    const cueStart=clockCue==='closed'?state.until:Math.max(state.before,state.until-5000);
+    triggerStageEvent(backdrop,state.scene,clockCue,unit.level,key,clock-cueStart);
+   }
   }else if(unit.clockKey){unit.clockKey=null;delete unit.canvas.parentElement.dataset.clockCue;}
   const deadline=state.active&&clock>=state.before&&clock<state.until?1-clamp((state.until-clock)/4800):0;
   const intro=elapsed<1.6?Math.max(.001,elapsed/1.6):0;

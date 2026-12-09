@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
-import {mkdtemp,rm} from 'node:fs/promises';
+import {mkdir,mkdtemp,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
@@ -19,6 +19,8 @@ try{
  await once(app.server,'listening');
  browser=await chromium.launch({executablePath:process.env.DECLIC_CHROMIUM_PATH,args:['--disable-gpu']});
  const television=await browser.newPage({viewport:{width:1280,height:1024}});
+ const captures=process.env.DECLIC_TV_CAPTURES;
+ if(captures)await mkdir(captures,{recursive:true});
  await television.addInitScript(()=>localStorage.setItem('declic.showQuality',JSON.stringify('light')));
  const origin='http://127.0.0.1:'+app.server.address().port;
  const errors=[];
@@ -29,6 +31,20 @@ try{
  await television.goto(origin+'/tv?code=ABCDEFGH');
  const scene=television.frameLocator('iframe');
  await scene.locator('#app').waitFor();
+ const closingFrames=await television.evaluate(async()=>{
+  const {paintEvent}=await import('/show-events.js');
+  const canvas=document.createElement('canvas');
+  canvas.width=480;
+  canvas.height=270;
+  const context=canvas.getContext('2d');
+  context.scale(.25,.25);
+  return ['studio','disco','chronology','gallery','duel','chain','arena','alpine-preview'].map(scene=>{
+   context.clearRect(0,0,1920,1080);
+   paintEvent(context,{scene,kind:'closed',progress:.45});
+   return canvas.toDataURL();
+  });
+ });
+ assert.equal(new Set(closingFrames).size,8,'Chaque univers dessine une fermeture distincte');
  const socket=await connected;
 
  const teams=[{id:'a',name:'Ambre',score:100,lives:2},{id:'b',name:'Bleu',score:30,lives:1}];
@@ -39,7 +55,8 @@ try{
    {id:'a',previous:0,count:1,spotlight:{size:4,cell:3,lines:[[0,1,2,3]]}},
    {id:'b',previous:0,count:1,spotlight:{size:4,cell:3,lines:[[3,7,11,15]]}}
   ]},'[data-bingo-last]'],
-  ['timeline',{target:'timeline'}, {timelineMode:'collective',timelineCards:[{id:'timeline',...base}]},'.chronoscope-revealed'],
+  ['timeline',{target:'timeline'}, {timelineMode:'collective',collectivePlacements:{0:1,1:1},
+   timelineCards:[{id:'reference',...base,year:1970},{id:'timeline',...base}]},'.chronoscope-revealed'],
   ['coversQuiz',{target:'coversQuiz'}, {},'.battle-answer'],
   ['soundtrack',{target:'soundtrack',answer:'Film test'}, {},'.cinema-reveal h1'],
   ['covers',{target:'coverChoice',answer:'B',options:['A','B','C','D'],optionArtwork:Array(4).fill('/grand-soir.webp')}, {},'.is-correct .vinyl-sleeve'],
@@ -61,12 +78,13 @@ try{
   socket.send(JSON.stringify({type:'state',state,serverTime:Date.now()}));
  }
  const liveDetails=[
-  '', 'Un carton à une case du premier Bingo','Frise · 1982','','','Pochettes A · B · C · D',
+  '', 'Un carton à une case du premier Bingo','Frise · 1970','','','Pochettes A · B · C · D',
   '1 joueur n’a plus qu’une vie','80 pts à risque · 120 sécurisés sur la manche','1 équipe au bord du précipice'
  ];
  for(const [index,fixture] of scenes.entries()){
   const [id,question,context]=fixture;
   const extra={...context};
+  if(id==='timeline')extra.timelineCards=context.timelineCards.slice(0,1);
   if(id==='bingo')extra.audienceRound={nearFirstLine:1};
   if(id==='chain')extra.audienceRound={atRisk:80,secured:120};
   if(id==='tyrolien')extra.mountain={...context.mountain,teams:context.mountain.teams.map(row=>
@@ -131,10 +149,18 @@ try{
   if(id==='chain')await scene.locator('.chain-vault-bolt').waitFor({state:'attached'});
   if(id==='coversQuiz')assert.equal(await scene.locator('.battle-duo .battle-turntable').count(),2);
   if(id==='covers')assert.equal(await scene.locator('.is-correct .vinyl-pullout').count(),1);
-  if(id==='timeline')assert.equal(await scene.locator('.chronoscope-revealed .chronoscope-year').textContent(),'1982');
+  if(id==='timeline'){
+   assert.equal(await scene.locator('.chronoscope-revealed .chronoscope-year').textContent(),'1982');
+   assert.match(await scene.locator('[data-placement-valid="false"]').textContent(),/Position 1.*hors ordre/);
+   assert.match(await scene.locator('[data-placement-valid="true"]').textContent(),/Position 2.*dans l’ordre/);
+  }
   if(id==='timeline')assert.ok(await node.first().evaluate(element=>
    element.getAnimations().some(animation=>animation.effect.getTiming().delay===170)));
   if(id==='tyrolien')assert.equal(await scene.locator('.ty-climber.climbing').count(),1);
+  if(captures&&id!=='soundtrack'){
+   await television.waitForTimeout(id==='tyrolien'?4400:1450);
+   await television.screenshot({path:join(captures,id+'-verdict.jpg'),type:'jpeg',quality:86});
+  }
  }
 
  const decorSignatures=new Set();
