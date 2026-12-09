@@ -9,14 +9,14 @@ Le menu client proposait huit jeux, mais le serveur acceptait encore progressive
 NT = contrôle complet non attesté ; P = preuve partielle réussie sur données synthétiques ou test moteur, pas une recette complète ; OK = parcours complet attesté. Enregistrer le commit, le scénario, la preuve et le résultat. La présence d'un P ne garantit pas la validation en soirée. 
 | Jeu | Démarrage | Règles | Audio | Réponses | Révélation | Auto | Passer | Fin | Rejouer |
 |---|---|---|---|---|---|---|---|---|---|
-| Blind test | P | P | NT | P | P | P | P | P | NT |
-| Bingo musical | P | P | NT | P | P | P | P | P | NT |
-| Frise musicale | P | P | NT | P | P | P | P | P | NT |
-| La bonne pochette | P | P | NT | P | P | P | P | P | NT |
-| Les reprises | P | P | NT | P | P | P | P | P | NT |
-| Maillon faible | P | P | NT | P | P | P | P | P | NT |
-| Dernier survivant | P | P | NT | P | P | P | P | P | NT |
-| Le Tyrolien | P | P | NT | P | P | P | P | P | NT |
+| Blind test | P | P | NT | P | P | P | P | P | P |
+| Bingo musical | P | P | NT | P | P | P | P | P | P |
+| Frise musicale | P | P | NT | P | P | P | P | P | P |
+| La bonne pochette | P | P | NT | P | P | P | P | P | P |
+| Les reprises | P | P | NT | P | P | P | P | P | P |
+| Maillon faible | P | P | NT | P | P | P | P | P | P |
+| Dernier survivant | P | P | NT | P | P | P | P | P | P |
+| Le Tyrolien | P | P | NT | P | P | P | P | P | P |
 
 ### Critères communs
 Démarrage : configuration compatible, participants et playlist ; règles : texte cohérent avec moteur ; audio : MP3 local et repli Deezer, sortie TV ; réponses : confirmation, refus doublons et tardives, reconnexion ; révélation : bonne solution, scores cohérents ; auto : enchaînement jusqu'à fin ; passer : aucun point ni pénalité, rejet réponse obsolète ; fin : classement et bilan archivés ; rejouer : nouvelle sélection sans perte scores soirée.
@@ -49,3 +49,10 @@ CI [48258029821](https://github.com/tommcol/declic-party/actions/runs/4825802982
 - db3c050 : relance automatique après réception de l'état serveur à la reconnexion, protection contre un démarrage obsolète et les tentatives doublées ; tests de garde ajoutés. CI à contrôler, pas de test réel de perte réseau de la régie attesté à ce stade.
 - ce917fe : lot de conduite de régie publié simultanément sur la même branche ; conservé, voir [document régie](REGIE-CONDUITE-GRAND-SOIR.md).
 - Matrice : 56 contrôles avec preuve partielle, 16 sans preuve spécifique (audio et nouvelle playlist/rejeu), toujours zéro parcours complet certifié. Aucun déploiement Batocera ou Cloudflare.
+
+## Roulette, rejeu et Music Studio — reprise du 9 décembre
+- Les CI 48267117205 et 48267237741 ont réussi après la correction de l'ancienne assertion Bingo : 244 tests réussis, aucun échec ni ignoré. Le lot smartphone concurrent 0622ed4 a lui aussi passé sa CI (48268065657) et a été préservé lors de la publication.
+- d6c8336 : filtrage des candidats aux roulettes par nombre de joueurs, nombre de titres et transversalité des playlists de la frise ; reprise automatique du tirage musical sans voix ; purge persistante de l'ancienne sélection, sans toucher aux favoris et aux scores. Les réglages de modes de tirage choisis par l'animateur restent inchangés. 5ca97a9 : import du helper de taille, intitulés solo à 8/5 jeux. Les CI intermédiaires ont échoué sur le navigateur car le nouveau module n'était pas inclus dans le bundle de ressources, corrigé dans cdcf332 avec assertion HTTP de livraison.
+- [Run 48268905876](https://github.com/tommcol/declic-party/actions/runs/48268905876) : job check réussi, 248 tests, aucun échec ni ignoré ; étape Chromium smartphone/reconnexion réussie, incluant les huit nouveaux scénarios de rejeu (2d8b470). Le scénario vérifie le bouton rejouer, la purge du pool et des playlists, la conservation des favoris, la nouvelle sélection après rechargement, puis la préparation serveur avec questions synthétiques de cette playlist, nouveaux identifiants de partie, participants conservés, scores de manche remis à zéro, total soirée identique. Ce n'est pas une validation des extraits audio réels ni de la résolution complète d'une playlist. Dernière étape GPU en cours au moment de la rédaction.
+- a429585 : Music Studio, verrouillage des corrections pendant la soirée et le traitement, protection de la navigation et des réponses de pagination concurrentes, pause après fichier en cours ; test unitaire des raisons de verrouillage ajouté. CI 48269141401 en cours lors de la rédaction. Moteur acoustique et MP3 inchangés.
+- Matrice : 64/72 contrôles avec preuve partielle, 8 sans preuve spécifique audio bout en bout. Toujours aucun parcours intégral certifié. La prochaine priorité est l'audio accessible depuis Chat : tests locaux synthétiques FFmpeg/navigateur, distinction source locale/Deezer, pause/reprise et secours. Sortie réelle TV, données MP3 utilisateur, charge 300 et validation artistique avancée demeurent ouverts. Aucune intervention sur Batocera, Cloudflare ou main.
