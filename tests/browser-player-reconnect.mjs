@@ -64,18 +64,18 @@ try{
  await mobile.route('https://cover.dzcdn.net/**',route=>route.fulfill({status:200,contentType:'image/svg+xml',
   body:'<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160"><rect width="160" height="160" fill="gold"/></svg>'}));
  const games=[
-  ['bingo',{bingo:true},{},'bingo-mark','bingo-0',/Réponse enregistrée/,/Bonne réponse.*case révélée/],
-  ['timeline',{timelineMode:'individual',timelineAnchor:anchor},{target:'timeline'},'answer','1',/Réponse enregistrée/,/Placement enregistré/],
+  ['bingo',{bingo:true,bingoQcm:true},{},'answer','Mélodie 0',/Réponse enregistrée/,/Bonne réponse|Titre absent de votre carton/],
+  ['timeline',{timelineMode:'individual',timelineAnchor:anchor},{target:'timeline'},'answer','1',/Réponse enregistrée/,/Bien placé !/],
   ['covers',{},{target:'coverChoice',answer:'A',options:['A','B','C','D'],optionArtwork:art,artwork:art[0]},
    'answer','A',/Réponse reçue/,/Bonne réponse/],
-  ['soundtrack',{},{target:'soundtrack',universe:'film'},'answer','Mélodie 0',/Réponse reçue/,/Bonne réponse/],
+  ['blind',{},{},'answer','Mélodie 0',/Réponse reçue|Réponse enregistrée/,/Mélodie 0/],
   ['coversQuiz',{},{target:'coversQuiz'},'answer','Mélodie 0',/Réponse reçue/,/Bonne réponse/],
   ['survival',{survival:true},{},'answer','Mélodie 0',/Réponse enregistrée/,/Vie conservée/],
-  ['chain',{chain:true},{},'answer','Mélodie 0',/Réponse enregistrée/,/points/],
-  ['tyrolien',{},{},'answer','Mélodie 0',/Réponse enregistrée/,/Bonne réponse/]
+  ['chain',{chain:true,chainCycle:6},{},'answer','Mélodie 0',/Réponse reçue|Réponse enregistrée/,/points à risque/],
+  ['tyrolien',{},{},'answer','Mélodie 0',/Réponse reçue|Réponse enregistrée/,/Bonne réponse/]
  ];
  for(const [musicGame,settings,details,action,value,receipt,verdict] of games){
-  const count=settings.bingo?16:settings.timelineMode?5:settings.chain?4:1;
+  const count=settings.bingo?40:settings.timelineMode?5:settings.chain?7:1;
   const questions=Array.from({length:count},(_,index)=>{
    const title='Mélodie '+index;
    return {id:musicGame+'-'+index,kind:'audio',universe:'music',title,artist:'Studio',
@@ -130,6 +130,28 @@ try{
   await state(s=>inGame(s)&&s.phase==='finished',musicGame+' fin');
   console.log(musicGame+' : inscription conservée, confirmation et verdict après rechargement');
  }
+ // Une saisie écrite double ne doit pas consommer deux essais.
+ const textQuestion={id:'written',kind:'audio',universe:'music',title:'Mélodie',artist:'Studio',target:'both',
+  answer:'Mélodie',prompt:'Quel titre et artiste ?',options:['Mélodie','Autre titre'],points:100,duration:25};
+ await post('/api/rooms',{room:code,token,musicGame:'blind',questions:[textQuestion],settings:{},input:'text'});
+ await state(s=>s.phase==='lobby'&&s.questions?.[0]?.id==='written','Blind test écrit');
+ send('play',{questionId:'written'});
+ const form=mobile.locator('#answer-form');
+ await form.locator('input[name="title"]').fill('Mélodie');
+ await form.locator('input[name="artist"]').fill('Autre');
+ await form.evaluate(node=>{node.requestSubmit();node.requestSubmit();});
+ await mobile.getByText(/Réponse partielle validée/).waitFor();
+ const partial=await state(s=>s.questions?.[0]?.id==='written'&&s.answers?.[playerId]?.attempts===1,'une seule tentative écrite');
+ assert.deepEqual(partial.answers[playerId].parts,['title']);
+ await form.locator('input[name="artist"]').fill('Studio');
+ await form.locator('button[type="submit"]').click();
+ const complete=await state(s=>s.answers?.[playerId]?.attempts===2,'correction de la réponse écrite');
+ assert.ok(complete.answers[playerId].parts.includes('artist'));
+ send('reveal',{questionId:'written'});
+ await state(s=>s.phase==='reveal','verdict écrit');
+ send('stop');
+ await state(s=>s.phase==='finished','fin écrite');
+ console.log('Blind test écrit : double envoi bloqué, réponse partielle puis complétée.');
  assert.deepEqual(errors,[]);
 }finally{
  control?.close();

@@ -43,7 +43,9 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Vérifier le choix de dossiers et les modes solo
         run: node tests/browser-solo-studio.mjs
-      - name: Vérifier les neuf jeux sur écran TV
+      - name: Vérifier les huit jeux actifs sur smartphone et la reconnexion
+        run: node tests/browser-player-reconnect.mjs
+      - name: Vérifier les plateaux TV actifs et la compatibilité des archives
         run: node tests/browser-tv-verdicts.mjs
       - name: Vérifier le GPU et le secours 2D
         run: node tests/browser-show-cinema.mjs
