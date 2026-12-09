@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
-import {mkdtemp,rm} from 'node:fs/promises';
+import {mkdir,mkdtemp,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
@@ -37,7 +37,7 @@ try {
  const size=host.locator('#rehearsal-players');
  await size.selectOption(String(count));
  assert.deepEqual(await size.locator('option').evaluateAll(options=>options.map(option=>Number(option.value))),
-  [3,10,20,30,50,100,200,300]);
+  [1,2,3,10,20,30,50,100,200,300]);
  await host.getByRole('button',{name:'Répéter le Blind test'}).click();
  try {
   await host.locator('[data-action="play"]').waitFor({timeout:55000});
@@ -50,6 +50,23 @@ try {
  await deskActions.locator('[data-action="screen"]').waitFor();
  await deskActions.locator('[data-action="cartoucheur-open"]').waitFor();
  assert.equal(await host.locator('.topbar-host-actions').count(),0);
+ const rail=host.locator('.desk-command-rail');
+ const captures=process.env.DECLIC_DESK_CAPTURES;
+ if(captures)await mkdir(captures,{recursive:true});
+ for(const viewport of [{width:1280,height:720},{width:1024,height:768},{width:1440,height:900}]){
+  await host.setViewportSize(viewport);
+  await host.waitForFunction(()=>{
+   const fit=Number(document.documentElement.style.getPropertyValue('--desk-fit'));
+   return fit===Math.min(innerWidth/1440,innerHeight/810,1);
+  });
+  const surface=await host.locator('.desk-shell[data-live-desk]').boundingBox();
+  assert.ok(Math.abs(surface.width/surface.height-16/9)<.001);
+  assert.ok(surface.x>=-1&&surface.y>=-1);
+  assert.ok(surface.x+surface.width<=viewport.width+1&&surface.y+surface.height<=viewport.height+1);
+  const slots=await rail.locator(':scope > div').evaluateAll(nodes=>nodes.map(node=>node.getBoundingClientRect().top));
+  assert.equal(slots.length,6);
+  assert.ok(slots.every(top=>top===slots[0]),'Les commandes restent sur une seule rangée');
+ }
  const cartoucheurPopupPromise=host.waitForEvent('popup');
  await deskActions.locator('[data-action="cartoucheur-open"]').click();
  const cartoucheurPopup=await cartoucheurPopupPromise;
@@ -91,6 +108,19 @@ try {
  socket.send(JSON.stringify({type:'tv'}));
  const lobby=await joined;
  assert.ok(lobby.teams.every(player=>Number.isInteger(player.avatar)));
+ const hostChoice=host.locator(`[data-action="host-player-select"][data-value="${lobby.teams[0].id}"]`);
+ const personal=state(value=>value.hostPlayer===lobby.teams[0].id);
+ await hostChoice.click();
+ await personal;
+ await host.locator('.desk-shell[data-safe-desk]').waitFor();
+ assert.equal(await host.locator('.answerbox,.regie-round-details,[data-desk-score-list]').count(),0);
+ assert.equal(await host.locator('.desk-context').textContent(),'');
+ await rail.locator('[data-action="play"]').waitFor();
+ if(captures)await host.screenshot({path:join(captures,'regie-animateur-joueur.png')});
+ const detached=state(value=>!value.hostPlayer);
+ await host.locator('[data-action="host-player-select"][data-value=""]').click();
+ await detached;
+ await host.locator('.desk-shell[data-safe-desk]').waitFor({state:'detached'});
  await host.locator('[data-action="play"]').click();
  await host.locator('[data-action="desk-tab"][data-value="round"]').click();
  const answered=state(value=>value.phase==='playing'&&value.answered.length===count-Math.floor(count/3));
@@ -98,6 +128,22 @@ try {
  await answered;
  await host.getByRole('button',{name:'Reconnexion d’un figurant'}).click();
  await host.getByText('Figurant 1 est reconnecté avec son inscription.').waitFor();
+ const transition=rail.locator('[data-action="pause"]');
+ await transition.waitFor();
+ const anchor=await transition.boundingBox();
+ const paused=state(value=>value.phase==='paused');
+ await transition.click();
+ await paused;
+ const resume=rail.locator('[data-action="resume"]');
+ await resume.waitFor();
+ const resumedAnchor=await resume.boundingBox();
+ assert.equal(anchor.x,resumedAnchor.x);
+ assert.equal(anchor.y,resumedAnchor.y);
+ const resumed=state(value=>value.phase==='playing');
+ await resume.click();
+ await resumed;
+ await transition.waitFor();
+ if(captures)await host.screenshot({path:join(captures,'regie-manche.png')});
  const verdict=state(value=>value.phase==='reveal');
  await host.locator('[data-action="reveal"]').click();
  const result=await verdict;
@@ -160,7 +206,7 @@ try {
   await host.getByRole('button',{name:'Choisir un autre jeu à répéter'}).click();
   const games=host.locator('.game-picker-card[data-action="music-game"]');
   await games.first().waitFor();
-  assert.equal(await games.count(),9);
+  assert.equal(await games.count(),8);
   const tyrolien=games.filter({hasText:'Tyrolien'});
   await tyrolien.focus();
   await host.keyboard.press('Enter');

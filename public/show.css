@@ -2958,3 +2958,55 @@ html.cartoucheur-portrait .cartoucheur-divider { height: 1px; width: auto; flex:
  .tv-canvas #app .tv-game-ceremony .podium > div,
  .tv-canvas #app .evening-ceremony .podium > div{animation:none;}
 }
+
+/* Live control surface: stable 16:9 geometry, scaled to the available display. */
+[data-desk-salon]{display:none;}
+.desk-shell[data-live-desk] [data-desk-salon]{display:inline-flex;}
+body:has(.desk-shell[data-live-desk]){overflow:hidden;}
+.party-interface .desk-shell[data-live-desk]{
+ position:fixed;inset:50% auto auto 50%;margin:0;
+ width:1440px;height:810px;min-height:0;max-width:none;padding:14px 20px;
+ display:grid;grid-template-rows:58px minmax(0,1fr);
+ transform:translate(-50%,-50%) scale(var(--desk-fit,1));
+}
+.desk-shell[data-live-desk] > .footer,
+.desk-shell[data-live-desk] .desk-tv-actions > span{display:none;}
+.desk-shell[data-live-desk] .topbar{height:58px;}
+.desk-shell[data-live-desk] .desk-layout{
+ display:grid;grid-template-columns:minmax(0,1fr) 430px;gap:14px;min-height:0;align-items:stretch;
+}
+.desk-shell[data-live-desk] .desk-main{
+ display:grid;grid-template-rows:58px minmax(0,1fr);min-height:0;
+}
+.desk-shell[data-live-desk] .desk-under[data-view="studio"]{
+ display:block;overflow:visible;min-height:0;
+}
+.desk-shell[data-live-desk] .desk-content{
+ height:100%;display:grid;grid-template-rows:66px minmax(0,1fr);gap:10px;
+}
+.desk-shell[data-live-desk] .desk-content > main{
+ min-height:0;overflow:auto;overscroll-behavior:contain;
+}
+.desk-shell[data-live-desk] .desk-side{position:static;min-height:0;max-height:none;}
+.desk-command-rail{
+ display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px;
+ position:relative;z-index:5;align-items:stretch;
+}
+.desk-command-rail > div{position:relative;min-width:0;}
+.desk-command-rail :is(button,summary){
+ width:100%;min-height:60px;height:100%;padding:7px 8px;white-space:normal;
+ font-size:15px;line-height:1.15;display:grid;place-items:center;text-align:center;
+}
+.desk-command-rail button:disabled{opacity:.42;}
+.desk-command-rail details{height:100%;border:0;padding:0;margin:0;}
+.desk-command-rail summary{
+ cursor:pointer;background:#172b44;border:1px solid #536781;border-radius:8px;
+}
+.desk-command-rail details[open] summary{border-color:#e4ba78;}
+.desk-command-options{
+ position:absolute;top:calc(100% + 6px);right:0;width:315px;z-index:3;
+ display:grid;gap:6px;padding:10px;border:1px solid #9a7a4d;border-radius:8px;background:#102034;
+ box-shadow:0 12px 30px #0009;
+}
+.desk-command-options button{min-height:42px;margin:0;}
+.desk-content .host-player-studio{width:auto;max-width:none;margin:0;padding:10px;}

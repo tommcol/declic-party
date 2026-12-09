@@ -584,22 +584,13 @@ function render(){
   if(previous&&next&&previous.dataset.tyReactionKey===next.dataset.tyReactionKey&&previous.dataset.animate===next.dataset.animate)next.replaceWith(previous);
   return;
  }
- if(role==='host'&&view==='studio'&&(game?.hostPlayer||game?.settings?.autoHost)){
-  // Never mount the detailed host console while the host is playing.
-  const markup=game.hostPlayer?hostPlayerStudio():automaticStudio();
-  if(a._safeHostMarkup!==markup||!a.querySelector('.host-player-studio,.automatic-safe-studio')){
-   const rescueOpen=a.querySelector('.automatic-rescue')?.open;
-   a.innerHTML=markup;a._safeHostMarkup=markup;
-   if(rescueOpen)a.querySelector('.automatic-rescue')?.setAttribute('open','');
-  }return;
- }
  const openRegieDetails=['.regie-extra','.show-regie-stats','.regie-exit','.regie-round-details']
   .filter(selector=>a.querySelector(selector)?.open);
  const focusedSetupButton=a.querySelector('.game-setup button[data-action]:focus-visible');
  const priorSetupStep=a.querySelector('.game-setup')?.dataset.step;
  const focusedSetupHeading=a.querySelector('[data-setup-heading]:focus');
  if(role==='host'&&['salon','setup','studio','history'].includes(view)){
-  renderDesk(a,view==='salon'?eveningSalon():view==='setup'?setupScreen():view==='history'?historyScreen():view==='archives'?archiveScreen():studio());
+  renderDesk(a,view==='salon'?eveningSalon():view==='setup'?setupScreen():view==='history'?historyScreen():view==='archives'?archiveScreen():game?.hostPlayer?hostPlayerStudio():studio());
  }else{
   a.innerHTML=`<div class="shell">${header()}${view==='catalog'?catalogScreen():view==='history'?historyScreen():view==='archives'?archiveScreen():view==='library'?library():view==='help'?help():view==='settings'?settingsScreen():studio()}${footer()}</div>`;
  }
@@ -1309,10 +1300,49 @@ function deskSpectacle(){
    <output data-level="${channel}">${Math.round(value*100)} %</output></label>`).join('')}</div>
   <div class="desk-audio-toggles"></div></section>`;
 }
+const deskCommandSlots=[
+ ['Démarrer', 'button[data-action="play"],button[data-action="new-game"]'],
+ ['Pause / reprise', 'button[data-action="pause"],button[data-action="resume"],button[data-action="ty-pause"],button[data-action="ty-resume"]'],
+ ['Passer l’extrait', 'button[data-action="skip"],button[data-action="ty-skip"]'],
+ ['Révéler', 'button[data-action="reveal"]'],
+ ['Suivant', '.automatic-rescue,button[data-action="next"],button[data-action="chain-close-vote"],button[data-action="ty-next"]'],
+ ['Fin de jeu', '.regie-exit,button[data-action="ty-stop"]']
+];
+function mountDeskCommands(content){
+ const rail=document.createElement('section');
+ rail.className='desk-command-rail';
+ rail.setAttribute('aria-label','Commandes de conduite');
+ for(const [label,selector] of deskCommandSlots){
+  const cell=document.createElement('div');
+  const command=content.querySelector(selector);
+  if(command){
+   if(command.matches('details')){
+    const options=document.createElement('div');
+    options.className='desk-command-options';
+    for(const node of [...command.children].slice(1))options.append(node);
+    command.append(options);
+   }
+   cell.append(command);
+  }else{
+   const placeholder=document.createElement('button');
+   placeholder.disabled=true;
+   placeholder.className='btn ghost';
+   placeholder.textContent=label;
+   cell.append(placeholder);
+  }
+  rail.append(cell);
+ }
+ content.prepend(rail);
+}
+function fitDesk(){
+ document.documentElement.style.setProperty('--desk-fit',String(Math.min(innerWidth/1440,innerHeight/810,1)));
+}
+addEventListener('resize',fitDesk);
+fitDesk();
 function renderDesk(root,markup){
  if(!root.querySelector('.desk-shell')){
   root.innerHTML=`<div class="desk-shell shell">${header()}<div class="desk-layout">
-   <div class="desk-main"><div class="desk-tv-actions"><div class="desk-quick-actions"><button class="btn ghost" data-action="app-back">← Retour</button><button class="btn ghost" data-action="screen">Écran TV</button><button class="btn ghost" data-action="cartoucheur-open">Cartoucheur</button>${rehearsal.active&&soloMode&&room?`<a class="btn ghost" href="/join?code=${esc(room)}" target="_blank" rel="noopener">Mon écran joueur</a>`:''}</div><span>${rehearsal.active&&soloMode?'Solo / essais · résultats séparés des soirées.':'Répète l’action TV pour ouvrir plusieurs écrans.'}</span></div><div class="desk-under"><div class="desk-content"></div>${deskSpectacle()}</div></div>
+   <div class="desk-main"><div class="desk-tv-actions"><div class="desk-quick-actions"><button class="btn ghost" data-action="app-back">← Retour</button><button class="btn ghost" data-desk-salon data-action="evening-salon">Salon</button><button class="btn ghost" data-action="screen">Écran TV</button><button class="btn ghost" data-action="cartoucheur-open">Cartoucheur</button>${rehearsal.active&&soloMode&&room?`<a class="btn ghost" href="/join?code=${esc(room)}" target="_blank" rel="noopener">Mon écran joueur</a>`:''}</div><span>${rehearsal.active&&soloMode?'Solo / essais · résultats séparés des soirées.':'Répète l’action TV pour ouvrir plusieurs écrans.'}</span></div><div class="desk-under"><div class="desk-content"></div>${deskSpectacle()}</div></div>
    <aside class="desk-side" aria-label="Console de suivi">
     <div class="desk-live"></div>
     <div class="desk-tabs" aria-label="Panneaux de régie">${[
@@ -1334,6 +1364,7 @@ function renderDesk(root,markup){
  const shell=root.querySelector('.desk-shell');
  const live=view==='studio';
  shell.toggleAttribute('data-live-desk',live);
+ shell.toggleAttribute('data-safe-desk',live&&Boolean(game?.hostPlayer||game?.settings?.autoHost));
  if(!live&&['round','scores','show','events'].includes(deskTab))deskTab='participants';
  const content=root.querySelector('.desk-content');
  const supplement=root.querySelector('.desk-supplement');
@@ -1342,7 +1373,7 @@ function renderDesk(root,markup){
  if(spectacle.parentElement!==spectacleParent)spectacleParent.append(spectacle);
  content.parentElement.dataset.view=view;
  if(content.dataset.view!==view||content.deskMarkup!==markup){
-  const openPanels=['.regie-exit','.regie-round-details','.regie-game-stats','#setup-invitations','details:has([data-desk-score-list="evening"])']
+  const openPanels=['.automatic-rescue','.regie-exit','.regie-round-details','.regie-game-stats','#setup-invitations','details:has([data-desk-score-list="evening"])']
    .filter(selector=>content.querySelector(selector)?.open||supplement.querySelector(selector)?.open);
   const focusedCommand=content.querySelector('button:is([data-action="pause"],[data-action="resume"],[data-action="restart-round"],[data-action="cancel-round"]):focus');
   const action=focusedCommand?.dataset.action;
@@ -1361,6 +1392,7 @@ function renderDesk(root,markup){
     const controls=legacy.querySelector('.ty-controls');
     if(controls)legacy.prepend(controls);
    }
+   mountDeskCommands(content);
   }
   for(const selector of openPanels)(content.querySelector(selector)||supplement.querySelector(selector))?.setAttribute('open','');
   if(action){
@@ -1482,9 +1514,20 @@ function renderDeskSide(){
  if(!panel)return;
  const live=$('.desk-live');
  const liveDesk=Boolean($('.desk-shell[data-live-desk]'));
- const privateMode=Boolean(game?.hostPlayer&&!['lobby','finished'].includes(game.phase));
+ const privateMode=liveDesk&&Boolean(game?.hostPlayer||game?.settings?.autoHost);
  $('.desk-tabs').hidden=privateMode;
- if(privateMode){live.innerHTML='<p>Mode animateur-joueur · informations de la manche masquées.</p>';live.deskMarkup=null;panel.hidden=true;$('.desk-supplement').hidden=true;$('.desk-player-search').hidden=true;return;}
+  if(privateMode){
+  const {received,total}=deskAnswerCount();
+  const summary=`<section class="regie-round-status"><strong>Mode animateur-joueur</strong><p>${received} / ${total} réponses</p><p>Les réponses et le détail musical sont masqués.</p></section>`;
+  if(live.deskMarkup!==summary){live.deskMarkup=summary;live.innerHTML=summary;}
+  panel.replaceChildren();
+  panel.deskMarkup=null;
+  panel.hidden=true;
+  $('.desk-supplement').hidden=true;
+  $('.desk-player-search').hidden=true;
+  $('.desk-spectacle').hidden=true;
+  return;
+ }
  const summary=game?regieRoundStatus()+(liveDesk?'':regieMic()):'';
  if(live.deskMarkup!==summary){live.deskMarkup=summary;live.innerHTML=summary;}
  for(const tab of document.querySelectorAll('.desk-tabs button')){
@@ -1784,7 +1827,7 @@ function hostPlayerSelector(){
 function hostPlayerStudio(){
  const ph=game.phase;const {received,total}=deskAnswerCount();const name=game.teams.find(t=>t.id===game.hostPlayer)?.name||'Animateur';
  const labels={lobby:'Prêt à démarrer',ready:'Préparation',playing:'À vous de jouer',paused:'Pause',reveal:'Verdict sur la TV',finished:'Partie terminée'};
- return `<main class="host-player-studio"><div class="row"><button class="btn ghost" data-action="evening-salon">← Salon</button><button class="btn ghost" data-action="screen">Écran TV</button><button class="btn ghost" data-action="cartoucheur-open">Cartoucheur</button></div><section class="control"><span class="eyebrow">RÉGIE · MODE JOUEUR</span><h1>${esc(name)}</h1><p role="status">${labels[ph]||''}</p><p>Les réponses et le détail des extraits sont masqués.</p>${['playing','paused','reveal'].includes(ph)?`<h2>Manche ${questionNumber()}</h2>${timerMarkup()}<p>${received} / ${total} réponses</p>`:''}${ph==='lobby'?hostPlayerSelector()+teamAdmin()+timelineControls(ph):''}${['lobby','ready'].includes(ph)?`<button class="btn primary full" data-action="play" ${busy||Boolean(startConditions())?'disabled':''}>Démarrer</button>`:''}${pauseControl(ph)}${ph==='paused'?'<button class="btn primary full" data-action="resume">Reprendre</button>':''}${ph==='playing'?'<button class="btn ghost" data-action="reveal">Révéler maintenant</button>':''}${ph==='reveal'&&game.mountain?.phase!=='vote'?`<button class="btn primary" data-action="${game.chainVote?'chain-close-vote':'next'}">${game.chainVote?'Clore le vote':'Suivant'}</button>`:''}${roundExitControls(ph,currentQ())}${ph==='finished'?hostPlayerSelector()+nextGameActions():''}${audioError?'<p role="alert">Vérifiez la sortie audio ou choisissez un autre extrait.</p>':''}</section></main>`;
+ return `<main class="host-player-studio"><section class="control"><span class="eyebrow">RÉGIE · MODE JOUEUR</span><h1>${esc(name)}</h1><p role="status">${labels[ph]||''}</p><p>Les réponses et le détail des extraits sont masqués.</p>${['playing','paused','reveal'].includes(ph)?`<h2>Manche ${questionNumber()}</h2>${timerMarkup()}<p>${received} / ${total} réponses</p>`:''}${ph==='lobby'?hostPlayerSelector()+teamAdmin()+timelineControls(ph):''}${['lobby','ready'].includes(ph)?`<button class="btn primary full" data-action="play" ${busy||Boolean(startConditions())?'disabled':''}>Démarrer</button>`:''}${pauseControl(ph)}${ph==='paused'?'<button class="btn primary full" data-action="resume">Reprendre</button>':''}${ph==='playing'?'<button class="btn ghost" data-action="reveal">Révéler maintenant</button>':''}${ph==='reveal'&&game.mountain?.phase!=='vote'?`<button class="btn primary" data-action="${game.chainVote?'chain-close-vote':'next'}">${game.chainVote?'Clore le vote':'Suivant'}</button>`:''}${roundExitControls(ph,currentQ())}${ph==='finished'?hostPlayerSelector()+nextGameActions():''}${audioError?'<p role="alert">Vérifiez la sortie audio ou choisissez un autre extrait.</p>':''}</section></main>`;
 }
 function hostPlayerCommands(){
  if(game?.hostPlayer!==teamId||!game.hostPlayerControl)return '';
@@ -1802,7 +1845,6 @@ function automaticStudio(){
 
  return `<main class="studio regie-studio automatic-safe-studio"><section class="control regie-controls">
  <h2>Je joue aussi</h2><p role="status">${status||''}</p>
- <div class="row"><button class="btn ghost" data-action="evening-salon">← Salon</button><button class="btn ghost" data-action="screen">Écran TV</button><button class="btn ghost" data-action="cartoucheur-open">Cartoucheur</button></div>
  ${['playing','paused','reveal'].includes(phase)?`<p>Manche ${questionNumber()} · ${received} / ${total} réponses</p>${timerMarkup()}`:''}
  ${phase==='lobby'?hostPlayerSelector()+`<div class="automatic-invite">${invitationMarkup()}<button class="btn ghost" data-action="copy-link">Copier le lien d’invitation</button><p>${game.teams.length} participant(s) · Rejoins la soirée sur ton téléphone.</p></div>${teamAdmin()}`:''}
  <p class="help">Les réponses restent masquées ici. Garde cet onglet ouvert pour diffuser les extraits.</p>
@@ -1816,7 +1858,7 @@ function automaticStudio(){
  </section></main>`;
 }
 function studio(){if(game?.settings?.autoHost)return automaticStudio();if(!game)return '<div class="empty">Aucune partie en cours.</div>';const q=currentQ(),ph=game.phase,wanted=q?targets(q):[],claimed=game.claimed||{};return `<main class="studio regie-studio"><section class="control regie-controls">
- <div class="desk-group-title"><h2>Jeu</h2>${showControlStatus()}</div>${hostPlayerSelector()}
+ <div class="desk-group-title"><h2>${esc(MUSIC_GAMES.find(([id])=>id===game.musicGame)?.[1]||'Jeu')}</h2>${showControlStatus()}</div>${hostPlayerSelector()}
  ${audioIntroNotice()}
  <div data-desk-detail="round">${regieGameStats(q)}${rehearsalControls()}</div>
  <h3>${ph==='lobby'?'Tout le monde est là ?':ph==='finished'?'Quelle soirée !':'À vous les commandes'}</h3>${game.mode==='phone'&&ph==='lobby'?`<p class="help">Partagez le code avec les joueurs.</p>${invitationMarkup()}<button class="btn ghost full" data-action="copy-link">Copier le lien d’invitation</button>`:''}${!['lobby','finished'].includes(ph)?`<div class="answerbox"><small>RÉPONSE · ANIMATEUR</small><strong>${esc(targets(q)[0]==='answer'&&q.target!=='coverChoice'&&q.target!=='timeline'?q.answer:q.title||q.answer)}</strong>${q.artist?`<br>${esc(q.artist)}`:''}</div>`:''}${timelineControls(ph)}${q&&['lobby','ready'].includes(ph)?`<button class="btn primary full" data-action="play" ${busy||Boolean(startConditions())?'disabled':''}>${busy?'Chargement de l’extrait…':'▶ '+(ph==='lobby'?'Démarrer la première manche':(q?.kind==='question'?'Afficher la question':'Lancer l’extrait'))}</button>`:''}${ph==='buzzed'?`${wanted.length===2?`<div class="judge-grid"><button class="btn good" data-action="v2-judge" data-value="title" ${claimed.title?'disabled':''}>✓ Titre</button><button class="btn good" data-action="v2-judge" data-value="artist" ${claimed.artist?'disabled':''}>✓ Artiste</button></div><button class="btn good full" data-action="good">✓ Les deux</button>`:'<button class="btn good full" data-action="good">✓ Bonne réponse</button>'}<button class="btn bad full" data-action="bad">✕ Mauvaise réponse</button>`:''}${isProgressive(game,q)&&['playing','paused'].includes(ph)&&(game.listenStep||0)<3?`<button class="btn lime full" data-action="listen-more">Écouter ${LISTEN_STEPS[(game.listenStep||0)+1]} secondes →</button>`:''}${pauseControl(ph)}${ph==='paused'?'<button class="btn lime full" data-action="resume">▶ Reprendre</button>':''}${!game.settings?.timelineMode&&game.mountain?.pausedReveal===undefined&&['playing','buzzed','paused'].includes(ph)?`<button class="btn ghost full" data-action="reveal" ${(game.musicGame==='blind'||game.settings?.bingo||game.settings?.survival||game.settings?.chain||game.mountain||['coverChoice','coversQuiz','soundtrack'].includes(q?.target))&&ph==='playing'&&roundNow()<game.startAt?'disabled':''}>Révéler et terminer la manche</button>`:''}${ph==='reveal'&&game.mountain?.phase!=='vote'?`<button class="btn primary full" data-action="${game.chainVote?'chain-close-vote':'next'}">${game.chainVote?'Clore le vote':game.mountain?(game.mountain.winner?'Le podium 🏆':game.mountain.beneficiary&&game.mountain.phase==='result'?'Lancer l’attaque':'Question suivante →'):game.survivalWinner||game.index+1>=(game.questions?.length||game.total)?'Le podium 🏆':game.settings?.timelineMode?'Extrait suivant →':'Question suivante →'}</button>${game.nextAt?`<p class="mini">La suite arrive automatiquement après ${Math.max(q?.target==='soundtrack'?6:0,game.settings?.autoNextSeconds||8)} secondes.</p>`:''}`:''}${ph==='lobby'?'<button class="btn lime full" data-action="new-game">'+(q?'Choisir le jeu suivant':'Choisir le premier jeu')+'</button>':''}${roundExitControls(ph,q)}${Object.keys(claimed).length?`<p class="mini">${claimed.title?'✓ Titre trouvé ':''}${claimed.artist?'✓ Artiste trouvé':''}</p>`:''}<section data-desk-detail="scores"><h2>Classement de la partie</h2><div data-desk-score-list="game">${leaderboard()}</div>${eveningRanking()}${game.teams.length?'<button class="textbtn" data-action="adjust">Ajuster un score</button>':''}${game.history?.length?'<button class="textbtn full" data-action="v2-history">Voir le détail des manches →</button>':''}</section></section><details data-desk-detail="round" class="regie-round-details" open><summary>Détail de la manche</summary>${game.settings?.bingo?bingoDesk():hostRound(q,ph)}</details>${game.mode==='usb'?`<div data-desk-detail="round" class="keytips">${game.teams.map(t=>`<strong>[${esc(t.key)}]</strong> ${esc(t.name)}${game.blocked?.includes(t.id)?' · bloqué':''}`).join(' · ')}<br>Gardez la fenêtre du PC active pour recevoir les buzzers.</div>`:''}${audioError?`<div class="catalog-message">${esc(audioError)}</div>`:''}${q?.provider?'<p data-desk-detail="round" class="media-notice">Extrait Deezer diffusé par le PC animateur. Le titre complet est accessible après la révélation.</p>':''}${ph==='finished'?nextGameActions():''}</main>`;}
