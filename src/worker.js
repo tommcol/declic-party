@@ -1089,9 +1089,9 @@ export class PartyRoom extends DurableObject {
     return {room:s,changed:true};
    });
    s=result.room;
-   if(m.type==='answer')this.send(ws,{type:'received',accepted:result.changed&&!!(s.answers[a.team]||s.spectatorAnswers?.[a.team])});
+   if(m.type==='answer')this.send(ws,{type:'received',questionId:m.questionId,accepted:result.changed&&!!(s.answers[a.team]||s.spectatorAnswers?.[a.team])});
    if(!result.changed){
-    if(m.type==='bingo-mark'||m.type==='ty-vote')this.sendState(ws,s,a);
+    if(m.type==='answer'||m.type==='bingo-mark'||m.type==='ty-vote')this.sendState(ws,s,a);
     return;
    }
    if(m.type==='answer'&&s.spectatorAnswers?.[a.team])this.sendState(ws,s,a);

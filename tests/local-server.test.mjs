@@ -217,7 +217,11 @@ test('Le serveur Node synchronise une manche et reprend ses données et alarmes 
  assert.deepEqual(receipt.me,{attempts:1,selectedChoice:'Piano'});
  assert.equal((await players[1].waitFor(m=>m.state?.me?.attempts===1)).state.me.selectedChoice,'Guitare');
  players[0].send({type:'answer',questionId:question.id,answer:'Guitare'});
- assert.equal((await players[0].waitFor(m=>m.type==='received')).accepted,false);
+ const rejected=await players[0].waitFor(m=>m.type==='received');
+ assert.equal(rejected.accepted,false);
+ assert.equal(rejected.questionId,question.id);
+ const confirmed=await players[0].waitFor(m=>m.type==='state'&&m.state?.me?.attempts===1);
+ assert.equal(confirmed.state.me.selectedChoice,'Piano');
  const live=await tv.waitFor(m=>m.state?.phase==='playing'&&m.state.answered?.length===2);
  assert.equal(live.state.question.answer,undefined);
  players[0].send({type:'spectacle',effect:'spotlight'});

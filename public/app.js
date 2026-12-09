@@ -401,10 +401,32 @@ function paintPendingAnswer(root){
  if(!pendingAnswer||pendingAnswer.id!==currentQ()?.id||game?.phase!=='playing')return;
  const options=[...root.querySelectorAll('button[data-action="answer"]')];
  const chosen=options.find(b=>b.dataset.value===pendingAnswer.value);
- if(!chosen)return;
- for(const b of options){b.disabled=true;if(b!==chosen)b.style.opacity='.32';}
- chosen.setAttribute('aria-pressed','true');
- const status=document.createElement('p');status.className='pending-answer-status';status.setAttribute('role','status');status.textContent='Envoi de votre réponse…';chosen.parentElement.after(status);
+ const form=pendingAnswer.text?root.querySelector('#answer-form'):null;
+ if(!chosen&&!form)return;
+ if(chosen){
+  for(const b of options){b.disabled=true;if(b!==chosen)b.style.opacity='.32';}
+  chosen.setAttribute('aria-pressed','true');
+ }
+ if(form)for(const button of form.querySelectorAll('button[type="submit"]'))button.disabled=true;
+ if(root.querySelector('.pending-answer-status'))return;
+ const status=document.createElement('p');status.className='pending-answer-status';status.setAttribute('role','status');status.textContent='Envoi de votre réponse…';(form||chosen.parentElement).after(status);
+}
+function clearPendingAnswer(){
+ pendingAnswer=null;
+ $('#app')._lastPhoneMarkup=null;
+ render();
+}
+function beginPendingAnswer(details){
+ if(pendingAnswer)return false;
+ const pending=pendingAnswer={id:currentQ()?.id,attempts:game.me?.attempts||0,...details};
+ paintPendingAnswer($('#app'));
+ setTimeout(()=>{
+  if(pendingAnswer!==pending)return;
+  ws?.requestState?.();
+  clearPendingAnswer();
+  if(roundWindow()==='open')toast('Réponse non confirmée. Vérifiez avant de réessayer.');
+ },2200);
+ return true;
 }
 function render(){
  if(role==='player'&&pressedAnswer&&pressedAnswer===(currentQ()?.id||'vote')&&roundWindow()==='open'){answerRenderDeferred=true;return;}
@@ -2883,6 +2905,13 @@ function connect(){
    if(message.type==='roulette'){showWheel(message.wheel);return;}
    if(message.type==='mountain-answer'){receiveMountainAnswer(message);return;}
    if(message.type==='bingo-answer'){receiveBingoAnswer(message);return;}
+   if(message.type==='received'){
+    if(role==='player'&&message.accepted===false&&pendingAnswer&&message.questionId===pendingAnswer.id){
+     // The server immediately follows a rejected answer with its authoritative state.
+     clearPendingAnswer();
+    }
+    return;
+   }
    if(message.type==='round-answer'){
     if(role==='player'&&game?.phase==='playing'&&message.questionId===currentQ()?.id&&message.revision>game.revision){
      game.me=message.me;
@@ -3538,10 +3567,7 @@ addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(
   if(role==='player'&&game?.mode==='phone'&&(!connected||ws?.readyState!==WebSocket.OPEN)){toast('Connexion en cours. Votre réponse n’a pas été envoyée.');return;}
   if(roundWindow()!=='open'){toast('La manche n’est pas ouverte.');return;}
   if(role==='player'&&game.input==='qcm'&&ws?.readyState===WebSocket.OPEN){
-   if(pendingAnswer)return;
-   const pending=pendingAnswer={id:currentQ()?.id,value:v,attempts:game.me?.attempts||0};
-   paintPendingAnswer($('#app'));
-   setTimeout(()=>{if(pendingAnswer===pending){ws?.requestState?.();pendingAnswer=null;$('#app')._lastPhoneMarkup=null;render();if(roundWindow()==='open')toast('Réponse non confirmée. Vérifiez avant de réessayer.');}},2200);
+   if(!beginPendingAnswer({value:v}))return;
   }
   send({type:'answer',answer:v});return;
  }
@@ -3599,7 +3625,14 @@ document.addEventListener('submit',async e=>{const f=e.target;if(f.method==='dia
   updateJoinForm();
   connect();
  }
- if(f.id==='answer-form'){send({type:'answer',answer:String(data.get('answer')||'').trim(),title:String(data.get('title')||'').trim(),artist:String(data.get('artist')||'').trim()});}
+ if(f.id==='answer-form'){
+  if(role==='player'&&game?.mode==='phone'&&(!connected||ws?.readyState!==WebSocket.OPEN)){toast('Connexion en cours. Votre réponse n’a pas été envoyée.');return;}
+  if(roundWindow()!=='open'||f.dataset.question!==currentQ()?.id){toast('La manche n’est pas ouverte.');return;}
+  const values={answer:String(data.get('answer')||'').trim(),title:String(data.get('title')||'').trim(),artist:String(data.get('artist')||'').trim()};
+  if(!Object.values(values).some(Boolean)){toast('Saisissez une réponse.');return;}
+  if(role==='player'&&game?.mode==='phone'&&!beginPendingAnswer({text:true}))return;
+  send({type:'answer',...values});
+ }
  if(f.id==='adjust-form'){
   const reason=String(data.get('reason')||'').trim();
   if(!reason){toast('Indiquez le motif de la correction.');return;}
