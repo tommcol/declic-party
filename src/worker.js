@@ -731,6 +731,9 @@ export class PartyRoom extends DurableObject {
     me:publicRoundAnswer(room,player),canRetry:joker?.held==='retry'&&!!answer?.attempts&&!answer.correct});
   }else this.sendState(socket,room,identity);
   if(room.spectatorAnswers?.[player])return;
+  this.queueLiveObservers(room);
+ }
+ queueLiveObservers(room){
   this.pendingAnswerState=room;
   if(this.answerObserverTimer)return;
   this.answerObserverTimer=setTimeout(()=>{
@@ -738,8 +741,8 @@ export class PartyRoom extends DurableObject {
    this.answerObserverTimer=null;
    this.pendingAnswerState=null;
    if(!latest)return;
-   // Answers are already committed and acknowledged. The host and TV only need
-   // the newest live snapshot during a burst.
+   // Players receive their own confirmation immediately. Observers only need
+   // the newest snapshot during a burst of answers or votes.
    const ranking=this.eveningRanking(latest);
    for(const observer of this.ctx.getWebSockets()){
     const identity=observer.deserializeAttachment();
@@ -1128,7 +1131,7 @@ export class PartyRoom extends DurableObject {
 
     if(s===previous)return {room:s,changed:false};
     if(s.teamPlan?.gather&&!['lobby','paused','finished'].includes(s.phase))s.teamPlan={...s.teamPlan,gather:false};
-    if(playerAnswer&&s.phase==='playing'&&s.history===previous.history&&tx.putRoomAnswer){
+    if((playerAnswer&&s.phase==='playing'||m.type==='chain-vote')&&s.history===previous.history&&tx.putRoomAnswer){
      await tx.putRoomAnswer(s);
     }else await tx.put('room',s);
     if(s.phase!==previous.phase||s.endAt!==previous.endAt||s.nextAt!==previous.nextAt)await this.schedule(s,tx);
@@ -1146,7 +1149,11 @@ export class PartyRoom extends DurableObject {
    else if(m.type==='answer'&&s.phase==='playing'){
     this.broadcastClassicAnswer(s,ws,a);
    }
-   else this.broadcast(s,['answer','joker','chain-vote','ty-vote'].includes(m.type)?a.team:undefined);
+   else if(m.type==='chain-vote'){
+    this.sendState(ws,s,a);
+    this.queueLiveObservers(s);
+   }
+   else this.broadcast(s,['answer','joker','ty-vote'].includes(m.type)?a.team:undefined);
   }catch(e){this.send(ws,{type:'error',message:e.message,code:e.code==='player-session-missing'?e.code:undefined});}
  }
  async updateTyrolien(action,identity,now){

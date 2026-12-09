@@ -16,13 +16,14 @@ const levels=[3,10,20,30,50,100,200,300];
 const requested=process.argv.slice(2).map(Number);
 assert.ok(requested.every(n=>levels.includes(n)),'Paliers acceptés : '+levels.join(', '));
 const gameId=process.env.DECLIC_LOAD_GAME||'blind';
-assert.ok(['blind','bingo','timeline','covers','coversQuiz','survival'].includes(gameId),'Jeux de charge : blind, bingo, timeline, covers, coversQuiz et survival.');
+assert.ok(['blind','bingo','timeline','covers','coversQuiz','survival','chain'].includes(gameId),'Jeux de charge : blind, bingo, timeline, covers, coversQuiz, survival et chain.');
 const bingo=gameId==='bingo';
 const timeline=gameId==='timeline';
 const covers=gameId==='covers';
 const coversQuiz=gameId==='coversQuiz';
 const survival=gameId==='survival';
-const selectionField=covers?'selectedCover':coversQuiz?'selectedArtist':survival?'selectedChoice':null;
+const chain=gameId==='chain';
+const selectionField=covers?'selectedCover':coversQuiz?'selectedArtist':survival||chain?'selectedChoice':null;
 const timelineMode=process.env.DECLIC_LOAD_TIMELINE_MODE||'collective';
 assert.ok(['collective','individual'].includes(timelineMode),'Modes Frise : collective ou individual.');
 const timelineAnchor={id:'charge-anchor',title:'Titre repère',artist:'Studio',year:1960};
@@ -33,6 +34,7 @@ if(roundOverride!==undefined){
 }
 assert.ok(!timeline||roundOverride===undefined||Number(roundOverride)>=5,'La Frise nécessite au moins cinq titres.');
 assert.ok(!survival||roundOverride===undefined||Number(roundOverride)>=4,'Le Dernier survivant nécessite au moins quatre manches.');
+assert.ok(!chain||roundOverride===undefined||Number(roundOverride)===7,'Le scénario Maillon faible utilise un cycle de six et une manche finale.');
 assert.ok(!bingo||roundOverride===undefined||Number(roundOverride)===40,'Le Bingo QCM utilise exactement 40 tirages.');
 const reconnectOverride=process.env.DECLIC_LOAD_RECONNECTS;
 const reconnectBatch=reconnectOverride===undefined?1:Number(reconnectOverride);
@@ -44,8 +46,8 @@ const song={id:'charge',kind:'question',universe:'music',prompt:'Quel instrument
 
 for(const n of requested.length?requested:levels){
  const compactAnswer=!timeline&&(!selectionField||survival)&&process.env.DECLIC_LOAD_LEGACY!=='1';
- const rounds=bingo?40:roundOverride===undefined?(timeline||survival?10:n===300?15:3):Number(roundOverride);
- const isSpectator=(index,playerIndex)=>survival&&index>=2&&playerIndex%2===1;
+ const rounds=bingo?40:chain?7:roundOverride===undefined?(timeline||survival?10:n===300?15:3):Number(roundOverride);
+ const isSpectator=(index,playerIndex)=>survival&&index>=2&&playerIndex%2===1||chain&&index===6&&playerIndex===1;
  const survivalStatus=(index,playerIndex)=>{
   if(playerIndex%2&&index<2)return index===0?'lost':'eliminated';
   if(playerIndex!==0&&index>=rounds-2)return index===rounds-2?'lost':'eliminated';
@@ -148,7 +150,7 @@ for(const n of requested.length?requested:levels){
   }));
   assert.equal(new Set(joins.map(j=>j.id)).size,n);
   await tv.take(m=>m.state?.teams.length===n);
-  await api('/api/rooms','POST',{room:code,token,questions,input:'qcm',musicGame:gameId,settings:bingo?{bingo:true,bingoQcm:true}:timeline?{timelineMode,timelineAnchor}:survival?{survival:true,survivalLives:2,survivalSuddenDeath:true}:{}});
+  await api('/api/rooms','POST',{room:code,token,questions,input:'qcm',musicGame:gameId,settings:bingo?{bingo:true,bingoQcm:true}:timeline?{timelineMode,timelineAnchor}:survival?{survival:true,survivalLives:2,survivalSuddenDeath:true}:chain?{chain:true,chainCycle:6}:{}});
   const eveningStart=performance.now();
   const cpuStart=process.cpuUsage();
   const rssStart=process.memoryUsage().rss;
@@ -158,6 +160,7 @@ for(const n of requested.length?requested:levels){
   const sync=[];
   const tvStarts=[], tvReveals=[];
   const reconnects=[];
+  let voteMs;
   const sampler=setInterval(()=>{memory=Math.max(memory,process.memoryUsage().rss);},50);
   sampler.unref();
   delay.reset();
@@ -182,6 +185,7 @@ for(const n of requested.length?requested:levels){
       assert.ok(slots.length>=2);
       return String(playerIndex%2?slots[0]:slots.at(-1));
      }
+     if(chain&&isSpectator(index,playerIndex))return question.answer;
      if(survival)return isSpectator(index,playerIndex)||survivalStatus(index,playerIndex)==='safe'?question.answer:'Guitare';
      return playerIndex%2?(covers?'B':'Guitare'):question.answer;
     };
@@ -211,7 +215,7 @@ for(const n of requested.length?requested:levels){
       if(selectionField){
        assert.equal(resumed.question.answer,undefined);
        checkSelection(resumed.me,answerFor(playerIndex));
-       if(isSpectator(index,playerIndex))assert.equal(resumed.spectatorPoints,(index-2)*song.points);
+       if(survival&&isSpectator(index,playerIndex))assert.equal(resumed.spectatorPoints,(index-2)*song.points);
       }
       reconnects.push(performance.now()-reconnectAt);
      }));
@@ -274,6 +278,33 @@ for(const n of requested.length?requested:levels){
       if(index+1===rounds)assert.equal(player.bingo.marked.length,16);
      }
     }
+    if(chain&&index===0){
+     clients[0].send({type:'chain-bank',questionId});
+     const {state:banked}=await clients[0].take(m=>isRound('reveal')(m)&&m.state.chainBanked===80);
+     assert.equal(banked.chainUnbanked,0);
+     assert.equal(banked.teams.find(team=>team.id===joins[0].id).score,80);
+    }
+    if(chain&&index===5){
+     assert.equal(result.chainVoting,true);
+     const voteStarted=performance.now();
+     const candidate=i=>joins[i===1?0:1].id;
+     const confirmations=clients.map((client,i)=>client.take(m=>isRound('reveal')(m)&&m.state.chainMyVote===candidate(i)));
+     for(const [i,client] of clients.entries())client.send({type:'chain-vote',questionId,candidate:candidate(i)});
+     const observerVotes=[host,tv].map(observer=>observer.take(m=>isRound('reveal')(m)&&
+      (m.state.chainVoteCount??Object.keys(m.state.chainVote||{}).length)===n));
+     const [votes]=await Promise.all([Promise.all(observerVotes),Promise.all(confirmations)]);
+     assert.equal(votes[0].state.revision,votes[1].state.revision);
+     assert.equal(votes[1].state.chainMyVote,undefined);
+     voteMs=rounded(performance.now()-voteStarted);
+     await clients[0].disconnect();
+     clients[0]=await connect(code);
+     clients[0].send({type:'join',token:joins[0].token,compactAnswer});
+     assert.equal((await clients[0].take(m=>m.type==='session')).id,joins[0].id);
+     assert.equal((await clients[0].take(isRound('reveal'))).state.chainMyVote,candidate(0));
+     host.send({type:'next',closeVote:true});
+     const {state:elimination}=await tv.take(m=>isRound('reveal')(m)&&m.state.chainResult);
+     assert.deepEqual(elimination.chainResult,{eliminated:joins[1].id,votes:n,reason:'eliminated'});
+    }
     host.send({type:'next'});
     await tv.take(m=>m.state?.phase===(index+1===rounds?'finished':'ready'));
     if(timeline&&timelineMode==='individual'&&index+1===rounds){
@@ -315,9 +346,16 @@ for(const n of requested.length?requested:levels){
     }
    }
   }
+  if(chain){
+   const eliminated=played.participants.find(row=>row.id===joins[1].id);
+   assert.equal(eliminated.eliminated,true);
+   assert.equal(eliminated.score,0);
+   assert.equal(eliminated.spectatorPoints,80);
+   assert.equal(played.participants.find(row=>row.id===joins[0].id).score,710);
+  }
   const archiveMs=performance.now()-archiveStarted;
   const percentiles=samples=>Object.fromEntries([50,95,99].map(p=>['p'+p,rounded(quantile(samples,p/100))]));
-  console.log(JSON.stringify({jeu:gameId,...(timeline?{modeFrise:timelineMode}:{}),joueurs:n,manches:rounds,dureeS:rounded(roundDuration/1000),inscrits:joins.length,confirmations:acknowledgements.length,
+  console.log(JSON.stringify({jeu:gameId,...(chain?{voteMs}:{}),...(timeline?{modeFrise:timelineMode}:{}),joueurs:n,manches:rounds,dureeS:rounded(roundDuration/1000),inscrits:joins.length,confirmations:acknowledgements.length,
    inscriptionP95Ms:rounded(quantile(joins.map(j=>j.ms),.95)),reponseP50Ms:rounded(quantile(acknowledgements,.5)),
    reponseP95Ms:rounded(quantile(acknowledgements,.95)),reponseP99Ms:rounded(quantile(acknowledgements,.99)),reponseMaxMs:rounded(Math.max(...acknowledgements)),
    tvPhaseMs:{depart:percentiles(tvStarts),reponses:percentiles(sync.map(sample=>sample.tv)),verdict:percentiles(tvReveals)},

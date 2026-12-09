@@ -75,3 +75,5 @@ Les exécutions [48276980482](https://github.com/tommcol/declic-party/actions/ru
 ## Essais de charge locaux — Work
 
 Six jeux ont été mesurés à 300 joueurs simulés sur le serveur local : [Blind test](CHARGE-300-GRAND-SOIR.md), [Bingo](CHARGE-300-BINGO-COMPACT.md), [Frise collective et individuelle](CHARGE-300-FRISE.md), [La bonne pochette et Les reprises](CHARGE-300-POCHETTES-REPRISES.md), et [Dernier survivant](CHARGE-300-DERNIER-SURVIVANT.md). Les mesures complètent les preuves partielles sur les réponses, les verdicts et les fins de jeu. Aucun contrôle ne passe en recette intégrale sur cette seule base. Maillon faible et Tyrolien restent à mesurer.
+
+[Maillon faible](CHARGE-300-MAILLON-FAIBLE.md) porte la couverture de charge à sept jeux sur huit. Le contrôle a inclus 300 votes, la sécurisation de points, le retour du choix privé après reconnexion et les points hors compétition en archive. Le Tyrolien reste à mesurer.

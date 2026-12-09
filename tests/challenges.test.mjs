@@ -165,7 +165,10 @@ test('Maillon faible : points sécurisés, points perdus et vote privé',()=>{
  action('next',9200);
  action('play',9300);
  action('reveal',13000);
+ const beforeVote=s;
  action('chain-vote',13100,{team:'a',candidate:'c'});
+ assert.deepEqual(beforeVote.chainVote,{});
+ assert.equal(s.history,beforeVote.history);
  action('chain-vote',13200,{team:'b',candidate:'c'});
  assert.equal(publicGame(s,'a').chainMyVote,'c');
  assert.equal(publicGame(s,'c').chainMyVote,undefined);

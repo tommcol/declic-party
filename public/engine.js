@@ -455,7 +455,22 @@ export function isOutOfCompetition(room,id){
 export function chainVoteStatistics(room){
  if(!room.settings?.chain||room.phase!=='reveal'||!room.chainVote)return undefined;
  const recent=(room.history||[]).slice(-(room.settings.chainCycle===6?6:3));
- return room.teams.filter(t=>!t.eliminated).map(t=>{const rows=recent.flatMap(round=>round.results.filter(row=>row.id===t.id));const good=rows.filter(row=>row.result.correct);const times=good.map(row=>responseElapsed(row.result)).filter(Number.isFinite);return {id:t.id,score:t.score,correct:good.length,total:recent.length,average:times.length?times.reduce((a,b)=>a+b,0)/times.length:null};});
+ const results=new Map();
+ for(const round of recent)for(const {id,result} of round.results){
+  if(!result.correct)continue;
+  const stats=results.get(id)||{correct:0,timed:0,elapsed:0};
+  stats.correct++;
+  const elapsed=responseElapsed(result);
+  if(Number.isFinite(elapsed)){
+   stats.timed++;
+   stats.elapsed+=elapsed;
+  }
+  results.set(id,stats);
+ }
+ return room.teams.filter(team=>!team.eliminated).map(({id,score})=>{
+  const stats=results.get(id);
+  return {id,score,correct:stats?.correct??0,total:recent.length,average:stats?.timed?stats.elapsed/stats.timed:null};
+ });
 }
 export function hostPlayerControl(room,playerId,now=Date.now()){
  if(!room.hostPlayer||room.hostPlayer!==playerId||room.mode!=='phone'||room.input==='buzzer'||!room.questions?.[room.index])return null;
@@ -480,7 +495,9 @@ export function applyAction(game, action, now=Date.now()) {
  // Une réponse Bingo ne modifie ni les cartons ni l'historique.
  const bingoMark=action.type==='bingo-mark'&&game.settings?.bingo&&game.mode==='phone'&&game.input==='qcm';
  const liveAnswer=action.type==='answer'&&game.phase==='playing'&&game.mode==='phone'&&(!game.settings?.bingo||game.settings?.bingoQcm);
- const s=bingoMark||liveAnswer?{...game,answers:{...game.answers},pending:{...game.pending}}:structuredClone(game);
+ const liveVote=action.type==='chain-vote'&&game.phase==='reveal'&&game.chainVote;
+ const s=liveVote?{...game,chainVote:{...game.chainVote}}
+  :bingoMark||liveAnswer?{...game,answers:{...game.answers},pending:{...game.pending}}:structuredClone(game);
  if(liveAnswer&&Object.hasOwn(s.answers,action.team))s.answers[action.team]=structuredClone(s.answers[action.team]);
  const q=s.questions[s.index];s.settings=gameSettings(s.settings);s.history??=[];s.cooldowns??={};s.claimed??={};
  if(action.questionId&&action.questionId!==q?.id)return game;
