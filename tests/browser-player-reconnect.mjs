@@ -9,6 +9,15 @@ import {WebSocket} from 'ws';
 import {buildLocal} from '../build.mjs';
 import {createLocalServer} from '../local/server.mjs';
 
+function testWave(){
+ const rate=16000,samples=rate*30,wave=Buffer.alloc(44+samples*2);
+ wave.write('RIFF',0);wave.writeUInt32LE(wave.length-8,4);wave.write('WAVEfmt ',8);
+ wave.writeUInt32LE(16,16);wave.writeUInt16LE(1,20);wave.writeUInt16LE(1,22);
+ wave.writeUInt32LE(rate,24);wave.writeUInt32LE(rate*2,28);wave.writeUInt16LE(2,32);
+ wave.writeUInt16LE(16,34);wave.write('data',36);wave.writeUInt32LE(samples*2,40);
+ for(let i=0;i<samples;i++)wave.writeInt16LE(Math.round(6000*Math.sin(i*2*Math.PI*440/rate)),44+i*2);
+ return wave;
+}
 const path=process.env.DECLIC_PLAYWRIGHT_PATH;
 const {chromium}=await import(path?pathToFileURL(path).href:'playwright');
 await buildLocal();
@@ -50,7 +59,27 @@ try{
  const mobile=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
  const host=await browser.newPage({viewport:{width:1440,height:900}});
  host.setDefaultTimeout(15000);
- await host.addInitScript(key=>localStorage.setItem('declic.hostKey',JSON.stringify(key)),credential);
+ await host.addInitScript(key=>{
+  localStorage.setItem('declic.hostKey',JSON.stringify(key));
+  window.testExcerptStarts=[];
+  const start=AudioBufferSourceNode.prototype.start;
+  AudioBufferSourceNode.prototype.start=function(...args){
+   const result=start.apply(this,args);
+   if(this.loop&&Math.abs((this.buffer?.duration||0)-30)<.01)
+    window.testExcerptStarts.push({offset:args[1]||0,at:Date.now()});
+   return result;
+  };
+ },credential);
+ const wave=testWave();
+ const audioRequests=[];
+ await host.route('**/api/music/preview/*',route=>{
+  audioRequests.push(new URL(route.request().url()).pathname);
+  return route.fulfill({contentType:'audio/wav',body:wave});
+ });
+ await host.route('**/api/music/local/**',route=>{
+  audioRequests.push(new URL(route.request().url()).pathname);
+  return route.fulfill({contentType:'audio/wav',body:wave});
+ });
  mobile.setDefaultTimeout(7500);
  const captures=process.env.DECLIC_PHONE_CAPTURES;
  if(captures)await mkdir(captures,{recursive:true});
@@ -67,7 +96,7 @@ try{
 
  const anchor={id:'anchor',title:'Ancre',artist:'Studio',year:1960};
  const art=['a','b','c','d'].map(name=>'https://cover.dzcdn.net/'+name);
- await mobile.route('https://cover.dzcdn.net/**',route=>route.fulfill({status:200,contentType:'image/svg+xml',
+ for(const page of [mobile,host])await page.route('https://cover.dzcdn.net/**',route=>route.fulfill({status:200,contentType:'image/svg+xml',
   body:'<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160"><rect width="160" height="160" fill="gold"/></svg>'}));
  const games=[
   ['bingo',{bingo:true,bingoQcm:true},{},'answer','Mélodie 0',/Réponse enregistrée/,/Bonne réponse|Titre absent de votre carton/],
@@ -84,7 +113,11 @@ try{
   const count=settings.bingo?40:settings.timelineMode?5:settings.chain?7:1;
   const questions=Array.from({length:count},(_,index)=>{
    const title='Mélodie '+index;
+   const local=['blind','bingo','timeline','chain'].includes(musicGame);
+   const track=String(1000+index);
    return {id:musicGame+'-'+index,kind:'audio',universe:'music',title,artist:'Studio',
+    ...(local?{trackId:'local-'+track.padStart(32,'0'),provider:'MP3 local',clipStart:12}:
+     {trackId:track,provider:'Deezer',link:'https://www.deezer.com/track/'+track}),
     year:1970+index,target:'title',answer:title,prompt:'Quel titre ?',
     options:[title,'Autre titre','Troisième titre','Quatrième titre'],points:100,duration:settings.timelineMode?10:25,...details};
   });
@@ -99,8 +132,30 @@ try{
    send('teams-shuffle');
    await state(()=>teamPlan?.groups.length===2&&teamPlan.groups.every(group=>group.members.length),musicGame+' équipes');
   }
-  send('play',{questionId});
-  await state(s=>inGame(s)&&s.phase==='playing',musicGame+' départ');
+  // Start through the real host UI: the browser must load/decode the excerpt first.
+  await host.goto(origin);
+  await host.locator('[data-action="resume-evening"]:enabled').click();
+  const beforeAudio=audioRequests.length;
+  await host.locator('[data-action="play"]:enabled').click();
+  const started=await state(s=>inGame(s)&&s.phase==='playing',musicGame+' départ',15000);
+  assert.ok(audioRequests.slice(beforeAudio).some(url=>url===(
+   ['blind','bingo','timeline','chain'].includes(musicGame)?'/api/music/local/'+'1000'.padStart(32,'0')+'/12':'/api/music/preview/1000'
+  )),musicGame+' source audio correcte');
+  await host.waitForFunction(()=>window.testExcerptStarts.length>0);
+  const first=await host.evaluate(()=>window.testExcerptStarts[0]);
+  assert.ok(first.offset>=0&&first.offset<1,musicGame+' départ synchronisé');
+  if(musicGame==='blind'){
+   await sleep(900);
+   send('pause');
+   const paused=await state(s=>inGame(s)&&s.phase==='paused','audio en pause');
+   await sleep(350);
+   send('resume');
+   await state(s=>inGame(s)&&s.phase==='playing','audio repris');
+   await host.waitForFunction(()=>window.testExcerptStarts.length===2);
+   const second=await host.evaluate(()=>window.testExcerptStarts[1]);
+   assert.ok(second.offset>=paused.audioElapsed/1000-.1&&second.offset<paused.audioElapsed/1000+1);
+  }
+  console.log(musicGame+' : décodage et lecture Web Audio via régie (source synthétique)');
   const banner=mobile.locator(`[data-phone-game="${musicGame}"][data-phone-round-state="open"]`);
   await banner.getByText('Réponses ouvertes',{exact:true}).waitFor();
   assert.match(await banner.textContent(),/Manche 1/);
