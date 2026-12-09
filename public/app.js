@@ -1,4 +1,4 @@
-import {returnToLobby,canCancelRound,canRestartRound,canSkipRound,bingoQuestionId,isOutOfCompetition} from './engine.js';
+import {returnToLobby,canCancelRound,canRestartRound,canSkipRound,bingoQuestionId,isOutOfCompetition,rehearsalAnswerKey} from './engine.js';
 import {qcmVerdictForGame} from './qcm-verdict.js';
 import {ruleDemoSteps} from './rule-demo.js';
 import {gameStatus,hostBack,liveGameWarning,afterGameState} from './host-navigation.js';
@@ -3052,12 +3052,12 @@ setInterval(()=>{
  if(!game)return;const ph=game.phase;
  if(role==='tv'&&!wheel&&!ceremony)updateTVRound($('#app'),game,now);
  if(role==='host'&&rehearsal.active&&['bots','humans'].includes(soloMode)&&rehearsalCount&&view==='studio'){
-  const q=currentQ(),key=q?.id+':'+(game.listenStep||0);
+  const q=currentQ(),key=rehearsalAnswerKey(game);
   if(q?.id&&roundWindow(now)==='open'&&soloAnswerKey!==key&&!rehearsalAnswered.has(key)){
    soloAnswerKey=key;void answerRehearsal('solo').catch(error=>toast(error.message));
   }
-  if(q?.id&&ph==='reveal'&&(game.chainVote||game.mountain?.phase==='vote')&&soloVoteKey!==q.id){
-   soloVoteKey=q.id;void rehearsalRequest({type:'game-vote',questionId:q.id}).catch(error=>toast(error.message));
+  if(q?.id&&ph==='reveal'&&(game.chainVote||game.mountain?.phase==='vote')&&soloVoteKey!==key){
+   soloVoteKey=key;void rehearsalRequest({type:'game-vote',questionId:q.id}).catch(error=>toast(error.message));
   }
  }
  if(role==='host'&&ph==='ready'&&(game.mountain||game.settings?.autoHost||game.hostPlayer))void startStudioRound(true);
@@ -4243,7 +4243,7 @@ async function reconnectRehearsalBot(){
 }
 async function answerRehearsal(scenario){
  const question=currentQ(),listenStep=game?.listenStep||0;
- const answerKey=question?.id+':'+listenStep;
+ const answerKey=rehearsalAnswerKey(game);
  if(!rehearsal.active||!question?.id||rehearsalAnswered.has(answerKey)||roundWindow()!=='open')return;
  rehearsalAnswered.add(answerKey);
  renderDeskSide();
@@ -4258,7 +4258,7 @@ async function answerRehearsal(scenario){
 function rehearsalControls(){
  if(!rehearsal.active||!rehearsalCount)return '';
  const questionId=currentQ()?.id;
- const canAnswer=questionId&&game?.mode==='phone'&&roundWindow()==='open'&&!rehearsalAnswered.has(questionId+':'+(game.listenStep||0));
+ const canAnswer=questionId&&game?.mode==='phone'&&roundWindow()==='open'&&!rehearsalAnswered.has(rehearsalAnswerKey(game));
  const buzzer=game?.input==='buzzer';
  const voting=game?.phase==='reveal'&&(game.chainVote||game.mountain?.phase==='vote');
  const joker=game?.musicGame==='blind'&&game.settings?.jokers&&roundWindow()==='open';

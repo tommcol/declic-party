@@ -162,6 +162,11 @@ export function canCancelRound(state,question){
   ['ready','playing','paused','buzzed'].includes(state.phase));
 }
 export function bingoQuestionId(state){return `bingo-round-${state.index}${state.bingoDrawSerial?'-'+state.bingoDrawSerial:''}`;}
+export function rehearsalAnswerKey(state){
+ const question=state?.questions?.[state.index];
+ if(!question)return null;
+ return JSON.stringify([state.gameId||state.questions[0]?.id||null,question.id,state.settings?.bingo?bingoQuestionId(state):state.index,state.listenStep||0]);
+}
 export function canSkipRound(state,question){
  if(!question||!['ready','playing','paused','buzzed'].includes(state.phase)||state.mountain?.pausedReveal!==undefined)return false;
  return !state.settings?.bingo||state.index+1<(state.questions?.length||state.total||0);

@@ -178,6 +178,23 @@ test('Les figurants répondent dans les jeux actifs via les mêmes actions que l
    send({type:'next',closeVote:true});
    const eliminated=await wait(message=>message.state?.chainResult?.votes===3,'Vote dépouillé');
    assert.equal(eliminated.chainResult.eliminated,voted.teams[0].id);
+   const eliminatedId=eliminated.chainResult.eliminated;
+   const competitiveScore=eliminated.teams.find(team=>team.id===eliminatedId).score;
+   send({type:'next'});
+   await wait(message=>inGame(message)&&message.state.phase==='ready'&&message.state.index===3,'Maillon faible après élimination');
+   send({type:'play',questionId:questions[3].id});
+   const postElimination=await wait(message=>inGame(message)&&message.state.phase==='playing'&&message.state.index===3,'Manche hors compétition');
+   await sleep(Math.max(0,postElimination.startAt-Date.now())+40);
+   await rehearse({type:'answer',questionId:questions[3].id,scenario:'tie'});
+   await sleep(550);
+   send({type:'reveal'});
+   const lastVerdict=await wait(message=>inGame(message)&&message.state.phase==='reveal'&&message.state.index===3,'Verdict hors compétition');
+   assert.equal(lastVerdict.teams.find(team=>team.id===eliminatedId).score,competitiveScore);
+   assert.ok(!lastVerdict.history.at(-1).results.some(row=>row.id===eliminatedId));
+   send({type:'next'});
+   const finished=await wait(message=>inGame(message)&&message.state.phase==='finished','Bilan hors compétition');
+   assert.ok(finished.spectatorTotals?.[eliminatedId]>0);
+   continue;
   }
   if(musicGame==='tyrolien'){
    let questionId=questions[0].id;

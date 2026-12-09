@@ -1,5 +1,5 @@
 import {WebSocket} from 'ws';
-import {publicGame,bingoQuestionId} from '../public/engine.js';
+import {publicGame,bingoQuestionId,isOutOfCompetition,rehearsalAnswerKey} from '../public/engine.js';
 
 export const rehearsalSizes=[1,2,3,10,20,30,50,100,200,300];
 export function soloBotDecision(questionId,index,step=0){
@@ -106,13 +106,15 @@ export function rehearsalPlayers(storage){
   const question=room?.questions?.[room.index];
   if(!question||questionId!==question.id||listenStep!==(room.listenStep||0)||room.phase!=='playing'||Date.now()<room.startAt||Date.now()>=room.endAt||
    !['mixed','tie','solo'].includes(scenario))throw Error('Cette manche n’est pas ouverte à la répétition.');
-  const answerKey=questionId+':'+listenStep;
+  const answerKey=rehearsalAnswerKey(room);
   if(session.pending.has(answerKey))return;
   session.pending.add(answerKey);
   const teams=new Map(room.teams.map(team=>[team.id,team]));
   for(const [index,player] of session.players.entries()){
    const team=teams.get(player.id);
-   if(!team||team.eliminated||room.answers?.[player.id]?.attempts)continue;
+   const outside=team&&isOutOfCompetition(room,player.id);
+   const continues=room.settings?.chain||room.settings?.survival||room.mountain?.separateSpectatorPoints;
+   if(!team||outside&&!continues||room.answers?.[player.id]?.attempts||room.spectatorAnswers?.[player.id]?.attempts)continue;
    const decision=soloBotDecision(questionId,index,listenStep);
    if(scenario==='solo'?decision.absent:index%3===2)continue;
    const correct=scenario==='solo'?decision.correct:scenario==='tie'||index%3===0;
@@ -160,7 +162,7 @@ export function rehearsalPlayers(storage){
     const mountain=room.mountain;
     const attack=mountain?.phase==='vote'&&Date.now()<room.nextAt;
     if(!attack&&!room.chainVote)throw Error('Ce vote n’est plus ouvert.');
-    const key='game:'+questionId;
+    const key='game:'+rehearsalAnswerKey(room);
     if(session.wheels.has(key))return {};
     session.wheels.add(key);
     const candidates=room.teams.filter(team=>!team.eliminated);
