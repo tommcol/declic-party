@@ -635,6 +635,7 @@ function liveRoundDetail(game,active){
  }
 }
 
+const liveMilestones=new WeakMap();
 export function updateTVRound(root,game,now){
  const band=root.querySelector('[data-tv-live-round]');
  if(!band||!game?.teams||game.phase!=='playing')return;
@@ -675,11 +676,11 @@ export function updateTVRound(root,game,now){
  const detail=liveRoundDetail(game,active);
  const key=JSON.stringify([detail,buzzer,before,answered,total]);
  if(band.roundCopy===key)return;
- const previous=band.liveMilestone;
+ const previous=liveMilestones.get(root);
  const roundKey=JSON.stringify([game.gameId,game.index,startAt]);
  const share=before||!total?0:Math.min(1,answered/total);
  const milestone=Math.floor(share*4);
- band.liveMilestone={roundKey,milestone};
+ liveMilestones.set(root,{roundKey,milestone});
  if(previous?.roundKey===roundKey&&milestone>previous.milestone&&!buzzer&&!closed&&game.showAnimations!==false&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
   const meter=band.querySelector('.tv-live-round-meter');
   const poses={bingo:'scaleY(1.35)',timeline:'scaleX(1.025)',covers:'scaleY(1.25)',survival:'scaleY(1.4)',chain:'scaleX(1.035)',soundtrack:'scaleY(1.2)',coversQuiz:'scaleX(1.025)'};
