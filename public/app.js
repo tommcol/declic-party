@@ -2155,7 +2155,7 @@ function broadcastTV(){
 let lastShowLeader=null;
 async function receive(){
  if(role==='host')view=afterGameState(view,game);
- if(role==='player'&&(game?.me?.attempts||game?.phase!=='playing'))pendingBingo=undefined;
+ if(role==='player'&&(game?.me?.attempts||game?.phase!=='playing'||pendingBingo&&pendingBingo.id!==currentQ()?.id))pendingBingo=undefined;
  if(pendingAnswer&&(pendingAnswer.id!==currentQ()?.id||game?.phase!=='playing'||(game.me?.attempts||0)>pendingAnswer.attempts))pendingAnswer=null;
  if(game?.tyrolien){
   render();
@@ -3520,23 +3520,27 @@ addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(
   render();return;
  }
  if(act==='bingo-mark'){
+  if(role==='player'&&game?.mode==='phone'&&(!connected||ws?.readyState!==WebSocket.OPEN)){toast('Connexion en cours. Votre choix n’a pas été envoyé.');return;}
   const now=roundNow();
   if(game?.phase!=='playing'||now<game.startAt||now>=game.endAt)return;
   if(ws?.readyState===WebSocket.OPEN){
-   pendingBingo={id:currentQ()?.id,song:v};
+   if(pendingBingo)return;
+   const pending=pendingBingo={id:currentQ()?.id,song:v};
    render();
+   setTimeout(()=>{if(pendingBingo!==pending)return;ws?.requestState?.();pendingBingo=undefined;render();if(roundWindow()==='open')toast('Choix non confirmé. Vérifiez votre grille avant de réessayer.');},2200);
   }
   send({type:act,song:v});return;
  }
 
  if(act==='joker'){send({type:'joker'});return;}
  if(act==='answer'){
+  if(role==='player'&&game?.mode==='phone'&&(!connected||ws?.readyState!==WebSocket.OPEN)){toast('Connexion en cours. Votre réponse n’a pas été envoyée.');return;}
   if(roundWindow()!=='open'){toast('La manche n’est pas ouverte.');return;}
   if(role==='player'&&game.input==='qcm'&&ws?.readyState===WebSocket.OPEN){
    if(pendingAnswer)return;
    const pending=pendingAnswer={id:currentQ()?.id,value:v,attempts:game.me?.attempts||0};
    paintPendingAnswer($('#app'));
-   setTimeout(()=>{if(pendingAnswer===pending){pendingAnswer=null;$('#app')._lastPhoneMarkup=null;render();toast('Réponse non confirmée. Réessayez si la manche est encore ouverte.');}},2200);
+   setTimeout(()=>{if(pendingAnswer===pending){ws?.requestState?.();pendingAnswer=null;$('#app')._lastPhoneMarkup=null;render();if(roundWindow()==='open')toast('Réponse non confirmée. Vérifiez avant de réessayer.');}},2200);
   }
   send({type:'answer',answer:v});return;
  }
