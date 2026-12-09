@@ -264,6 +264,10 @@ export class MusicLibrary extends DurableObject {
    item.playlists=[...new Set([...item.playlists.filter(id=>!manualMusicTags.has(id)),...correction.tags])];
    item.classificationSource='Correction manuelle';item.classificationReview=false;
   }
+  if(correction.screenTags!==undefined){
+   item.playlists=[...new Set([...item.playlists.filter(id=>!screenPlaylistTags.has(id)),...correction.screenTags])];
+   item.work=correction.work||null;item.workSource=correction.work?'Correction manuelle':null;item.workUnconfirmed=false;
+  }
   item.search=normalizeLibraryText(item.title+' '+item.artist+' '+(item.work??''));
   return item;
  }
@@ -271,7 +275,7 @@ export class MusicLibrary extends DurableObject {
   if(!this.localAudio)return {error:'Serveur local requis.'};
   const track=this.allTracks().find(t=>t.id===id);
   if(!track)return {error:'Titre introuvable.'};
-  if(!changes||typeof changes!=='object'||Array.isArray(changes)||Object.keys(changes).some(key=>!['title','artist','year','tags'].includes(key)))return {error:'Correction invalide.'};
+  if(!changes||typeof changes!=='object'||Array.isArray(changes)||Object.keys(changes).some(key=>!['title','artist','year','tags','screenTags','work'].includes(key)))return {error:'Correction invalide.'};
   const next={...this.manualCorrections().get(id)};
   for(const key of ['title','artist']){
    if(!Object.hasOwn(changes,key))continue;
@@ -289,6 +293,14 @@ export class MusicLibrary extends DurableObject {
   if(Object.hasOwn(changes,'tags')){
    if(!Array.isArray(changes.tags)||changes.tags.length>manualMusicTags.size||changes.tags.some(tag=>typeof tag!=='string'||!manualMusicTags.has(tag)))return {error:'Playlist non modifiable dans cette fiche.'};
    next.tags=[...new Set(changes.tags)];
+  }
+  if(Object.hasOwn(changes,'screenTags')||Object.hasOwn(changes,'work')){
+   const tags=Object.hasOwn(changes,'screenTags')?changes.screenTags:track.playlists.filter(id=>screenPlaylistTags.has(id));
+   const work=Object.hasOwn(changes,'work')?changes.work:track.work||'';
+   if(!Array.isArray(tags)||tags.length>screenPlaylistTags.size||tags.some(tag=>!screenPlaylistTags.has(tag))||typeof work!=='string'||work.trim().length>180)return {error:'Association cinéma/TV invalide.'};
+   if(tags.length&&!work.trim())return {error:'Renseignez le film, la série ou l’émission associée.'};
+   if(!tags.length&&work.trim())return {error:'Choisissez au moins une catégorie cinéma/TV, ou effacez l’œuvre.'};
+   next.screenTags=[...new Set(tags)];next.work=work.trim();
   }
   if(!Object.keys(next).length)return {error:'Aucune correction.'};
   this.db.exec('CREATE TABLE IF NOT EXISTS library_music_correction (id TEXT PRIMARY KEY, data TEXT NOT NULL)');
@@ -468,6 +480,10 @@ export class MusicLibrary extends DurableObject {
   this.db.exec('CREATE TABLE IF NOT EXISTS library_music_relations (id TEXT PRIMARY KEY, data TEXT NOT NULL)');
   this.db.exec('INSERT INTO library_music_relations (id,data) VALUES (?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data',id,JSON.stringify({isrc:isrc||null,result,checked:Date.now()}));
   return true;
+ }
+ previewReference(id){
+  const item=this.allTracks().find(track=>track.id===id);
+  return item?{id:item.id,title:item.title,artist:item.artist,work:item.work||null,deezerId:item.deezerId||null,isrc:item.isrc||null}:null;
  }
  metadataPending(limit=5){
   return this.importState().tracks.filter(item=>!item.metadataChecked).sort((a,b)=>(a.metadataRetryAt||0)-(b.metadataRetryAt||0)).slice(0,limit).map(({id,title,artist,deezerId,year})=>({id,title,artist,deezerId,year:tracksById.get(id)?.year||year}));
@@ -656,7 +672,9 @@ export class MusicLibrary extends DurableObject {
 
  previews() {
   if(!this.localAudio||!this.db.exec("SELECT 1 FROM sqlite_master WHERE type='table' AND name='library_preview'").toArray().length)return new Map();
-  return new Map(this.db.exec('SELECT id,provider_id,explicit FROM library_preview').toArray().map(row=>[row.id,row]));
+  const statuses=this.db.exec("SELECT 1 FROM sqlite_master WHERE type='table' AND name='library_preview_status'").toArray().length;
+  const rows=this.db.exec(statuses?'SELECT p.id,p.provider_id,p.explicit,s.status FROM library_preview p LEFT JOIN library_preview_status s ON s.id=p.id':'SELECT id,provider_id,explicit FROM library_preview').toArray();
+  return new Map(rows.map(row=>[row.id,row]));
  }
 
  previewInfo(previews,track) {
@@ -673,16 +691,18 @@ export class MusicLibrary extends DurableObject {
    preview:'/api/music/preview/'+row.provider_id,provider:'Deezer',artwork:track.artwork||null,
    link:'https://www.deezer.com/track/'+row.provider_id,explicit:Boolean(row.explicit)
   }:null;
-  return {audioReviewed:true,preview};
+  return {audioReviewed:true,preview,audioStatus:row.status||(preview?'verified':'legacy')};
  }
 
- savePreview(id,providerId,explicit) {
+ savePreview(id,providerId,explicit,status) {
   if(!this.localAudio||!this.allTracks().some(track=>track.id===id))return false;
   this.db.exec('CREATE TABLE IF NOT EXISTS library_preview (id TEXT PRIMARY KEY, provider_id TEXT, explicit INTEGER NOT NULL)');
   this.db.exec(`
    INSERT INTO library_preview (id,provider_id,explicit) VALUES (?,?,?)
    ON CONFLICT(id) DO UPDATE SET provider_id=excluded.provider_id,explicit=excluded.explicit
   `,id,providerId,Number(explicit));
+  this.db.exec('CREATE TABLE IF NOT EXISTS library_preview_status (id TEXT PRIMARY KEY, status TEXT NOT NULL)');
+  this.db.exec('INSERT INTO library_preview_status (id,status) VALUES (?,?) ON CONFLICT(id) DO UPDATE SET status=excluded.status',id,status||(providerId?'verified':'legacy'));
   return true;
  }
 

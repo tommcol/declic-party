@@ -20,24 +20,33 @@ try{
  browser=await chromium.launch({args:['--disable-gpu']});
  const page=await browser.newPage({viewport:{width:1440,height:900}});
  await page.goto(origin);
- // The unified entry links to the existing tools, with explicit return routes.
+ // The Music Studio shortcut opens the library directly.
  await page.locator('[data-action="music-hub"]').click();
- await page.locator('[data-music-hub-summary]').getByText(/titres actifs/).waitFor();
- assert.equal(await page.locator('[data-action="music-section"]').count(),9);
- await page.locator('[data-action="music-section"][data-value="disney"]').click();
+ await page.locator('[data-library="search"]').waitFor();
+ assert.equal(await page.locator('#official-music-hub').count(),0);
+ await page.locator('[data-library="disney"]').click();
  await page.locator('[data-library="disney-film"]').filter({hasText:'Dumbo'}).click();
  await page.getByText('Baby Mine',{exact:true}).first().waitFor();
- await page.locator('[data-action="library-back"]').click();
- await page.locator('[data-action="music-section"][data-value="discover"]').click();
+ await page.locator('[data-library="discover"]').click();
  await page.locator('[data-discovery-query]').waitFor();
- await page.locator('[data-action="library-back"]').click();
- await page.locator('[data-action="music-section"][data-value="artwork"]').click();
+ await page.locator('[data-library="artwork"]').click();
  await page.locator('[data-library="scan-artwork"]').waitFor();
- await page.locator('[data-action="library-back"]').click();
- await page.locator('[data-action="music-section"][data-value="analysis"]').click();
+ await page.locator('[data-library="analysis"]').click();
  await page.locator('[data-music-studio="folders"]').waitFor();
  await page.locator('[data-action="music-tool-back"]').click();
- await page.locator('[data-action="music-section"][data-value="selection"]').click();
+ await page.locator('[data-library="posters"]').click();
+ await page.locator('[data-poster-run]').waitFor();
+ await page.locator('[data-action="music-tool-back"]').click();
+ await page.locator('[data-library="search"]').fill('A Star Is Born Shallow');
+ const shallow=page.locator('.music-library-tracks li').filter({hasText:'A Star Is Born (Shallow)'}).first();
+ await shallow.locator('[data-library="edit-music"]').click();
+ await page.locator('[data-library="editor-tab"][value="screen"]').click();
+ assert.equal(await page.locator('[data-music-edit="work"]').inputValue(),'A Star Is Born');
+ assert.equal(await page.locator('[data-music-edit-screen][value="films"]').isChecked(),true);
+ await page.locator('[data-library="editor-tab"][value="audio"]').click();
+ await page.locator('[data-library="editor-verify"]').waitFor();
+ await page.locator('[data-library="music-editor-back"]').click();
+ await page.locator('[data-library="legacy"]').click();
  await page.locator('#catalog-search').waitFor();
  // Search UI regression: light text must never sit on the old white result cards.
  const fixture={id:'123456',title:'Popcorn Salé',artist:'SANTA',artwork:'',link:'https://www.deezer.com/track/123456',preview:'/api/music/preview/123456',explicit:false};
@@ -66,9 +75,10 @@ try{
  await readable(first);
  await page.unroute(searchPattern);
  await page.locator('[data-action="music-catalog-back"]').click();
- await page.locator('[data-action="music-hub-back"]').click();
+ await page.locator('[data-action="library-back"]').click();
  await page.locator('[data-action="settings"]').click();
- await page.locator('[data-action="music-studio"]').click();
+ await page.locator('[data-action="music-hub"]').click();
+ await page.locator('[data-library="analysis"]').click();
  await page.locator('[data-music-studio="folders"]').click();
  await page.locator('[data-folder-chooser]').waitFor({state:'visible'});
  const path=page.locator('input[data-folder-path]');
@@ -87,7 +97,8 @@ try{
  await page.waitForFunction(value=>document.querySelector('[data-folder-current]')?.textContent.includes('Synchronisation : '+value),share);
  await page.reload();
  await page.locator('[data-action="settings"]').click();
- await page.locator('[data-action="music-studio"]').click();
+ await page.locator('[data-action="music-hub"]').click();
+ await page.locator('[data-library="analysis"]').click();
  await page.locator('[data-music-studio="folders"]').click();
  await page.waitForFunction(value=>document.querySelector('[data-folder-current]')?.textContent.includes(value),share);
  await page.goto(origin);

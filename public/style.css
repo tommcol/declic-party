@@ -734,3 +734,6 @@
 .party-interface .track-row small { color: #d3dce6; }
 .party-interface .track-row a { color: #f0c77d; }
 .party-interface .track-row a:hover { text-decoration: underline; }
+
+/* Music Studio: one compact command bar and a tabbed recording editor. */
+.music-studio-nav{position:relative;display:flex;flex-wrap:wrap;gap:.45rem;margin-bottom:1.2rem;align-items:center}.music-studio-nav .btn{min-height:38px;padding:.65rem .85rem}.music-editor{max-width:1120px;margin-inline:auto}.music-editor-header{display:flex;align-items:center;gap:1rem;margin-bottom:1rem}.music-editor-header img,.music-editor-cover{width:88px;height:88px;flex-shrink:0;border-radius:10px;object-fit:cover}.music-editor-cover{display:grid;place-items:center;background:#24374a;font-size:2rem;color:#f7e6bd}.music-editor-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.8rem}.music-editor-fields p{grid-column:1/-1}.music-editor-checks{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:.65rem}.music-editor-pane .control{margin-bottom:.75rem}.music-editor [data-library="editor-tab"][aria-pressed="true"]{background:#e8c995;color:#182232;border-color:#e8c995}.music-editor-save{margin-top:1rem}.music-editor-pane.hidden{display:none!important}

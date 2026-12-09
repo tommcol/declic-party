@@ -545,7 +545,7 @@ function render(){
  if(role==='host'&&view==='work-posters'){
   if($('#official-work-posters'))return;
   a.innerHTML='<div class="shell"><main id="official-work-posters"></main></div>';
-  openWorkPosters($('#official-work-posters'),hostRequest,{backToHub:musicToolReturn==='music-hub'});return;
+  openWorkPosters($('#official-work-posters'),hostRequest,{backToHub:['music-hub','music-library'].includes(musicToolReturn)});return;
  }
  if(role==='host'&&view==='music-studio'){
   if($('#official-music-studio'))return;
@@ -557,8 +557,9 @@ function render(){
   if($('#official-music-library'))return;
   a.innerHTML=`<div class="shell"><main id="official-music-library"></main></div>`;
   const region=$('#official-music-library');
-  region.addEventListener('legacy-music',()=>{catalogReturn='music-library';view='catalog';render();});
-  region.addEventListener('music-analysis',()=>{musicToolReturn=viewBeforeLibrary==='music-hub'?'music-hub':'music-library';view='music-studio';render();});
+  region.addEventListener('legacy-music',()=>{catalogReturn='music-library';libraryLaunch={playlist:'mix'};view='catalog';render();});
+  region.addEventListener('music-analysis',()=>{musicToolReturn='music-library';libraryLaunch={playlist:'mix'};view='music-studio';render();});
+  region.addEventListener('music-posters',()=>{musicToolReturn='music-library';libraryLaunch={playlist:'mix'};view='work-posters';render();});
   region.addEventListener('play-library-selection',event=>void prepareLibrarySelection(event.detail));
   openMusicLibrary(region,hostRequest,esc,{
    ...libraryLaunch,returnView:viewBeforeLibrary,favorites:()=>favoritePlaylists,
@@ -3576,7 +3577,7 @@ addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(
  if(act==='retry-evening'){await loadEvening();return;}
  if(act==='resume-evening'){await resumeEvening();return;}
  if(act==='settings'){view='settings';render();return;}
- if(role==='host'&&act==='music-hub'){if(view!=='music-hub')musicHubReturn=view;view='music-hub';render();return;}
+ if(role==='host'&&act==='music-hub'){if(view==='music-library')return;libraryLaunch={playlist:'mix'};viewBeforeLibrary=view==='music-hub'?musicHubReturn:view;view='music-library';render();return;}
  if(role==='host'&&act==='music-hub-back'){view=musicHubReturn||'home';render();return;}
  if(role==='host'&&act==='music-tool-back'){view=musicToolReturn||'settings';render();return;}
  if(role==='host'&&act==='music-catalog-back'){view=catalogReturn||'music-hub';catalogReturn='';render();return;}
@@ -4108,7 +4109,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
  if(view==='catalog'&&act!=='v2-preview'){desk.stop();$('#catalog-player')?.classList.add('hidden');}
  if(act==='v3-buzz'){if(showAnimations&&game?.showAnimations!==false&&!matchMedia('(prefers-reduced-motion: reduce)').matches)navigator.vibrate?.(30);send({type:'buzz'});return;}
  if(act==='v2-catalog'){catalogReturn='';view='catalog';render();}
- if(act==='music-library'){libraryLaunch={};viewBeforeLibrary=view==='music-studio'?(musicToolReturn==='music-hub'?'music-hub':'settings'):view;view='music-library';render();}
+ if(act==='music-library'){libraryLaunch={playlist:'mix'};if(view!=='music-library'&&!(view==='music-studio'&&musicToolReturn==='music-library'))viewBeforeLibrary=view==='music-studio'?'settings':view;view='music-library';render();}
  if(act==='library-back'){playlistGroups=null;view=viewBeforeLibrary;render();}
  if(act==='v2-return'){view=role==='player'?'phone':'studio';render();}
  if(act==='v2-history'){if(role==='host'&&game?.settings?.autoHost&&game.phase!=='finished')return;view='history';render();}
@@ -4610,9 +4611,7 @@ function settingsScreen(){
  return `<main class="library"><h1>Paramètres et outils</h1>
   <div class="host-secondary">
    ${homeCard('music-hub','music','Déclic Music Studio','Tous les outils musicaux')}
-   ${homeCard('music-library','music','Bibliothèque musicale','MP3, Deezer et playlists')}
-   ${homeCard('music-studio','music','Music Studio','Analyse musicale locale et transfert des résultats')}
-   ${homeCard('work-posters','music','Affiches cinéma et télévision','Recherche, crédits et visuels manquants')}
+   
    <a class="btn ghost" href="/motion-studio/" target="_blank" rel="noopener">Motion Studio · Animations et décors ↗</a><a class="btn ghost" href="/tyrolien-3d.html" target="_blank" rel="noopener">Tyrolien · Essai 3D Three.js ↗</a>
   </div>
   <h2>Audio et animations</h2>

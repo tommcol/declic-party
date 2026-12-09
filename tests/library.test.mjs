@@ -263,6 +263,9 @@ test('Le catalogue local croise les filtres, conserve les références et retrou
   assert.equal((await request('/tracks?playlist=mix&review=corrected&q=How+Deep+Is+Your+Love')).tracks.find(row=>row.id===seed.id).manualCorrection,true);
   await request('/correction',{id:seed.id,action:'save',changes:{title:'Autre chanson'}},'PATCH',400);
   await request('/correction',{id:seed.id,action:'save',changes:{tags:['films']}},'PATCH',400);
+  await request('/correction',{id:seed.id,action:'save',changes:{screenTags:['films'],work:''}},'PATCH',400);
+  await request('/correction',{id:seed.id,action:'save',changes:{screenTags:['films','tv'],work:'La Fièvre du samedi soir'}},'PATCH',200);
+  assert.ok((await request('/tracks?playlist=tv&q=How+Deep+Is+Your+Love')).tracks.some(row=>row.id===seed.id&&row.work==='La Fièvre du samedi soir'));
   await request('/deezer-import',{id:'123',action:'apply'},'POST',200);
   await app.close();app=null;await boot();
   assert.equal((await request('/tracks?playlist=rock&q=How+Deep+Is+Your+Love')).tracks.find(row=>row.id===seed.id).year,1978);

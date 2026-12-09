@@ -97,3 +97,23 @@ test('Métadonnées : une panne temporaire de l’album conserve le titre et per
   assert.equal(recovered.metadataRetry,false);assert.deepEqual(recovered.genreLabels,['Rock']);
  }finally{globalThis.fetch=original;globalThis.caches=cache;}
 });
+
+test('Recherche d’extrait : le nom du film est retiré et les deux crédits sont contrôlés',async()=>{
+ const {libraryPreviewMatch,previewSearchTitle}=await import('../src/catalog.js');
+ const reference={title:'A Star Is Born (Shallow)',artist:'Lady Gaga & Bradley Cooper',work:'A Star Is Born'};
+ assert.equal(previewSearchTitle(reference),'Shallow');
+ assert.equal(previewSearchTitle({...reference,work:'Autre film'}),reference.title);
+ const original=globalThis.fetch,cache=globalThis.caches;
+ globalThis.caches={default:{match:async()=>undefined,put:async()=>{}}};
+ let duet=true;
+ try{
+  globalThis.fetch=async input=>{
+   const url=new URL(input);
+   if(url.pathname==='/search'){assert.equal(url.searchParams.get('q'),'Shallow Lady Gaga');return Response.json({data:[{id:42,title:'Shallow',artist:{name:'Lady Gaga'},preview:'https://audio.dzcdn.net/extrait.mp3'}]});}
+   if(url.pathname==='/track/42')return Response.json({id:42,title:'Shallow',artist:{name:'Lady Gaga'},contributors:duet?[{name:'Lady Gaga',role:'Main'},{name:'Bradley Cooper',role:'Main'}]:[{name:'Lady Gaga',role:'Main'}],preview:'https://audio.dzcdn.net/extrait.mp3'});
+   throw Error('Route inattendue');
+  };
+  assert.equal((await libraryPreviewMatch(reference)).hit.id,'42');
+  duet=false;assert.equal((await libraryPreviewMatch(reference)).status,'ambiguous');
+ }finally{globalThis.fetch=original;globalThis.caches=cache;}
+});

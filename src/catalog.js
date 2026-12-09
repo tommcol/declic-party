@@ -29,6 +29,48 @@ export async function libraryPreviews(queries){
  }
  return results;
 }
+// Remove a film-name wrapper only when it exactly matches the known work.
+export function previewSearchTitle(reference){
+ const title=String(reference.title||'').trim(),work=String(reference.work||'').trim();
+ const wrapped=title.match(/^(.+?)\s*\(([^()]+)\)$/);
+ return work&&wrapped&&musicExact(wrapped[1])===musicExact(work)?wrapped[2].trim():title;
+}
+const previewCreditParts=value=>String(value||'').split(/\s+(?:&|and|et)\s+|\s*,\s*/i).map(musicExact).filter(Boolean);
+export async function libraryPreviewMatch(reference){
+ const title=previewSearchTitle(reference),artist=String(reference.artist||''),wanted=musicExact(title),credit=musicExact(artist),parts=previewCreditParts(artist);
+ const primary=artist.split(/\s+(?:&|and|et)\s+|\s*,\s*/i)[0];
+ const exactTitle=item=>musicExact(item.title)===wanted;
+ const detailsMatch=item=>{
+  if(musicExact(item.artist?.name)===credit)return true;
+  if(parts.length<2||!parts.includes(musicExact(item.artist?.name)))return false;
+  const contributors=new Set([musicExact(item.artist?.name),...(item.contributors||[]).filter(v=>!v.role||/^(main|featured|artist)$/i.test(v.role)).map(v=>musicExact(v.name))]);
+  return parts.every(p=>contributors.has(p))&&[...contributors].every(p=>parts.includes(p));
+ };
+ const valid=item=>exactTitle(item)&&detailsMatch(item)&&(!reference.isrc||!item.isrc||String(item.isrc).toUpperCase()===String(reference.isrc).toUpperCase());
+ let found=false,uncertain=false;
+ if(/^\d{1,20}$/.test(reference.deezerId||'')){
+  try{const item=await deezer('/track/'+reference.deezerId);if(String(item.id)===reference.deezerId&&valid(item)){found=true;const mapped=track(item);if(mapped)return {status:'found',hit:mapped};}}
+  catch(error){if(error.providerCode!==800)throw error;}
+ }
+ const response=await deezer('/search',{q:(title+' '+primary).slice(0,180),limit:40});
+ if(!Array.isArray(response.data))throw Error('Réponse Deezer invalide.');
+ let details=0;
+ for(const row of response.data){
+  if(!exactTitle(row))continue;
+  const name=musicExact(row.artist?.name);
+  if(name!==credit&&!parts.includes(name))continue;
+  let item=row;
+  if(name!==credit||reference.isrc){
+   if(details++>=5){uncertain=true;continue;}
+   if(!/^\d{1,20}$/.test(String(row.id||'')))continue;
+   try{item=await deezer('/track/'+row.id);}catch(error){if(error.providerCode===800)continue;throw error;}
+   if(String(item.id)!==String(row.id)||!valid(item)){uncertain=true;continue;}
+  }
+  if(!valid(item)){uncertain=true;continue;}
+  found=true;const mapped=track(item);if(mapped)return {status:'found',hit:mapped};
+ }
+ return {status:found?'unavailable':uncertain?'ambiguous':'no-match',hit:null};
+}
 function libraryArtwork(value){
  try{const url=new URL(value);return url.protocol==='https:'&&url.hostname.endsWith('.dzcdn.net')&&!url.username&&!url.password&&!url.port&&url.href.length<=500?url.href:null;}catch{return null;}
 }
