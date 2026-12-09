@@ -47,8 +47,25 @@ export function openMusicLibrary(root, request, escape, options={}) {
   ${summary.localAudio?button('Ajouter des titres','discover')+button('Importer & enrichir','assistant')+button('Disney & Pixar','disney')+button('Vérifications','review')+button('Analyse MP3','analysis')+button('Pochettes & extraits','artwork')+button('Affiches cinéma / TV','posters'):''}
   ${button('Sélection rapide Deezer','legacy')}
  </nav>`;
- function artworkControls(){return `<div class="row">${button(scanning?'Mettre en pause':'Rechercher les extraits automatiquement','scan')}${button(scanningArtwork&&artworkMode==='remote'?'Mettre en pause la recherche':'Compléter les pochettes (Deezer)','scan-artwork','',scanningArtwork&&artworkMode!=='remote'?'disabled':'')}${summary.assistant?.mp3Configured?button(scanningArtwork&&artworkMode==='local'?'Mettre en pause les MP3':'Extraire les pochettes des MP3','scan-local-artwork','',scanningArtwork&&artworkMode!=='local'?'disabled':''):''}</div><p data-artwork-progress>${format.format(summary.artworkCovered||0)} / ${format.format(summary.references)} pochettes référencées · ${format.format(summary.artworkLocal||0)} disponibles sur le serveur</p>`;}
- function showArtwork(){generation++;clearTimeout(timer);root.innerHTML='<section class="music-library">'+navigation()+'<h1>Pochettes et extraits musicaux</h1><p>Compléter les pochettes depuis Deezer, extraire celles des MP3 et vérifier les extraits. Les données existantes sont conservées.</p>'+artworkControls()+'<p data-library-message role="status"></p></section>';}
+ function audioSummaryMarkup(){
+  const c=summary.audioCounts;
+  if(!c)return '';
+  const count=n=>format.format(n||0);
+  return '<strong>Audio · '+count(c.local)+' MP3 locaux disponibles · '+count(c.verified)+' extraits Deezer validés auparavant</strong><br>'+count(c.linked)+' associés non contrôlés · '+count(c.unsearched)+' non recherchés · '+count(c.unavailable)+' indisponibles · '+count(c.noMatch)+' sans correspondance · '+count(c.ambiguous)+' versions incertaines · '+count(c.legacy)+' anciens résultats à reprendre';
+ }
+ function artworkSummaryMarkup(){
+  const c=summary.artworkCounts;
+  if(!c)return format.format(summary.artworkCovered||0)+' / '+format.format(summary.references)+' pochettes référencées';
+  return '<strong>Pochettes</strong> · '+format.format(c.remote)+' adresses Internet · '+format.format(c.local)+' images locales · '+format.format(c.missing)+' manquantes';
+ }
+ function catalogSummaryMarkup(){return '<div class="mini" data-catalog-summary><p>'+format.format(summary.references)+' titres actifs</p><p>'+audioSummaryMarkup()+'</p><p>'+artworkSummaryMarkup()+'</p></div>';}
+ function refreshCatalogSummary(){
+  const el=root.querySelector('[data-catalog-summary]');if(el)el.outerHTML=catalogSummaryMarkup();
+  const art=root.querySelector('[data-artwork-progress]');if(art)art.innerHTML=artworkSummaryMarkup();
+  const audio=root.querySelector('[data-audio-summary]');if(audio)audio.innerHTML=audioSummaryMarkup();
+ }
+ function artworkControls(){return `<div class="row">${button(scanning?'Mettre en pause':'Rechercher les extraits automatiquement','scan')}${button(scanningArtwork&&artworkMode==='remote'?'Mettre en pause la recherche':'Rechercher les adresses des pochettes (Deezer)','scan-artwork','',scanningArtwork&&artworkMode!=='remote'?'disabled':'')}${summary.assistant?.mp3Configured?button(scanningArtwork&&artworkMode==='local'?'Mettre en pause les MP3':'Extraire les pochettes des MP3','scan-local-artwork','',scanningArtwork&&artworkMode!=='local'?'disabled':''):''}</div><p data-artwork-progress>${artworkSummaryMarkup()}</p>`;}
+ function showArtwork(){generation++;clearTimeout(timer);root.innerHTML='<section class="music-library">'+navigation()+'<h1>Pochettes et extraits musicaux</h1><p>Compléter les pochettes depuis Deezer, extraire celles des MP3 et vérifier les extraits. Les données existantes sont conservées.</p>'+artworkControls()+'<p data-audio-summary>'+audioSummaryMarkup()+'</p><p data-library-message role="status"></p></section>';}
  function showDisney(){
   generation++;clearTimeout(timer);disneyWork='';
   root.innerHTML='<section class="music-library">'+navigation()+'<h1>Disney & Pixar</h1><p>Priorité aux versions françaises confirmées ; versions originales conservées lorsqu’aucun remplacement n’a été validé. Génériques et musiques instrumentales.</p><div class="row">'+button('Toutes les chansons Disney','playlist','disney')+'</div><h2>Par film ou œuvre</h2><div class="music-hub-grid">'+(summary.disneyFilms||[]).map(film=>'<button type="button" class="music-hub-card" data-library="disney-film" value="'+escape(film.name)+'"><strong>'+escape(film.name)+'</strong><span>'+format.format(film.count)+' référence(s)</span><span>Consulter →</span></button>').join('')+'</div><p data-library-message role="status"></p></section>';
@@ -67,7 +84,7 @@ export function openMusicLibrary(root, request, escape, options={}) {
    <h1>${escape(disneyWork|| (review?reviewLabels[review]:list?.name||(dynamic?'Playlist personnalisée':'Bibliothèque musicale')))}</h1>
    ${disneyWork?'<p>'+button('Retour aux films Disney','disney')+' · Liste du film ; la playlist Disney complète reste disponible pour jouer.</p>':''}
    ${review?'<p>Liste de vérification · modifier les fiches individuellement. '+button('Retour aux vérifications','review')+'</p>':''}
-   <p class="mini">${format.format(summary.references)} titres actifs · ${format.format(summary.artworkCovered||0)} pochettes référencées</p>
+   ${catalogSummaryMarkup()}
    ${browser?`
     <div class="music-library-actions">
      ${button(dynamic?'Utiliser cette playlist':'Utiliser pour jouer','play',playlist,'disabled')}
@@ -250,12 +267,12 @@ export function openMusicLibrary(root, request, escape, options={}) {
     if(next>=(batch.scanTotal??batch.total)||!root.querySelector('[data-library="'+action+'"]'))break;
     if(failures>=15){message('Trop d’erreurs : relancez plus tard. Les résultats trouvés sont conservés.');break;}
    }
-   await loadSummary();
+   await loadSummary();refreshCatalogSummary();
    message(format.format(summary.artworkLocal||0)+' pochettes sur le serveur · '+format.format(summary.artworkCovered||0)+' référencées. '+unmatched+(local?' MP3 sans pochette intégrée':' sans correspondance exacte')+' ; '+failures+' erreurs lors de ce passage.');
   }catch(error){message('Recherche interrompue : '+error.message+' · résultats conservés.');}
   finally{
    scanningArtwork=false;artworkMode='';
-   const control=root.querySelector('[data-library="'+action+'"]');if(control)control.textContent=local?'Extraire les pochettes des MP3':'Compléter les pochettes (Deezer)';
+   const control=root.querySelector('[data-library="'+action+'"]');if(control)control.textContent=local?'Extraire les pochettes des MP3':'Rechercher les adresses des pochettes (Deezer)';
    const other=root.querySelector('[data-library="'+(local?'scan-artwork':'scan-local-artwork')+'"]');if(other)other.disabled=false;
   }
  }
@@ -270,7 +287,8 @@ export function openMusicLibrary(root, request, escape, options={}) {
     const {tracks}=await request('/api/library/candidates?playlist=mix');
     const pending=tracks.filter(track=>!track.audioReviewed||!track.preview&&['legacy','unavailable'].includes(track.audioStatus));
     let processed=0, retry=0;
-    let verified=tracks.filter(track=>track.preview&&track.audioReviewed).length;
+    const localCount=tracks.filter(track=>track.localFile&&track.preview).length;
+    let verified=tracks.filter(track=>!track.localFile&&track.preview&&track.audioReviewed).length, newlyVerified=0;
     for(let offset=0;offset<pending.length&&!pauseScan&&root.isConnected;offset+=500){
      const batch=pending.slice(offset,offset+500);
      for(const track of batch){
@@ -279,13 +297,14 @@ export function openMusicLibrary(root, request, escape, options={}) {
       previews.set(track.id,result);
       processed++;
       if(result.retry)retry++;
-      if(result.url)verified++;
-      message(`Lot ${Math.floor(offset/500)+1} · ${processed}/${pending.length} traités · ${verified} extraits enregistrés`);
+      if(result.message==='Extrait vérifié'&&result.url&&!result.retry&&!track.localFile){verified++;newlyVerified++;}
+      message(`Lot ${Math.floor(offset/500)+1} · ${processed}/${pending.length} traités · ${newlyVerified} nouveaux extraits validés · ${verified} extraits Deezer validés auparavant ou pendant ce passage · ${localCount} MP3 locaux · ${retry} à réessayer`);
       await new Promise(resolve=>setTimeout(resolve,1500));
      }
     }
+    await loadSummary();refreshCatalogSummary();
     if(results())await loadTracks();
-    message(`${pauseScan?'Recherche en pause':'Passage terminé'} · ${verified} extraits enregistrés sur ${tracks.length} références${retry?' · '+retry+' lectures à réessayer':''}`);
+    message(`${pauseScan?'Recherche en pause':'Passage terminé'} · ${processed}/${pending.length} traités · ${newlyVerified} nouveaux extraits validés · ${verified} extraits Deezer validés auparavant ou pendant ce passage · ${localCount} MP3 locaux${retry?' · '+retry+' lectures à réessayer':''}`);
    }finally{
     scanning=false;updateButton(results()?'Vérifier automatiquement les extraits Deezer':'Rechercher les extraits automatiquement');
    }

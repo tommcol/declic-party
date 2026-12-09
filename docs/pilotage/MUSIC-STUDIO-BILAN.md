@@ -66,3 +66,6 @@ Regroupement de six familles d’alias éditoriaux dans les listes actives et le
 
 ### Accès direct au contrôle des extraits
 Le bouton « Vérifier automatiquement les extraits Deezer » est rétabli dans Toutes les musiques, avec progression visible au-dessus de la liste. Il utilise le même scan du catalogue que Pochettes & extraits ; pas de deuxième moteur ni nouvelle recherche des extraits déjà validés. Test navigateur ajouté avec réponse simulée, exécution à confirmer.
+
+### Compteurs audio et pochettes
+Les compteurs distinguent les MP3 locaux, extraits Deezer précédemment validés, associations non contrôlées, titres non recherchés, indisponibles, sans correspondance, ambigus et anciens résultats. Le scan ne compte plus une URL conservée après échec comme une nouvelle réussite. Les pochettes sont réparties en adresses distantes, images locales et manquantes, sur les mêmes références actives que la bibliothèque. L’extraction des images intégrées aux MP3 reste disponible. Aucun téléchargement massif de pochettes Deezer ajouté sans autorisation de stockage vérifiée. Tests API adaptés, exécution intégrale non réalisée.

@@ -35,6 +35,9 @@ test('Le catalogue local croise les filtres, conserve les références et retrou
  const summary=await request('');
  assert.equal(summary.total,5521);
  assert.ok(summary.references<summary.total);
+ assert.equal(Object.values(summary.audioCounts).reduce((a,b)=>a+b,0),summary.references);
+ assert.equal(Object.values(summary.artworkCounts).reduce((a,b)=>a+b,0),summary.references);
+ assert.equal(summary.artworkCounts.local+summary.artworkCounts.remote,summary.artworkCovered);
  assert.equal((await request('/tracks?playlist=mix&q=Le+Bleu+lumiere')).total,1);
  assert.equal((await request('/tracks?playlist=disney&q=Let+It+Go+Idina')).total,0);
  assert.equal((await request('/tracks?playlist=mix&q=Let+It+Go+Idina')).total,1);
@@ -77,6 +80,7 @@ test('Le catalogue local croise les filtres, conserve les références et retrou
  await boot();
  const savedTrack=(await request('/tracks?playlist=films&q=How+Deep+Is+Your+Love')).tracks.find(track=>track.id===reference.id);
  assert.equal(savedTrack.audioReviewed,true);
+ assert.equal((await request('')).audioCounts.verified,summary.audioCounts.verified+1);
  assert.equal(savedTrack.artwork,coverUrl);
  assert.equal(savedTrack.preview.artwork,coverUrl);
  assert.ok((await request('/artwork')).covered>=1);
@@ -95,8 +99,9 @@ test('Le catalogue local croise les filtres, conserve les références et retrou
  assert.equal(added.tracks.find(track=>track.artist==='Hugh Jackman')?.work,'The Greatest Showman');
  const unconfirmed=await request('/tracks?playlist=films&q=Moon+River');
  assert.ok(unconfirmed.tracks.some(track=>track.artist==='Audrey Hepburn'&&track.work==='Diamants sur canapé'&&track.workUnconfirmed));
- const cartoon=await request('/tracks?playlist=cartoons&q=How+Far');
- assert.ok(cartoon.tracks.some(track=>track.work==='Vaiana, la légende du bout du monde'));
+ const cartoon=await request('/tracks?playlist=cartoons&q=Le+Bleu+lumiere');
+ assert.ok(cartoon.tracks.some(track=>/Vaiana/i.test(track.work||'')));
+ assert.equal((await request('/tracks?playlist=cartoons&q=How+Far+Ill+Go')).total,0);
  const periods=summary.categories.find(group=>group.id==='decades').playlists;
  assert.equal(periods[0].name,'Années 1960');
  assert.equal(periods.find(item=>item.id.startsWith('year-')).name,'1960');

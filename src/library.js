@@ -233,6 +233,21 @@ function musicReviewMatch(track,review,preview){
  }
 }
 
+function libraryAudioState(info){
+ if(info.preview?.provider==='MP3 local')return 'local';
+ if(info.preview)return info.audioReviewed?'verified':'linked';
+ if(info.audioStatus==='ambiguous')return 'ambiguous';
+ if(info.audioStatus==='no-match')return 'noMatch';
+ if(info.audioStatus==='unavailable')return 'unavailable';
+ if(info.audioReviewed)return 'legacy';
+ return 'unsearched';
+}
+function libraryAudioCounts(tracks,previewFor){
+ const counts={local:0,verified:0,linked:0,ambiguous:0,noMatch:0,unavailable:0,legacy:0,unsearched:0};
+ for(const track of tracks)counts[libraryAudioState(previewFor(track))]++;
+ return counts;
+}
+
 export class MusicLibrary extends DurableObject {
  constructor(ctx,env) {
   super(ctx,env);
@@ -266,7 +281,7 @@ export class MusicLibrary extends DurableObject {
  }
  artworkInventory(offset=0,local=false){
   const excluded=this.exclusions();
-  const tracks=this.allTracks().filter(track=>!excluded.has(track.id));
+  const tracks=this.catalogView().filter(track=>!excluded.has(track.id));
   const localCovered=tracks.filter(t=>t.artwork?.startsWith('/api/music/artwork/')).length;
   const pool=local?tracks.filter(t=>t.localId):tracks;
   const next=Math.min(pool.length,offset+(local?2:5));
@@ -681,6 +696,9 @@ export class MusicLibrary extends DurableObject {
    playable:null
   }))}));
   const active=all.filter(track=>!excluded.has(track.id)),previews=this.previews();
+  const audioCounts=libraryAudioCounts(active,track=>this.previewInfo(previews,track));
+  const artworkCounts={local:0,remote:0,missing:0};
+  for(const track of active)artworkCounts[!track.artwork?'missing':track.artwork.startsWith('/api/music/artwork/')?'local':'remote']++;
   const reviewCounts=Object.fromEntries(['genre','year','artwork','audio','corrected'].map(review=>[review,active.filter(track=>musicReviewMatch(track,review,review==='audio'?this.previewInfo(previews,track):{})).length]));
   reviewCounts.duplicates=this.catalogView(historical,'duplicates').filter(t=>!excluded.has(t.id)&&t.duplicateReview).length;
   const disneyFilms=new Map();
@@ -690,7 +708,7 @@ export class MusicLibrary extends DurableObject {
    playlists:saved.map(item=>({...item,icon:'🎛️',references:this.matches({playlists:[item.id],filters:{}})
     .filter(track=>!excluded.has(track.id)).length,playable:null}))});
   return {...(this.localAudio?{localAudio:true}:{}),categories,references:categories.find(group=>group.id==='hits').playlists.find(item=>item.id==='mix').references,
-   total:historical.length,artworkCovered:all.filter(track=>!excluded.has(track.id)&&track.artwork).length,artworkLocal:all.filter(track=>!excluded.has(track.id)&&track.artwork?.startsWith('/api/music/artwork/')).length,playable:null,filterFamilies,deezerSources:this.importedSources(),assistant:this.musicAssistant?.configured(),musicPending:this.importState().tracks.filter(item=>!tracksById.has(item.id)&&item.classificationVersion!==1).length,musicClassificationReview:all.filter(item=>!excluded.has(item.id)&&item.classificationReview===true).length,reviewCounts,disneyFilms:[...disneyFilms.values()].sort((a,b)=>a.name.localeCompare(b.name,'fr')),manualMusicTags:[...manualMusicTags],manualCorrectionCount:all.filter(item=>item.manualCorrection).length,metadataPending:this.importState().tracks.filter(item=>!item.metadataChecked).length,linkProposals:this.linkProposals(),yearProposals:this.yearProposals().filter(row=>!correctedYears.has(row.id)).slice(0,100),import:this.refresh()};
+   total:historical.length,audioCounts,artworkCounts,artworkCovered:artworkCounts.local+artworkCounts.remote,artworkLocal:artworkCounts.local,playable:null,filterFamilies,deezerSources:this.importedSources(),assistant:this.musicAssistant?.configured(),musicPending:this.importState().tracks.filter(item=>!tracksById.has(item.id)&&item.classificationVersion!==1).length,musicClassificationReview:all.filter(item=>!excluded.has(item.id)&&item.classificationReview===true).length,reviewCounts,disneyFilms:[...disneyFilms.values()].sort((a,b)=>a.name.localeCompare(b.name,'fr')),manualMusicTags:[...manualMusicTags],manualCorrectionCount:all.filter(item=>item.manualCorrection).length,metadataPending:this.importState().tracks.filter(item=>!item.metadataChecked).length,linkProposals:this.linkProposals(),yearProposals:this.yearProposals().filter(row=>!correctedYears.has(row.id)).slice(0,100),import:this.refresh()};
  }
 
  list(params) {
