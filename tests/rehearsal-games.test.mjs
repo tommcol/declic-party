@@ -56,18 +56,18 @@ test('Les figurants répondent dans les jeux actifs via les mêmes actions que l
  const coverUrls=['a','b','c','d'].map(name=>'https://cover.dzcdn.net/'+name);
  const games=[
   ['blind',{listening:'progressive',jokers:true},{}],
-  ['bingo',{bingo:true},{}],
+  ['bingo',{bingo:true,bingoQcm:true},{}],
   ['timeline',{timelineMode:'individual',timelineAnchor:anchor},{target:'timeline'}],
   ['covers',{},{target:'coverChoice',answer:'A',options:['A','B','C','D'],optionArtwork:coverUrls,artwork:coverUrls[0]}],
 
   // Cinéma musical est archivé dans cette version.
   ['coversQuiz',{},{target:'coversQuiz'}],
   ['survival',{survival:true},{}],
-  ['chain',{chain:true},{}],
+  ['chain',{chain:true,chainCycle:6},{}],
   ['tyrolien',{},{}]
  ];
  for(const [musicGame,settings,details] of games){
-  const count=settings.bingo?16:settings.timelineMode?5:settings.chain?4:musicGame==='blind'?4:1;
+  const count=settings.bingo?40:settings.timelineMode?5:settings.chain?7:musicGame==='blind'?4:1;
   const questions=Array.from({length:count},(_,index)=>{
    const title='Mélodie '+index;
    return {id:musicGame+'-'+index,kind:'audio',universe:'music',title,artist:'Studio',
@@ -143,8 +143,10 @@ test('Les figurants répondent dans les jeux actifs via les mêmes actions que l
    }
   }
   if(musicGame==='bingo'){
-   let firstLine=false;
-   for(const [index,question] of questions.entries()){
+   assert.equal(live.questions.length,40);
+   assert.ok(live.teams.every(team=>team.bingo.card.length===16));
+   // Le cycle complet des 40 tirages est couvert par bingo-40.test.mjs.
+   for(const [index,question] of questions.slice(0,3).entries()){
     if(index){
      send({type:'next'});
      await wait(message=>message.state?.musicGame==='bingo'&&message.state?.phase==='ready'&&message.state.index===index,'Bingo prêt');
@@ -154,13 +156,12 @@ test('Les figurants répondent dans les jeux actifs via les mêmes actions que l
     }
     send({type:'reveal'});
     const verdict=await wait(message=>message.state?.musicGame==='bingo'&&message.state?.phase==='reveal'&&message.state.index===index,'Verdict Bingo');
-    firstLine ||= verdict.bingoMilestones.some(milestone=>milestone.rows===1);
-    if(index===15)assert.deepEqual(verdict.teams.map(team=>team.bingo.marked.length),[16,16,16]);
+    for(const team of verdict.teams)assert.equal(team.bingo.marked.includes(question.id),team.bingo.card.some(song=>song.id===question.id));
    }
-   assert.ok(firstLine);
   }
   if(musicGame==='chain'){
-   for(let index=0;index<3;index++){
+   assert.equal(Object.values(answered.answers).find(answer=>answer.correct).total,80);
+   for(let index=0;index<6;index++){
     if(index){
      send({type:'next'});
      await wait(message=>inGame(message)&&message.state.phase==='ready'&&message.state.index===index,'Maillon faible prêt');
@@ -169,9 +170,10 @@ test('Les figurants répondent dans les jeux actifs via les mêmes actions que l
      await sleep(Math.max(0,playing.startAt-Date.now())+40);
     }
     send({type:'reveal'});
-    await wait(message=>inGame(message)&&message.state.phase==='reveal'&&message.state.index===index,'Verdict Maillon faible');
+    const verdict=await wait(message=>inGame(message)&&message.state.phase==='reveal'&&message.state.index===index,'Verdict Maillon faible');
+    assert.equal(!!verdict.chainVote,index===5);
    }
-   const questionId=questions[2].id;
+   const questionId=questions[5].id;
    await rehearse({type:'game-vote',questionId});
    const voted=await wait(message=>Object.keys(message.state?.chainVote||{}).length===3,'Trois bulletins');
    await rehearse({type:'game-vote',questionId});
@@ -181,14 +183,14 @@ test('Les figurants répondent dans les jeux actifs via les mêmes actions que l
    const eliminatedId=eliminated.chainResult.eliminated;
    const competitiveScore=eliminated.teams.find(team=>team.id===eliminatedId).score;
    send({type:'next'});
-   await wait(message=>inGame(message)&&message.state.phase==='ready'&&message.state.index===3,'Maillon faible après élimination');
-   send({type:'play',questionId:questions[3].id});
-   const postElimination=await wait(message=>inGame(message)&&message.state.phase==='playing'&&message.state.index===3,'Manche hors compétition');
+   await wait(message=>inGame(message)&&message.state.phase==='ready'&&message.state.index===6,'Maillon faible après élimination');
+   send({type:'play',questionId:questions[6].id});
+   const postElimination=await wait(message=>inGame(message)&&message.state.phase==='playing'&&message.state.index===6,'Manche hors compétition');
    await sleep(Math.max(0,postElimination.startAt-Date.now())+40);
-   await rehearse({type:'answer',questionId:questions[3].id,scenario:'tie'});
+   await rehearse({type:'answer',questionId:questions[6].id,scenario:'tie'});
    await sleep(550);
    send({type:'reveal'});
-   const lastVerdict=await wait(message=>inGame(message)&&message.state.phase==='reveal'&&message.state.index===3,'Verdict hors compétition');
+   const lastVerdict=await wait(message=>inGame(message)&&message.state.phase==='reveal'&&message.state.index===6,'Verdict hors compétition');
    assert.equal(lastVerdict.teams.find(team=>team.id===eliminatedId).score,competitiveScore);
    assert.ok(!lastVerdict.history.at(-1).results.some(row=>row.id===eliminatedId));
    send({type:'next'});

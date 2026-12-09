@@ -116,7 +116,7 @@ export function rehearsalPlayers(storage){
    const continues=room.settings?.chain||room.settings?.survival||room.mountain?.separateSpectatorPoints;
    if(!team||outside&&!continues||room.answers?.[player.id]?.attempts||room.spectatorAnswers?.[player.id]?.attempts)continue;
    const decision=soloBotDecision(questionId,index,listenStep);
-   if(scenario==='solo'?decision.absent:index%3===2)continue;
+   if(scenario==='solo'?decision.absent:index%3===2&&!(outside&&scenario==='tie'))continue;
    const correct=scenario==='solo'?decision.correct:scenario==='tie'||index%3===0;
    const action=answerAction(room,question,team,correct,scenario==='mixed'&&index%6===4);
    if(!action)continue;
