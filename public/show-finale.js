@@ -5,10 +5,30 @@ export function finalePlan(count,{overall=false}={}){
  // The last place shown appears first; the first card is the last to rise.
  return Array.from({length:n},(_,i)=>({index:i,delay:180+(n-1-i)*150,duration:overall?740:620}));
 }
+// Read the current world from the persistent TV backdrop, never from ranking data.
+function medalEntrance(world,first){
+ const poses={
+  studio:'translateY(48px) scale(.92)',
+  disco:'translateY(28px) scale(.72) rotate(-5deg)',
+  chronology:'translateX(-65px) scale(.94)',
+  duel:'translateX(65px) skewX(-7deg)',
+  cinema:'translateY(55px) scale(.88)',
+  gallery:'perspective(1000px) rotateY(-32deg) scale(.9)',
+  arena:'translateY(65px) scale(.83)',
+  chain:'translateY(-42px) scale(.92)',
+  laboratory:'translateX(38px) scale(.85)'
+ };
+ return [
+  {opacity:.05,transform:poses[world]||'translateY(36px) scale(.93)',filter:'brightness(.7)'},
+  {opacity:1,transform:first?'translateY(-7px) scale(1.035)':'translateY(-3px) scale(1.01)',filter:first?'brightness(1.24)':'brightness(1.1)',offset:.74},
+  {opacity:1,transform:'none',filter:'none'}
+ ];
+}
 export function playFinale(root,{key,overall=false,interrupted=false,reduced=false}={}){
  if(!root||reduced||interrupted||typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches)return false;
  const podium=root.querySelector('.stage .podium');
  if(!podium||!key||keys.get(root)===key)return false;
+ const world=overall?'plateau':root.previousElementSibling?.dataset.showScene;
  const cards=[...podium.children].slice(0,6);if(!cards.length)return false;
  keys.set(root,key);
  podium.classList.add('show-champions');
@@ -18,11 +38,7 @@ export function playFinale(root,{key,overall=false,interrupted=false,reduced=fal
  for(const item of finalePlan(cards.length,{overall})){
   const card=cards[item.index];card.classList.add('show-medalist');
   if(item.index===0)card.classList.add('show-medalist-first');
-  card.animate([
-   {opacity:.05,transform:'perspective(1000px) translateY(36px) rotateX(-13deg) scale(.93)',filter:'brightness(.7)'},
-   {opacity:1,transform:'perspective(1000px) translateY(-4px) rotateX(0deg) scale(1.015)',filter:'brightness(1.16)',offset:.74},
-   {opacity:1,transform:'none',filter:'none'}
-  ],{duration:item.duration,delay:item.delay,fill:'backwards',easing:'cubic-bezier(.16,.76,.24,1)'});
+  card.animate(medalEntrance(world,item.index===0),{duration:item.duration,delay:item.delay,fill:'backwards',easing:'cubic-bezier(.16,.76,.24,1)'});
  }
  return true;
 }
