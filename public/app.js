@@ -88,7 +88,7 @@ let joinMessage='';
 let catalogPool=read('declic.musicPool',{name:'',tracks:[],themeKey:''}),catalogResults={tracks:[],playlists:[]},catalogQuery='',catalogSearchType='tracks',catalogMessage='',audioError='',replyDraft={},audioSegment='';
 const MUSIC_GAMES=[
  ['tyrolien','Le Tyrolien','En individuel ou en équipes, restez le plus bas et déclenchez des attaques.'],
- ['bingo','Bingo musical','Répondez au QCM : vos bonnes réponses complètent automatiquement votre carton.'],
+ ['bingo','Bingo musical','Répondez au QCM et complétez votre carton au fil des tirages.'],
  ['timeline','Frise musicale','Placez le titre entre les chansons déjà datées.'],
  ['coversQuiz','Les reprises','Reliez la version originale et la reprise.'],
  ['blind','Blind test','Retrouvez le titre ou l’artiste.'],
@@ -4347,7 +4347,7 @@ function automaticChoicesAvailable(){
 let setupStep='game';
 const GAME_RULES={
  blind:'Écoutez un extrait et proposez son titre ou son interprète.',
- bingo:'Chaque carton contient 16 titres parmi 40. Répondez au QCM à chaque extrait : 50 points et jusqu’à 50 de rapidité si le titre est sur votre carton, 20 points si vous le reconnaissez hors carton. La case se coche automatiquement à la révélation. Bonus : 100, 150, 200 et 300 points pour les trois premiers paliers et le carton plein.',
+ bingo:'Chaque carton contient 16 titres parmi 40. Répondez au QCM à chaque extrait : 50 points et jusqu’à 50 de rapidité si le titre est sur votre carton, 20 points si vous le reconnaissez hors carton. Le titre tiré est coché sur chaque carton qui le contient, même en cas d’erreur ou d’absence de réponse. Bonus : 100, 150, 200 et 300 points pour les trois premiers paliers et le carton plein.',
  timeline:'Placez un titre entre les chansons déjà datées. En collectif, la frise commune avance à chaque révélation ; en individuel, chaque joueur construit sa frise.',
  coversQuiz:'Écoutez une reprise et retrouvez son interprète original, ou jouez dans l’autre sens.',
  soundtrack:'Écoutez un générique et choisissez le film, la série ou l’émission dont il vient.',
@@ -4356,7 +4356,7 @@ const GAME_RULES={
  survival:'Répondez juste pour garder vos vies et rester en lice.',
  tyrolien:'Restez le plus bas possible. L’équipe dernière monte d’un palier, sauf si toutes les équipes ont répondu juste. Au-delà du dernier palier, elle tombe. Avec les attaques activées, quatre premières places de suite donnent le droit de faire monter une autre équipe.'
 };
-const GAME_EXAMPLES={"blind":"Exemple : vous reconnaissez Envole-moi. Touchez la case du titre ; attendez la révélation et vos points.","bingo":"Exemple : choisissez la bonne réponse au QCM, même si le titre ne figure pas sur votre carton. La case correspondante se coche automatiquement à la révélation.","timeline":"Exemple : le titre de référence date de 1982. Écoutez le nouveau morceau puis choisissez avant ou après 1982.","coversQuiz":"Exemple : vous entendez la reprise de Hallelujah par Jeff Buckley. Retrouvez Leonard Cohen, l’interprète original.","soundtrack":"Exemple : écoutez un générique et choisissez l’œuvre correspondante.","chain":"Exemple : vous répondez correctement et gagnez des points à risque. Sécurisez-les avant la prochaine réponse. À la fin du cycle, votez.","covers":"Exemple : écoutez le titre, puis touchez la pochette A, B, C ou D qui correspond.","survival":"Exemple : une mauvaise réponse vous coûte une vie. Vous pouvez encore jouer hors classement après élimination.","tyrolien":"Exemple : les équipes répondent aux mêmes questions. La dernière monte d’un palier. Quatre premières places peuvent débloquer une attaque."};
+const GAME_EXAMPLES={"blind":"Exemple : vous reconnaissez Envole-moi. Touchez la case du titre ; attendez la révélation et vos points.","bingo":"Exemple : choisissez la bonne réponse au QCM, même si le titre ne figure pas sur votre carton. À la révélation, la case est cochée si le titre figure sur votre carton, même si vous vous trompez.","timeline":"Exemple : le titre de référence date de 1982. Écoutez le nouveau morceau puis choisissez avant ou après 1982.","coversQuiz":"Exemple : vous entendez la reprise de Hallelujah par Jeff Buckley. Retrouvez Leonard Cohen, l’interprète original.","soundtrack":"Exemple : écoutez un générique et choisissez l’œuvre correspondante.","chain":"Exemple : vous répondez correctement et gagnez des points à risque. Sécurisez-les avant la prochaine réponse. À la fin du cycle, votez.","covers":"Exemple : écoutez le titre, puis touchez la pochette A, B, C ou D qui correspond.","survival":"Exemple : une mauvaise réponse vous coûte une vie. Vous pouvez encore jouer hors classement après élimination.","tyrolien":"Exemple : les équipes répondent aux mêmes questions. La dernière monte d’un palier. Quatre premières places peuvent débloquer une attaque."};
 function gameRuleSummary(id){return GAME_RULES[id]||'Écoutez les extraits, répondez selon les règles affichées et suivez votre score.';}
 function gameExample(id){return GAME_EXAMPLES[id]||'';}
 function ruleDemoMarkup(id){
