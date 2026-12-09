@@ -81,8 +81,23 @@ const frenchScreenPairs=[
  ['Le Bleu lumière','Cerise Calixte',[["How Far I'll Go","Auli'i Cravalho"],["How Far I'll Go",'Alessia Cara']]],
  ['Pour les hommes','Anthony Kavanagh',[["You're Welcome",'Dwayne Johnson']]],
  ['Ne parlons pas de Bruno','Distribution Encanto',[["We Don't Talk About Bruno",'Carolina Gaitán & cast']]],
- ['Dans un autre monde','Charlotte Hervieux',[['Into the Unknown','Idina Menzel & AURORA'],['Into the Unknown','Panic! at the Disco']]]
+ ['Dans un autre monde','Charlotte Hervieux',[['Into the Unknown','Idina Menzel & AURORA'],['Into the Unknown','Panic! at the Disco']]],
+ ["L'Air du vent",'Laura Mayne',[['Colors of the Wind','Judy Kuhn'],['Colors of the Wind','Vanessa Williams']]],
+ ['Au détour de la rivière','Laura Mayne',[['Just Around the Riverbend','Judy Kuhn']]],
+ ["Sous l'océan",'Henri Salvador',[['Under the Sea','Samuel E. Wright']]],
+ ['Partir là-bas','Claire Guyot',[['Part of Your World','Jodi Benson']]],
+ ['Embrasse-la','Henri Salvador',[['Kiss the Girl','Samuel E. Wright']]],
+ ["C'est la fête",'Daniel Beretta',[['Be Our Guest','Angela Lansbury']]],
+ ['Histoire éternelle','Lucie Dolène',[['Beauty and the Beast','Angela Lansbury']]],
+ ['Hakuna Matata','Jean-Philippe Puymartin, Michel Elias & Emmanuel Curtil',[['Hakuna Matata','Nathan Lane & Ernie Sabella']]],
+ ['Je voudrais déjà être roi','Dimitri Rougeul & Michel Elias',[["I Just Can't Wait to Be King",'Jason Weaver']]],
+ ["L'Amour brille sous les étoiles",'Emmanuel Curtil & Maïdi Roth',[['Can You Feel the Love Tonight','Joseph Williams & Sally Dworsky']]]
 ].map(([title,artist,rows])=>[recordingKey(title,artist),rows.map(([t,a])=>recordingKey(t,a))]);
+function knownProviderRecording(known,previews,providerId){
+ if(!providerId)return null;
+ const matches=[...known.values()].filter(item=>String(previews.get(item.id)?.provider_id||item.deezerId||'')===String(providerId));
+ return matches.length===1?matches[0]:null;
+}
 function duplicateReviewKeys(tracks){
  const groups=new Map();
  for(const track of tracks){
@@ -422,10 +437,10 @@ export class MusicLibrary extends DurableObject {
  discoveryReport(songs){
   const known=new Map(this.allTracks().map(item=>[item.id,item])),previews=this.previews(),excluded=this.exclusions();
   return songs.map(song=>{
-   const id=normalizeLibraryText(song.artist)+'|'+normalizeLibraryText(song.title),existing=known.get(id);
-   const provider=existing?.deezerId||previews.get(id)?.provider_id;
+   const rawId=recordingKey(song.title,song.artist),existing=known.get(rawId)||knownProviderRecording(known,previews,song.providerId),id=existing?.id||rawId;
+   const provider=previews.get(id)?.provider_id||existing?.deezerId;
    const status=excluded.has(id)?'excluded':provider&&String(provider)!==song.providerId?'conflict':existing?(provider?'existing':'link'):'new';
-   return {...song,id,status,playlists:existing?.playlists||[],year:existing?.year||null,localFile:Boolean(existing?.localId&&this.musicAssistant?.hasAudio(existing.localId))};
+   return {...song,id,...(existing?{title:existing.title,artist:existing.artist}:{}),status,playlists:existing?.playlists||[],year:existing?.year||null,localFile:Boolean(existing?.localId&&this.musicAssistant?.hasAudio(existing.localId))};
   });
  }
  importDiscoveredTracks(songs){
@@ -453,11 +468,11 @@ export class MusicLibrary extends DurableObject {
  inspectImport(source){
   const existing=new Map(this.allTracks().map(item=>[item.id,item])),previews=this.previews(),ids=new Map(),rows=[];
   for(const song of source.songs){
-   const id=normalizeLibraryText(song.artist)+'|'+normalizeLibraryText(song.title),known=existing.get(id);
-   const linked=known?.deezerId||previews.get(id)?.provider_id||ids.get(id);
+   const rawId=recordingKey(song.title,song.artist),known=existing.get(rawId)||knownProviderRecording(existing,previews,song.providerId),id=known?.id||rawId;
+   const linked=previews.get(id)?.provider_id||known?.deezerId||ids.get(id);
    const conflict=Boolean(linked&&String(linked)!==song.providerId);
    if(!conflict)ids.set(id,song.providerId);
-   rows.push({...song,id,status:conflict?'conflict':known?'existing':'new',mp3Present:!conflict&&Boolean(known?.localId&&this.musicAssistant?.hasAudio(known.localId))});
+   rows.push({...song,id,...(known?{title:known.title,artist:known.artist}:{}),status:conflict?'conflict':known?'existing':'new',mp3Present:!conflict&&Boolean(known?.localId&&this.musicAssistant?.hasAudio(known.localId))});
   }
   return {sourceId:source.id,name:source.name,rows,existing:rows.filter(r=>r.status==='existing').length,
    added:rows.filter(r=>r.status==='new').length,conflicts:rows.filter(r=>r.status==='conflict').length,
@@ -653,7 +668,7 @@ export class MusicLibrary extends DurableObject {
   for(const group of editorialAliasGroups)if(group.filter(id=>known.has(id)&&!excluded.has(id)).length>1)for(const id of group)reviewIds.add(id);
   if(review==='duplicates')return raw.map(t=>({...t,duplicateReview:reviewIds.has(t.id)}));
   const hidden=new Set(),replacement=new Map();
-  const score=t=>t.localId&&this.musicAssistant?.hasAudio(t.localId)?3:previews.get(t.id)?.provider_id?2:t.hasPreview&&t.deezerId?1:0;
+  const score=t=>t.localId&&this.musicAssistant?.hasAudio(t.localId)?4:previews.get(t.id)?.status==='manual'?3:previews.get(t.id)?.provider_id?2:t.hasPreview&&t.deezerId?1:0;
   for(const group of editorialAliasGroups){
    const members=group.map(id=>known.get(id)).filter(t=>t&&!excluded.has(t.id));
    if(members.length<2)continue;
@@ -762,8 +777,9 @@ export class MusicLibrary extends DurableObject {
  }
 
  previewInfo(previews,track) {
+  const manual=previews.get(track.id);
   if(track.localId&&this.musicAssistant?.hasAudio(track.localId)){
-   return {audioReviewed:true,preview:{id:'local-'+track.localId,title:track.title,artist:track.artist,
+   return {audioReviewed:true,...(manual?.status==='manual'?{manualAudio:true,deezerLink:'https://www.deezer.com/track/'+manual.provider_id}:{}),preview:{id:'local-'+track.localId,title:track.title,artist:track.artist,
     preview:'/api/music/local/'+track.localId,provider:'MP3 local',explicit:Boolean(track.explicit),artwork:track.artwork||null,
     ...(track.deezerId?{link:'https://www.deezer.com/track/'+track.deezerId}:{})}};
   }
@@ -775,11 +791,12 @@ export class MusicLibrary extends DurableObject {
    preview:'/api/music/preview/'+row.provider_id,provider:'Deezer',artwork:track.artwork||null,
    link:'https://www.deezer.com/track/'+row.provider_id,explicit:Boolean(row.explicit)
   }:null;
-  return {audioReviewed:true,preview,audioStatus:row.status||(preview?'verified':'legacy')};
+  return {audioReviewed:true,preview,audioStatus:row.status||(preview?'verified':'legacy'),manualAudio:row.status==='manual',...(preview?{deezerLink:preview.link}:{})};
  }
 
  savePreview(id,providerId,explicit,status) {
   if(!this.localAudio||!this.allTracks().some(track=>track.id===id))return false;
+  if(status!=='manual'&&this.previews().get(id)?.status==='manual')return true;
   this.db.exec('CREATE TABLE IF NOT EXISTS library_preview (id TEXT PRIMARY KEY, provider_id TEXT, explicit INTEGER NOT NULL)');
   this.db.exec(`
    INSERT INTO library_preview (id,provider_id,explicit) VALUES (?,?,?)

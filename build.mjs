@@ -27,7 +27,7 @@ for(const name of ['arena.webp','atmosphere.webm','blind.webp','chain.webp','chr
 await writeFile(new URL('src/assets.generated.js',import.meta.url),'export const ASSETS = '+JSON.stringify(assets)+';\n');
 // Deployable single-module bundle. No build dependency or secret is needed.
 let worker=await readFile(new URL('src/worker.js',import.meta.url),'utf8');
-worker=worker.replace(/^import .*from .*\/public\/engine\.js.*$/m,'').replace("import {musicRoute,libraryPreviews,deezerLibraryPlaylist,deezerLibraryMetadata,deezerDiscovery,deezerDiscoveryTrack,libraryPreviewMatch} from './catalog.js';",'').replace("import {ASSETS} from './assets.generated.js';",'');
+worker=worker.replace(/^import .*from .*\/public\/engine\.js.*$/m,'').replace("import {musicRoute,libraryPreviews,deezerLibraryPlaylist,deezerLibraryMetadata,deezerDiscovery,deezerDiscoveryTrack,libraryPreviewMatch,resolveManualDeezerTrack} from './catalog.js';",'').replace("import {ASSETS} from './assets.generated.js';",'');
 worker=worker.replace("import {MusicLibrary,libraryRouteParams} from './library.js';",'').replace('export {MusicLibrary};','');
 const screenTitles=(await readFile(new URL('public/screen-titles.js',import.meta.url),'utf8')).replace(/^export /gm,'');
 const libraryMaster=(await readFile(new URL('src/library-master.js',import.meta.url),'utf8')).replace(/^export /gm,'');

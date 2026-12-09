@@ -194,12 +194,22 @@ test('Le catalogue local croise les filtres, conserve les références et retrou
    {id:45679,title:'Autre titre',artist:{name:'Autre artiste'}}
   ]});
   if(url.pathname==='/track/12345')return Response.json({id:12345,title:'How Deep Is Your Love',artist:{name:'Bee Gees'}});
+  if(url.pathname==='/track/98765')return Response.json({id:98765,title:'Libérée, délivrée',artist:{name:'Anaïs Delva'},preview:'https://cdns-preview-a.dzcdn.net/test.mp3',album:{title:'Test'}});
   if(url.pathname==='/track/12346')return musicFailure==='track'?new Response(null,{status:503}):Response.json({id:12346,title:'Titre inédit de test',artist:{name:'Artiste de test'},album:{id:5,title:'Album test'}});
   if(url.pathname==='/album/5')return musicFailure==='album'?new Response(null,{status:503}):Response.json({id:5,genres:{data:[{name:'Alternative Rock'}]}});
   if(url.pathname==='/track/45678')return Response.json({id:45678,title:'Titre inédit de recherche',artist:{name:'Bee Gees'}});
   throw Error('Unexpected provider request');
  };
  try{
+  const manualId=(await request('/tracks?playlist=disney&q=Liberee+delivree')).tracks[0].id;
+  const manual=await request('/manual-preview',{id:manualId,action:'inspect',link:'https://www.deezer.com/fr/track/98765'},'POST',200);
+  assert.equal(manual.hit.id,'98765');
+  await request('/manual-preview',{id:manualId,action:'inspect',link:'https://example.org/track/98765'},'POST',400);
+  await request('/manual-preview',{id:manualId,action:'confirm',link:'98765'},'POST',200);
+  await request('/verified-preview',{id:manualId,explicit:false,providerId:'1234'},'POST',200);
+  const locked=(await request('/tracks?playlist=disney&q=Liberee+delivree')).tracks.find(t=>t.id===manualId);
+  assert.equal(locked.manualAudio,true);assert.equal(locked.preview.id,'98765');
+  await request('/manual-preview',{id:manualId,action:'confirm',link:'12345'},'POST',409);
   const inspected=await request('/deezer-import',{id:'123',action:'inspect'},'POST',200);
   assert.equal(inspected.existing,1);assert.equal(inspected.added,1);
   assert.equal((await request('')).total,5521);

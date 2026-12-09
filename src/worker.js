@@ -7,7 +7,7 @@ import { DurableObject } from 'cloudflare:workers';
 import {returnToLobby,hostPlayerControl,bingoQuestionId,createGame,applyAction,publicGame,publicRoundAnswer,normalizeQuizCredit,roundStatistics,BINGO_CARD_SIZE,BINGO_DRAW_SIZE,competitionRanking,eveningTotals,eveningGameResult,saveGameSnapshot,playedTrackIds,eveningDistinctions,musicPerformance} from '../public/engine.js';
 import {MusicLibrary,libraryRouteParams} from './library.js';
 export {MusicLibrary};
-import {musicRoute,libraryPreviews,deezerLibraryPlaylist,deezerLibraryMetadata,deezerDiscovery,deezerDiscoveryTrack,libraryPreviewMatch} from './catalog.js';
+import {musicRoute,libraryPreviews,deezerLibraryPlaylist,deezerLibraryMetadata,deezerDiscovery,deezerDiscoveryTrack,libraryPreviewMatch,resolveManualDeezerTrack} from './catalog.js';
 import {ASSETS} from './assets.generated.js';
 async function boundedText(req,max){const reader=req.body?.getReader();if(!reader)return '';const chunks=[];let size=0;try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>max){await reader.cancel();throw Error('Partie trop volumineuse');}chunks.push(value);}}finally{reader.releaseLock();}const bytes=new Uint8Array(size);let at=0;for(const c of chunks){bytes.set(c,at);at+=c.byteLength;}return new TextDecoder().decode(bytes);}
 async function boundedBytes(req,max){
@@ -308,6 +308,20 @@ async function libraryRoute(req,env,url){
    try{source=await deezerLibraryPlaylist(id);}catch(error){return json({error:'Import Deezer impossible : '+error.message},502);}
    const result=data.action==='inspect'?await library.inspectImport(source):await library.importDeezer(source);
    return result?json(result):json({error:'Limite de la bibliothèque atteinte.'},409);
+  }
+  if(req.method==='POST'&&url.pathname==='/api/library/manual-preview'&&env.DECLIC_LOCAL==='true'){
+   let data;try{data=JSON.parse(await boundedText(req,2048));}catch{return json({error:'Demande invalide.'},400);}
+   if(typeof data?.id!=='string'||data.id.length>360||!['inspect','confirm'].includes(data.action)||typeof data.link!=='string'||data.link.length>500)return json({error:'Lien ou fiche invalide.'},400);
+   const item=await library.previewReference(data.id);
+   if(!item)return json({error:'Titre introuvable.'},404);
+   try{
+    const hit=await resolveManualDeezerTrack(data.link);
+    if(data.action==='inspect')return json({hit});
+    if(!hit.preview)return json({error:'Cette chanson ne fournit pas d’extrait Deezer accessible.'},409);
+    if(!await library.savePreview(data.id,hit.id,hit.explicit,'manual'))return json({error:'Association impossible.'},409);
+    if(hit.artwork)await library.saveArtwork([{id:data.id,url:hit.artwork}]);
+    return json({hit,ok:true});
+   }catch(error){return json({error:error.message},400);}
   }
   if(req.method==='GET'&&url.pathname==='/api/library/preview-match'&&env.DECLIC_LOCAL==='true'){
    const id=url.searchParams.get('id');if(!id||id.length>360)return json({error:'Titre invalide.'},400);

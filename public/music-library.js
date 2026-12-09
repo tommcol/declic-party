@@ -13,7 +13,7 @@ export function openMusicLibrary(root, request, escape, options={}) {
  const discoverySelected=new Map();
  const previews=new Map();
  let scanning=false, pauseScan=false,scanningArtwork=false,pauseArtwork=false,artworkMode='';
- const previewFor=track=>track.localFile&&track.preview?{url:track.preview.preview,message:'MP3 local disponible'}:previews.get(track.id)??(track.preview?{url:track.preview.preview,message:track.audioReviewed?'Extrait vérifié':'Extrait Deezer non contrôlé'}:null);
+ const previewFor=track=>track.localFile&&track.preview?{url:track.preview.preview,message:'MP3 local disponible'}:previews.get(track.id)??(track.preview?{url:track.preview.preview,message:track.manualAudio?'Association Deezer manuelle protégée':track.audioReviewed?'Extrait vérifié':'Extrait Deezer non contrôlé'}:null);
  const favorites=options.favorites;
  const button=(label,action,value='',attributes='')=>
   `<button type="button" class="btn ghost" data-library="${action}" value="${escape(value)}" ${attributes}>${label}</button>`;
@@ -179,7 +179,11 @@ export function openMusicLibrary(root, request, escape, options={}) {
    currentTracks=page.tracks;
   }catch(error){if(current===generation&&results())results().textContent=error.message;}
  }
- let currentTracks=[],editingTrack=null;
+ let currentTracks=[],editingTrack=null,manualPreview=null;
+ function manualPreviewMarkup(track){
+  const search='https://www.deezer.com/search/'+encodeURIComponent(track.artist+' '+track.title);
+  return '<hr><h3>Association Deezer manuelle</h3><p class="mini">Le MP3 local reste prioritaire. Une association confirmée est protégée des recherches automatiques.</p><a class="btn ghost" href="'+escape(search)+'" target="_blank" rel="noopener noreferrer">Rechercher sur Deezer</a><div class="row"><input data-manual-deezer-link type="url" maxlength="500" placeholder="https://www.deezer.com/fr/track/…" aria-label="Lien Deezer de la chanson">'+button('Vérifier le lien','manual-preview-inspect',track.id)+'</div><div data-manual-preview-result aria-live="polite"></div>';
+ }
  function versionMarkup(track,result,confirmedCover=track.confirmedCover){
   const known=knownCoverRelations(track.title,track.artist),seen=new Set(known.map(v=>normalizeSearch(v.artist+'|'+v.title)));
   const related=(result?.versions||[]).filter(v=>!seen.has(normalizeSearch(v.artist+'|'+v.title)));
@@ -204,7 +208,7 @@ export function openMusicLibrary(root, request, escape, options={}) {
   const pane=(id,body)=>'<div class="music-editor-pane'+(id==='identity'?'':' hidden')+'" data-editor-pane="'+id+'">'+body+'</div>';
   root.innerHTML='<section class="music-library music-editor"><div class="row">'+button('← Retour à la liste','music-editor-back')+'</div><h1>Fiche musicale</h1><div class="control music-editor-header">'+cover+'<div><h2>'+escape(track.title)+'</h2><p>'+escape(track.artist)+' · '+(track.year||'Année inconnue')+'</p><p>'+escape(track.work||'')+'</p><p data-editor-audio-status>'+escape(trackStatus(track))+'</p></div></div><nav class="music-library-actions" aria-label="Fiche musicale">'+tabs.map(([id,name])=>button(name,'editor-tab',id,'aria-pressed="'+(id==='identity')+'"')).join('')+'</nav>'+
    pane('identity','<div class="control music-editor-fields"><label>Titre <input data-music-edit="title" maxlength="180" value="'+escape(track.title)+'"></label><label>Interprète <input data-music-edit="artist" maxlength="180" value="'+escape(track.artist)+'"></label><label>Année <input data-music-edit="year" type="number" min="1900" max="'+new Date().getFullYear()+'" value="'+(track.year||'')+'" placeholder="Inconnue"></label><p>'+escape(track.yearSource||'Année du catalogue ou à confirmer')+'</p><p>Album : '+escape(track.album||'non renseigné')+' · ISRC : '+escape(track.isrc||'non renseigné')+'</p><p>Genres déclarés : '+escape((track.genreLabels||[]).join(', ')||'non renseignés')+'</p><p class="mini">Le titre et les interprètes ne peuvent être remplacés par un autre enregistrement.</p></div>')+
-   pane('audio','<div class="control"><h3>Source musicale</h3><p data-editor-audio-detail>'+escape(trackStatus(track))+'</p>'+(track.deezerLink?'<p><a href="'+escape(track.deezerLink)+'" target="_blank" rel="noopener noreferrer">Version Deezer associée</a></p>':'')+'<div class="row">'+button('Rechercher / vérifier l’extrait','editor-verify',track.id)+button('Écouter','listen',track.id,previewFor(track)?.url?'':'disabled')+'</div><audio data-library-audio controls hidden></audio><p class="mini">La recherche contrôle le titre et les crédits. Une version incertaine n’est pas automatiquement associée.</p></div>')+
+   pane('audio','<div class="control"><h3>Source musicale</h3><p data-editor-audio-detail>'+escape(trackStatus(track))+'</p>'+(track.deezerLink?'<p><a href="'+escape(track.deezerLink)+'" target="_blank" rel="noopener noreferrer">Version Deezer associée</a></p>':'')+'<div class="row">'+button('Rechercher / vérifier l’extrait','editor-verify',track.id)+button('Écouter','listen',track.id,previewFor(track)?.url?'':'disabled')+'</div><audio data-library-audio controls hidden></audio><p class="mini">La recherche contrôle le titre et les crédits. Une version incertaine n’est pas automatiquement associée.</p>'+manualPreviewMarkup(track)+'</div>')+
    pane('playlists',categories.map(group=>'<fieldset class="control"><legend>'+escape(group.name)+'</legend><div class="music-editor-checks">'+group.playlists.filter(p=>editable.has(p.id)).map(p=>checkbox(p,'data-music-edit-tag')).join('')+'</div></fieldset>').join('')+'<p class="mini">Catégories automatiques et protégées : '+escape(track.playlists.filter(id=>!editable.has(id)&&!screenTags.includes(id)).map(label).join(' · ')||'Aucune')+'</p>')+
    pane('screen','<div class="control"><h3>Œuvre associée</h3><label>Film, série ou émission <input data-music-edit="work" maxlength="180" value="'+escape(track.work||'')+'" placeholder="Nom de l’œuvre"></label><p class="mini">'+escape(track.workUnconfirmed?'Lien à confirmer':track.work?'Œuvre déjà associée':'Aucune œuvre associée')+'</p><div class="music-editor-checks">'+screen.map(p=>checkbox(p,'data-music-edit-screen')).join('')+'</div></div>')+
    pane('versions','<div class="control"><h3>Original et reprises</h3><p>Les suggestions MusicBrainz ne deviennent pas automatiquement des réponses de jeu.</p>'+button('Rechercher les versions liées','music-versions',track.id)+'<div data-music-versions aria-live="polite">'+versionMarkup(track,null)+'</div></div>')+
@@ -230,6 +234,7 @@ export function openMusicLibrary(root, request, escape, options={}) {
   let hit,status;
   try{
    if(track.localFile&&track.preview){return {message:'MP3 local disponible',url:track.preview.preview};}
+   if(track.manualAudio&&track.preview)return {message:'Association Deezer manuelle protégée',url:track.preview.preview};
    if(automatic&&track.audioReviewed&&track.preview)return {message:'Extrait vérifié',url:track.preview.preview};
    if(summary.localAudio){const result=await request('/api/library/preview-match?id='+encodeURIComponent(track.id));hit=result.hit;status=result.status;}
    else{
@@ -388,6 +393,35 @@ export function openMusicLibrary(root, request, escape, options={}) {
     for(const tab of root.querySelectorAll('[data-library="editor-tab"]'))tab.setAttribute('aria-pressed',String(tab.value===value));
     return;
    }
+   if(action==='manual-preview-inspect'){
+    if(editingTrack?.id!==value)return;
+    target.disabled=true;manualPreview=null;
+    const panel=root.querySelector('[data-manual-preview-result]');
+    panel.textContent='Recherche du titre Deezer…';
+    const link=root.querySelector('[data-manual-deezer-link]').value.trim();
+    const {hit}=await request('/api/library/manual-preview','POST',{id:value,action:'inspect',link});
+    if(editingTrack?.id!==value||!panel.isConnected)return;
+    panel.innerHTML='<p><strong>'+escape(hit.title)+' — '+escape(hit.artist)+'</strong> · '+escape(hit.album||'Album non renseigné')+'</p>';
+    if(!hit.preview){panel.innerHTML+='<p>Aucun extrait accessible. L’association précédente est conservée.</p>';return;}
+    try{await options.checkPreview(hit.preview);}catch{panel.innerHTML+='<p>Extrait illisible pour le moment. Association non modifiée.</p>';return;}
+    if(editingTrack?.id!==value||!panel.isConnected)return;
+    manualPreview={trackId:value,hit};
+    panel.innerHTML+='<audio controls preload="none" src="'+escape(hit.preview)+'"></audio><p>Écoutez et confirmez que c’est le bon enregistrement.</p>'+button('Confirmer cette version','manual-preview-confirm',value);
+    return;
+   }
+   if(action==='manual-preview-confirm'){
+    if(editingTrack?.id!==value||manualPreview?.trackId!==value)return;
+    const candidate=manualPreview.hit;target.disabled=true;
+    const {hit}=await request('/api/library/manual-preview','POST',{id:value,action:'confirm',link:candidate.id});
+    if(editingTrack?.id!==value)return;
+    const result={message:'Association Deezer manuelle protégée',url:hit.preview};
+    if(!editingTrack.localFile){editingTrack={...editingTrack,manualAudio:true,audioReviewed:true,preview:hit,deezerLink:hit.link};previews.set(value,result);}
+    else editingTrack={...editingTrack,manualAudio:true,deezerLink:hit.link};
+    for(const node of root.querySelectorAll('[data-editor-audio-status],[data-editor-audio-detail]'))node.textContent=editingTrack.localFile?'MP3 local prioritaire · association Deezer protégée':result.message;
+    const listen=root.querySelector('[data-library="listen"]');if(listen)listen.disabled=false;
+    const panel=root.querySelector('[data-manual-preview-result]');if(panel)panel.textContent='Version enregistrée et protégée.';
+    manualPreview=null;options.invalidate();await loadSummary();message('Association manuelle enregistrée.');return;
+   }
    if(action==='editor-verify'){
     if(editingTrack?.id!==value)return;
     target.disabled=true;const track=editingTrack;
@@ -397,6 +431,7 @@ export function openMusicLibrary(root, request, escape, options={}) {
     options.invalidate();message(result.message);return;
    }
    if(action==='edit-music'){
+    manualPreview=null;
     const track=currentTracks.find(t=>t.id===value);if(track)showMusicEditor(track);return;
    }
    if(action==='confirm-cover'||action==='remove-cover'){

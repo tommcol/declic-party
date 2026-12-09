@@ -18,6 +18,33 @@ async function boundedProviderBody(response,max){const reader=response.body.getR
 function track(t){if(!t?.id||!t.preview||!t.artist?.name)return null;let preview;try{preview=new URL(t.preview);}catch{return null;}if(preview.protocol!=='https:'||!preview.hostname.endsWith('.dzcdn.net'))return null;return {id:String(t.id),title:String(t.title||'').slice(0,180),artist:String(t.artist.name).slice(0,180),artwork:t.album?.cover_medium||t.album?.cover_big||null,link:t.link||`https://www.deezer.com/track/${t.id}`,preview:'/api/music/preview/'+t.id,rank:Number(t.rank)||0,explicit:!!t.explicit_lyrics,provider:'Deezer'};}
 const catalogKey=v=>String(v).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
 function uniqueTracks(ts){const seen=new Set();return ts.filter(t=>{if(!t)return false;const key=(t.artist+' '+t.title.replace(/\s*[-(].*$/,'')).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();if(seen.has(key))return false;seen.add(key);return true;});}
+
+export async function resolveManualDeezerTrack(value){
+ let id=String(value||'').trim();
+ if(!/^\d{1,20}$/.test(id)){
+  let url;
+  try{url=new URL(id);}catch{throw Error('Collez un lien Deezer vers un titre.');}
+  for(let hop=0;hop<=5;hop++){
+   if(url.protocol!=='https:'||url.username||url.password||url.port)throw Error('Lien Deezer invalide.');
+   if(['www.deezer.com','deezer.com','m.deezer.com'].includes(url.hostname)){
+    const match=url.pathname.match(/^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?track\/(\d{1,20})\/?$/i);
+    if(!match)throw Error('Le lien doit désigner une chanson, pas un album ou une playlist.');
+    id=match[1];break;
+   }
+   if(!['deezer.page.link','link.deezer.com'].includes(url.hostname)||hop===5)throw Error('Lien de partage Deezer non reconnu.');
+   const response=await fetch(url,{redirect:'manual',signal:AbortSignal.timeout(10000)});
+   const location=response.headers.get('location');
+   await response.body?.cancel();
+   if(![301,302,303,307,308].includes(response.status)||!location)throw Error('Lien court non résolu : ouvrez-le dans Deezer et copiez le lien complet du titre.');
+   url=new URL(location,url);
+  }
+ }
+ if(!/^\d{1,20}$/.test(id))throw Error('Identifiant Deezer invalide.');
+ const item=await deezer('/track/'+id);
+ if(String(item?.id)!==id||!item.artist?.name)throw Error('Titre Deezer introuvable.');
+ return {id,title:String(item.title||'').slice(0,180),artist:String(item.artist.name).slice(0,180),album:String(item.album?.title||'').slice(0,180),artwork:libraryArtwork(item.album?.cover_medium||item.album?.cover_big),link:'https://www.deezer.com/track/'+id,explicit:Boolean(item.explicit_lyrics),preview:track(item)?.preview||null};
+}
+
 export async function libraryPreviews(queries){
  const results=[];
  for(let offset=0;offset<queries.length;offset+=4){
