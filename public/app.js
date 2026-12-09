@@ -1733,6 +1733,7 @@ function hostPlayerCommands(){
 }
 function automaticStudio(){
  const phase=game.phase;
+ const {received,total}=deskAnswerCount();
  const status={
   lobby:'En attente des participants',ready:'Préparation de la prochaine manche',
   playing:'À vous de jouer',paused:'Partie en pause',reveal:'Réponse révélée sur la TV',finished:'Partie terminée'
@@ -1740,6 +1741,8 @@ function automaticStudio(){
 
  return `<main class="studio regie-studio"><section class="control regie-controls">
  <h2>Je joue aussi</h2><p role="status">${status||''}</p>
+ <div class="row"><button class="btn ghost" data-action="screen">Écran TV</button><button class="btn ghost" data-action="cartoucheur-open">Cartoucheur</button></div>
+ ${['playing','paused','reveal'].includes(phase)?`<p>Manche ${questionNumber()} · ${received} / ${total} réponses</p>${timerMarkup()}`:''}
  ${phase==='lobby'?hostPlayerSelector()+`<div class="automatic-invite">${invitationMarkup()}<button class="btn ghost" data-action="copy-link">Copier le lien d’invitation</button><p>${game.teams.length} participant(s) · Rejoins la soirée sur ton téléphone.</p></div>${teamAdmin()}`:''}
  <p class="help">Les réponses restent masquées ici. Garde cet onglet ouvert pour diffuser les extraits.</p>
  ${audioError?`<p role="alert">${esc(audioError)}</p>`:''}
@@ -1747,6 +1750,7 @@ function automaticStudio(){
  ${['lobby','ready'].includes(phase)?`<button class="btn primary" data-action="play" ${busy||Boolean(startConditions())?'disabled':''}>${busy?'Chargement de l’extrait…':phase==='lobby'?'Démarrer la première manche':'Lancer la manche'}</button>`:''}
  ${pauseControl(phase)}
  ${phase==='paused'?'<button class="btn primary" data-action="resume">Reprendre</button>':''}
+ ${phase==='reveal'&&game.mountain?.phase!=='vote'?`<details><summary>Commandes de secours</summary><button class="btn ghost" data-action="${game.chainVote?'chain-close-vote':'next'}">${game.chainVote?'Clore le vote':'Manche suivante'}</button></details>`:''}
  ${roundExitControls(phase,currentQ())}${phase==='finished'?nextGameActions():''}
  </section></main>`;
 }
@@ -2284,14 +2288,15 @@ async function ensureAudio(q=currentQ()){
 let autoAttempt=null;
 async function startStudioRound(automatic=false){
  const question=currentQ(), code=room, phase=game?.phase;
+ const attemptKey=JSON.stringify([code,game?.gameId,game?.index,question?.id]);
  if(busy||!question||!['lobby','ready'].includes(phase)||startConditions())return;
  if(automatic){
-  if((!game.mountain&&!game.settings.autoHost&&!game.hostPlayer)||phase!=='ready'||!connected||desk.ctx?.state!=='running'||autoAttempt===question.id)return;
-  autoAttempt=question.id;
+  if((!game.mountain&&!game.settings.autoHost&&!game.hostPlayer)||phase!=='ready'||!connected||desk.ctx?.state!=='running'||autoAttempt===attemptKey)return;
+  autoAttempt=attemptKey;
  }
  busy=true;render();
  try{
-  if(!automatic)await desk.unlock();
+  if(!automatic){autoAttempt=attemptKey;await desk.unlock();}
   await Promise.all([ensureAudio(question),...(question.target==='coverChoice'?question.optionArtwork.map(checkVinylImage):[])]);
   if(tvAudioOwner&&['audio','lyrics'].includes(question.kind)){const expected=publicGame(game).question?.id;broadcastTV();for(let i=0;tvAudioOwner&&tvAudioReady!==expected&&i<40;i++)await new Promise(resolve=>setTimeout(resolve,200));if(tvAudioOwner&&tvAudioReady!==expected)throw Error('Le son TV n’est pas prêt. Activez le son dans l’onglet TV diffusé ou désactivez-le pour utiliser le PC.');}
   if(room!==code||game?.phase!==phase||currentQ()?.id!==question.id)return;
@@ -4340,7 +4345,7 @@ const GAME_RULES={
  survival:'Répondez juste pour garder vos vies et rester en lice.',
  tyrolien:'Restez le plus bas possible. L’équipe dernière monte d’un palier, sauf si toutes les équipes ont répondu juste. Au-delà du dernier palier, elle tombe. Avec les attaques activées, quatre premières places de suite donnent le droit de faire monter une autre équipe.'
 };
-const GAME_EXAMPLES={"blind":"Exemple : vous reconnaissez Envole-moi. Touchez la case du titre ; attendez la révélation et vos points.","bingo":"Exemple : si Envole-moi est sur votre grille, touchez sa case. Sinon attendez le prochain extrait.","timeline":"Exemple : le titre de référence date de 1982. Écoutez le nouveau morceau puis choisissez avant ou après 1982.","coversQuiz":"Exemple : vous entendez la reprise de Hallelujah par Jeff Buckley. Retrouvez Leonard Cohen, l’interprète original.","soundtrack":"Exemple : écoutez un générique et choisissez l’œuvre correspondante.","chain":"Exemple : vous répondez correctement et gagnez des points à risque. Sécurisez-les avant la prochaine réponse. À la fin du cycle, votez.","covers":"Exemple : écoutez le titre, puis touchez la pochette A, B, C ou D qui correspond.","survival":"Exemple : une mauvaise réponse vous coûte une vie. Vous pouvez encore jouer hors classement après élimination.","tyrolien":"Exemple : les équipes répondent aux mêmes questions. La dernière monte d’un palier. Quatre premières places peuvent débloquer une attaque."};
+const GAME_EXAMPLES={"blind":"Exemple : vous reconnaissez Envole-moi. Touchez la case du titre ; attendez la révélation et vos points.","bingo":"Exemple : choisissez la bonne réponse au QCM, même si le titre ne figure pas sur votre carton. La case correspondante se coche automatiquement à la révélation.","timeline":"Exemple : le titre de référence date de 1982. Écoutez le nouveau morceau puis choisissez avant ou après 1982.","coversQuiz":"Exemple : vous entendez la reprise de Hallelujah par Jeff Buckley. Retrouvez Leonard Cohen, l’interprète original.","soundtrack":"Exemple : écoutez un générique et choisissez l’œuvre correspondante.","chain":"Exemple : vous répondez correctement et gagnez des points à risque. Sécurisez-les avant la prochaine réponse. À la fin du cycle, votez.","covers":"Exemple : écoutez le titre, puis touchez la pochette A, B, C ou D qui correspond.","survival":"Exemple : une mauvaise réponse vous coûte une vie. Vous pouvez encore jouer hors classement après élimination.","tyrolien":"Exemple : les équipes répondent aux mêmes questions. La dernière monte d’un palier. Quatre premières places peuvent débloquer une attaque."};
 function gameRuleSummary(id){return GAME_RULES[id]||'Écoutez les extraits, répondez selon les règles affichées et suivez votre score.';}
 function gameExample(id){return GAME_EXAMPLES[id]||'';}
 function ruleDemoMarkup(id){
