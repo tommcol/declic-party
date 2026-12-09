@@ -162,6 +162,15 @@ test('Le catalogue local croise les filtres, conserve les références et retrou
  const realFetch=globalThis.fetch;
  globalThis.fetch=async (input,options)=>{
   const url=new URL(input instanceof Request?input.url:input);
+  if(url.hostname==='musicbrainz.org'){
+   const source={id:'11111111-1111-4111-8111-111111111111',title:'Titre inédit de test','artist-credit':[{name:'Artiste de test'}]};
+   const cover={id:'22222222-2222-4222-8222-222222222222',title:'Titre inédit de recherche','artist-credit':[{name:'Bee Gees'}]};
+   const workId='33333333-3333-4333-8333-333333333333';
+   if(url.pathname==='/ws/2/recording')return Response.json({count:1,recordings:[source]});
+   if(url.pathname==='/ws/2/recording/'+source.id)return Response.json({...source,relations:[{type:'performance',attributes:[],work:{id:workId}}]});
+   if(url.pathname==='/ws/2/work/'+workId)return Response.json({id:workId,title:'Composition de test',relations:[{type:'performance',attributes:[],recording:source},{type:'performance',attributes:['cover'],recording:cover}]});
+   throw Error('Unexpected MusicBrainz request');
+  }
   if(url.hostname!=='api.deezer.com')return realFetch(input,options);
   if(url.pathname==='/playlist/123')return Response.json({title:'Tubes test'});
   if(url.pathname==='/playlist/123/tracks')return Response.json({total:2,data:[
@@ -229,6 +238,24 @@ test('Le catalogue local croise les filtres, conserve les références et retrou
   assert.equal((await request('')).total,before.total+1);
   await app.close();app=null;await boot();
   assert.equal((await request('/discovery?mode=artist&q=Bee+Gees')).rows.find(r=>r.providerId==='45678').status,'existing');
+  const source=(await request('/tracks?playlist=mix&q=Titre+inédit+de+test')).tracks[0];
+  const version=(await request('/tracks?playlist=mix&q=Titre+inédit+de+recherche')).tracks[0];
+  const recordingId='22222222-2222-4222-8222-222222222222';
+  assert.equal((await request('/assistant',{action:'relations',id:source.id},'POST',200)).result.versions[0].kind,'cover');
+  assert.equal((await request('/tracks?playlist=covers&q=Titre+inédit+de+recherche')).total,0);
+  await request('/assistant',{action:'confirm-cover',id:source.id,recordingId:'44444444-4444-4444-8444-444444444444'},'POST',400);
+  const confirmed=await request('/assistant',{action:'confirm-cover',id:source.id,recordingId},'POST',200);
+  assert.equal(confirmed.coverId,version.id);
+  const pair=()=>request('/candidates?playlist=covers');
+  assert.equal((await pair()).tracks.find(row=>row.id===version.id).confirmedCover.originalId,source.id);
+  await app.close();app=null;await boot();
+  assert.equal((await pair()).tracks.find(row=>row.id===version.id).confirmedCover.originalId,source.id);
+  await request('/tracks',{id:source.id,excluded:true},'PATCH',200);
+  assert.ok(!(await pair()).tracks.some(row=>row.id===version.id));
+  await request('/tracks',{id:source.id,excluded:false},'PATCH',200);
+  assert.ok((await pair()).tracks.some(row=>row.id===version.id));
+  await request('/assistant',{action:'remove-cover',id:version.id},'POST',200);
+  assert.ok(!(await pair()).tracks.some(row=>row.id===version.id));
   const seed=(await request('/tracks?playlist=films&q=How+Deep+Is+Your+Love')).tracks.find(row=>row.artist==='Bee Gees');
   await request('/correction',{id:seed.id,action:'save',changes:{title:'HOW DEEP IS YOUR LOVE',year:1978,tags:['rock','intl']}},'PATCH',200);
   const edited=(await request('/tracks?playlist=rock&q=How+Deep+Is+Your+Love')).tracks.find(row=>row.id===seed.id);
