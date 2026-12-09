@@ -6,7 +6,7 @@ const clamp=v=>Math.max(0,Math.min(1,v));
 const ease=v=>1-(1-clamp(v))**3;
 const fade=p=>Math.sin(PI*clamp(p))**.8;
 const rand=n=>{const x=Math.sin(n*127.1+311.7)*43758.5453;return x-Math.floor(x);};
-const tones={plateau:['#f9d79c','#ffefcc'],studio:['#ffce87','#75d9ef'],disco:['#ffd087','#ff8aa2'],chronology:['#dfb776','#a2e8db'],duel:['#ffaa68','#82dfff'],cinema:['#ffd89c','#c44c4c'],gallery:['#ffa873','#9beacf'],arena:['#ffac72','#f6705c'],chain:['#ffad6e','#b9d1e5'],'alpine-preview':['#d0f0ff','#f9d197']};
+const tones={laboratory:['#e8f4ff','#f9d79c'],plateau:['#f9d79c','#ffefcc'],studio:['#ffce87','#75d9ef'],disco:['#ffd087','#ff8aa2'],chronology:['#dfb776','#a2e8db'],duel:['#ffaa68','#82dfff'],cinema:['#ffd89c','#c44c4c'],gallery:['#ffa873','#9beacf'],arena:['#ffac72','#f6705c'],chain:['#ffad6e','#b9d1e5'],'alpine-preview':['#d0f0ff','#f9d197']};
 function stroke(c,x,y,xx,yy,col,width=3){c.beginPath();c.moveTo(x,y);c.lineTo(xx,yy);c.strokeStyle=col;c.lineWidth=width;c.stroke();}
 function ring(c,x,y,r,col,width=3,ry=r){c.beginPath();c.ellipse(x,y,Math.max(1,r),Math.max(1,ry),0,0,TAU);c.strokeStyle=col;c.lineWidth=width;c.stroke();}
 function poly(c,points,col){c.beginPath();points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.fillStyle=col;c.fill();}
@@ -37,6 +37,7 @@ const scenes={
  arena(c,p,a,b,n,kind){const q=ease(p);for(let i=0;i<5;i++)ring(c,960,540,540+q*500+i*76,(kind==='elimination'?b:a)+'9c',5,310+q*280+i*39);for(let side of [-1,1]){const x=960+side*920;let y=H;for(let i=0;i<7;i++){const xx=x-side*(i*40+rand(i+side)*75)*q,yy=H-i*130;stroke(c,x,y,xx,yy,b+'9a',2+i%3);y=yy;}}sparks(c,p,n,a,b,kind==='elimination'?'fall':'rise');},
  chain(c,p,a,b,n,kind){const q=ease(p);for(let side of [-1,1])for(let i=0;i<6;i++){const x=960+side*(850+q*(kind==='elimination'?100:-160)),y=110+i*180;ring(c,x,y,42+q*12,b+'b8',8,66+q*18);stroke(c,x-side*42,y,x+side*42,y,a+'b0',3);}sparks(c,p,n,a,b,kind==='elimination'?'burst':'rise');},
  'alpine-preview'(c,p,a,b,n,kind){const q=ease(p);for(let i=0;i<n;i++){const x=rand(i*3+1)*W,y=(rand(i*7+2)*H+q*(kind==='fall'?540:210))%H;c.globalAlpha=fade(p)*(.2+rand(i*8)*.7);stroke(c,x,y,x+(kind==='attack'?35:10),y+9+q*24,a,1+i%3);}c.globalAlpha=1;for(let side of [-1,1]){const x=960+side*780;beam(c,x,0,960+side*(kind==='attack'?80:540),H,200,(kind==='fall'?b:a)+'87');}if(kind==='victory')sparks(c,p,n,a,b);},
+ laboratory(c,p,a,b,n){const q=ease(p);for(const side of [-1,1]){const x=960+side*820;for(let i=0;i<8;i++){const y=180+i*100;stroke(c,x,y,x-side*(30+q*100),y,b+'99',3);}ring(c,x,540,80+q*110,a+'99',4);}sparks(c,p,Math.floor(n/2),a,b,'burst');},
  plateau(c,p,a,b,n){scenes.studio(c,p,a,b,n);}
 };
 export function eventDuration(kind){return ['victory','podium'].includes(kind)?4.2:kind==='closed'?.9:kind==='suspense'?4.5:['fall','attack','elimination','bingo'].includes(kind)?2.5:1.75;}
@@ -48,13 +49,14 @@ export function clockStageCue(state,now){
  return null;
 }
 function suspenseFrame(c,p,a,b,scene,closed){
- const spread=closed?ease(p):clamp(p*1.5),alpha=closed?fade(p):Math.sin(PI*clamp(p));
+ const spread=closed?ease(p):clamp(p*1.5),alpha=closed?fade(p):(.3+.7*p)*(.78+.22*Math.sin(TAU*(p*3+p*p*2)));
  c.globalAlpha=alpha*.85;
- const col=closed?b:a;
+ const col=closed?b:p>.72?'#ffad72':a;
  for(const side of [-1,1]){
   const x=960+side*904;
   stroke(c,x,95,x,985,col+'a0',5+spread*8);
   const reach=105+spread*130;
+  if(closed)stroke(c,x,540-420*spread,x-side*reach,540-420*spread,col+'aa',7);
   stroke(c,x,95,x-side*reach,95,col+'d0',5);
   stroke(c,x,985,x-side*reach,985,col+'d0',5);
   if(!closed)beam(c,x,60,x-side*(110+spread*320),H,90,col+'55');
@@ -107,7 +109,7 @@ export function paintEvent(c,{scene,kind,progress,count=64}){
     beam(c,x,0,x-side*100,H,100,a+'90');
     stroke(c,x,100,x,980,b+'aa',5);
    }
-   scenes[scene]?.(c,p,a,b,Math.floor(count/2),kind);
+   (scenes[scene]||scenes.plateau)(c,p,a,b,Math.floor(count/2),kind);
   }else {
    (scenes[scene]||scenes.plateau)(c,p,a,b,count,kind);
    if(kind==='victory'||kind==='podium')championLights(c,p,a,b,count);
