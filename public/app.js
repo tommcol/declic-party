@@ -10,7 +10,7 @@ import {tyrolienScreen,mountainPanel,mountainMoment,mountainExplanation,mountain
 import {openMusicLibrary} from './music-library.js';
 import {openMusicStudio} from './music-studio.js';
 import {openWorkPosters,setWorkPosters} from './work-posters.js';
-import {THEMES,CHALLENGES,musicQuestions,shuffle,SPECIAL_TRACKS,matchSpecialTrack,specialQuestions,screenTitle,frenchScreenTitle,isScreenSelection,screenChoiceWorks,isChronologyPlaylist,timelineEntry,coverPair,coverEntry,orientCoverEntries} from './catalog.js';
+import {THEMES,CHALLENGES,musicQuestions,shuffle,SPECIAL_TRACKS,matchSpecialTrack,specialQuestions,screenTitle,frenchScreenTitle,isScreenSelection,screenChoiceWorks,isChronologyPlaylist,timelineEntry,coverPair,coverEntry,orientCoverEntries,vinylArtistProfile} from './catalog.js';
 import {randomUUID,createGame,applyAction,publicGame,DEMO,targets,gameSettings,isBuzzer,isProgressive,LISTEN_STEPS,audioRemaining,listeningLimit,roundOutcome,responseElapsed,roundStatistics,roundSuccessRates,bingoProgress,bingoGrandWinners,BINGO_CARD_SIZE,BINGO_DRAW_SIZE,competitionRanking,compareTimeline,eveningGameResult,eveningTotals,roundProgress,playedTrackIds,musicPerformance,eveningDistinctions,saveGameSnapshot} from './engine.js';
 import qrcode from './qrcode.js';
 import {SoundDesk,storeBlob,getBlob} from './audio.js';
@@ -2711,7 +2711,21 @@ async function loadVinylArtworkPool(){
  if(new Set(available.map(t=>t.artwork||t.preview?.artwork)).size<4){
   try{const fallback=await apiJSON('/api/music/selection?themes=fr,pop,dance');available.push(...(fallback.tracks||[]));}catch{}
  }
- const rows=shuffle(available).slice(0,160);
+ // Mix the profiles instead of randomly filling the entire reserve with
+ // one category. Within each profile, favor the selected playlists.
+ const selected=new Set(selectedPlaylists);
+ const byProfile=new Map();
+ for(const track of shuffle(available)){
+  const profile=vinylArtistProfile(track);
+  if(!byProfile.has(profile))byProfile.set(profile,[]);
+  byProfile.get(profile).push(track);
+ }
+ const affinity=t=>(t.playlists||[]).filter(id=>selected.has(id)&&id!=='mix').length;
+ const buckets=[...byProfile.values()].map(group=>group.sort((a,b)=>affinity(b)-affinity(a)));
+ const rows=[];
+ for(let index=0;rows.length<160&&buckets.some(group=>index<group.length);index++){
+  for(const group of buckets)if(group[index]&&rows.length<160)rows.push(group[index]);
+ }
  const verified=[];
  const unique=()=>new Set(verified.map(t=>t.artwork.match(/\/images\/cover\/([^/]+)\//i)?.[1]||t.artwork)).size;
  const verify=async rows=>{for(let offset=0;offset<rows.length&&unique()<36;offset+=8){
@@ -3929,7 +3943,7 @@ async function resolvePlaylistSelection(selection,{allowPartial=false}={}){
    if(settings.musicGame==='covers')await checkVinylImage(artwork);
    if(artwork&&!candidate.artwork&&candidate.id)try{await hostRequest('/api/library/artwork','POST',{action:'remember',rows:[{id:candidate.id,url:artwork}]});}catch{}
    await checkPreview(hit.preview);
-   return {...hit,artwork,referenceId:candidate.id,year:candidate.year,genre:candidate.genre,genres:candidate.genres,timelineWork:settings.musicGame==='timeline'&&screenSelected,work:candidate.work,workUnconfirmed:candidate.workUnconfirmed,screenSelection:screenMode,screenPlaylists:screenMode?screenPlaylists:undefined,screenOptions:screenMode?screenOptions:undefined,choiceTitles,choiceArtists,entry:specialEntry(candidate)};
+   return {...hit,artwork,referenceId:candidate.id,year:candidate.year,genre:candidate.genre,genres:candidate.genres,origins:candidate.origins,timelineWork:settings.musicGame==='timeline'&&screenSelected,work:candidate.work,workUnconfirmed:candidate.workUnconfirmed,screenSelection:screenMode,screenPlaylists:screenMode?screenPlaylists:undefined,screenOptions:screenMode?screenOptions:undefined,choiceTitles,choiceArtists,entry:specialEntry(candidate)};
   }));
   for(const result of checked){
    const track=result.status==='fulfilled'&&result.value;

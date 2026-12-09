@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {musicQuestions,timelineEntry,isChronologyPlaylist,coverPair,orientCoverEntries,specialQuestions} from '../public/catalog.js';
+import {musicQuestions,timelineEntry,isChronologyPlaylist,coverPair,orientCoverEntries,specialQuestions,vinylArtistProfile} from '../public/catalog.js';
 const image=i=>'https://cdn-images.dzcdn.net/images/cover/'+i+'/500x500.jpg';
 const track=(i)=>({id:String(i),title:'Titre '+i,artist:'Artiste '+i,year:1980+i,preview:'/api/music/preview/'+i,artwork:image(i)});
 test('Vinyl : les distracteurs ne deviennent jamais des extraits de la playlist',()=>{
@@ -38,4 +38,22 @@ test('Vinyl : pochettes proches du genre et de l’époque, sans autre édition 
  const [q]=musicQuestions([answer],{challenge:'coverChoice',count:1,artworkPool:[...wrong,...peers]});
  assert.equal(q.trackId,answer.id);assert.deepEqual(new Set(q.optionArtwork),new Set([answer.artwork,...peers.map(t=>t.artwork)]));
  assert.deepEqual(musicQuestions([answer],{challenge:'coverChoice',count:1,artworkPool:[wrong[0],...peers.slice(0,2)]}),[]);
+});
+
+
+test('Vinyl : une chanteuse privilégie trois chanteuses, sans choisir d’après le prénom',()=>{
+ const answer={...track(1),title:'Extrait choisi',artist:'Hélène Ségara',year:2000,genres:['var'],origins:['fr']};
+ const peers=['Lara Fabian','Natasha St-Pier','Céline Dion'].map((artist,i)=>({...track(i+2),artist,year:2000+i,genres:['var'],origins:['fr'],preview:undefined}));
+ const wrong=['2Pac','Johnny Hallyday','Vianney'].map((artist,i)=>({...track(i+5),artist,year:2000,genres:['var'],origins:['fr']}));
+ const unknown={...track(8),artist:'Hélène Artiste Inconnue'};
+ assert.equal(vinylArtistProfile(answer),'chanteuse');
+ assert.equal(vinylArtistProfile(unknown),'unknown');
+ assert.equal(vinylArtistProfile({artist:'ABBA'}),'groupe');
+ assert.equal(vinylArtistProfile({artist:'Andrea Bocelli & Hélène Ségara'}),'duo');
+ const [q]=musicQuestions([answer],{challenge:'coverChoice',count:1,artworkPool:[...wrong,...peers,unknown]});
+ assert.deepEqual(new Set(q.optionArtwork),new Set([answer.artwork,...peers.map(t=>t.artwork)]));
+ const [fallback]=musicQuestions([answer],{challenge:'coverChoice',count:1,artworkPool:[...wrong,peers[0],unknown]});
+ assert.equal(new Set(fallback.optionArtwork).size,4);
+ assert.ok(fallback.optionArtwork.includes(peers[0].artwork));
+ assert.ok(fallback.optionArtwork.includes(unknown.artwork));
 });
