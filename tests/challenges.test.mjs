@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createGame,applyAction,publicGame,bingoGrandWinners,audioRemaining,DEMO,roundStatistics,roundSuccessRates,snapshotGame,eveningGamePoints,competitionRanking} from '../public/engine.js';
+import {createGame,applyAction,publicGame,bingoQuestionId,bingoGrandWinners,audioRemaining,DEMO,roundStatistics,roundSuccessRates,snapshotGame,eveningGamePoints,competitionRanking} from '../public/engine.js';
 const teams=[{id:'a',name:'Alpha'},{id:'b',name:'Beta'}];
 const audio={id:'audio',kind:'audio',prompt:'Le titre ?',answer:'Titre',title:'Titre',artist:'Artiste',target:'title',options:['Titre','Faux','Non','Autre'],duration:30,points:100};
 const start=(input='buzzer',settings={},q=audio)=>applyAction(createGame([q],teams,'phone',input,{speed:false,streak:false,...settings}),{type:'play'},1000);
@@ -66,7 +66,7 @@ test('Bingo : mêmes 16 titres, choix secret, cochage à la révélation et troi
  assert.equal(new Set(s.teams[0].bingo.card.map(q=>q.id)).size,16);
  assert.notDeepEqual(s.teams[0].bingo.card,s.teams[1].bingo.card);
  assert.equal(publicGame(s).bingoCard,undefined);
- assert.equal(publicGame(s,'a').question.id,'bingo-round-0');
+ assert.equal(publicGame(s,'a').question.id,bingoQuestionId(s));
  assert.equal(applyAction(s,{type:'reveal'},now+1),s);
  assert.deepEqual(s.teams[0].bingo.marked,[]);
  const beforeAnswer=s;
