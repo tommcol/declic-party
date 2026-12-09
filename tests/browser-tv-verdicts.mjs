@@ -169,7 +169,22 @@ try{
   }
  }
 
- const decorSignatures=new Set(),openingSignatures=new Set();
+ const decorSignatures=new Set(),openingSignatures=new Set(),victorySignatures=new Set();
+ async function sampleAct(locator,kind){
+  await locator.waitFor();
+  return locator.evaluate(async (node,effect)=>{
+   const {paintEvent}=await import('/show-events.js');
+   const sample=document.createElement('canvas');
+   sample.width=480;sample.height=270;
+   const context=sample.getContext('2d');
+   context.scale(.25,.25);
+   return [.26,.64].map(progress=>{
+    context.clearRect(0,0,1920,1080);
+    paintEvent(context,{scene:node.dataset.world,kind:effect,progress});
+    return sample.toDataURL();
+   });
+  },kind);
+ }
  display(['blind',base,{showPreview:{stage:'rules',game:'blind'}}],'lobby');
  const demo=scene.locator('[data-rule-demo="blind"]');await demo.waitFor();assert.equal(await demo.locator('.rule-demo-step').count(),3);
  assert.equal(await demo.locator('button').count(),0);
@@ -186,19 +201,7 @@ try{
   display([id,question,{...introContext,showPreview:{stage:'world',game:id}}],'lobby');
   await scene.locator('[data-lobby-moment="world"] h1').getByText(openings[index],{exact:true}).waitFor();
   const opening=scene.locator('.show-event-plane[data-effect="opening"]:not([hidden])');
-  await opening.waitFor();
-  const sequence=await opening.evaluate(async node=>{
-   const {paintEvent}=await import('/show-events.js');
-   const sample=document.createElement('canvas');
-   sample.width=480;sample.height=270;
-   const context=sample.getContext('2d');
-   context.scale(.25,.25);
-   return [.26,.64].map(progress=>{
-    context.clearRect(0,0,1920,1080);
-    paintEvent(context,{scene:node.dataset.world,kind:'opening',progress});
-    return sample.toDataURL();
-   });
-  });
+  const sequence=await sampleAct(opening,'opening');
   assert.notEqual(sequence[0],sequence[1],id+' : l’objet d’ouverture évolue');
   openingSignatures.add(sequence[1]);
   if(captures){
@@ -240,6 +243,11 @@ try{
    display([id,question,{...context,mountain:{...context.mountain,winner:'a'}}],'finished');
    await scene.locator('[data-alpine-finale="victory"]').getByRole('heading',{name:'Ambre',exact:true}).waitFor();
   }else await scene.locator('.tv-shell .stage').getByRole('heading',{name:endings[index],exact:true}).waitFor();
+  const victory=scene.locator('.show-event-plane[data-effect="victory"]:not([hidden])');
+  const finale=await sampleAct(victory,'victory');
+  assert.notEqual(finale[0],finale[1],id+' : la scène de victoire évolue');
+  assert.notEqual(finale[1],sequence[1],id+' : la victoire possède sa propre composition');
+  victorySignatures.add(finale[1]);
   assert.equal(await scene.locator('.game-ceremony-scores').getAttribute('open'),null);
   if(captures){
    await television.waitForTimeout(1400);
@@ -276,6 +284,7 @@ try{
 
  assert.equal(decorSignatures.size,8);
  assert.equal(openingSignatures.size,8);
+ assert.equal(victorySignatures.size,8);
  const [chain,chainQuestion,chainContext]=scenes[7];
  display([chain,chainQuestion,{...chainContext,chainResult:{eliminated:'b',votes:2}}]);
  const eliminated=scene.locator('[data-chain-verdict="elimination"]');

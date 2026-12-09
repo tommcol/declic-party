@@ -224,6 +224,97 @@ const openingActs={
   }
  }
 };
+// The podium remains clear while the two wings replay a symbol of the win.
+const victoryActs={
+ studio(c,p,a,b){
+  const q=ease(p*1.65);
+  for(const side of [-1,1]){
+   const x=960+side*630;
+   beam(c,960+side*860,0,x,990,135,a+'bd');
+   beam(c,960+side*430,0,x,990,150,b+'8b');
+   for(let i=0;i<5;i++){
+    const width=45+i*27;
+    ring(c,x,935-i*11,width*q,a+'cb',4,13+i*5);
+   }
+  }
+ },
+ disco(c,p,a,b){
+  for(const x of [365,1555])for(let row=0;row<4;row++)for(let col=0;col<4;col++){
+   const lit=ease((p-(row+col)*.052)*3);
+   const left=x-124+col*63,y=685+row*58;
+   c.fillStyle=row===2?a+'ed':b+'79';
+   c.fillRect(left,y+47*(1-lit),49,47*lit);
+   if(row===2&&lit>.9)light(c,left+24,y+23,66,a+'80');
+  }
+ },
+ chronology(c,p,a,b){
+  for(const x of [370,1550]){
+   const end=ease(p*1.9);
+   stroke(c,x-176,824,x-176+352*end,824,a+'a4',5);
+   for(let i=0;i<4;i++){
+    const at=x-142+i*95,seen=ease((p-i*.13)*2.7);
+    if(!seen)continue;
+    stroke(c,at,824,at,824-76*seen,b,5);
+    ring(c,at,822-76*seen,10+seen*14,a,5);
+   }
+   if(p>.48)ring(c,x+143,748,29+ease((p-.48)*2)*42,a+'98',4);
+  }
+ },
+ gallery(c,p,a,b){
+  for(const side of [-1,1]){
+   const x=960+side*575,y=779-120*ease(p*1.8);
+   light(c,x,y,205,a+'98');
+   for(let i=0;i<6;i++)ring(c,x,y,30+i*18,i%2?a:b+'a1',i===5?9:4);
+   const turn=p*TAU*1.5;
+   stroke(c,x+56*Math.cos(turn),y+56*Math.sin(turn),x+118*Math.cos(turn),y+118*Math.sin(turn),a,8);
+  }
+ },
+ duel(c,p,a,b){
+  for(const side of [-1,1]){
+   const x=960+side*570,col=side<0?a:b;
+   const beat=Math.abs(Math.sin(p*TAU*(side<0?2:3)));
+   ring(c,x,838,92+beat*31,col,7,48+beat*11);
+   ring(c,x,838,38,col+'9c',4,20);
+   beam(c,x,142,x-side*135*ease(p),903,124,col+'ba');
+  }
+ },
+ chain(c,p,a,b){
+  for(const x of [365,1555]){
+   const lock=ease((p-.23)*2.7);
+   for(let i=0;i<4;i++){
+    const at=x-135+i*90,tilt=ease((p-i*.07)*2);
+    ring(c,at,899-83*tilt,i%2?32:48,b+'c0',9,i%2?46:27);
+   }
+   c.strokeStyle=a;c.lineWidth=7;
+   c.strokeRect(x-176*lock,755,352*lock,119);
+   if(p>.63)light(c,x,813,145,a+'88');
+  }
+ },
+ arena(c,p,a,b){
+  for(const side of [-1,1]){
+   const x=960+side*(650-72*ease(p));
+   beam(c,x,70,x-side*80,941,119,a+'ae');
+   for(let i=0;i<3;i++){
+    const at=x-75+i*75,on=i===1||p<.18+i*.06;
+    if(on)light(c,at,839,67,i===1?a+'a2':b+'58');
+    ring(c,at,839,i===1?25:17,on?a:b+'61',6);
+   }
+   stroke(c,x-136,899,x+136,899,a+'a4',5);
+  }
+ },
+ 'alpine-preview'(c,p,a,b){
+  const crest=ease(p*1.45);
+  for(const side of [-1,1]){
+   const x=960+side*685,y=743-53*crest;
+   const line=[[x-231,y+183],[x-70,y-42],[x,y+28],[x+99,y-94],[x+220,y+183]];
+   for(let i=1;i<line.length;i++)stroke(c,...line[i-1],...line[i],i%2?a:b+'b9',6);
+   const summit=x+99;
+   light(c,summit,y-94,64+crest*50,b+'a2');
+   stroke(c,summit,y-94,summit,y-176,b,6);
+   poly(c,[[summit,y-176],[summit+side*(36+crest*42),y-159],[summit,y-140]],b);
+  }
+ }
+};
 export function paintEvent(c,{scene,kind,progress,count=64}){
  const p=clamp(progress);
  if(p>=1||p<=0)return;
@@ -232,6 +323,7 @@ export function paintEvent(c,{scene,kind,progress,count=64}){
  c.globalAlpha=fade(p)*.75;
  // Keep central text unobscured: compositing masks the center using CSS.
  if(kind==='opening'&&openingActs[scene])openingActs[scene](c,p,a,b);
+ else if((kind==='victory'||kind==='podium')&&victoryActs[scene])victoryActs[scene](c,p,a,b);
  else if(kind==='suspense'||kind==='closed')suspenseFrame(c,p,a,b,scene,kind==='closed');
  else {
   if(kind==='elimination'||kind==='fall'){
