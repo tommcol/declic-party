@@ -62,6 +62,13 @@ try{
  await host.addInitScript(key=>{
   localStorage.setItem('declic.hostKey',JSON.stringify(key));
   window.testExcerptStarts=[];
+  window.testExcerptStops=0;
+  const stop=AudioBufferSourceNode.prototype.stop;
+  AudioBufferSourceNode.prototype.stop=function(...args){
+   const result=stop.apply(this,args);
+   if(!args.length&&this.loop&&Math.abs((this.buffer?.duration||0)-30)<.01)window.testExcerptStops++;
+   return result;
+  };
   const start=AudioBufferSourceNode.prototype.start;
   AudioBufferSourceNode.prototype.start=function(...args){
    const result=start.apply(this,args);
@@ -154,6 +161,38 @@ try{
    await host.waitForFunction(()=>window.testExcerptStarts.length===2);
    const second=await host.evaluate(()=>window.testExcerptStarts[1]);
    assert.ok(second.offset>=paused.audioElapsed/1000-.1&&second.offset<paused.audioElapsed/1000+1);
+   // Same-browser cast mode: exactly one audio owner, no restart of the song.
+   const tv=await host.context().newPage();
+   tv.on('pageerror',error=>errors.push(error.message));
+   await tv.addInitScript(()=>{
+    window.testExcerptStarts=[];
+    const start=AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start=function(...args){
+     const result=start.apply(this,args);
+     if(this.loop&&Math.abs((this.buffer?.duration||0)-30)<.01)
+      window.testExcerptStarts.push({offset:args[1]||0,at:Date.now()});
+     return result;
+    };
+   });
+   await tv.route('**/api/music/local/**',route=>route.fulfill({contentType:'audio/wav',body:wave}));
+   await tv.goto(origin+'/tv?code='+code);
+   const sound=tv.locator('.tv-display-audio');
+   const previousStops=await host.evaluate(()=>window.testExcerptStops);
+   await sound.click();
+   await tv.waitForFunction(()=>document.querySelector('.tv-display-audio')?.getAttribute('aria-pressed')==='true');
+   await host.waitForFunction(n=>window.testExcerptStops>n,previousStops);
+   const canvas=tv.frames().find(frame=>frame.url().includes('canvas=1'));
+   assert.ok(canvas);
+   await canvas.waitForFunction(()=>window.testExcerptStarts.length===1);
+   const onTV=await canvas.evaluate(()=>window.testExcerptStarts[0]);
+   assert.ok(onTV.offset>=second.offset&&onTV.offset<20);
+   assert.equal(await host.evaluate(()=>window.testExcerptStarts.length),2,'Le PC reste silencieux quand la TV possède le son');
+   await sound.click();
+   await host.waitForFunction(()=>window.testExcerptStarts.length===3);
+   const back=await host.evaluate(()=>window.testExcerptStarts[2]);
+   assert.ok(back.offset>=onTV.offset&&back.offset<25);
+   await tv.close();
+   console.log('Blind test : transfert PC → TV → PC, position conservée et pas de double lecture');
   }
   console.log(musicGame+' : décodage et lecture Web Audio via régie (source synthétique)');
   const banner=mobile.locator(`[data-phone-game="${musicGame}"][data-phone-round-state="open"]`);
