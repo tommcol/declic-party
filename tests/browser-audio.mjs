@@ -6,9 +6,17 @@ import {pathToFileURL} from 'node:url';
 
 const playwright=process.env.DECLIC_PLAYWRIGHT_PATH;
 const {chromium}=await import(playwright?pathToFileURL(playwright).href:'playwright');
-const modules=await Promise.all(['audio.js','show.js','engine.js'].map(async name=>[
- '/'+name,['text/javascript',await readFile(new URL('../public/'+name,import.meta.url))]
-]));
+// Resolve every actual static import, rather than maintaining an incomplete list.
+const moduleNames=new Set();
+const modules=[];
+async function include(name){
+ if(moduleNames.has(name))return;
+ moduleNames.add(name);
+ const body=await readFile(new URL('../public/'+name,import.meta.url),'utf8');
+ modules.push(['/'+name,['text/javascript',body]]);
+ for(const match of body.matchAll(/(?:from\s+|import\s*)['"]\.\/([^'"]+\.js)['"]/g))await include(match[1]);
+}
+await include('audio.js');
 
 function waveform(silent=false){
  const rate=16000;
@@ -49,6 +57,7 @@ try{
  browser=await chromium.launch({executablePath:process.env.DECLIC_CHROMIUM_PATH,args:['--disable-gpu']});
  const page=await browser.newPage();
  await page.goto('http://127.0.0.1:'+server.address().port);
+ await page.getByRole('button',{name:'Test audio'}).click();
  const result=await page.evaluate(async()=>{
   const {SoundDesk}=await import('/audio.js');
   const desk=new SoundDesk();
@@ -58,12 +67,26 @@ try{
    catch(failure){return failure.message;}
    return '';
   }
-  return {first,silent:await error(2),corrupt:await error(3)};
+  await desk.unlock();
+  await desk.load({id:'audible',audioUrl:'/api/music/preview/1'});
+  desk.play(.12,1.1);
+  const started=!!desk.source,offset=desk.offset;
+  await new Promise(resolve=>setTimeout(resolve,300));
+  const ended=desk.source===null;
+  desk.play(.2,1.5);
+  const resumed=!!desk.source&&desk.offset===1.5;
+  desk.pause();
+  const paused=desk.source===null;
+  const silent=await error(2),corrupt=await error(3);
+  await desk.ctx.close();
+  return {first,silent,corrupt,started,offset,ended,resumed,paused};
  });
  assert.equal(result.first.duration,2);
  assert.ok(result.first.leadingSilence>.95&&result.first.leadingSilence<=1);
  assert.match(result.silent,/pas de son audible/);
  assert.match(result.corrupt,/illisible/);
+ assert.equal(result.started,true);assert.equal(result.offset,1.1);
+ assert.equal(result.ended,true);assert.equal(result.resumed,true);assert.equal(result.paused,true);
  console.log('Chromium : décodage WAV, durée, silence initial conservé, fichier silencieux et fichier corrompu refusés.');
 }finally{
  await browser?.close();

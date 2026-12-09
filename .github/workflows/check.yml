@@ -45,6 +45,8 @@ jobs:
         run: node tests/browser-solo-studio.mjs
       - name: Vérifier les huit jeux actifs sur smartphone et la reconnexion
         run: node tests/browser-player-reconnect.mjs
+      - name: Vérifier le décodage et la lecture réelle Web Audio
+        run: node tests/browser-audio.mjs
       - name: Vérifier les plateaux TV actifs et la compatibilité des archives
         run: node tests/browser-tv-verdicts.mjs
       - name: Vérifier le GPU et le secours 2D
