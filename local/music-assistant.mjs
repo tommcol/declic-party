@@ -6,7 +6,7 @@ import {join,resolve,relative,isAbsolute,dirname,parse} from 'node:path';
 import {randomBytes,createHash} from 'node:crypto';
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
-import {fileFingerprint,analyzeFile,openAnalysisStore,chooseCandidate,observedDifficulty,sampleIndices} from './music-analysis.mjs';
+import {fileFingerprint,analyzeFile,openAnalysisStore,chooseCandidate,observedDifficulty,sampleIndices,acousticDistance} from './music-analysis.mjs';
 import {analyzeStructure,attachStructure} from './music-structure.mjs';
 import {classifyGenreLabels} from '../src/music-classification.js';
 import {identifyMusicFile} from './music-identity.mjs';
@@ -362,9 +362,23 @@ export function createMusicAssistant(directory,options={}){
   }
   const all=[...byId.values()].filter(row=>row.fingerprint&&hasAudio(row.localId));
   if(action==='sample')return {offsets:sampleIndices(all.length,50),total:all.length};
+  if(action==='similar'){
+   if(!validLocal(data.localId))throw Error('Morceau invalide.');
+   const row=byId.get(data.localId),profile=row&&hasAudio(row.localId)&&store.get(row.fingerprint)?.profile;
+   if(!profile)throw Error('Analyse des caractéristiques acoustiques manquante.');
+   const seen=new Set([row.fingerprint]);
+   const matches=[];
+   for(const candidate of all){
+    if(seen.has(candidate.fingerprint))continue;
+    const other=store.get(candidate.fingerprint)?.profile;
+    if(!other)continue;
+    seen.add(candidate.fingerprint);matches.push({title:candidate.title,artist:candidate.artist,id:candidate.localId,bpm:other.bpm,distance:acousticDistance(profile,other)});
+   }
+   return {total:matches.length,tracks:matches.sort((a,b)=>a.distance-b.distance||a.title.localeCompare(b.title,'fr')).slice(0,12)};
+  }
   if(action==='status'||action==='list'){
    const rows=all.filter(row=>hasAudio(row.localId));
-   if(action==='status')return {configured:Boolean(root),indexed:rows.length,analyzed:rows.filter(row=>store.get(row.fingerprint)).length,stored:store.export().tracks.length,shareConfigured:Boolean(shareFile),advancedConfigured:Boolean(advancedBinary),identityConfigured:Boolean(identityClient),advancedAnalyzed:rows.filter(row=>store.get(row.fingerprint)?.structure).length,busy:busy()};
+   if(action==='status')return {configured:Boolean(root),indexed:rows.length,analyzed:rows.filter(row=>store.get(row.fingerprint)).length,stored:store.export().tracks.length,profiled:rows.filter(row=>store.get(row.fingerprint)?.profile).length,shareConfigured:Boolean(shareFile),advancedConfigured:Boolean(advancedBinary),identityConfigured:Boolean(identityClient),advancedAnalyzed:rows.filter(row=>store.get(row.fingerprint)?.structure).length,busy:busy()};
    const offset=Number(data.offset||0);
    if(!Number.isSafeInteger(offset)||offset<0)throw Error('Position invalide.');
    return {total:rows.length,tracks:rows.slice(offset,offset+30).map(row=>({id:row.localId,title:row.title,artist:row.artist,identitySource:row.identitySource||null,analysis:store.get(row.fingerprint)||null,heard:recent(row.fingerprint).length,observations:(store.get(row.fingerprint)?.candidates||[]).flatMap(c=>['title','artist','both'].flatMap(target=>['text','qcm'].flatMap(input=>{const observed=observedDifficulty(recent(row.fingerprint),c.start,{target,input});return observed?[{start:c.start,target,input,...observed}]:[];})))}))};
@@ -379,14 +393,15 @@ export function createMusicAssistant(directory,options={}){
    const row=rows[offset];
    if(!row)return {next:null,total:rows.length};
    const existing=store.get(row.fingerprint);
-   let skipped=Boolean(existing&&(!data.advanced||existing.structure)),error=null;
+   let skipped=Boolean(existing?.profile&&(!data.advanced||existing.structure)),error=null;
    if(!hasAudio(row.localId))return {next:offset+1<rows.length?offset+1:null,total:rows.length,title:row.title,artist:row.artist,skipped:false,error:'MP3 absent ou modifié : relancer l’indexation.'};
    if(!skipped){
     try{
      const {actual,info}=await safePath(row.path);
      if(info.size!==row.size||info.mtimeMs!==row.mtime)throw Error('MP3 modifié : relancer l’indexation.');
-     let analysis=existing||await analyzeFile(actual,row.fingerprint);
-     if(data.advanced){
+     let analysis=existing?.profile?existing:await analyzeFile(actual,row.fingerprint);
+     if(existing?.structure&&!analysis.structure)analysis=attachStructure(analysis,existing.structure);
+     if(data.advanced&&!analysis.structure){
       const raw=await analyzeStructure(actual,advancedBinary,{device:advancedDevice});
       const verified=await stat(actual);
       if(verified.size!==info.size||verified.mtimeMs!==info.mtimeMs)throw Error('MP3 modifié pendant l’analyse avancée.');

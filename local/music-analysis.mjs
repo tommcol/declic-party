@@ -79,6 +79,61 @@ export function extractCandidates(frames){
    difficulty:c.repetition>=.88&&c.energy>=.3?'easy':c.repetition<.65?'hard':'medium'};
  });
 }
+// Track-level descriptors, calculated from the same decoded PCM as the excerpt
+// analysis. Tempo is only an estimate: ambiguous pulse or silence returns null.
+export function estimatePulse(envelope){
+ const step=.02;
+ if(envelope.length<500)return {bpm:null,confidence:0};
+ const onset=envelope.map((v,i)=>i?Math.max(0,Math.log1p(v*100)-Math.log1p(envelope[i-1]*100)):0);
+ const mean=onset.reduce((s,v)=>s+v,0)/onset.length;
+ const centered=onset.map(v=>v-mean);
+ const variance=centered.reduce((s,v)=>s+v*v,0);
+ if(variance<.01)return {bpm:null,confidence:0};
+ const scores=[];
+ for(let lag=14;lag<=76;lag++){
+  let ab=0,aa=0,bb=0;
+  for(let i=lag;i<centered.length;i++){const x=centered[i],y=centered[i-lag];ab+=x*y;aa+=x*x;bb+=y*y;}
+  scores[lag]=aa&&bb?ab/Math.sqrt(aa*bb):0;
+ }
+ const peaks=[];
+ for(let lag=15;lag<=75;lag++)if(scores[lag]>=scores[lag-1]&&scores[lag]>=scores[lag+1]&&scores[lag]>=.25)peaks.push(lag);
+ if(!peaks.length)return {bpm:null,confidence:0};
+ const max=Math.max(...peaks.map(lag=>scores[lag]));
+ // Resolve similarly strong half/double pulses toward the shorter period,
+ // while refusing similarly strong unrelated rhythmic interpretations.
+ const strong=peaks.filter(lag=>scores[lag]>=max*.92);
+ const best=strong[0];
+ if(strong.some(lag=>Math.abs(lag/best-Math.round(lag/best))>.08))return {bpm:null,confidence:0};
+ const a=scores[best-1],b=scores[best],c=scores[best+1];
+ const delta=a-2*b+c?clamp(.5*(a-c)/(a-2*b+c),-.5,.5):0;
+ return {bpm:Math.round(60/(step*(best+delta))*10)/10,confidence:round(clamp(b,0,1))};
+}
+export function audioProfile(pcm,frames,candidates){
+ const envelope=[],size=RATE/50,count=Math.floor(pcm.length/2);
+ let total=0,clipped=0;
+ for(let start=0;start+size<=count;start+=size){
+  let sum=0;
+  for(let i=start;i<start+size;i++){const value=pcm.readInt16LE(i*2)/32768;sum+=value*value;if(Math.abs(value)>=.999)clipped++;}
+  total+=sum;envelope.push(Math.sqrt(sum/size));
+ }
+ const sorted=[...envelope].sort((a,b)=>a-b),quantile=q=>sorted[Math.floor((sorted.length-1)*q)]||0;
+ const db=v=>20*Math.log10(Math.max(v,.00001));
+ const active=envelope.filter(v=>v>=.006).length/Math.max(1,envelope.length);
+ const pulse=estimatePulse(envelope);
+ const chroma=norm(Array.from({length:12},(_,k)=>frames.reduce((s,f)=>s+f.energy*f.chroma[k],0))).map(round);
+ return {version:1,bpm:pulse.bpm,tempoConfidence:pulse.confidence,rmsDb:round(db(Math.sqrt(total/Math.max(1,envelope.length*size)))),dynamicDb:round(db(quantile(.95))-db(quantile(.10))),activity:round(active),clipped:round(clipped/Math.max(1,envelope.length*size)),repetition:round(candidates.reduce((s,c)=>s+c.repetition,0)/Math.max(1,candidates.length)),chroma};
+}
+export function validateAudioProfile(p){
+ if(!p||p.version!==1||p.bpm!==null&&(!Number.isFinite(p.bpm)||p.bpm<39||p.bpm>210)||!Number.isFinite(p.rmsDb)||p.rmsDb<-100||p.rmsDb>0||!Number.isFinite(p.dynamicDb)||p.dynamicDb<0||p.dynamicDb>100||['activity','clipped','repetition','tempoConfidence'].some(k=>!Number.isFinite(p[k])||p[k]<0||p[k]>1)||!Array.isArray(p.chroma)||p.chroma.length!==12||p.chroma.some(v=>!Number.isFinite(v)||v<0||v>1))return null;
+ return {version:1,bpm:p.bpm,tempoConfidence:p.tempoConfidence,rmsDb:p.rmsDb,dynamicDb:p.dynamicDb,activity:p.activity,clipped:p.clipped,repetition:p.repetition,chroma:[...p.chroma]};
+}
+// Descriptive similarity, not recognition or genre classification.
+export function acousticDistance(a,b){
+ if(!a||!b)return null;
+ const terms=[[.15,Math.min(1,Math.abs(a.rmsDb-b.rmsDb)/24)],[.15,Math.min(1,Math.abs(a.dynamicDb-b.dynamicDb)/36)],[.15,Math.abs(a.activity-b.activity)],[.20,Math.abs(a.repetition-b.repetition)],[.15,1-clamp(dot(norm(a.chroma),norm(b.chroma)),0,1)]];
+ if(a.bpm!==null&&b.bpm!==null)terms.push([.20,Math.min(1,Math.abs(Math.log2(a.bpm/b.bpm)))]);
+ return terms.reduce((s,[weight,value])=>s+weight*value,0)/terms.reduce((s,[weight])=>s+weight,0);
+}
 export async function analyzeFile(path,fingerprint){
  const before=await stat(path);
  const hash=fingerprint||await fileFingerprint(path);
@@ -88,7 +143,7 @@ export async function analyzeFile(path,fingerprint){
  if(before.size!==after.size||before.mtimeMs!==after.mtimeMs)throw Error('Fichier modifié pendant l’analyse.');
  const candidates=extractCandidates(frames);
  if(!candidates.length)throw Error('Aucun passage sonore exploitable.');
- return {fingerprint:hash,version:ANALYSIS_VERSION,engine:'ffmpeg-chroma-v1',duration:frames.length,candidates};
+ return {fingerprint:hash,version:ANALYSIS_VERSION,engine:'ffmpeg-chroma-v1',duration:frames.length,candidates,profile:audioProfile(stdout,frames,candidates)};
 }
 export function validateAnalysis(row){
  if(!row||!/^[a-f0-9]{64}$/.test(row.fingerprint)||row.version!==ANALYSIS_VERSION||row.engine!=='ffmpeg-chroma-v1'||!Number.isInteger(row.duration)||row.duration<1||row.duration>MAX_SECONDS||!Array.isArray(row.candidates)||!row.candidates.length||row.candidates.length>100)return null;
@@ -100,6 +155,7 @@ export function validateAnalysis(row){
   seen.add(c.start);candidates.push({start:c.start,duration:c.duration,group:c.group,energy:c.energy,activity:c.activity,repetition:c.repetition,difficulty:c.difficulty,...(review?{review}:{})});
  }
  let base={fingerprint:row.fingerprint,version:row.version,engine:row.engine,duration:row.duration,candidates};
+ if(row.profile!==undefined){const profile=validateAudioProfile(row.profile);if(!profile)return null;base.profile=profile;}
  if(row.structure!==undefined){try{if(row.structure?.source!=='all-in-one')return null;base=attachStructure(base,normalizeStructure(row.structure,row.duration));}catch{return null;}}
  return {...base,candidates:base.candidates.map(applyReview)};
 }
@@ -117,6 +173,7 @@ export async function openAnalysisStore(path){
     const old=next.get(row.fingerprint);
     // Do not replace a richer analysis or local manual corrections with a basic import.
     let candidate=old?.structure&&!row.structure?old:row;
+    if(row.profile||old?.profile)candidate={...candidate,profile:row.profile||old.profile};
     const reviews=new Map((old?.candidates||[]).filter(c=>c.review).map(c=>[c.start,c.review]));
     candidate={...candidate,candidates:candidate.candidates.map(c=>reviews.has(c.start)?{...c,review:reviews.get(c.start)}:c)};
     next.set(row.fingerprint,validateAnalysis(candidate));

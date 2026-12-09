@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {mkdtemp,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {extractCandidates,validateAnalysis,openAnalysisStore,chooseCandidate,observedDifficulty,sampleIndices} from '../local/music-analysis.mjs';
+import {extractCandidates,validateAnalysis,openAnalysisStore,chooseCandidate,observedDifficulty,sampleIndices,estimatePulse,audioProfile,validateAudioProfile,acousticDistance} from '../local/music-analysis.mjs';
 test('similar passages are grouped and silence excluded',()=>{
  const frames=Array.from({length:120},(_,i)=>({energy:i<30?0:.5,chroma:Array.from({length:12},(_,k)=>k===Math.floor((i%30)/10)?1:0)}));
  const c=extractCandidates(frames);
@@ -81,5 +81,34 @@ test('les corrections sont sauvegardées et préservées à l’import',async()=
   assert.equal(current.candidates[0].review.titleRisk,true);
   await store.review(row.fingerprint,0,{section:'auto',difficulty:'auto',titleRisk:false});
   assert.equal(store.get(row.fingerprint).candidates[0].difficulty,'hard');
+ }finally{await rm(folder,{recursive:true,force:true});}
+});
+
+test('Le tempo est estimé sur une pulsation régulière, pas inventé sur un signal constant',()=>{
+ const envelope=Array.from({length:3000},(_,i)=>i%25===0?.8:.05);
+ const result=estimatePulse(envelope);
+ assert.ok(Math.abs(result.bpm-120)<2,JSON.stringify(result));assert.ok(result.confidence>.8);
+ assert.deepEqual(estimatePulse(Array(3000).fill(.2)),{bpm:null,confidence:0});
+ assert.deepEqual(estimatePulse(Array(200).fill(.2)),{bpm:null,confidence:0});
+});
+test('Le profil acoustique mesure les caractéristiques et reste compatible avec les anciens exports',async()=>{
+ const pcm=Buffer.alloc(8000*2*12);
+ for(let i=0;i<pcm.length/2;i++)pcm.writeInt16LE(Math.round(10000*Math.sin(i*.1)*(i%4000<400?.8:.1)),i*2);
+ const frames=Array.from({length:12},()=>({energy:.2,chroma:[1,...Array(11).fill(0)]}));
+ const profile=audioProfile(pcm,frames,[{repetition:.8}]);
+ assert.deepEqual(validateAudioProfile(profile),profile);
+ assert.equal(acousticDistance(profile,profile)<.001,true);
+ assert.ok(acousticDistance(profile,{...profile,rmsDb:-90,dynamicDb:0})>0);
+ assert.equal(validateAudioProfile({...profile,bpm:999}),null);
+ const row={fingerprint:'d'.repeat(64),version:1,engine:'ffmpeg-chroma-v1',duration:12,candidates:[{start:0,duration:12,group:0,energy:.5,activity:1,repetition:.2,difficulty:'hard'}]};
+ const folder=await mkdtemp(join(tmpdir(),'declic-profile-'));
+ try{
+  const path=join(folder,'analysis.json'),store=await openAnalysisStore(path),bundle=tracks=>({format:'declic-music-analysis',version:1,tracks});
+  await store.merge(bundle([row]));await store.review(row.fingerprint,0,{section:'intro',difficulty:'hard',titleRisk:true});
+  await store.merge(bundle([{...row,profile}]));
+  await store.merge(bundle([row]));
+  const saved=(await openAnalysisStore(path)).get(row.fingerprint);
+  assert.deepEqual(saved.profile,profile);assert.equal(saved.candidates[0].review.titleRisk,true);
+  assert.equal(validateAnalysis({...row,profile:{...profile,activity:2}}),null);
  }finally{await rm(folder,{recursive:true,force:true});}
 });
