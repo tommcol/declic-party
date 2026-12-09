@@ -24,6 +24,16 @@ try{
  await page.locator('[data-action="music-hub"]').click();
  await page.locator('[data-library="search"]').waitFor();
  assert.equal(await page.locator('#official-music-hub').count(),0);
+ // Automatic preview scan must be available directly in the main library.
+ const previewScan=page.locator('[data-library="scan"]');
+ assert.equal(await previewScan.count(),1);
+ assert.match(await previewScan.textContent(),/Vérifier automatiquement les extraits Deezer/);
+ const scanPattern='**/api/library/candidates?playlist=mix';
+ await page.route(scanPattern,route=>route.fulfill({json:{tracks:[]}}));
+ await previewScan.click();
+ await page.locator('[data-library-message]').filter({hasText:'Passage terminé'}).waitFor();
+ assert.match(await previewScan.textContent(),/Vérifier automatiquement les extraits Deezer/);
+ await page.unroute(scanPattern);
  await page.locator('[data-library="disney"]').click();
  await page.locator('[data-library="disney-film"]').filter({hasText:'Dumbo'}).click();
  await page.getByText('Baby Mine',{exact:true}).first().waitFor();

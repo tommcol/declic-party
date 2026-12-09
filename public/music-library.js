@@ -72,7 +72,9 @@ export function openMusicLibrary(root, request, escape, options={}) {
     <div class="music-library-actions">
      ${button(dynamic?'Utiliser cette playlist':'Utiliser pour jouer','play',playlist,'disabled')}
      ${dynamic?'<input id="dynamic-name" maxlength="80" aria-label="Nom de la playlist" placeholder="Nom de la playlist">'+button('Enregistrer dans mes favoris','save',playlist,'disabled'):button(favorites().includes(playlist)?'★ Favori':'☆ Favori','favorite',playlist,`aria-pressed="${favorites().includes(playlist)}"`)}
+     ${summary.localAudio&&playlist==='mix'&&!review&&!disneyWork&&!excluded?button(scanning?'Mettre en pause':'Vérifier automatiquement les extraits Deezer','scan'):''}
     </div>
+    ${summary.localAudio&&playlist==='mix'&&!review&&!disneyWork&&!excluded?'<p class="mini">Vérification du catalogue complet : les extraits déjà validés et les MP3 locaux sont conservés.</p><p data-library-message role="status" aria-live="polite"></p>':''}
     ${filterMarkup()}
     <div class="music-library-actions">
      <input data-library="search" type="search" maxlength="100" aria-label="Titre ou artiste" placeholder="Titre ou artiste" value="${escape(query)}">
@@ -88,7 +90,7 @@ export function openMusicLibrary(root, request, escape, options={}) {
      ${items?`<h2>${escape(group?.name||'Favoris')}</h2>
        ${category==='artists'?artistSearch(artistQuery):''}
        <div data-library-category></div>`:''}`}
-   <p data-library-message role="status"></p>
+   ${summary.localAudio&&browser&&playlist==='mix'&&!review&&!disneyWork&&!excluded?'':'<p data-library-message role="status"></p>'}
   </section>`;
   if(items)showCategory();
   if(browser)void loadTracks();
@@ -285,7 +287,7 @@ export function openMusicLibrary(root, request, escape, options={}) {
     if(results())await loadTracks();
     message(`${pauseScan?'Recherche en pause':'Passage terminé'} · ${verified} extraits enregistrés sur ${tracks.length} références${retry?' · '+retry+' lectures à réessayer':''}`);
    }finally{
-    scanning=false;updateButton('Rechercher les extraits automatiquement');
+    scanning=false;updateButton(results()?'Vérifier automatiquement les extraits Deezer':'Rechercher les extraits automatiquement');
    }
   }
   if(navigator.locks){
