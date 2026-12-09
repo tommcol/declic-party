@@ -22,3 +22,12 @@ export function liveGameWarning(game){
 export function afterGameState(view,game){
  return view==='studio'&&game?.event?.type==='salon'&&gameStatus(game)==='empty'?'salon':view;
 }
+
+// The authoritative state and the actual socket handshake must both be ready.
+export function roundStartKey(game,room){
+ return JSON.stringify([room,game?.gameId,game?.index,game?.question?.id||game?.questions?.[game?.index]?.id]);
+}
+export function hostAutoStartAllowed(game,{room,connected,synced,audioUnlocked,attempted}={}){
+ return Boolean(game?.phase==='ready'&&(game.mountain||game.settings?.autoHost||game.hostPlayer)&&
+  connected&&(game.mode!=='phone'||synced)&&audioUnlocked&&attempted!==roundStartKey(game,room));
+}

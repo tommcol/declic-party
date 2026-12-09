@@ -1,7 +1,7 @@
 import {returnToLobby,canCancelRound,canRestartRound,canSkipRound,bingoQuestionId,inChronologicalOrder,isOutOfCompetition,rehearsalAnswerKey} from './engine.js';
 import {qcmVerdictForGame} from './qcm-verdict.js';
 import {ruleDemoSteps,gameRuleSummary,gameExample,recordingCredit} from './rule-demo.js';
-import {gameStatus,hostBack,liveGameWarning,afterGameState} from './host-navigation.js';
+import {gameStatus,hostBack,liveGameWarning,afterGameState,roundStartKey,hostAutoStartAllowed} from './host-navigation.js';
 import {normalizeLobbyPreview,playlistShowTheme,showRoundSummary,roundHighlights,vinylVoteCounts,showScene,showVenue,stageReaction,playTVEntrance,playTVVerdict,updateTVRound,updateLobbyArrivals,updateShow,reactAvatars,regieLiveInstruction} from './show.js';
 import {teamCards,teamGather,teamHost} from './team-ui.js';
 import {changeRoulette,rouletteView,rouletteAdvanceAt,wheelChoices,wheelSector,wheelTurn,roulettePresentation,wheelReel} from './roulette.js';
@@ -2356,11 +2356,11 @@ async function ensureAudio(q=currentQ()){
 }
 let autoAttempt=null;
 async function startStudioRound(automatic=false){
- const question=currentQ(), code=room, phase=game?.phase;
- const attemptKey=JSON.stringify([code,game?.gameId,game?.index,question?.id]);
+ const question=currentQ(), code=room, phase=game?.phase, connection=ws;
+ const attemptKey=roundStartKey(game,code);
  if(busy||!question||!['lobby','ready'].includes(phase)||startConditions())return;
  if(automatic){
-  if((!game.mountain&&!game.settings.autoHost&&!game.hostPlayer)||phase!=='ready'||!connected||desk.ctx?.state!=='running'||autoAttempt===attemptKey)return;
+  if(!hostAutoStartAllowed(game,{room:code,connected,synced:connection?.stateReceived,audioUnlocked:desk.ctx?.state==='running',attempted:autoAttempt}))return;
   autoAttempt=attemptKey;
  }
  busy=true;render();
@@ -2368,8 +2368,12 @@ async function startStudioRound(automatic=false){
   if(!automatic){autoAttempt=attemptKey;await desk.unlock();}
   await Promise.all([ensureAudio(question),...(question.target==='coverChoice'?question.optionArtwork.map(checkVinylImage):[])]);
   if(tvAudioOwner&&['audio','lyrics'].includes(question.kind)){const expected=publicGame(game).question?.id;broadcastTV();for(let i=0;tvAudioOwner&&tvAudioReady!==expected&&i<40;i++)await new Promise(resolve=>setTimeout(resolve,200));if(tvAudioOwner&&tvAudioReady!==expected)throw Error('Le son TV n’est pas prêt. Activez le son dans l’onglet TV diffusé ou désactivez-le pour utiliser le PC.');}
-  if(room!==code||game?.phase!==phase||currentQ()?.id!==question.id)return;
-  if(automatic&&!connected){autoAttempt=null;return;}
+  if(room!==code||game?.phase!==phase||roundStartKey(game,room)!==attemptKey)return;
+  if(game.mode==='phone'&&(connection!==ws||!connected||connection?.readyState!==WebSocket.OPEN||!connection.stateReceived)){
+   if(autoAttempt===attemptKey)autoAttempt=null;
+   if(!automatic)toast('Connexion interrompue. Relancez après reconnexion.');
+   return;
+  }
   send({type:'play',questionId:question.id,...(game.settings?.bingo?{sourceDuration:desk.buffer?.duration}:{})});
  }catch(error){
   audioError=automatic?'Extrait indisponible. Utilise le bouton de lancement pour réessayer.':error.message;
@@ -3010,8 +3014,12 @@ function connect(){
    }
    requestedAt=null;
    clearTimeout(syncTimeout);
+   const firstState=!socket.stateReceived;
    socket.stateReceived=true;
    game=message.state;
+   // A previous launch may have been lost during transport. Retry only after
+   // the server confirms the round is still ready, never after an audio error.
+   if(firstState&&role==='host'&&game.phase==='ready'&&!audioError)autoAttempt=null;
    if(role==='tv'&&game.question){const clip=tvAudioClips.get(game.question.id);if(clip)game.question={...game.question,...clip};else if(tvAudioEnabled&&tvAudioRequestedId!==game.question.id){tvAudioRequestedId=game.question.id;channel.postMessage({type:'request'});}}
    wheel=game.roulette||null;
    if(role==='host'&&resumeOnConnect){
