@@ -33,3 +33,17 @@ Le menu **Jingles musicaux** ajoute huit accents courts en complément des huit 
 | Finale steel | `jingles_STEEL01.ogg` |
 
 La durée des originaux va de 0,28 à 1,38 seconde. Les effets sont déclenchés par le cartoucheur et suivent la sortie audio active. L’intégration porte à 16 le nombre de fichiers Kenney embarqués. Le réglage auditif en salle reste à faire.
+
+## Banque complète du cartoucheur
+
+Les 100 fichiers de l’[inventaire sonore](RESSOURCES-ARTISTIQUES-WORK.md#inventaire-de-100-candidats) sont intégrés, ainsi que les deux effets historiques Scratch et Récompense. Le cartoucheur affiche huit effets prédéfinis par page au maximum. Les sons personnels restent disponibles dans chaque banque.
+
+| Banque | Fichiers embarqués | Provenance |
+|---|---:|---|
+| Effets Kenney | 32 | [Interface Sounds](https://kenney.nl/assets/interface-sounds) |
+| Jingles musicaux | 25 | [Music Jingles](https://kenney.nl/assets/music-jingles) |
+| Impacts et cloches | 20 | [Impact Sounds](https://kenney.nl/assets/impact-sounds) |
+| Cartes et placements | 15 | [Casino Audio](https://kenney.nl/assets/casino-audio) |
+| Transitions et textures | 10 | [Sci-fi Sounds](https://kenney.nl/assets/sci-fi-sounds) |
+
+Les cinq packs sont publiés sous CC0 1.0. Les copies proviennent du miroir CC0 Sounds. Les nouveaux fichiers ont été décodés, atténués au besoin vers une crête voisine de −16 dBFS, puis réencodés en Ogg Vorbis. Le tableau décrit les effets manuels du cartoucheur. Les signatures automatiques des univers restent décrites dans [Grand Soir](SON-GRAND-SOIR.md). Les ambiances de public enregistrées et l’équilibre en salle restent ouverts.

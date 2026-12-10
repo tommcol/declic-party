@@ -3044,3 +3044,9 @@ body:has(.desk-shell[data-live-desk]){overflow:hidden;}
 }
 html.cartoucheur-portrait .cartoucheur-section-head{gap:5px;}
 html.cartoucheur-portrait .cartoucheur-bank{font-size:10px;max-width:9em;}
+
+.cartoucheur-section.sound > .cartoucheur-note{display:flex;align-items:center;justify-content:space-between;gap:.65em}
+.cartoucheur-pages{display:flex;align-items:center;gap:.5em;white-space:nowrap;font-variant-numeric:tabular-nums}
+.cartoucheur-pages button{padding:.12em .65em;line-height:1.35}
+.cartoucheur-pages button:disabled{opacity:.42;cursor:default}
+html.cartoucheur-portrait .cartoucheur-pages button{padding:.1em .55em;font-size:12px}

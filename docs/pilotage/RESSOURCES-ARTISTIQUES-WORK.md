@@ -2,6 +2,8 @@
 
 Ce document est un dossier de préproduction, non une intégration. Les 100 références OGG ci-dessous sont nommées dans un inventaire tiers consulté et rattachées à cinq packs officiels Kenney, tous déclarés CC0. Les fichiers binaires n'ont pas été téléchargés ni écoutés ici : qualité, durée, dynamique et adéquation finale à valider avant livraison. L'index tiers ne se substitue pas au fichier de licence officiel de l'archive téléchargée.
 
+Les candidats ont depuis été récupérés, vérifiés et intégrés au cartoucheur. Le [dossier de banque sonore](CARTOUCHEUR-BANQUE-KENNEY.md) décrit les fichiers livrés et les essais restants.
+
 ## Droits et sources
 - Kenney : https://kenney.nl/support (assets CC0, attribution facultative).
 - Texte CC0 : https://creativecommons.org/publicdomain/zero/1.0/deed.fr ; permet copie, adaptation et redistribution, y compris commerciale. Ne pas redistribuer de fichiers provenant d'une autre source sans vérifier les droits.
@@ -91,21 +93,21 @@ Chaque ligne : fichier de l'archive officielle à récupérer, attribution facul
 | 73 | impact-sounds | `Audio/impactSoft_medium_002.ogg` | Dernier survivant et perte de vie | CC0 |
 | 74 | impact-sounds | `Audio/impactSoft_medium_003.ogg` | Dernier survivant et perte de vie | CC0 |
 | 75 | impact-sounds | `Audio/impactSoft_medium_004.ogg` | Dernier survivant et perte de vie | CC0 |
-| 76 | casino-audio | `Audio/card-place-1.ogg` | Placement de la frise | CC0 |
-| 77 | casino-audio | `Audio/card-place-2.ogg` | Placement de la frise | CC0 |
-| 78 | casino-audio | `Audio/card-place-3.ogg` | Placement de la frise | CC0 |
-| 79 | casino-audio | `Audio/card-place-4.ogg` | Placement de la frise | CC0 |
-| 80 | casino-audio | `Audio/card-slide-1.ogg` | Défilement des pochettes, cartes | CC0 |
-| 81 | casino-audio | `Audio/card-slide-2.ogg` | Défilement des pochettes, cartes | CC0 |
-| 82 | casino-audio | `Audio/card-slide-3.ogg` | Défilement des pochettes, cartes | CC0 |
-| 83 | casino-audio | `Audio/card-slide-4.ogg` | Défilement des pochettes, cartes | CC0 |
-| 84 | casino-audio | `Audio/card-slide-5.ogg` | Défilement des pochettes, cartes | CC0 |
-| 85 | casino-audio | `Audio/card-slide-6.ogg` | Défilement des pochettes, cartes | CC0 |
-| 86 | casino-audio | `Audio/card-slide-7.ogg` | Défilement des pochettes, cartes | CC0 |
-| 87 | casino-audio | `Audio/card-slide-8.ogg` | Défilement des pochettes, cartes | CC0 |
-| 88 | casino-audio | `Audio/card-fan-1.ogg` | Présentation des réponses | CC0 |
-| 89 | casino-audio | `Audio/card-fan-2.ogg` | Présentation des réponses | CC0 |
-| 90 | casino-audio | `Audio/card-shuffle.ogg` | Mélange et sélection | CC0 |
+| 76 | casino-audio | `Audio/cardPlace1.ogg` | Placement de la frise | CC0 |
+| 77 | casino-audio | `Audio/cardPlace2.ogg` | Placement de la frise | CC0 |
+| 78 | casino-audio | `Audio/cardPlace3.ogg` | Placement de la frise | CC0 |
+| 79 | casino-audio | `Audio/cardPlace4.ogg` | Placement de la frise | CC0 |
+| 80 | casino-audio | `Audio/cardSlide1.ogg` | Défilement des pochettes, cartes | CC0 |
+| 81 | casino-audio | `Audio/cardSlide2.ogg` | Défilement des pochettes, cartes | CC0 |
+| 82 | casino-audio | `Audio/cardSlide3.ogg` | Défilement des pochettes, cartes | CC0 |
+| 83 | casino-audio | `Audio/cardSlide4.ogg` | Défilement des pochettes, cartes | CC0 |
+| 84 | casino-audio | `Audio/cardSlide5.ogg` | Défilement des pochettes, cartes | CC0 |
+| 85 | casino-audio | `Audio/cardSlide6.ogg` | Défilement des pochettes, cartes | CC0 |
+| 86 | casino-audio | `Audio/cardSlide7.ogg` | Défilement des pochettes, cartes | CC0 |
+| 87 | casino-audio | `Audio/cardSlide8.ogg` | Défilement des pochettes, cartes | CC0 |
+| 88 | casino-audio | `Audio/cardFan1.ogg` | Présentation des réponses | CC0 |
+| 89 | casino-audio | `Audio/cardFan2.ogg` | Présentation des réponses | CC0 |
+| 90 | casino-audio | `Audio/cardShuffle.ogg` | Mélange et sélection | CC0 |
 | 91 | sci-fi-sounds | `Audio/doorOpen_000.ogg` | Transition et ouverture | CC0 |
 | 92 | sci-fi-sounds | `Audio/doorOpen_001.ogg` | Transition et ouverture | CC0 |
 | 93 | sci-fi-sounds | `Audio/doorOpen_002.ogg` | Transition et ouverture | CC0 |

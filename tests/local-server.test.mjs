@@ -140,9 +140,9 @@ test('Le serveur Node synchronise une manche et reprend ses données et alarmes 
  tabletSocket.send({type:'cartoucheur-fire',kind:'sound',cue:'kenney-confirm'});
  assert.equal((await tabletSocket.waitFor(message=>message.type==='cartoucheur-fired')).delivered,true);
  assert.equal((await sampleCue).kind,'sound');
- const jingles=Object.entries(CARTOUCHEUR_SAMPLES).filter(([,sample])=>sample[2]==='jingles');
- assert.equal(jingles.length,8);
- for(const [cue] of jingles){
+ const sounds=Object.keys(CARTOUCHEUR_SAMPLES);
+ assert.equal(sounds.length,102);
+ for(const cue of sounds){
   const audio=await fetch(origin+cartoucheurSampleUrl(cue));
   assert.equal(audio.status,200);
   assert.equal(audio.headers.get('content-type'),'audio/ogg');
