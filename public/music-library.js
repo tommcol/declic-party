@@ -230,11 +230,18 @@ export function openMusicLibrary(root, request, escape, options={}) {
   void loadTracks();
  }
 
+ async function rememberRetry(track,reason){
+  if(!summary.localAudio)return;
+  try{await request('/api/library/preview-retry','POST',{id:track.id,reason});}catch{}
+ }
  async function verify(track,automatic=false) {
   let hit,status;
   try{
    if(track.localFile&&track.preview){return {message:'MP3 local disponible',url:track.preview.preview};}
-   if(track.manualAudio&&track.preview)return {message:'Association Deezer manuelle protégée',url:track.preview.preview};
+   if(track.preview&&(track.manualAudio||track.audioRetryAt)){
+    try{await options.checkPreview(track.preview.preview);await rememberRetry(track,'success');return {message:track.manualAudio?'Association Deezer manuelle protégée':'Extrait vérifié',url:track.preview.preview,recovered:true};}
+    catch{await rememberRetry(track,'playback');return {message:'Lecture temporairement indisponible · association conservée',url:track.preview.preview,retry:true};}
+   }
    if(automatic&&track.audioReviewed&&track.preview)return {message:'Extrait vérifié',url:track.preview.preview};
    if(summary.localAudio){const result=await request('/api/library/preview-match?id='+encodeURIComponent(track.id));hit=result.hit;status=result.status;}
    else{
@@ -243,16 +250,17 @@ export function openMusicLibrary(root, request, escape, options={}) {
     if(hits===null)throw Error('Fournisseur audio indisponible.');
     hit=options.match(hits,track.title,track.artist);status=hit?'found':'no-match';
    }
-  }catch(error){return {message:'Erreur fournisseur · '+error.message,retry:true};}
+  }catch(error){await rememberRetry(track,'provider');return {message:'Erreur fournisseur · '+error.message,url:track.preview?.preview,retry:true,providerError:true};}
   if(hit){
    try{await options.checkPreview(hit.preview);}
-   catch{return {message:'Lecture temporairement indisponible · association conservée',url:track.preview?.preview,retry:true};}
+   catch{await rememberRetry(track,'playback');return {message:'Lecture temporairement indisponible · association conservée',url:track.preview?.preview,retry:true};}
    if(summary.localAudio)await request('/api/library/verified-preview','POST',{id:track.id,providerId:hit.id,explicit:Boolean(hit.explicit),status:'verified'});
    if(summary.localAudio&&hit.artwork&&!track.artwork)try{await request('/api/library/artwork','POST',{action:'remember',rows:[{id:track.id,url:hit.artwork}]});}catch{}
    return {message:'Extrait vérifié',url:hit.preview};
   }
   if(summary.localAudio&&!track.preview)await request('/api/library/verified-preview','POST',{id:track.id,providerId:null,explicit:false,status});
-  return {message:audioMessages[status]||'Aucun extrait associé',retry:status==='unavailable'};
+  if(status==='unavailable')await rememberRetry(track,'unavailable');
+  return {message:audioMessages[status]||'Aucun extrait associé',url:track.preview?.preview,retry:status==='unavailable'};
  }
 
  async function scanArtwork(local=false){
@@ -290,8 +298,11 @@ export function openMusicLibrary(root, request, escape, options={}) {
    message('Lecture des références du catalogue…');
    try{
     const {tracks}=await request('/api/library/candidates?playlist=mix');
-    const pending=tracks.filter(track=>!track.audioReviewed||!track.preview&&['legacy','unavailable'].includes(track.audioStatus));
-    let processed=0, retry=0;
+    const now=Date.now();
+    const eligible=track=>!track.localFile&&(track.audioRetryAt||!track.audioReviewed||!track.preview&&['legacy','unavailable'].includes(track.audioStatus));
+    const pending=tracks.filter(track=>eligible(track)&&(!track.audioRetryAt||track.audioRetryAt<=now));
+    const deferred=tracks.filter(track=>eligible(track)&&track.audioRetryAt>now).length;
+    let processed=0,retry=0,consecutiveProviderErrors=0,providerPaused=false;
     const localCount=tracks.filter(track=>track.localFile&&track.preview).length;
     let verified=tracks.filter(track=>!track.localFile&&track.preview&&track.audioReviewed).length, newlyVerified=0;
     for(let offset=0;offset<pending.length&&!pauseScan&&root.isConnected;offset+=500){
@@ -302,14 +313,16 @@ export function openMusicLibrary(root, request, escape, options={}) {
       previews.set(track.id,result);
       processed++;
       if(result.retry)retry++;
-      if(result.message==='Extrait vérifié'&&result.url&&!result.retry&&!track.localFile){verified++;newlyVerified++;}
+      consecutiveProviderErrors=result.providerError?consecutiveProviderErrors+1:0;
+      if(result.message==='Extrait vérifié'&&result.url&&!result.retry&&!track.localFile&&!track.audioReviewed){verified++;newlyVerified++;}
+      if(consecutiveProviderErrors>=3){providerPaused=true;pauseScan=true;break;}
       message(`Lot ${Math.floor(offset/500)+1} · ${processed}/${pending.length} traités · ${newlyVerified} nouveaux extraits validés · ${verified} extraits Deezer validés auparavant ou pendant ce passage · ${localCount} MP3 locaux · ${retry} à réessayer`);
       await new Promise(resolve=>setTimeout(resolve,1500));
      }
     }
     await loadSummary();refreshCatalogSummary();
     if(results())await loadTracks();
-    message(`${pauseScan?'Recherche en pause':'Passage terminé'} · ${processed}/${pending.length} traités · ${newlyVerified} nouveaux extraits validés · ${verified} extraits Deezer validés auparavant ou pendant ce passage · ${localCount} MP3 locaux${retry?' · '+retry+' lectures à réessayer':''}`);
+    message(`${providerPaused?'Deezer indisponible · recherche suspendue':pauseScan?'Recherche en pause':'Passage terminé'} · ${deferred} nouvelles tentatives différées · ${processed}/${pending.length} traités · ${newlyVerified} nouveaux extraits validés · ${verified} extraits Deezer validés auparavant ou pendant ce passage · ${localCount} MP3 locaux${retry?' · '+retry+' lectures à réessayer':''}`);
    }finally{
     scanning=false;updateButton(results()?'Vérifier automatiquement les extraits Deezer':'Rechercher les extraits automatiquement');
    }
@@ -609,6 +622,7 @@ export function openMusicLibrary(root, request, escape, options={}) {
     catch(error){
      if(player.error){
       previews.set(value,{message:'Lecture temporairement indisponible · association conservée',url:preview.url});
+      if(track&&!track.localFile)await rememberRetry(track,'playback');
       await loadTracks();
      }
      throw error;

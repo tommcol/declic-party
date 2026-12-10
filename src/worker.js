@@ -328,6 +328,14 @@ async function libraryRoute(req,env,url){
    const item=await library.previewReference(id);if(!item)return json({error:'Titre introuvable.'},404);
    try{return json(await libraryPreviewMatch(item));}catch{return json({error:'Deezer indisponible : réessayez plus tard.'},502);}
   }
+  if(req.method==='POST'&&url.pathname==='/api/library/preview-retry'&&env.DECLIC_LOCAL==='true'){
+   let data;try{data=JSON.parse(await boundedText(req,2048));}catch{return json({error:'Demande invalide.'},400);}
+   if(typeof data?.id!=='string'||data.id.length>360||!['provider','playback','unavailable','success'].includes(data.reason))return json({error:'État de lecture invalide.'},400);
+   if(!await library.previewReference(data.id))return json({error:'Titre introuvable.'},404);
+   if(data.reason==='success'){await library.clearPreviewFailure(data.id);return json({ok:true});}
+   const retry=await library.recordPreviewFailure(data.id,data.reason);
+   return retry?json(retry):json({error:'Nouvelle tentative impossible.'},409);
+  }
   if(req.method==='POST'&&url.pathname==='/api/library/verified-preview'&&env.DECLIC_LOCAL==='true'){
    let data;
    try{data=JSON.parse(await boundedText(req,2048));}

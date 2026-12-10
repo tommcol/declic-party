@@ -107,6 +107,16 @@ test('Le catalogue local croise les filtres, conserve les références et retrou
  assert.equal(savedTrack.preview.preview,'/api/music/preview/1234');
  const readyForGame=(await request('/candidates?playlist=films')).tracks.find(track=>track.id===reference.id);
  assert.deepEqual(readyForGame.preview,savedTrack.preview);
+ const retry=await request('/preview-retry',{id:reference.id,reason:'playback'},'POST',200);
+ assert.equal(retry.attempts,1);assert.ok(retry.nextAt>Date.now());
+ const secondRetry=await request('/preview-retry',{id:reference.id,reason:'playback'},'POST',200);
+ assert.equal(secondRetry.attempts,2);assert.ok(secondRetry.nextAt>retry.nextAt);
+ await app.close();app=null;await boot();
+ const deferredTrack=(await request('/tracks?playlist=films&q=How+Deep+Is+Your+Love')).tracks.find(t=>t.id===reference.id);
+ assert.equal(deferredTrack.preview.id,'1234');assert.equal(deferredTrack.audioRetryAttempts,2);
+ assert.ok((await request('')).audioRetryCounts.scheduled>=1);
+ await request('/preview-retry',{id:reference.id,reason:'success'},'POST',200);
+ assert.equal((await request('/tracks?playlist=films&q=How+Deep+Is+Your+Love')).tracks.find(t=>t.id===reference.id).audioRetryAt,undefined);
  await request('/verified-preview',{...reference,providerId:null},'POST',200);
  const checked=(await request('/candidates?playlist=films')).tracks.find(track=>track.id===reference.id);
  assert.equal(checked.audioReviewed,true);

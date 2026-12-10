@@ -849,6 +849,9 @@ export class MusicLibrary extends DurableObject {
   }))}));
   const active=all.filter(track=>!excluded.has(track.id)),previews=this.previews();
   const audioCounts=libraryAudioCounts(active,track=>this.previewInfo(previews,track));
+  const retries=this.previewRetryRows();
+  const retryTracks=active.filter(t=>retries.has(t.id)&&this.previewInfo(previews,t).preview?.provider!=='MP3 local');
+  const audioRetryCounts={scheduled:retryTracks.filter(t=>retries.get(t.id).next_at>Date.now()).length,due:retryTracks.filter(t=>retries.get(t.id).next_at<=Date.now()).length};
   const artworkCounts={local:0,remote:0,missing:0};
   for(const track of active)artworkCounts[!track.artwork?'missing':track.artwork.startsWith('/api/music/artwork/')?'local':'remote']++;
   const reviewCounts=Object.fromEntries(['genre','year','artwork','audio','corrected'].map(review=>[review,active.filter(track=>musicReviewMatch(track,review,review==='audio'?this.previewInfo(previews,track):{})).length]));
@@ -862,7 +865,7 @@ export class MusicLibrary extends DurableObject {
    playlists:saved.map(item=>({...item,icon:'🎛️',references:this.matches({playlists:[item.id],filters:{}})
     .filter(track=>!excluded.has(track.id)).length,playable:null}))});
   return {...(this.localAudio?{localAudio:true}:{}),categories,references:categories.find(group=>group.id==='hits').playlists.find(item=>item.id==='mix').references,
-   total:historical.length,audioCounts,artworkCounts,duplicateCounts,artworkCovered:artworkCounts.local+artworkCounts.remote,artworkLocal:artworkCounts.local,playable:null,filterFamilies,deezerSources:this.importedSources(),assistant:this.musicAssistant?.configured(),musicPending:this.importState().tracks.filter(item=>!tracksById.has(item.id)&&item.classificationVersion!==1).length,musicClassificationReview:all.filter(item=>!excluded.has(item.id)&&item.classificationReview===true).length,reviewCounts,disneyFilms:[...disneyFilms.values()].sort((a,b)=>a.name.localeCompare(b.name,'fr')),manualMusicTags:[...manualMusicTags],manualCorrectionCount:all.filter(item=>item.manualCorrection).length,metadataPending:this.importState().tracks.filter(item=>!item.metadataChecked).length,linkProposals:this.linkProposals(),yearProposals:this.yearProposals().filter(row=>!correctedYears.has(row.id)).slice(0,100),import:this.refresh()};
+   total:historical.length,audioCounts,audioRetryCounts,artworkCounts,duplicateCounts,artworkCovered:artworkCounts.local+artworkCounts.remote,artworkLocal:artworkCounts.local,playable:null,filterFamilies,deezerSources:this.importedSources(),assistant:this.musicAssistant?.configured(),musicPending:this.importState().tracks.filter(item=>!tracksById.has(item.id)&&item.classificationVersion!==1).length,musicClassificationReview:all.filter(item=>!excluded.has(item.id)&&item.classificationReview===true).length,reviewCounts,disneyFilms:[...disneyFilms.values()].sort((a,b)=>a.name.localeCompare(b.name,'fr')),manualMusicTags:[...manualMusicTags],manualCorrectionCount:all.filter(item=>item.manualCorrection).length,metadataPending:this.importState().tracks.filter(item=>!item.metadataChecked).length,linkProposals:this.linkProposals(),yearProposals:this.yearProposals().filter(row=>!correctedYears.has(row.id)).slice(0,100),import:this.refresh()};
  }
 
  list(params) {
@@ -876,8 +879,9 @@ export class MusicLibrary extends DurableObject {
   if(sort==='artist')matches.sort((a,b)=>a.artist.localeCompare(b.artist,'fr'));
   if(sort.startsWith('year'))matches.sort((a,b)=>Number(!a.year)-Number(!b.year)||
    (sort==='year'?a.year-b.year:b.year-a.year));
+  const retries=this.previewRetryRows();
   const tracks=matches.slice(offset,offset+libraryPage).map(track=>({...this.describe(track),
-   excluded:Number(excluded),available:null,audioStatus:'unknown',...this.previewInfo(previews,track)}));
+   excluded:Number(excluded),available:null,audioStatus:'unknown',...this.previewInfo(previews,track),...this.previewRetryInfo(retries,track.id)}));
   return {tracks,total:matches.length,next:offset+libraryPage<matches.length?offset+libraryPage:null,playable:null};
  }
 
@@ -903,9 +907,31 @@ export class MusicLibrary extends DurableObject {
 
  candidates(params) {
   const excluded=this.exclusions();
-  const previews=this.previews();
+  const previews=this.previews(),retries=this.previewRetryRows();
   return this.matches({...params,review:''})?.filter(track=>!excluded.has(track.id))
-   .map(track=>({...this.describe(track),...this.previewInfo(previews,track)}))??null;
+   .map(track=>({...this.describe(track),...this.previewInfo(previews,track),...this.previewRetryInfo(retries,track.id)}))??null;
+ }
+
+ previewRetryRows(){
+  if(!this.localAudio||!this.db.exec("SELECT 1 FROM sqlite_master WHERE type='table' AND name='library_preview_retry'").toArray().length)return new Map();
+  return new Map(this.db.exec('SELECT id,attempts,next_at,reason FROM library_preview_retry').toArray().map(row=>[row.id,row]));
+ }
+ recordPreviewFailure(id,reason){
+  if(!this.localAudio||!['provider','playback','unavailable'].includes(reason)||!this.allTracks().some(t=>t.id===id))return null;
+  this.db.exec('CREATE TABLE IF NOT EXISTS library_preview_retry (id TEXT PRIMARY KEY, attempts INTEGER NOT NULL, next_at INTEGER NOT NULL, reason TEXT NOT NULL)');
+  const previous=this.previewRetryRows().get(id);
+  const attempts=Math.min(20,(previous?.attempts||0)+1);
+  const delay=Math.min(7*86400000,(reason==='unavailable'?86400000:300000)*2**Math.min(10,attempts-1));
+  const nextAt=Date.now()+delay;
+  this.db.exec('INSERT INTO library_preview_retry (id,attempts,next_at,reason) VALUES (?,?,?,?) ON CONFLICT(id) DO UPDATE SET attempts=excluded.attempts,next_at=excluded.next_at,reason=excluded.reason',id,attempts,nextAt,reason);
+  return {attempts,nextAt,reason};
+ }
+ clearPreviewFailure(id){
+  if(this.db.exec("SELECT 1 FROM sqlite_master WHERE type='table' AND name='library_preview_retry'").toArray().length)this.db.exec('DELETE FROM library_preview_retry WHERE id=?',id);
+ }
+ previewRetryInfo(retries,id){
+  const row=retries.get(id);
+  return row?{audioRetryAt:row.next_at,audioRetryAttempts:row.attempts,audioRetryReason:row.reason}:{};
  }
 
  previews() {
@@ -940,6 +966,7 @@ export class MusicLibrary extends DurableObject {
   if(!this.localAudio||!reference)return false;
   const prior=this.previews().get(id);
   if(status!=='manual'&&prior?.status==='manual')return true;
+  if(providerId||['no-match','ambiguous'].includes(status))this.clearPreviewFailure(id);
   if(reference.creditCorrected&&!providerId&&prior?.provider_id)return true;
   if(reference.creditCorrected&&status==='verified'&&providerId)status='credit-verified';
   this.db.exec('CREATE TABLE IF NOT EXISTS library_preview (id TEXT PRIMARY KEY, provider_id TEXT, explicit INTEGER NOT NULL)');
