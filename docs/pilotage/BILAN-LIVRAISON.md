@@ -4,6 +4,28 @@
 
 Référence logicielle `e28324b` sur [show-experience](https://github.com/tommcol/declic-party/tree/show-experience). [GitHub Actions](https://github.com/tommcol/declic-party/actions/runs/48568547690) a confirmé **274 tests Node et 11 scénarios Chromium réussis**. Les huit verdicts TV et le bloc sonore sont intégrés. L’écoute, la lisibilité et la fluidité sur le matériel de soirée restent à valider.
 
+### Accès aux livrables
+
+| Pour consulter | Ouvrir |
+|---|---|
+| Application et historique de publication | [Branche show-experience](https://github.com/tommcol/declic-party/tree/show-experience) · [Commits](https://github.com/tommcol/declic-party/commits/show-experience/) |
+| Captures TV, entrées, verdicts et cérémonies | [Inventaire des mises en scène et captures](TV-VERDICTS-GRAND-SOIR.md) · [Cérémonies](TV-CEREMONIES-GRAND-SOIR.md) |
+| Animation des huit verdicts | Film « Déclic Party – Les huit verdicts TV » remis avec le projet. Captures Chromium, 33 secondes, données de test, sans piste sonore. |
+| Régie et smartphone | [Régie](REGIE-CONDUITE-GRAND-SOIR.md) · [Parcours smartphone](SMARTPHONE-GRAND-SOIR.md) |
+| Son et licences | [Aperçu des signatures](SON-GRAND-SOIR.md) · [Banque et licences](CARTOUCHEUR-BANQUE-KENNEY.md) |
+| Résultats des tests et campagnes de charge | [Rapport](RAPPORT-TESTS.md) · [Matrice des 72 contrôles](RECETTE-72-CONTROLES.md) · mesures par jeu ci-dessous |
+| Music Studio | [Analyse, import et export](MUSIC-STUDIO-BILAN.md) |
+| Mise à jour, sauvegarde, retour arrière | [Procédure et résultats du retour arrière isolé](../../BATOCERA-VALIDATION.md) |
+
+### Conditions de clôture
+
+| Point | État vérifié | Reste à établir |
+|---|---|---|
+| Mise en scène TV | Huit verdicts intégrés. Ouvertures, verdicts, podiums, mouvement réduit et secours graphique exercés en navigateur. | Lisibilité de salle, fluidité des trois qualités sur le téléviseur et validation artistique des séquences. Le prototype Three.js du Tyrolien et l’affichage du jeu en production sont deux parcours distincts. |
+| Mixage et cartoucheur | Les fichiers locaux ont été décodés. Les effets et la position de l’extrait ont été exercés lors d’un relais entre fenêtres TV. | Écoute avec extraits réels, synchronisation perçue et cast matériel. |
+| Fonctionnement de soirée | Les tests locaux couvrent la reconnexion, les cycles automatiques et le retour arrière. Les campagnes de charge ont exercé les huit jeux séparément à 300 joueurs simulés. | Wi-Fi et serveur réels, appareils Android et iPhone, tablette du cartoucheur et soirée avec la bibliothèque de l’utilisateur. |
+| Recette des 72 contrôles | 72 contrôles disposent de preuves partielles documentées. | Consigner les résultats physiques avant la validation finale. |
+
 ### Les huit jeux
 
 Le délai indiqué est le 95e centile des confirmations de réponse. Les campagnes ont été exécutées séparément à 300 joueurs simulés, sur des révisions différentes. Les rapports précisent les réglages, les limites et les mesures de mémoire et de trafic.
