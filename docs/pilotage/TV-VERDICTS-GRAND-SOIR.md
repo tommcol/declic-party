@@ -88,3 +88,9 @@ Le moteur TV déclenche un habillage différent à l’apparition des verdicts. 
 Chromium vérifie le déclenchement dans la TV et deux instants de chacune des huit compositions. La chute et l’attaque du Tyrolien conservent leurs effets propres.
 
 [Planche des révélations des huit jeux](captures/tv-revelations-huit-jeux.webp), obtenue dans Chromium en qualité légère. Le scénario capture le verdict visible et prend des échantillons distincts de l’animation pour contrôler sa progression.
+
+## Chronoscope collectif · Verdict intégré
+
+Le titre et l’artiste arrivent en premier. La carte et l’année s’insèrent sur l’axe, suivies des votes. L’écran cadre la carte révélée et ses voisines immédiates. Les barres expriment une part de l’ensemble des votes et chaque position indique son intervalle et sa justesse selon la règle du jeu. Lorsque plus de quatre positions recueillent des votes, les moins votées sont regroupées dans un total. Le récapitulatif de la manche et le crédit de l’enregistrement restent visibles.
+
+[Capture dans la TV de l’application](captures/tv-chronoscope-verdict-integre.jpg). Scénario de test collectif avec données fictives. Le cas dense vérifie une frise de onze titres, six positions votées et l’affichage immédiat en mouvement réduit. Le verdict individuel conserve sa présentation propre.

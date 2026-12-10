@@ -511,6 +511,8 @@ export function playTVVerdict(root, game, previousTimeline=new Map()) {
    break;
   case 'timeline':
    openTimelineSlot(root,previousTimeline);
+   enter('.chronoscope-verdict-title',up(14),380);
+   enter('.chronoscope-verdict-axis',[{transform:'scaleX(0)'},{transform:'scaleX(1)'}],590,140);
    enter('.chronoscope-revealed',[
     {opacity:0,transform:'translateX(-22px) translateY(-57px) rotate(-6deg) scale(.93)'},
     {opacity:1,transform:'translateX(6px) translateY(-17px) rotate(2deg)',offset:.53},

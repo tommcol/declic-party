@@ -159,8 +159,8 @@ try{
   if(id==='covers')assert.equal(await scene.locator('.is-correct .vinyl-pullout').count(),1);
   if(id==='timeline'){
    assert.equal(await scene.locator('.chronoscope-revealed .chronoscope-year').textContent(),'1982');
-   assert.match(await scene.locator('[data-placement-valid="false"]').textContent(),/Position 1.*hors ordre/);
-   assert.match(await scene.locator('[data-placement-valid="true"]').textContent(),/Position 2.*dans l’ordre/);
+   assert.match(await scene.locator('[data-placement-valid="false"]').textContent(),/Avant ou en 1970.*hors ordre/);
+   assert.match(await scene.locator('[data-placement-valid="true"]').textContent(),/En 1970 ou après.*dans l’ordre/);
   }
   if(id==='timeline')assert.ok(await node.first().evaluate(element=>
    element.getAnimations().some(animation=>animation.effect.getTiming().delay===170)));
@@ -322,6 +322,20 @@ try{
  await scene.locator('.ty-live-map .ty-climber.climbing').waitFor({state:'detached'});
  assert.equal(await scene.locator('.ty-live-map .ty-climber').count(),2);
 
+ const denseTimeline=Array.from({length:11},(_,index)=>({...base,year:1970+index*2,
+  id:index===6?'timeline':'record-'+index,title:index===6?'Le titre placé exactement au milieu de la frise':'Titre '+index}));
+ display(['timeline',{target:'timeline',title:denseTimeline[6].title},{
+  timelineMode:'collective',timelineCards:denseTimeline,collectivePlacements:{0:1,1:2,2:3,3:4,5:5,6:6},
+  gameId:'chronoscope-long-verdict'
+ }],'reveal',true);
+ const chronology=scene.locator('#app.no-show-animation .chronoscope-verdict-tv');
+ await chronology.waitFor();
+ assert.equal(await chronology.locator('.chronoscope-verdict-stations > li').count(),3);
+ assert.equal(await chronology.locator('[aria-current=true]').textContent(),'1982'+denseTimeline[6].title);
+ assert.equal(await chronology.locator('.chronoscope-placement li').count(),4);
+ await chronology.getByText('3 votes · 2 autres positions',{exact:true}).waitFor();
+ assert.equal(await chronology.locator('.chronoscope-revealed').evaluate(node=>node.getAnimations().length),0);
+ assert.ok(await chronology.evaluate(node=>node.getBoundingClientRect().bottom<=innerHeight));
  display(scenes[0],'reveal',true);
  await scene.locator('#app.no-show-animation .blind-reveal').waitFor();
  await scene.locator('.show-motion-plane').waitFor({state:'hidden'});

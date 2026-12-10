@@ -829,6 +829,10 @@ function stage(){if(!game)return grandSoirWelcome();const q=currentQ(),phase=gam
   return `<div data-heard="${heard}">${battleTurntable()}<strong>${label}</strong><small>${heard?'Extrait diffusé':'À identifier'}</small></div>`;
  }).join('')}</div>${timerMarkup()}${tvQcmCards(q,phase)}</div>`;
  if(q?.target==='coverChoice'&&['ready','playing','reveal'].includes(phase))return vinylStage(q,phase,total);
+ if(role==='tv'&&phase==='reveal'&&q&&(game.timelineMode||game.settings?.timelineMode)==='collective'){
+  const verdict=chronoscopeTVVerdict(q);
+  if(verdict)return verdict;
+ }
  const reveal=phase==='reveal',count=phase==='playing'&&roundNow()<game.startAt?Math.ceil((game.startAt-roundNow())/1000):0;const art=q?.target!=='screenWork'&&q?.artwork&&(q.target==='cover'||q.target!=='coverChoice'&&game.effect==='image'||reveal);
  return `<span class="counter">${game.mountain?'Manche '+questionNumber():game.index+1+' / '+total}</span><div class="stage-content"><span class="eyebrow">${q?.universe==='film'?'CINÉMA MUSICAL':'MUSIQUE'} · ${q?.kind==='lyrics'?'PAROLES À COMPLÉTER':q?.kind==='question'?'QUESTION':CHALLENGES.find(v=>v[0]===q?.target)?.[2]||'LE DÉFI'}</span>${count?`<h1 class="countdown">${count}</h1><p class="help">À vos marques…</p>`:`${reveal?'':`<h1>${esc(game.timelineMode||game.settings?.timelineMode?'Où placer cette chanson sur la frise ?':q?.prompt)}</h1>${q?.target==='artistTitle'?`<div class="artist-cue">${esc(q.artist||q.displayArtist)}</div>`:''}${art?`<img src="${esc(q.artwork)}" alt="Pochette à identifier" ${q.target==='cover'||game.effect==='image'?'data-mystery':''}>`:q?.mediaKey&&q.kind==='image'||q?.imageUrl?'<div data-image></div>':q?.emoji?`<div class="big-emoji" data-mystery>${esc(q.emoji)}</div>`:q?.kind==='audio'?'<div class="record" aria-hidden="true"></div>':''}${phase==='buzzed'?`<div class="buzz-banner">${avatarBadge(game.teams.find(t=>t.id===game.buzz))||'⚡'} ${esc(game.teams.find(t=>t.id===game.buzz)?.name)} a buzzé !</div>`:''}${phase==='paused'?'<div class="pause-banner">Ⅱ En pause · l’animateur garde la main</div>':''}`}${reveal?`<span class="eyebrow">LA RÉPONSE</span><h2>${esc(targets(q)[0]==='answer'&&q.target!=='coverChoice'&&q.target!=='timeline'?q.answer:q.title||q.answer)}${game.timelineMode&&Number.isInteger(q.year)?' · '+q.year:''}</h2>${art?`<img class="reveal-cover" src="${esc(q.artwork)}" alt="Pochette du titre révélé">`:''}${q.target==='screenWork'?workVisual(q)+workCredit(q):q.artist?`<p class="reveal-artist">${esc(q.artist)}</p>`:''}${questionExplanation(q)}${tvQcmCards(q,phase)}${showRoundAwards()}${roundRecap()}${timelineDistribution()}${chronoscopeReveal(q)}${chainTVReveal()}${chainVotePanel()}${recordingCreditMarkup(q)}`:phase==='ready'?'<p class="help">Une nouvelle question vous attend.</p>':''}${listeningMarkup()}${role==='tv'&&phase==='playing'?tvGameProp():''}${(game.timelineMode||game.settings?.timelineMode)==='collective'?timelineList(game.timelineCards,[],reveal&&showAnimations?q?.id:undefined):''}${!reveal&&role==='tv'?tvQcmCards(q,phase):''}${role!=='tv'&&!reveal&&!(game.timelineMode||game.settings?.timelineMode)&&game.input==='qcm'&&game.mode==='phone'&&q?.options?.length?`<div class="options ${q.optionArtwork?'cover-options':''}">${q.options.map((o,i)=>`<div class="option"><span class="letter">${'ABCDE'[i]}</span>${q.optionArtwork?`<img src="${esc(q.optionArtwork[i])}" alt="Pochette ${esc(o)}" width="160" height="160">`:esc(o)}</div>`).join('')}</div>`:''}${timerMarkup()}`}</div>`;
 }
@@ -2118,12 +2122,15 @@ function updateJoinForm(message='',focus){
  form.querySelector('#join-message').textContent=message;
  if(focus)form.elements[focus].focus();
 }
+function timelineInterval(previous,card){
+ return previous&&card
+  ?(previous.year===card.year?`En ${card.year}`:`Entre ${previous.year} et ${card.year}`)
+  :card?`Avant ou en ${card.year}`:previous?`En ${previous.year} ou après`:'Placer ici';
+}
 function timelineList(cards=[],slots=[],revealedId){
  return `<ol class="music-timeline chronoscope-timeline">${Array.from({length:cards.length+1},(_,index)=>{
   const previous=cards[index-1],card=cards[index];
-  const interval=previous&&card
-   ?(previous.year===card.year?`En ${card.year}`:`Entre ${previous.year} et ${card.year}`)
-   :card?`Avant ou en ${card.year}`:previous?`En ${previous.year} ou après`:'Placer ici';
+  const interval=timelineInterval(previous,card);
   const button=slots.includes(index)?`<button class="option" data-action="answer" data-value="${index}">${interval}</button>`:'';
   if(!card&&!button)return '';
   return `<li>${button}${card?`<p${role==='tv'?` data-tv-timeline-card="${esc(card.id)}"`:''}${revealedId&&card.id===revealedId?' class="chronoscope-revealed"':''}>${role==='tv'? `<strong class="chronoscope-year">${card.year}</strong><span class="chronoscope-song">${esc(card.title)}<small>${esc(card.artist)}</small></span>`:`<strong>${card.year}</strong> · ${esc(card.title)}<br><small>${esc(card.artist)}</small>`}</p>`:''}</li>`;
@@ -2167,6 +2174,32 @@ function timelinePhone(){
  ${phase==='playing'?timerMarkup():''}
  ${result?`<p>Votre place · ${result.rank}</p><p>${result.correct} bonnes réponses sur ${result.total} · ${result.total?Math.round(100*result.correct/result.total)+' %':'—'}</p>`:''}
  </div></section>${game.mountain?mountainMarkup():''}${mountainStats()}${jokerPanel()}${eveningRanking()}</main>`;
+}
+function chronoscopeTVVerdict(q){
+ const cards=game.timelineCards||[];
+ const placed=cards.findIndex(card=>card.id===q.id);
+ if(placed<0)return '';
+ const neighbors=cards.slice(Math.max(0,placed-1),placed+2);
+ const previous=cards.filter((_,index)=>index!==placed);
+ const counts=game.collectivePlacements||(game.timelinePlacements?.index===game.index?game.timelinePlacements.counts:{});
+ const votes=Object.entries(counts).filter(([slot,count])=>Number.isInteger(Number(slot))&&Number(slot)>=0&&Number(slot)<=previous.length&&Number.isInteger(count)&&count>0)
+  .sort(([a,x],[b,y])=>y-x||Number(a)-Number(b));
+ const total=votes.reduce((sum,[,count])=>sum+count,0);
+ const additional=votes.slice(4);
+ const otherVotes=additional.reduce((sum,[,count])=>sum+count,0);
+ return `<div class="chronoscope-verdict-tv stage-content">
+  <header class="chronoscope-verdict-title"><span class="eyebrow">Chronoscope · Verdict</span><h1>${esc(q.title||q.answer)}</h1>${q.artist?`<p>${esc(q.artist)}</p>`:''}</header>
+  <div class="chronoscope-verdict-track"><div class="chronoscope-verdict-axis" aria-hidden="true"></div>
+  <ol class="chronoscope-verdict-stations" aria-label="Placement du titre sur la frise">${neighbors.map(card=>`<li data-tv-timeline-card="${esc(card.id)}"${card.id===q.id?' class="chronoscope-revealed" aria-current="true"':''}><strong class="chronoscope-year">${esc(card.year)}</strong><span>${esc(card.title)}</span></li>`).join('')}</ol></div>
+  <section class="chronoscope-placement" aria-label="Votes de la manche"><h2>Où le public l’a placé</h2>
+  ${votes.length?`<ul>${votes.slice(0,4).map(([slot,count])=>{
+   const index=Number(slot),valid=inChronologicalOrder(previous,index,q.year);
+   const label=timelineInterval(previous[index-1],previous[index]);
+   return `<li data-placement-valid="${valid}"><span>${esc(label)} · ${valid?'dans l’ordre':'hors ordre'}</span><meter min="0" max="${total}" value="${count}" aria-label="Votes pour la position ${index+1}"></meter><strong>${count} vote${count===1?'':'s'}</strong></li>`;
+  }).join('')}</ul>${additional.length?`<p>${otherVotes} vote${otherVotes===1?'':'s'} · ${additional.length} autre${additional.length===1?' position':'s positions'}</p>`:''}`:'<p>Aucun placement proposé.</p>'}
+  </section>
+  <footer class="chronoscope-verdict-footer">${roundRecap()}${recordingCreditMarkup(q)}</footer>
+ </div>`;
 }
 function chronoscopeReveal(q){
  if(!(game.timelineMode==='collective'||game.settings?.timelineMode==='collective'))return '';

@@ -3050,3 +3050,50 @@ html.cartoucheur-portrait .cartoucheur-bank{font-size:10px;max-width:9em;}
 .cartoucheur-pages button{padding:.12em .65em;line-height:1.35}
 .cartoucheur-pages button:disabled{opacity:.42;cursor:default}
 html.cartoucheur-portrait .cartoucheur-pages button{padding:.1em .55em;font-size:12px}
+
+/* Chronoscope collective reveal. The title, the inserted year and votes read in that order. */
+.tv-shell .chronoscope-verdict-tv {
+ display:grid;grid-template-rows:auto auto auto;gap:26px;
+ width:min(100%,1450px);margin:auto;padding:16px 30px 24px;position:relative;
+ text-align:center;color:#fff0d3;
+}
+.tv-shell .chronoscope-verdict-title h1 {
+ margin:12px auto 4px;max-width:1320px;font:700 72px/1.05 Georgia,serif;
+ display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;
+}
+.tv-shell .chronoscope-verdict-title p {margin:8px 0;font-size:33px;color:#f0d7aa;overflow-wrap:anywhere;line-height:1.2;}
+.tv-shell .chronoscope-verdict-title .eyebrow{color:#f1ce92;font-size:24px;}
+.tv-shell .chronoscope-verdict-stations {
+ display:flex;justify-content:center;align-items:stretch;gap:32px;position:relative;
+ list-style:none;margin:0;padding:0 12px 10px;
+}
+.tv-shell .chronoscope-verdict-track{position:relative;}
+.tv-shell .chronoscope-verdict-axis {
+ position:absolute;left:8%;right:8%;height:4px;background:linear-gradient(90deg,transparent,#e6b36d 25% 75%,transparent);
+ bottom:5px;
+}
+.tv-shell .chronoscope-verdict-stations li {
+ position:relative;display:grid;align-content:center;gap:6px;max-width:410px;flex:1;min-width:0;
+ padding:16px 16px 18px;background:#1a130df2;border:1px solid #977042;
+}
+.tv-shell .chronoscope-verdict-stations li::after {
+ content:"";position:absolute;bottom:-12px;left:calc(50% - 6px);width:12px;height:12px;border-radius:50%;background:#dfad67;
+}
+.tv-shell .chronoscope-verdict-stations .chronoscope-year{display:block;background:none;padding:0;font:48px/1 Georgia,serif;color:#ffdd9b;}
+.tv-shell .chronoscope-verdict-stations .chronoscope-revealed{background:#332317;border:2px solid #f0c77b;}
+.tv-shell .chronoscope-verdict-stations .chronoscope-revealed .chronoscope-year{font-size:58px;}
+.tv-shell .chronoscope-verdict-stations li span {font-size:26px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.tv-shell .chronoscope-verdict-tv .chronoscope-placement {
+ width:min(100%,1040px);margin:auto;padding:18px 30px;text-align:left;background:#100c09ed;border-top:2px solid #c99756;
+}
+.tv-shell .chronoscope-verdict-tv .chronoscope-placement h2 {margin:0 0 12px;font:32px Georgia,serif;}
+.tv-shell .chronoscope-verdict-tv .chronoscope-placement ul {display:grid;gap:10px;margin:0;}
+.tv-shell .chronoscope-verdict-tv .chronoscope-placement li {grid-template-columns:minmax(0,1.52fr) minmax(0,1fr) 118px;font-size:23px;}
+.tv-shell .chronoscope-verdict-tv .chronoscope-placement li strong{text-align:right;}
+.tv-shell .chronoscope-verdict-tv .chronoscope-placement p{margin:8px 0 0;font-size:20px;}
+
+.tv-canvas #app[data-show-role="tv"] .tv-shell .chronoscope-verdict-tv .chronoscope-placement h2{font-size:35px;}
+.tv-shell .chronoscope-verdict-tv meter::-webkit-meter-optimum-value{background:#e4b66d;}
+.tv-shell .chronoscope-verdict-tv [data-placement-valid="false"] meter::-webkit-meter-optimum-value{background:#b6867b;}
+.tv-shell .chronoscope-verdict-footer{font-size:18px;}
+.tv-shell .chronoscope-verdict-footer .round-recap,.tv-shell .chronoscope-verdict-footer p{margin:0;}
