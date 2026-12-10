@@ -47,3 +47,18 @@ Les 100 fichiers de l’[inventaire sonore](RESSOURCES-ARTISTIQUES-WORK.md#inven
 | Transitions et textures | 10 | [Sci-fi Sounds](https://kenney.nl/assets/sci-fi-sounds) |
 
 Les cinq packs sont publiés sous CC0 1.0. Les copies proviennent du miroir CC0 Sounds. Les nouveaux fichiers ont été décodés, atténués au besoin vers une crête voisine de −16 dBFS, puis réencodés en Ogg Vorbis. Le tableau décrit les effets manuels du cartoucheur. Les signatures automatiques des univers restent décrites dans [Grand Soir](SON-GRAND-SOIR.md). Les ambiances de public enregistrées et l’équilibre en salle restent ouverts.
+
+## Accents automatiques en jeu
+
+| Univers | Accent déclenché par le jeu |
+|---|---|
+| Grand Studio | Cloche de plateau à la révélation |
+| Studio 54 | Pose de carte à la révélation de la manche |
+| Chronoscope | Déclic mécanique à la révélation |
+| Vinyl Factory | Scratch au dévoilement |
+| Battle Stage | Impact amorti au verdict |
+| Maillon faible | Impact métallique au verdict et à l’élimination, cloche à la sécurisation |
+| Dernier survivant | Impact mat au verdict, impact de bois à l’élimination |
+| Tyrolien | Bois à la montée, impact amorti à la chute, métal à l’attaque et cloche au sommet |
+
+Ces accents reprennent huit fichiers locaux déjà inventoriés. Ils sont préchargés sur la sortie active et suivent le volume d’effets. L’accent et le jingle sont programmés sur la même horloge audio. Si un fichier est indisponible au moment de la scène, le jingle joue seul. Les fichiers se chargent en arrière-plan.

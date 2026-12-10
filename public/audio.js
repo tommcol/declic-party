@@ -1,4 +1,5 @@
 import {playShowCue} from './show.js';
+import {stageAccent,STAGE_ACCENT_FILES} from './show-sound.js';
 
 const CARTOUCHEUR_VOICES=3;
 const CARTOUCHEUR_PEAK=.28;
@@ -83,6 +84,16 @@ export class SoundDesk {
    try{await this.applyOutput(this.outputPreference.id);}
    catch(error){this.outputError=error.message;}
   }
+ }
+ async prepareStageAccents(){
+  if(!this.ctx||this.stageAccents)return;
+  this.stageAccents=new Map();
+  await Promise.all(STAGE_ACCENT_FILES.map(async file=>{
+   try{
+    const response=await fetch('/cartoucheur-audio/'+file,{signal:AbortSignal.timeout(6000)});
+    if(response.ok)this.stageAccents.set(file,await this.ctx.decodeAudioData(await response.arrayBuffer()));
+   }catch{/* The existing cue still plays when an accent is unavailable. */}
+  }));
  }
  async applyOutput(id){
   if(typeof this.ctx?.setSinkId!=='function'){
@@ -216,6 +227,15 @@ export class SoundDesk {
    this.effectGain.connect(this.ctx.destination);
   }
   playShowCue(this.ctx,type,this.effectGain);
+  const accent=stageAccent(type);
+  if(!accent||this.ctx.state!=='running')return;
+  const [file,level,offset]=accent,buffer=this.stageAccents?.get(file);
+  if(!buffer)return;
+  const source=this.ctx.createBufferSource(),gain=this.ctx.createGain();
+  source.buffer=buffer;gain.gain.value=level;
+  source.connect(gain);gain.connect(this.effectGain);
+  source.onended=()=>{source.disconnect();gain.disconnect();};
+  source.start(this.ctx.currentTime+offset);
  }
  stopCartoucheur(){
   this.cartoucheurRoute?.abort();

@@ -11,6 +11,29 @@ const profiles={
  chain:{notes:[41,48,53,60,65],wave:'triangle',tempo:.17,texture:'metal', rhythm:[0,.68,1.55,3.2,4.25]},
  tyrolien:{notes:[50,57,62,69,74],wave:'triangle',tempo:.19,texture:'alpine', rhythm:[0,1.25,2.6,3.06,4.55]}
 };
+// Short Foley accents from the local Kenney cartoucheur bank. Keep the
+// synthesized motif available when an accent has not decoded yet.
+const accents={
+ 'world:blind:reveal':['impactBell_heavy_001.ogg',.24,.06],
+ 'world:bingo:reveal':['cardPlace2.ogg',.46,.012],
+ 'world:timeline:reveal':['tick_004.ogg',.45,.07],
+ 'world:covers:reveal':['scratch_001.ogg',.36,.012],
+ 'world:coversQuiz:reveal':['impactSoft_medium_002.ogg',.44,.05],
+ 'world:chain:reveal':['impactMetal_heavy_001.ogg',.50,.085],
+ 'world:chain:bank':['impactBell_heavy_001.ogg',.28,.14],
+ 'world:chain:elimination':['impactMetal_heavy_001.ogg',.53,.035],
+ 'world:survival:reveal':['impactSoft_medium_003.ogg',.44,.025],
+ 'world:survival:elimination':['impactWood_medium_002.ogg',.50,.06],
+ 'world:tyrolien:reveal':['impactWood_medium_002.ogg',.34,.04],
+ 'alpine-climb':['impactWood_medium_002.ogg',.40,.10],
+ 'alpine-fall':['impactSoft_medium_003.ogg',.54,.085],
+ 'alpine-attack':['impactMetal_heavy_001.ogg',.38,.05],
+ 'alpine-summit':['impactBell_heavy_001.ogg',.27,.14],
+};
+export const STAGE_ACCENT_FILES=Object.freeze([...new Set(Object.values(accents).map(([file])=>file))]);
+export function stageAccent(cue){
+ return Object.hasOwn(accents,cue)?accents[cue]:null;
+}
 export const SOUND_WORLDS=Object.freeze(Object.keys(profiles));
 export function worldCue(game,kind){
  return Object.hasOwn(profiles,game)&&['intro','victory','reveal','suspense','elimination','bank','tick'].includes(kind)?'world:'+game+':'+kind:null;

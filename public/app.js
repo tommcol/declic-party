@@ -1083,6 +1083,7 @@ function publishLobbyPreview(stage){
  if(!preview)return;
  if(preview.stage==='welcome')lastWorldIntro=null;
  if(preview.stage==='world'&&lastWorldIntro!==preview.game&&(!game||['lobby','finished'].includes(game.phase))&&!desk.source){
+  if(!tvAudioOwner)void desk.prepareStageAccents();
   lastWorldIntro=preview.game;playOnAirCue(worldCue(preview.game,'intro'));
  }
  if(game?.mode!=='usb'&&ws?.readyState===WebSocket.OPEN){
@@ -2396,7 +2397,7 @@ async function receive(){
     game.phase==='reveal'&&currentQ()?.target==='coversQuiz'?'battle-reveal':
     game.phase==='reveal'&&currentQ()?.target==='coverChoice'?'vinyl':reaction?.kind||(scored?'correct':ev.type));
    const special=game.phase==='finished'&&game.finishReason!=='interrupted'&&ev.type==='podium'?'victory':game.phase==='reveal'&&game.musicGame==='chain'&&game.chainResult?.eliminated?'elimination':game.phase==='reveal'&&game.musicGame==='chain'&&game.chainBankedTotal>0?'bank':game.phase==='reveal'&&game.musicGame==='survival'&&game.survivalRound?.outcomes?.some(row=>row.status==='eliminated')?'elimination':game.phase==='reveal'&&!alpine&&!milestone?'reveal':null;
-   if(game.phase!=='playing'||reaction)playOnAirCue(special&&worldCue(game.musicGame,special)||cue);
+   if(freshEvent&&(game.phase!=='playing'||reaction))playOnAirCue(special&&worldCue(game.musicGame,special)||cue);
    if(showAuto&&lastEvent&&game.phase==='reveal'&&!alpine){
     const cards=new Map(deskBroadcastCards());
     const card=cards.get('fastest')||cards.get('round');
@@ -2503,6 +2504,7 @@ async function startStudioRound(automatic=false){
  busy=true;audioError='';render();
  try{
   if(!automatic){autoAttempt=attemptKey;await desk.unlock();}
+  if(!tvAudioOwner)void desk.prepareStageAccents();
   await Promise.all([ensureAudio(question),...(question.target==='coverChoice'?question.optionArtwork.map(checkVinylImage):[])]);
   if(tvAudioOwner&&['audio','lyrics'].includes(question.kind)){const expected=publicGame(game).question?.id;broadcastTV();for(let i=0;tvAudioOwner&&tvAudioReady!==expected&&i<40;i++)await new Promise(resolve=>setTimeout(resolve,200));if(tvAudioOwner&&tvAudioReady!==expected)throw Error('Le son TV n’est pas prêt. Activez le son dans l’onglet TV diffusé ou désactivez-le pour utiliser le PC.');}
   if(room!==code||game?.phase!==phase||roundStartKey(game,room)!==attemptKey)return;
@@ -3762,7 +3764,7 @@ addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(
  if(act==='new-game'){desk.stop();resetMusicForNextGame();setupStep='game';view='setup';publishLobbyPreview('welcome');render();return;}
  if(act==='tv-audio'&&role==='tv'){
   if(tvAudioEnabled&&tvAudioOwner===tvInstanceId){tvAudioEnabled=false;tvAudioOwner=null;desk.stopCartoucheur();desk.stop();channel.postMessage({type:'tv-audio-owner',owner:null,previous:tvInstanceId});render();return;}
-  desk.configureOutput(null);await desk.unlock();await desk.testOutput();tvAudioEnabled=true;tvAudioOwner=tvInstanceId;channel.postMessage({type:'tv-audio-owner',owner:tvInstanceId});channel.postMessage({type:'request'});toast('Test sonore : vérifiez que le son sort de la TV. Diffusez cet onglet Chrome, pas le bureau.');render();if(game)void receive();return;
+  desk.configureOutput(null);await desk.unlock();void desk.prepareStageAccents();await desk.testOutput();tvAudioEnabled=true;tvAudioOwner=tvInstanceId;channel.postMessage({type:'tv-audio-owner',owner:tvInstanceId});channel.postMessage({type:'request'});toast('Test sonore : vérifiez que le son sort de la TV. Diffusez cet onglet Chrome, pas le bureau.');render();if(game)void receive();return;
  }
  if(act==='screen'){const tvCode=game?.mode==='usb'||activeEvening?.usb?.state?null:room||activeEvening?.code;const win=window.open(tvCode?'/tv?code='+encodeURIComponent(tvCode):'/tv','_blank','width=1280,height=800');if(!win)toast('Autorisez les fenêtres pour ouvrir l’écran public.');return;}
  if(act==='copy-link'){
