@@ -69,3 +69,22 @@ Les ouvertures TV durent 2,4 secondes. Chaque jeu introduit un élément de sa m
 Le scénario navigateur vérifie le déclenchement dans la TV et compare deux images de chaque animation. Les animations restent hors du chemin des commandes de jeu et respectent le mouvement réduit.
 
 [Planche des huit ouvertures](captures/tv-ouvertures-huit-jeux.webp), obtenue dans Chromium pendant le mouvement en qualité légère. Le test vérifie huit rendus différents, ainsi que l’évolution de chaque séquence entre deux instants.
+
+## Révélations propres aux huit jeux
+
+Le moteur TV déclenche un habillage différent à l’apparition des verdicts. Les effets se jouent autour de la réponse, du classement ou de l’animation alpine déjà affichée.
+
+| Jeu | Signal visuel |
+|---|---|
+| Blind test | Les poursuites convergent vers des vumètres dans les ailes. |
+| Bingo musical | Une ligne de quatre cases s’allume par étapes autour du verdict. |
+| Frise musicale | Un repère descend sur un axe jalonné. |
+| La bonne pochette | Deux disques glissent hors de leur pochette. |
+| Les reprises | Les deux bras de platine se posent successivement. |
+| Maillon faible | Un cadre se ferme autour des maillons. |
+| Dernier survivant | Un voyant s’éteint sous les projecteurs de l’arène. |
+| Tyrolien | La lumière remonte les marches pendant le verdict de montée. |
+
+Chromium vérifie le déclenchement dans la TV et deux instants de chacune des huit compositions. La chute et l’attaque du Tyrolien conservent leurs effets propres.
+
+[Planche des révélations des huit jeux](captures/tv-revelations-huit-jeux.webp), obtenue dans Chromium en qualité légère. Le scénario capture le verdict visible et prend des échantillons distincts de l’animation pour contrôler sa progression.

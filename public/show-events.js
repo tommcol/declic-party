@@ -315,6 +315,98 @@ const victoryActs={
   }
  }
 };
+// The reveal plays around the result. It never replaces the authoritative verdict.
+const verdictActs={
+ studio(c,p,a,b){
+  const reach=ease(p);
+  for(const side of [-1,1]){
+   const x=960+side*802;
+   beam(c,x,0,x-side*135*reach,932,125,a+'bc');
+   for(let i=0;i<9;i++){
+    const height=26+82*Math.sin(i*.68+p*8)**2;
+    const at=x-side*i*23;
+    stroke(c,at,930,at,930-height,i%3===0?a:b,9);
+   }
+  }
+ },
+ disco(c,p,a,b){
+  for(const x of [235,1685]){
+   for(let i=0;i<4;i++)for(let j=0;j<4;j++){
+    c.strokeStyle=b+'a0';c.lineWidth=3;
+    c.strokeRect(x-104+j*54,685+i*54,43,43);
+   }
+   for(let i=0;i<4;i++){
+    const lit=ease((p-i*.13)*3);
+    const at=x-104+i*54;
+    light(c,at+21,815,48,a+'9a');
+    c.fillStyle=a;c.fillRect(at,793,43*lit,43);
+   }
+   stroke(c,x-110,844,x-110+213*ease(p*1.25),844,a,5);
+  }
+ },
+ chronology(c,p,a,b){
+  for(const side of [-1,1]){
+   const x=960+side*730,drop=ease(p*1.8);
+   stroke(c,x-133,844,x+133,844,b,6);
+   for(let i=-1;i<=1;i++)stroke(c,x+i*93,831,x+i*93,857,a,4);
+   const pinY=838-(1-drop)*178;
+   ring(c,x,pinY-28,23,a,8);
+   stroke(c,x,pinY-5,x,pinY+6,a,6);
+  }
+ },
+ gallery(c,p,a,b){
+  for(const side of [-1,1]){
+   const x=960+side*720,y=756,slide=ease(p)*side*112;
+   light(c,x+slide,y,185,b+'77');
+   for(let i=0;i<6;i++)ring(c,x+slide,y,82-i*12,i%2?a:b,4);
+   poly(c,[[x-78,y-90],[x+86,y-72],[x+86,y+71],[x-78,y+90]],'#132536');
+   stroke(c,x-78,y-90,x+86,y-72,a,6);
+   stroke(c,x-78,y+90,x+86,y+71,b,5);
+  }
+ },
+ duel(c,p,a,b){
+  for(const side of [-1,1]){
+   const x=960+side*765,col=side===-1?a:b;
+   const beat=side===-1?ease(p*3):ease((p-.27)*2.5);
+   ring(c,x,830,70+beat*36,col,7,36);
+   const theta=-PI*.68+beat*.66;
+   stroke(c,x+105,724,x+105+Math.cos(theta)*94,724-Math.sin(theta)*94,col,6);
+   beam(c,x,80,x-side*beat*160,915,104,col+'90');
+  }
+ },
+ chain(c,p,a,b){
+  for(const x of [232,1688]){
+   const shut=ease((p-.18)*2);
+   for(let i=0;i<3;i++)ring(c,x-74+i*74,803+34*(1-shut),i%2?25:42,b,8,i%2?37:23);
+   c.strokeStyle=a;c.lineWidth=6;
+   c.strokeRect(x-126*shut,747,252*shut,116);
+   stroke(c,x-139,869,x-139+278*shut,869,a,5);
+  }
+ },
+ arena(c,p,a,b){
+  for(const x of [230,1690]){
+   beam(c,x,0,x,938,128,b+'9c');
+   for(let i=0;i<3;i++){
+    const at=x-71+i*71,on=i!==2||p<.32;
+    if(on)light(c,at,847,57,a+'8b');
+    ring(c,at,847,19,on?a:b+'68',7);
+   }
+   stroke(c,x-112,898,x+112,898,b+'b8',5);
+  }
+ },
+ 'alpine-preview'(c,p,a,b){
+  for(const side of [-1,1]){
+   const x=960+side*845;
+   for(let i=0;i<4;i++){
+    const at=x-side*i*58,y=922-i*49;
+    const lit=ease(p*1.4)*4>i;
+    stroke(c,at,y,at-side*70,y,lit?a:b+'60',lit?8:4);
+   }
+   light(c,x-side*(34+166*ease(p)),921-150*ease(p),70,b+'a4');
+  }
+ }
+};
+const themedVerdicts={disco:'bingo',chain:'bank',arena:'elimination','alpine-preview':'climb'};
 export function paintEvent(c,{scene,kind,progress,count=64}){
  const p=clamp(progress);
  if(p>=1||p<=0)return;
@@ -324,6 +416,7 @@ export function paintEvent(c,{scene,kind,progress,count=64}){
  // Keep central text unobscured: compositing masks the center using CSS.
  if(kind==='opening'&&openingActs[scene])openingActs[scene](c,p,a,b);
  else if((kind==='victory'||kind==='podium')&&victoryActs[scene])victoryActs[scene](c,p,a,b);
+ else if(verdictActs[scene]&&(kind==='reveal'||kind===themedVerdicts[scene]))verdictActs[scene](c,p,a,b);
  else if(kind==='suspense'||kind==='closed')suspenseFrame(c,p,a,b,scene,kind==='closed');
  else {
   if(kind==='elimination'||kind==='fall'){

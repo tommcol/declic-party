@@ -127,6 +127,8 @@ try{
   if(id==='tyrolien')assert.equal(await scene.locator('.ty-climber[data-at-precipice]').count(),1);
   if(captures&&id!=='soundtrack')await television.screenshot({path:join(captures,id+'-manche.jpg'),type:'jpeg',quality:86});
  }
+ const verdictSignatures=new Set();
+ const verdictKinds={bingo:'bingo',chain:'bank',survival:'elimination',tyrolien:'climb'};
  for(const fixture of scenes){
   const [id,,,target]=fixture;
   display(fixture);
@@ -163,12 +165,20 @@ try{
   if(id==='timeline')assert.ok(await node.first().evaluate(element=>
    element.getAnimations().some(animation=>animation.effect.getTiming().delay===170)));
   if(id==='tyrolien')assert.equal(await scene.locator('.ty-climber.climbing').count(),1);
+  if(id!=='soundtrack'){
+   const kind=verdictKinds[id]||'reveal';
+   const overlay=scene.locator(`.show-event-plane[data-effect="${kind}"]:not([hidden])`);
+   const samples=await sampleAct(overlay,kind);
+   assert.notEqual(samples[0],samples[1],id+' : la révélation évolue');
+   verdictSignatures.add(samples[1]);
+  }
   if(captures&&id!=='soundtrack'){
    await television.waitForTimeout(id==='tyrolien'?4400:1450);
    await television.screenshot({path:join(captures,id+'-verdict.jpg'),type:'jpeg',quality:86});
   }
  }
 
+ assert.equal(verdictSignatures.size,8);
  const decorSignatures=new Set(),openingSignatures=new Set(),victorySignatures=new Set();
  async function sampleAct(locator,kind){
   await locator.waitFor();
