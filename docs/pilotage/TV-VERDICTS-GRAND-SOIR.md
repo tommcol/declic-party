@@ -94,3 +94,11 @@ Chromium vérifie le déclenchement dans la TV et deux instants de chacune des h
 Le titre et l’artiste arrivent en premier. La carte et l’année s’insèrent sur l’axe, suivies des votes. L’écran cadre la carte révélée et ses voisines immédiates. Les barres expriment une part de l’ensemble des votes et chaque position indique son intervalle et sa justesse selon la règle du jeu. Lorsque plus de quatre positions recueillent des votes, les moins votées sont regroupées dans un total. Le récapitulatif de la manche et le crédit de l’enregistrement restent visibles.
 
 [Capture dans la TV de l’application](captures/tv-chronoscope-verdict-integre.jpg). Scénario de test collectif avec données fictives. Le cas dense vérifie une frise de onze titres, six positions votées et l’affichage immédiat en mouvement réduit. Le verdict individuel conserve sa présentation propre.
+
+## Vinyl Factory et Battle Stage · Verdicts intégrés
+
+Vinyl Factory agrandit la pochette gagnante et son disque. Les trois autres pochettes apparaissent ensuite avec leurs lettres, puis viennent les quatre résultats de vote. La lettre de la bonne réponse reste visible sous le disque. [Capture Vinyl Factory](captures/tv-vinyl-factory-verdict-integre.jpg)
+
+Battle Stage place la version diffusée à gauche et la réponse attendue à droite, avec des légendes qui identifient l’original et la reprise. La version diffusée entre avant la réponse attendue, suivie de la répartition des votes. [Capture Battle Stage](captures/tv-battle-stage-verdict-integre.jpg)
+
+Les captures sont issues du scénario Chromium sur des données et des pochettes de test. La recette vérifie la taille relative des pochettes, les quatre résultats, le placement des deux versions et l’ordre de leurs animations.

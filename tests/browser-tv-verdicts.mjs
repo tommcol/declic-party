@@ -155,8 +155,21 @@ try{
    assert.ok(reveal>800);
   }
   if(id==='chain')await scene.locator('.chain-vault-bolt').waitFor({state:'attached'});
-  if(id==='coversQuiz')assert.equal(await scene.locator('.battle-duo .battle-turntable').count(),2);
-  if(id==='covers')assert.equal(await scene.locator('.is-correct .vinyl-pullout').count(),1);
+  if(id==='coversQuiz'){
+   assert.equal(await scene.locator('.battle-duo .battle-turntable').count(),2);
+   const times=await scene.locator('.battle-verdict').evaluate(stage=>{
+    const delay=selector=>stage.querySelector(selector).getAnimations().find(animation=>!(animation instanceof CSSAnimation))?.effect.getTiming().delay;
+    return ['.battle-heard','.battle-answer','.tv-qcm-card'].map(delay);
+   });
+   assert.ok(times[0]<times[1]&&times[1]<times[2],JSON.stringify(times));
+   assert.ok((await scene.locator('.battle-heard').boundingBox()).x<(await scene.locator('.battle-answer').boundingBox()).x);
+  }
+  if(id==='covers'){
+   assert.equal(await scene.locator('.is-correct .vinyl-pullout').count(),1);
+   const sleeves=await scene.locator('.vinyl-choice .vinyl-sleeve').evaluateAll(nodes=>nodes.map(node=>node.offsetWidth));
+   assert.ok(sleeves[1]>2*Math.max(sleeves[0],sleeves[2],sleeves[3]));
+   assert.equal(await scene.locator('.vinyl-votes').count(),4);
+  }
   if(id==='timeline'){
    assert.equal(await scene.locator('.chronoscope-revealed .chronoscope-year').textContent(),'1982');
    assert.match(await scene.locator('[data-placement-valid="false"]').textContent(),/Avant ou en 1970.*hors ordre/);

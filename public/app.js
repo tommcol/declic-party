@@ -822,7 +822,7 @@ function stage(){if(!game)return grandSoirWelcome();const q=currentQ(),phase=gam
  if(game.musicGame==='blind'&&q&&(q.title||phase!=='reveal')&&['playing','buzzed','reveal'].includes(phase))return blindStage(q,phase,total);
  if(q?.target==='soundtrack'&&phase==='reveal')return `<div class="stage-content cinema-stage"><span class="eyebrow">Ciné Palace</span>${cinemaReveal(q)}${tvQcmCards(q,phase)}${roundRecap()}</div>`;
  if(q?.target==='soundtrack'&&phase==='playing')return `<div class="stage-content cinema-stage"><span class="eyebrow">Ciné Palace</span><div class="cinema-live-screen"><i class="cinema-projector-glass" aria-hidden="true"></i><h1>${esc(q.prompt)}</h1></div>${timerMarkup()}${tvQcmCards(q,phase)}</div>`;
- if(q?.target==='coversQuiz'&&phase==='reveal')return `<div class="stage-content battle-stage"><span class="eyebrow">Battle Stage</span><h1>${esc(q.title)}</h1>${battleDuo(q)}${tvQcmCards(q,phase)}${roundRecap()}</div>`;
+ if(q?.target==='coversQuiz'&&phase==='reveal')return `<div class="stage-content battle-stage battle-verdict"><span class="eyebrow">Battle Stage</span><h1>${esc(q.title)}</h1>${battleDuo(q)}${tvQcmCards(q,phase)}${roundRecap()}</div>`;
  if(q?.target==='coversQuiz'&&phase==='playing')return `<div class="stage-content battle-stage"><span class="eyebrow">Battle Stage</span><h1>${esc(q.prompt)}</h1>
  <div class="battle-live-decks">${['Version originale','Reprise'].map((label,index)=>{
   const heard=battleIsOriginal(q)===(index===0);
@@ -1048,7 +1048,7 @@ function vinylStage(q,phase,total){
  const counts=reveal&&round?.question.id===q.id?vinylVoteCounts(round):undefined;
  return `<span class="counter">${game.index+1} / ${total}</span><div class="stage-content vinyl-stage" data-vinyl-phase="${phase}">
  <span class="eyebrow">Vinyl Factory</span>
- <h1>${reveal?`${esc(q.answer)} · ${esc(q.title||q.answer)}`:count?`Départ dans ${count}`:esc(q.prompt)}</h1>
+ <h1>${reveal?(role==='tv'?esc(q.title||q.answer):`${esc(q.answer)} · ${esc(q.title||q.answer)}`):count?`Départ dans ${count}`:esc(q.prompt)}</h1>
  ${reveal?`<p class="reveal-artist">${esc(q.artist||'')}</p>`:''}
  ${reveal||phase==='playing'&&roundWindow()==='open'?vinylGrid(q,phase,{counts}):''}
  ${reveal&&role==='tv'&&qcmVerdictForGame(game,q)?`<p class="tv-qcm-caption">${qcmVerdictCaption(qcmVerdictForGame(game,q))} · % des votes identifiés</p>`:''}${reveal?roundRecap():phase==='playing'?timerMarkup():''}

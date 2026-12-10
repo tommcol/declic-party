@@ -2804,7 +2804,7 @@ html.cartoucheur-portrait .cartoucheur-divider { height: 1px; width: auto; flex:
 .tv-shell .battle-stage:has(.tv-qcm-panel) .battle-duo{margin:8px auto;}.tv-shell .battle-stage:has(.tv-qcm-panel) .battle-duo>div{padding:9px;}.tv-shell .battle-stage:has(.tv-qcm-panel) .battle-turntable{max-height:80px;}
 .tv-canvas #app[data-show-role="tv"] .ty-full-show .stage-content:has(.tv-qcm-panel){max-width:720px;width:720px;}
 .ty-full-show .tv-qcm-panel{position:fixed;left:60px;right:60px;bottom:140px;width:auto;max-width:none;margin:0;}.ty-full-show .tv-qcm-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;}.ty-full-show .tv-qcm-option{font-size:25px;}.ty-full-show .tv-qcm-result{min-width:58px;}.ty-full-show .tv-qcm-card{grid-template-columns:42px minmax(0,1fr) auto;padding:10px;}.ty-full-show .tv-qcm-letter{width:38px;height:38px;font-size:24px;}
-@media(prefers-reduced-motion:no-preference){#app:not(.no-show-animation) [data-qcm-verdict="true"] .tv-qcm-meter::after{animation:qcm-fill .7s .25s ease-out both;}@keyframes qcm-fill{from{transform:scaleX(0)}to{transform:scaleX(var(--qcm-fill,0))}}}
+@media(prefers-reduced-motion:no-preference){#app:not(.no-show-animation) [data-qcm-verdict="true"] .tv-qcm-meter::after{animation:qcm-fill .7s var(--qcm-fill-delay,.25s) ease-out both;}@keyframes qcm-fill{from{transform:scaleX(0)}to{transform:scaleX(var(--qcm-fill,0))}}}
 
 /* Animated rules: three clear, isolated teaching beats, never a real game. */
 .lobby-tv[data-rules="true"]{height:1080px;min-height:1080px;grid-template-rows:auto 1fr;align-content:center;padding:74px 64px 58px;}
@@ -3097,3 +3097,38 @@ html.cartoucheur-portrait .cartoucheur-pages button{padding:.1em .55em;font-size
 .tv-shell .chronoscope-verdict-tv [data-placement-valid="false"] meter::-webkit-meter-optimum-value{background:#b6867b;}
 .tv-shell .chronoscope-verdict-footer{font-size:18px;}
 .tv-shell .chronoscope-verdict-footer .round-recap,.tv-shell .chronoscope-verdict-footer p{margin:0;}
+
+/* Vinyl verdict: the winning sleeve stays full-size alongside the three alternatives. */
+.tv-shell .vinyl-stage[data-vinyl-phase="reveal"] .vinyl-grid {
+ width:min(100%,1150px);grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);
+ grid-template-rows:repeat(3,minmax(86px,auto));gap:10px 24px;
+}
+.tv-shell .vinyl-stage[data-vinyl-phase="reveal"] .vinyl-choice.is-correct {
+ grid-area:1/1/4/2;justify-content:center;min-height:320px;
+ background:radial-gradient(ellipse at top,#573923,#1d140e 70%);border-color:#e4b66e;color:#ffe4ae;
+}
+.tv-shell .vinyl-stage[data-vinyl-phase="reveal"] .vinyl-choice.is-correct .vinyl-sleeve {width:clamp(150px,12vw,245px);margin-right:14%;}
+.tv-shell .vinyl-stage[data-vinyl-phase="reveal"] .vinyl-choice.is-correct .vinyl-pullout {right:21%;top:14px;width:min(34%,212px);}
+.tv-shell .vinyl-stage[data-vinyl-phase="reveal"] .vinyl-choice:not(.is-correct) {
+ grid-column:2;display:grid;grid-template-columns:66px 44px minmax(0,1fr);
+ align-items:center;gap:12px;padding:8px 18px;background:#1f1713e8;border-color:#956d46;text-align:left;
+}
+.tv-shell .vinyl-stage[data-vinyl-phase="reveal"] .vinyl-choice:not(.is-correct) .vinyl-sleeve {width:66px;}
+.tv-shell .vinyl-stage[data-vinyl-phase="reveal"] .vinyl-choice:not(.is-correct) small {grid-column:2/-1;}
+.tv-shell .vinyl-stage[data-vinyl-phase="reveal"] .vinyl-letter{font-size:30px;}
+.tv-shell .vinyl-stage[data-vinyl-phase="reveal"] .vinyl-choice.is-correct small{font-size:21px;}
+/* Battle Stage reads the version heard, then the answer, then the audience. */
+.tv-shell .battle-verdict {--qcm-fill-delay:1.16s;}
+.tv-shell .battle-verdict .battle-duo {width:min(100%,1170px);gap:22px;}
+.tv-shell .battle-verdict .battle-heard{order:-1;}
+.tv-shell .battle-verdict .battle-duo > div {
+ align-content:start;min-width:0;background:linear-gradient(160deg,#142730ee,#111821e6);
+ border:0;border-top:3px solid #92bac5;border-radius:4px;
+}
+.tv-shell .battle-verdict .battle-duo > .battle-answer {
+ background:linear-gradient(160deg,#483020f2,#211812e6);border-top-color:#e2af6f;
+}
+.tv-shell .battle-verdict .battle-duo strong{font:700 36px/1.05 Georgia,serif;}
+.tv-shell .battle-verdict .battle-duo small{font-size:18px;color:#ffe4b6;}
+.tv-shell .battle-verdict .battle-duo p{margin:0;font-size:19px;overflow-wrap:anywhere;}
+.tv-shell .battle-verdict .battle-duo .battle-sleeve{width:128px;height:128px;}

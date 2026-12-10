@@ -475,7 +475,7 @@ export function playTVVerdict(root, game, previousTimeline=new Map()) {
   {opacity:0,transform:`translateY(${distance}px) scale(${scale})`},
   {opacity:1,transform:'none'}
  ];
- const statisticsAt=musicGame==='blind'?720:260;
+ const statisticsAt={blind:720,coversQuiz:1090}[musicGame]??260;
  if(!elimination){
   enter('[data-qcm-verdict="true"] .tv-qcm-card',up(12,.98),320,statisticsAt,70);
   enter('.tv-qcm-meter',[
@@ -548,7 +548,7 @@ export function playTVVerdict(root, game, previousTimeline=new Map()) {
    enter('.cinema-reveal small',[{opacity:0,letterSpacing:'.3em'},{opacity:1,letterSpacing:'.08em'}],380);
    break;
   case 'covers':
-   enter('.vinyl-stage .vinyl-choice:not(.is-correct)',[{opacity:1},{opacity:.42,offset:.6},{opacity:1}],850);
+   enter('.vinyl-stage .vinyl-choice:not(.is-correct)',up(10,.98),330,820,65);
    enter('.vinyl-stage .is-correct .vinyl-sleeve',[
     {transform:'perspective(900px) translateZ(-105px) rotateY(-64deg)'},
     {transform:'perspective(900px) translateZ(120px) rotateY(9deg) translateY(-8px)',offset:.67},
@@ -558,7 +558,7 @@ export function playTVVerdict(root, game, previousTimeline=new Map()) {
     {opacity:0,transform:'translateX(-54%) rotate(-24deg)'},
     {opacity:1,transform:'none'}
    ],610,300);
-   enter('.vinyl-stage .vinyl-votes',up(8),260,820,40);
+   enter('.vinyl-stage .vinyl-votes,.vinyl-stage .tv-qcm-caption,.vinyl-stage .show-recap',up(8),280,1050,38);
    break;
   case 'survival':
    enter('.arena-lost-heart',[
