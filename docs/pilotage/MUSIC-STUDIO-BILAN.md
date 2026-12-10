@@ -98,3 +98,17 @@ Les candidats regroupés exposent les anciens identifiants audio encore connus (
 
 ### Rapport détaillé avant import Deezer
 Pour chaque titre, l'analyse indique s'il appartient déjà au catalogue actif et fournit les identifiants, noms et catégories de ses playlists existantes, y compris les playlists dynamiques (filtres et bases imbriquées), les playlists importées et les appartenances des alias regroupés. Toutes les musiques est omise du détail car implicite. Le rapport est un instantané avant application, sans création de fiche lors de l'inspection ; les conflits sont signalés sans confirmer l'identité. Interface paginée (25 titres) avec filtre par statut ; les compteurs distinguent aussi les exclusions et les répétitions internes. Aucun changement de la politique anti-doublon ni de suppression de données. Tests API ajoutés pour les playlists standard, personnalisées imbriquées et réimportées ; tests complets à confirmer.
+
+## Recette de transfert entre deux serveurs locaux — 10 décembre 2026
+
+Le scénario `tests/music-studio-transfer.test.mjs` exerce les routes utilisées par Music Studio avec deux serveurs HTTP, des bibliothèques et des bases indépendantes. Il génère un MP3 de 66 secondes, analyse ses passages et son profil acoustique sur le serveur de préparation, puis indexe une copie renommée côté diffusion. Les identifiants locaux sont distincts et les analyses sont associées grâce à l'empreinte du contenu.
+
+Le transfert par dossier partagé puis la réimportation JSON gardent une seule analyse. Le paquet de cet essai ne contient ni le titre, ni l'artiste, ni le nom ou le chemin du fichier. Après un redémarrage côté diffusion, l'historique fait choisir un autre passage. La route audio livre uniquement un MP3 d'environ 30 secondes, le décodeur FFmpeg lit l'extrait et les deux MP3 d'origine restent identiques. Un repère absent de l'analyse est refusé.
+
+Pour reproduire la recette sur une copie de développement avec FFmpeg et FFprobe installés :
+
+```sh
+node --test tests/music-studio-transfer.test.mjs
+```
+
+La recette utilise un signal synthétique et deux serveurs sur le même poste. La qualité musicale du choix de passages, le transfert par le partage réseau de Batocera et les modèles approfondis sur la collection réelle restent à essayer.
