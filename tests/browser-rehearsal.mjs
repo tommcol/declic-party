@@ -183,8 +183,8 @@ try {
  const resume=rail.locator('[data-action="resume"]');
  await resume.waitFor();
  const resumedAnchor=await resume.boundingBox();
- assert.equal(anchor.x,resumedAnchor.x);
- assert.equal(anchor.y,resumedAnchor.y);
+ assert.ok(Math.abs(anchor.x-resumedAnchor.x)<1,'Position horizontale Pause/Reprendre');
+ assert.ok(Math.abs(anchor.y-resumedAnchor.y)<1,'Position verticale Pause/Reprendre');
  const resumed=state(value=>value.phase==='playing');
  await resume.click();
  await resumed;

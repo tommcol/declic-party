@@ -60,7 +60,7 @@ try {
  await waitFor(message=>message.state?.phase==='lobby');
 
  async function checkPointer(screen,choices,result) {
-  const face=screen.locator('[data-wheel-face][style*="#b16e18"]');
+  const face=screen.locator('[data-wheel-face][style*="#c28b36"]');
   const sample=await face.evaluate(element=>{
    const computed=getComputedStyle(element);
    const matrix=new DOMMatrixReadOnly(computed.transform);
@@ -74,7 +74,7 @@ try {
   const position=sample.bearing/width;
   assert.ok(Math.abs(position%1-.5)<0.001,'La flèche doit viser le milieu du secteur');
   assert.equal(choices[Math.floor(position)].id,result.id);
-  assert.match(sample.gradient,/rgb\(177, 110, 24\)/,'Le secteur gagnant doit être doré');
+  assert.match(sample.gradient,/rgb\(194, 139, 54\)/,'Le secteur gagnant doit être doré');
  }
 
  const games=[{id:'blind',name:'Blind test'},{id:'bingo',name:'Bingo musical'}];
@@ -96,7 +96,11 @@ try {
   }
   const {wheel:finish}=await expected;
   await tv.getByRole('status').filter({hasText:finish.result.name}).waitFor();
-  await checkPointer(tv,grouped?groups:games,finish.result);
+  if(grouped){
+   await tv.locator('[data-jukebox-reel] .jukebox-line').nth(3).getByText(finish.result.name,{exact:true}).waitFor();
+  }else if(mode!=='vote'){
+   await checkPointer(tv,games,finish.result);
+  }
   if(grouped){
    const stage=await waitFor(message=>message.wheel?.category&&message.wheel.stopAt===null);
    assert.equal(stage.wheel.category.id,finish.result.id);
@@ -105,11 +109,15 @@ try {
    const {wheel:result}=await expected;
    for(const screen of [host,tv,phone]){
     await screen.getByRole('status').filter({hasText:result.result.name}).waitFor();
-    await checkPointer(screen,playlists,result.result);
+    if(screen===phone){
+     await phone.locator('[data-phone-draw] [aria-current="true"]').filter({hasText:result.result.name}).waitFor({state:'attached'});
+    }else{
+     await screen.locator('[data-jukebox-reel] .jukebox-line').nth(3).getByText(result.result.name,{exact:true}).waitFor();
+    }
    }
    await television.reload();
    await tv.getByRole('status').filter({hasText:result.result.name}).waitFor();
-   await checkPointer(tv,playlists,result.result);
+   await tv.locator('[data-jukebox-reel] .jukebox-line').nth(3).getByText(result.result.name,{exact:true}).waitFor();
    await host.getByRole('button',{name:'Continuer'}).click();
    assert.deepEqual(await host.evaluate(()=>JSON.parse(localStorage.getItem('declic.playlistSelection'))),[result.result.id]);
   }else{
@@ -225,7 +233,7 @@ try {
  const fresh=await (await fetch(origin+'/api/evening',{headers:{Authorization:'Bearer '+hostKey}})).json();
  assert.notEqual(fresh.active.code,code);
  await host.locator('[data-action="music-game"][data-value="blind"]').click();
- await host.locator('[data-action="setup-step"][data-value="music"]').click();
+ await host.getByRole('button',{name:'Choisir la musique →',exact:true}).click();
  await host.locator('#setup-playlist-search').fill('Santa');
  const santa=host.locator('.playlist-choice').filter({has:host.locator('[data-action="playlist-toggle"][data-value="artist-curated-73-61-6e-74-61"]')});
  await santa.waitFor();

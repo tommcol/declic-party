@@ -108,3 +108,21 @@ DECLIC_LOAD_GAME=blind DECLIC_LOAD_ROUNDS=5 DECLIC_LOAD_RECONNECTS=100 node scri
 ```
 
 Sur le même code, `npm test` a terminé avec **273 tests réussis**, zéro échec et zéro test ignoré. La suite comprend le cycle automatique des huit jeux sur horloge simulée.
+
+## Campagne Chromium sur les huit jeux — 10 décembre 2026
+
+Version testée : `fac36d72f5729e6af545b2ffa0caeca372941082`. Serveur Node local isolé, Chromium 158, données et extraits synthétiques.
+
+La [planche des huit verdicts TV](captures/tv-huit-verdicts-2026-12-10.jpg) rassemble des captures Chromium recadrées aux limites du plateau. Les vérifications de géométrie ont été effectuées sur les vues complètes : 1280 × 1024, 1920 × 1080, 3840 × 2160 et 768 × 1024. Le test vérifie l'absence de défilement, le centrage, la taille et la position du QR code, ainsi que l'ouverture du formulaire d'inscription par le lien associé.
+
+Les huit plateaux actifs ont passé les contrôles d'entrée, de manche, de révélation et de fin. Le scénario inclut le Bingo ex æquo, le mouvement réduit et la compatibilité des anciens états Ciné Palace. Le test solo a également vérifié les dossiers mémorisés dans Music Studio, les modes solo et répétition et la séparation des données de soirée.
+
+Sur smartphone, les huit jeux ont conservé l'inscription, la confirmation de réponse après rechargement, le verdict et les résultats de soirée au rejeu. Les écrans ont été exercés à 320 × 680 et 390 × 844. La lecture Web Audio a démarré depuis la régie avec des extraits de test. Le scénario du Blind test écrit a également vérifié le blocage du double envoi. Le test de routage a vérifié le transfert régie → TV 1 → TV 2 → régie, la continuité de la position de lecture et les effets du cartoucheur sur la seule sortie active. Ce parcours a dépassé le délai lors du premier passage. Avec les animations réduites et la qualité légère pour les fenêtres de régie et TV, il s'est terminé sans modifier l'application ni les assertions audio.
+
+La première ligne de Bingo, la relance et l'annulation d'une manche au clavier, le bilan du joueur éliminé et le remplacement d'un extrait indisponible au Tyrolien et sur la Frise ont été vérifiés. Les sélecteurs du scénario d'élimination ont été actualisés pour vérifier le choix enregistré et les points hors compétition affichés aujourd'hui.
+
+La suite Node compte 273 réussites, zéro échec et zéro test ignoré. La campagne utilise un seul navigateur de laboratoire pour la diffusion, avec des sources audio synthétiques. Le cast physique, les appareils mobiles réels et une soirée avec une bibliothèque musicale réelle restent à valider. Les 72 contrôles conservent le statut de preuve partielle.
+
+Les captures de la [planche smartphone](captures/smartphone-huit-jeux-2026-12-10.jpg) proviennent des deux tailles testées. La recette roulette a contrôlé la flèche et le secteur doré de la roue impériale, le résultat au centre du jukebox, le choix actif sur téléphone, les reconnexions, un catalogue de 221 playlists et l'archive exportée. La recette de régie a contrôlé la répétition avec 10 figurants et le maintien de la position de Pause/Reprendre à moins d'un pixel CSS près.
+
+Chromium avec SwiftShader a rendu dix compositions distinctes, puis a exercé la perte et la restauration du contexte WebGL en qualité Spectaculaire. Le contenu de manche est resté disponible en secours Canvas 2D. Le scénario de démonstration Tyrolien 3D a conservé le palier pendant la montée et après l'arrivée, avec restauration sans rejouer le déplacement. Cet essai ne mesure pas les performances sur une carte graphique ou une télévision physique.
