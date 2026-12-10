@@ -104,7 +104,13 @@ const editorialAliasGroups=[
  [["Premiers baisers","Emmanuelle Mottaz"],["Premiers Baisers","Emmanuelle"]],
  [["Dragon Ball Z","Ariane"],["Dragon Ball Z","Ariane Gil (Club Dorothée)"]],
  [["Un poco loco","Andrea Santamaria & Ary Abittan"],["Un Poco Loco","Andrea Santamaria & Damien Ferrette"]],
- [["Denver, le dernier dinosaure","Générique VF"],["Denver, le dernier dinosaure","Bernard Lorne"]]
+ [["Denver, le dernier dinosaure","Générique VF"],["Denver, le dernier dinosaure","Bernard Lorne"]],
+ [["Gangsta’s Paradise","Coolio feat. L.V."],["Gangsta's Paradise","Coolio"]],
+ [["Bibbidi-Bobbidi-Boo","La Bonne Fée"],["Bibbidi-Bobbidi-Boo","VF Cendrillon"]],
+ [["Être un homme comme vous","José Germain & Jean Stout"],["Être un homme comme vous","Le Roi Louie & Baloo (VF)"]],
+ [["L'Amour brille sous les étoiles","Emmanuel Curtil & Maïdi Roth"],["L'Amour brille sous les étoiles","VF Le Roi Lion"]],
+ [["Tout le monde veut devenir un cat","José Germain"],["Tout le monde veut devenir un cat","VF Les Aristochats"]],
+ [["Un jour mon prince viendra","Lucienne Dugard"],["Un jour mon prince viendra","VF Blanche-Neige"]]
 ].map(group=>group.map(([title,artist])=>recordingKey(title,artist)));
 // Verified translated song pairs. Remove only screen categories, never the VO recording.
 // Original-language songs with no confirmed replacement remain untouched.
@@ -133,7 +139,20 @@ const frenchScreenPairs=[
  ["Un jour mon prince viendra","Lucienne Dugard",[["Some Day My Prince Will Come","Adriana Caselotti"]]],
  ["Un poco loco","Andrea Santamaria & Ary Abittan",[["Un Poco Loco","Anthony Gonzalez & Gael García Bernal"]]],
  ["Supercalifragilisticexpialidocious","Éliane Thibault & Michel Roux",[["Supercalifragilisticexpialidocious","Julie Andrews & Dick Van Dyke"]]],
- ["Dragon Ball Z","Ariane",[["Dragon Ball Z (Cha-La Head-Cha-La)","Hironobu Kageyama"]]]
+ ["Dragon Ball Z","Ariane",[["Dragon Ball Z (Cha-La Head-Cha-La)","Hironobu Kageyama"]]],
+ ["Réflexion","Marie Galey",[["Reflection","Lea Salonga"]]],
+ ["Comme un homme","Patrick Fiori",[["I'll Make a Man Out of You","Donny Osmond"]]],
+ ["Le Monde qui est le mien","Emmanuel Dahl",[["Go the Distance","Roger Bart"]]],
+ ["De zéro en héros","Les Muses",[["Zero to Hero","Lillias White"]]],
+ ["Cheminée cheminée","Michel Roux",[["Chim Chim Cher-ee","Dick Van Dyke"],["Chim Chim Cher-ee","Dick Van Dyke & Julie Andrews"]]],
+ ["Un morceau de sucre","Éliane Thibault",[["A Spoonful of Sugar","Julie Andrews"]]],
+ ["Tendre Rêve","Paulette Rollin",[["A Dream Is a Wish Your Heart Makes","Ilene Woods"]]],
+ ["Bibbidi-Bobbidi-Boo","La Bonne Fée",[["Bibbidi-Bobbidi-Boo","Verna Felton"]]],
+ ["Être un homme comme vous","José Germain & Jean Stout",[["I Wan’na Be Like You","Louis Prima & Phil Harris"]]],
+ ["Aie confiance","Roger Carel",[["Trust in Me","Sterling Holloway"]]],
+ ["Tout le monde veut devenir un cat","José Germain",[["Everybody Wants to Be a Cat","Scatman Crothers"]]],
+ ["Des gammes et des arpèges","Les Aristochats",[["Scales and Arpeggios","Robie Lester"]]],
+ ["Soyez prêtes","Jean Piat",[["Be Prepared","Jeremy Irons"]]]
 ].map(([title,artist,rows])=>[recordingKey(title,artist),rows.map(([t,a])=>recordingKey(t,a))]);
 // Verified editorial credit corrections keep the old IDs; prior automatic audio must be checked against the new credit.
 const editorialCreditFixes=new Map([["Un poco loco","Andrea Santamaria & Ary Abittan","Un Poco Loco","Andrea Santamaria & Damien Ferrette","https://www.mediatheques.strasbourg.eu/doc/IGUANA_2/962259/coco-bande-originale-francaise-du-film"],["Denver, le dernier dinosaure","Générique VF","Denver, le dernier dinosaure","Bernard Lorne","https://bibliotheques.agglopolys.fr/EXPLOITATION/Default/doc/AGLO/500549"]].map(([oldTitle,oldArtist,title,artist,source])=>[recordingKey(oldTitle,oldArtist),{title,artist,source}]));
@@ -187,6 +206,8 @@ function importIdentityIndex(tracks,previews){
  }
  return {add,resolve};
 }
+// Different recorded interpretations: ignore only the weak same-work/title signal.
+const knownDistinctRecordings=[[["Baby Mine","Alison Krauss"],["Baby Mine","Betty Noyes"]],[["The Good, the Bad and the Ugly","Ennio Morricone"],["The Good, the Bad and the Ugly","Hugo Montenegro"]]].map(group=>new Set(group.map(([title,artist])=>recordingKey(title,artist))));
 function recordingDuplicateGroups(tracks,previews){
  const groups=new Map();
  function put(key,id){if(!groups.has(key))groups.set(key,new Set());groups.get(key).add(id);}
@@ -198,7 +219,7 @@ function recordingDuplicateGroups(tracks,previews){
   // Same title and screen work with different performers is only a review signal.
   if(track.work&&track.playlists.some(tag=>screenPlaylistTags.has(tag)))put('screen:'+screenWorkKey(track.work)+'|'+normalizeLibraryText(track.title),track.id);
  }
- return [...groups].filter(([,ids])=>ids.size>1).map(([key,ids])=>({key,ids:[...ids]}));
+ return [...groups].filter(([key,ids])=>ids.size>1&&!(key.startsWith('screen:')&&knownDistinctRecordings.some(group=>[...ids].every(id=>group.has(id))))).map(([key,ids])=>({key,ids:[...ids]}));
 }
 const duplicateReason=key=>key.startsWith('deezer:')?'Même référence Deezer':key.startsWith('isrc:')?'Même code ISRC':key.startsWith('screen:')?'Même chanson et œuvre, crédits différents':'Titre et artiste similaires';
 function safeRecordingGroup(members,previews,assistant){
@@ -773,8 +794,8 @@ export class MusicLibrary extends DurableObject {
   const byId=new Map(all.map(t=>[t.id,t]));
   const suppressed=new Set();
   for(const [preferred,alternatives] of frenchScreenPairs){
-   const vf=byId.get(preferred);
-   if(vf&&!excluded.has(preferred)&&vf.playlists.some(tag=>screenPlaylistTags.has(tag)))for(const id of alternatives)suppressed.add(id);
+   const vf=(editorialAliasIndex.get(preferred)||[preferred]).map(id=>byId.get(id)).find(t=>t&&!excluded.has(t.id)&&t.playlists.some(tag=>screenPlaylistTags.has(tag)));
+   if(vf)for(const id of alternatives)suppressed.add(id);
   }
   // Incorrect/unsupported credits are not automatically treated as an identical recording.
   const denver=byId.get(recordingKey('Denver, le dernier dinosaure','Générique VF'));
@@ -788,7 +809,10 @@ export class MusicLibrary extends DurableObject {
   const detected=recordingDuplicateGroups(active,previews),reasons=new Map();
   const note=(id,reason)=>{if(!reasons.has(id))reasons.set(id,new Set());reasons.get(id).add(reason);};
   for(const group of detected)for(const id of group.ids)note(id,duplicateReason(group.key));
-  for(const track of active)if(track.creditCorrected||[recordingKey('Denver, le dernier dinosaure','Jean-Claude Corbel'),recordingKey('Je suis ton meilleur ami (Toy Story)','Richard Darbois / VF'),recordingKey('Ami, entends-tu / Je suis ton ami','Charlie Pivot (VF)')].includes(track.id))note(track.id,track.creditCorrected?'Crédit corrigé — contrôle audio conseillé':'Crédit ou version du film à confirmer');
+  for(const track of active){
+   const creditPending=track.creditCorrected&&!['manual','credit-verified'].includes(previews.get(track.id)?.status);
+   if(creditPending||[recordingKey('Denver, le dernier dinosaure','Jean-Claude Corbel'),recordingKey('Je suis ton meilleur ami (Toy Story)','Richard Darbois / VF'),recordingKey('Ami, entends-tu / Je suis ton ami','Charlie Pivot (VF)')].includes(track.id))note(track.id,creditPending?'Crédit corrigé — contrôle audio conseillé':'Crédit ou version du film à confirmer');
+  }
   const editorial=editorialAliasGroups.filter(group=>group.filter(id=>known.has(id)&&!excluded.has(id)).length>1);
   for(const group of editorial)for(const id of group)note(id,'Alias éditorial identifié');
   const hidden=new Set(),replacement=new Map(),grouped=new Map(),used=new Set();
@@ -803,7 +827,8 @@ export class MusicLibrary extends DurableObject {
   for(const group of [...editorial,...automatic]){
    const members=group.map(id=>known.get(id)).filter(t=>t&&!excluded.has(t.id));
    if(members.length<2||members.some(t=>used.has(t.id)))continue;
-   // Explicit aliases are curated even when editorial work labels differ; avoid hiding conflicting local/manual audio.
+   // Explicit aliases are curated even when editorial work labels differ; avoid hiding contradictory recording evidence.
+   if(new Set(members.map(t=>validRecordingIsrc(t.isrc)).filter(Boolean)).size>1)continue;
    const local=members.filter(t=>t.localId&&this.musicAssistant?.hasAudio(t.localId));
    if(local.length>1&&!local.every(t=>t.localId===local[0].localId||this.musicAssistant?.sameAudio?.(local[0].localId,t.localId)))continue;
    const manualProviders=new Set(members.filter(t=>previews.get(t.id)?.status==='manual').map(t=>previews.get(t.id)?.provider_id));

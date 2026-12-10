@@ -64,6 +64,13 @@ test('Le catalogue local croise les filtres, conserve les références et retrou
  assert.equal((await request('/tracks?playlist=disney&q=Friend+Like+Me')).total,0);
  assert.equal((await request('/tracks?playlist=disney&q=The+Bare+Necessities')).total,0);
  assert.equal((await request('/tracks?playlist=mix&q=Jeanne+et+Serge')).total,1);
+ assert.equal((await request('/tracks?playlist=mix&q=Gangsta+s+Paradise+Coolio')).total,1);
+ assert.equal((await request('/tracks?playlist=disney&q=Reflection+Lea+Salonga')).total,0);
+ assert.equal((await request('/tracks?playlist=disney&q=Reflexion+Marie+Galey')).total,1);
+ assert.equal((await request('/tracks?playlist=disney&q=Go+the+Distance+Roger+Bart')).total,0);
+ assert.equal((await request('/tracks?playlist=disney&q=Go+the+Distance+Michael+Bolton')).total,1);
+ assert.equal((await request('/tracks?playlist=mix&q=Baby+Mine')).total,2);
+ assert.equal((await request('/tracks?playlist=mix&review=duplicates&q=Baby+Mine')).total,0);
  assert.ok(summary.disneyFilms.length>=60);
  const disney=await request('/tracks?playlist=disney&work='+encodeURIComponent('Dumbo'));
  assert.ok(disney.tracks.some(track=>track.title==='Baby Mine'&&track.artist==='Betty Noyes'));
