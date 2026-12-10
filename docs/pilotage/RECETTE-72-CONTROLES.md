@@ -85,3 +85,24 @@ Six jeux ont été mesurés à 300 joueurs simulés sur le serveur local : [Blin
 La recette Chromium de la Frise individuelle joue une première manche en automatique puis reçoit un fichier illisible pour l’extrait suivant. Elle vérifie une seule tentative automatique, l’arrêt en attente, l’affichage du bouton « Réessayer l’extrait », la réponse masquée dans la régie et le redémarrage automatique après « Passer l’extrait », avec les scores et l’historique précédents préservés. Le scénario utilise des extraits de test et complète la preuve partielle du contrôle Auto.
 
 La même recette couvre la seconde commande de secours. Une réponse HTTP 503 est simulée sur le dernier extrait de la Frise automatique. La régie indique l’échec du chargement. Après retour de la source, « Réessayer l’extrait » relance le même titre et la même manche, conserve l’historique et les scores acquis, puis le jeu se termine automatiquement. Une erreur reçue après un changement de manche ou de soirée est ignorée par la régie.
+
+## Nouveau contrôle de charge du Blind test — 10 décembre 2026
+
+Version testée : `66026c883e6378633a1af0af81cb48bda9618f63`. Serveur et clients simulés dans le même processus Node 24.22.3 sous Linux, SQLite temporaire, une régie et une TV par campagne. Cinq manches à 300 joueurs par campagne. La suite Node tournait sur le même environnement durant ces essais. Les écarts de temps entre les campagnes restent des observations ponctuelles.
+
+| Mesure | Rafales de 30 reconnexions | Rafales de 100 reconnexions |
+|---|---:|---:|
+| Confirmations reçues | 1 500 / 1 500 | 1 500 / 1 500 |
+| Confirmation au p95 | 303,2 ms | 228,7 ms |
+| Reconnexions récupérées | 60 / 60 | 200 / 200 |
+| Reconnexion maximale | 382,7 ms | 1 182,1 ms |
+| Dernière réponse visible à la régie / TV, délai maximal | 306,5 / 306,8 ms | 231,4 / 231,8 ms |
+| Pic mémoire cumulé du serveur et du simulateur | 439,5 Mio | 559,4 Mio |
+| Erreurs / déconnexions imprévues | 0 / 0 | 0 / 0 |
+
+Les assertions vérifient les verdicts, la synchronisation avec la régie et la TV simulées, l'identité des joueurs après reconnexion et la relecture des cinq manches archivées. Les questions sont synthétiques. Le Wi-Fi, l'audio, le rendu graphique et Batocera restent hors périmètre. La matrice conserve 72 preuves partielles et zéro recette intégrale certifiée.
+
+```sh
+DECLIC_LOAD_GAME=blind DECLIC_LOAD_ROUNDS=5 DECLIC_LOAD_RECONNECTS=30 node scripts/check-local-load.mjs 300
+DECLIC_LOAD_GAME=blind DECLIC_LOAD_ROUNDS=5 DECLIC_LOAD_RECONNECTS=100 node scripts/check-local-load.mjs 300
+```
