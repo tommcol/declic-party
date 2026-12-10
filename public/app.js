@@ -3991,7 +3991,8 @@ async function resolvePlaylistSelection(selection,{allowPartial=false}={}){
  const known=new Map(Object.values(verifiedPlaylists).flatMap(playlist=>playlist.tracks)
   .filter(track=>track.referenceId).map(track=>[track.referenceId,track]));
  for(const candidate of candidates)if(candidate.preview)known.set(candidate.id,candidate.preview);
- const played=new Set(eveningUsage.songs);
+ const played=new Set(eveningUsage.songs.map(String));
+ const alreadyHeard=(candidate,hit)=>Boolean(hit?.id&&played.has(String(hit.id))||candidate?.aliasAudioIds?.some(id=>played.has(String(id))));
  const fresh=[], heard=[];
  let failedBatches=0;
  const neededCovers=settings.musicGame==='coversQuiz'&&settings.coversDirection!=='cover'?Math.max(required,Math.min(candidates.length,required*2)):required;
@@ -3999,7 +4000,7 @@ async function resolvePlaylistSelection(selection,{allowPartial=false}={}){
   settings.musicGame==='coversQuiz'?new Set(tracks.map(track=>track.entry?.map(workKey).join('|'))).size>=neededCovers:
   settings.musicGame==='timeline'&&screenSelected?new Set(tracks.map(track=>workKey(track.entry?.[0]))).size>=required:tracks.length>=required&&(fixedGameMusic()||musicQuestions(tracks,settings).length>=required);
  const ordered=shuffle(candidates).sort((a,b)=>
-  Number(played.has(known.get(a.id)?.id))-Number(played.has(known.get(b.id)?.id))||
+  Number(alreadyHeard(a,known.get(a.id)))-Number(alreadyHeard(b,known.get(b.id)))||
   Number(known.has(b.id))-Number(known.has(a.id)));
  const limit=Math.min(ordered.length,Math.max(48,required*3));
  for(let offset=0;offset<limit&&!enough(fresh);offset+=8){
@@ -4026,11 +4027,11 @@ async function resolvePlaylistSelection(selection,{allowPartial=false}={}){
    if(settings.musicGame==='covers')await checkVinylImage(artwork);
    if(artwork&&!candidate.artwork&&candidate.id)try{await hostRequest('/api/library/artwork','POST',{action:'remember',rows:[{id:candidate.id,url:artwork}]});}catch{}
    await checkPreview(hit.preview);
-   return {...hit,artwork,referenceId:candidate.id,year:candidate.year,genre:candidate.genre,genres:candidate.genres,origins:candidate.origins,timelineWork:settings.musicGame==='timeline'&&screenSelected,work:candidate.work,workUnconfirmed:candidate.workUnconfirmed,screenSelection:screenMode,screenPlaylists:screenMode?screenPlaylists:undefined,screenOptions:screenMode?screenOptions:undefined,choiceTitles,choiceArtists,entry:specialEntry(candidate),confirmedCover:candidate.confirmedCover};
+   return {...hit,artwork,referenceId:candidate.id,aliasAudioIds:candidate.aliasAudioIds,year:candidate.year,genre:candidate.genre,genres:candidate.genres,origins:candidate.origins,timelineWork:settings.musicGame==='timeline'&&screenSelected,work:candidate.work,workUnconfirmed:candidate.workUnconfirmed,screenSelection:screenMode,screenPlaylists:screenMode?screenPlaylists:undefined,screenOptions:screenMode?screenOptions:undefined,choiceTitles,choiceArtists,entry:specialEntry(candidate),confirmedCover:candidate.confirmedCover};
   }));
   for(const result of checked){
    const track=result.status==='fulfilled'&&result.value;
-   if(track)(wheelPrefs.avoidSongs&&played.has(track.id)?heard:fresh).push(track);
+   if(track)(wheelPrefs.avoidSongs&&alreadyHeard(track,track)?heard:fresh).push(track);
   }
  }
  const tracks=enough(fresh)?fresh:[...fresh,...heard];

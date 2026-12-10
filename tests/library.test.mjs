@@ -50,6 +50,14 @@ test('Le catalogue local croise les filtres, conserve les références et retrou
  const aliases=(await request('/tracks?playlist=mix&review=duplicates&q=Take+My+Breath+Away')).tracks;
  assert.equal(aliases.length,2);
  assert.ok(aliases.every(t=>t.duplicateReasons.includes('Alias éditorial identifié')&&t.duplicateGroup));
+ // Historical audio identifiers remain available for repeat avoidance even when an alias is hidden.
+ await request('/verified-preview',{id:aliases[0].id,providerId:'890001',explicit:false},'POST',200);
+ await request('/verified-preview',{id:aliases[1].id,providerId:'890002',explicit:false},'POST',200);
+ const groupedCandidate=(await request('/candidates?playlist=films')).tracks.find(t=>t.id===aliases[0].duplicateGroup);
+ assert.ok(groupedCandidate);
+ assert.deepEqual(new Set(groupedCandidate.aliasAudioIds),new Set(['890001','890002']));
+ // Restore neutral preview status so other catalogue coverage fixtures are unchanged.
+ for(const alias of aliases)await request('/verified-preview',{id:alias.id,providerId:null,explicit:false},'POST',200);
  assert.equal((await request('/tracks?playlist=mix&q=Ce+reve+bleu')).total,1);
  const uncertain=(await request('/tracks?playlist=mix&review=duplicates&q=Inspecteur+Gadget')).tracks;
  assert.ok(uncertain.some(t=>t.duplicateReasons.length>0));

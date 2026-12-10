@@ -846,7 +846,8 @@ export class MusicLibrary extends DurableObject {
    const best=members.reduce((a,b)=>score(b)>score(a)?b:a);
    const canonical=members.find(t=>t.work&&!t.workUnconfirmed)||members[0];
    for(const t of members){used.add(t.id);grouped.set(t.id,best.id);if(t.id!==best.id)hidden.add(t.id);}
-   replacement.set(best.id,{...best,work:best.manualCorrection?best.work:canonical.work||best.work,workSource:best.manualCorrection?best.workSource:canonical.workSource||best.workSource,workUnconfirmed:best.manualCorrection?best.workUnconfirmed:canonical.workUnconfirmed,artwork:best.artwork||members.find(t=>t.artwork)?.artwork,search:members.map(t=>t.search).join(' '),playlists:[...new Set(members.flatMap(t=>t.playlists))]});
+   const aliasAudioIds=[...new Set(members.flatMap(t=>[t.localId?'local-'+t.localId:null,t.deezerId?String(t.deezerId):null,previews.get(t.id)?.provider_id?String(previews.get(t.id).provider_id):null]).filter(Boolean))];
+   replacement.set(best.id,{...best,aliasAudioIds,work:best.manualCorrection?best.work:canonical.work||best.work,workSource:best.manualCorrection?best.workSource:canonical.workSource||best.workSource,workUnconfirmed:best.manualCorrection?best.workUnconfirmed:canonical.workUnconfirmed,artwork:best.artwork||members.find(t=>t.artwork)?.artwork,search:members.map(t=>t.search).join(' '),playlists:[...new Set(members.flatMap(t=>t.playlists))]});
   }
   if(review==='duplicates')return raw.map(t=>({...t,duplicateReview:reasons.has(t.id),duplicateReasons:[...(reasons.get(t.id)||[])],duplicateGroup:grouped.get(t.id)||null}));
   return raw.filter(t=>!hidden.has(t.id)).map(t=>replacement.get(t.id)||t);
@@ -934,8 +935,8 @@ export class MusicLibrary extends DurableObject {
   }
   return [...rows.values()].sort((a,b)=>a.title.localeCompare(b.title,'fr'));
  }
- describe({id,title,artist,year,work,source,workSource,workUnconfirmed,playlists,deezerId,localId,proposedYear,yearSource,artwork,album,isrc,genreLabels,classificationSource,classificationReview,manualCorrection,confirmedCover,duplicateReasons,duplicateGroup,creditCorrected}) {
-  return {id,title,artist,creditCorrected:Boolean(creditCorrected),duplicateReasons:duplicateReasons||[],duplicateGroup:duplicateGroup||null,confirmedCover:confirmedCover||null,manualCorrection:manualCorrection===true,artwork:artwork||null,album:album||null,isrc:isrc||null,genreLabels:genreLabels||[],classificationSource:classificationSource||null,classificationReview:classificationReview===true,year:year||null,proposedYear:proposedYear||null,yearSource:yearSource||null,localFile:Boolean(localId&&this.musicAssistant?.hasAudio(localId)),...(deezerId?{deezerId,deezerLink:'https://www.deezer.com/track/'+deezerId}:{}),work:work?cleanScreenWorkTitle(work):work,workSource,workUnconfirmed,source:librarySources[source]??source??null,
+ describe({id,title,artist,year,work,source,workSource,workUnconfirmed,playlists,deezerId,localId,proposedYear,yearSource,artwork,album,isrc,genreLabels,classificationSource,classificationReview,manualCorrection,confirmedCover,duplicateReasons,duplicateGroup,creditCorrected,aliasAudioIds}) {
+  return {id,title,artist,...(aliasAudioIds?.length?{aliasAudioIds}:{}),creditCorrected:Boolean(creditCorrected),duplicateReasons:duplicateReasons||[],duplicateGroup:duplicateGroup||null,confirmedCover:confirmedCover||null,manualCorrection:manualCorrection===true,artwork:artwork||null,album:album||null,isrc:isrc||null,genreLabels:genreLabels||[],classificationSource:classificationSource||null,classificationReview:classificationReview===true,year:year||null,proposedYear:proposedYear||null,yearSource:yearSource||null,localFile:Boolean(localId&&this.musicAssistant?.hasAudio(localId)),...(deezerId?{deezerId,deezerLink:'https://www.deezer.com/track/'+deezerId}:{}),work:work?cleanScreenWorkTitle(work):work,workSource,workUnconfirmed,source:librarySources[source]??source??null,
    genres:playlists.filter(tag=>validFilters.genres.has(tag)),
    origins:playlists.filter(tag=>validFilters.origin.has(tag)),playlists};
  }
