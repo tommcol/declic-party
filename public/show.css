@@ -3163,3 +3163,43 @@ html.cartoucheur-portrait .cartoucheur-pages button{padding:.1em .55em;font-size
 .tv-shell .bingo-tv-verdict [data-bingo-award] strong{font:700 49px/1.07 Georgia,serif;color:#ffdd91;}
 .tv-shell .bingo-tv-verdict [data-bingo-award] p{overflow-wrap:anywhere;margin:8px 0;}
 .tv-shell .bingo-verdict-statistics{margin-top:12px;}
+
+/* Competition verdicts make the consequence readable before the votes. */
+.tv-shell .chain-verdict-tv {--qcm-fill-delay:.98s;}
+.tv-shell .chain-verdict-tv .chain-tv-locked {
+ display:flex;justify-content:center;align-items:center;width:min(100%,850px);
+ margin:8px auto;padding:12px 26px;gap:26px;
+ background:linear-gradient(110deg,#3b2b1d,#181615 65%);border-block:2px solid #d5a469;
+}
+.tv-shell .chain-verdict-tv .chain-tv-locked > strong{font:700 56px/1 Georgia,serif;}
+.tv-shell .chain-verdict-tv .chain-tv-locked > span:first-child{font-size:27px;}
+.tv-shell .chain-verdict-answer h1{margin:.06em 0;text-align:center;overflow-wrap:anywhere;}
+.tv-shell .chain-verdict-answer p{margin:0;color:#e4c59e;font-size:28px;}
+.tv-shell .chain-verdict-tv[data-chain-focus="vote"] .reaction-vote{
+ width:min(100%,1150px);margin:18px auto;padding:28px 42px;
+ max-width:32ch;font:700 51px/1.14 Georgia,serif;overflow-wrap:anywhere;
+}
+.tv-shell .arena-verdict-tv{--qcm-fill-delay:1.04s;}
+.tv-shell .arena-verdict-tv .arena-verdict-impact:not(:empty){
+ display:flex;justify-content:center;gap:18px;margin:6px auto 10px;
+}
+.tv-shell .arena-verdict-impact strong{
+ padding:8px 20px;font-size:29px;color:#ffe4b9;background:#291e17eb;border-bottom:3px solid #dfaa69;
+}
+.tv-shell .arena-verdict-impact [data-impact="eliminated"]{border-color:#e48776;color:#ffd2c9;background:#3a201feb;}
+.tv-shell .arena-verdict-tv .arena-roster{width:min(100%,1240px);margin:8px auto 10px;}
+.ty-full-show .ty-live-message.ty-verdict-tv {
+ display:grid;gap:6px;top:230px;bottom:auto;right:60px;max-width:530px;
+ padding:14px 22px;background:#081726e8;border-left:4px solid #e6b778;font-size:28px;
+ overflow-wrap:anywhere;
+}
+.ty-full-show .ty-verdict-tv span{color:#f3d9a8;font-size:24px;}
+.ty-full-show .ty-verdict-tv[data-moment="fall"]{border-color:#f18a76;}
+
+@media(prefers-reduced-motion:no-preference){
+ .ty-full-show .ty-live-map:has(.ty-cinema) ~ .ty-verdict-tv{
+  animation:alpine-verdict-after-shot 9s step-end both;
+  animation-delay:calc(-1 * var(--alpine-elapsed,0ms));
+ }
+ @keyframes alpine-verdict-after-shot{0%,95%{visibility:hidden;}100%{visibility:visible;}}
+}

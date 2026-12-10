@@ -110,3 +110,11 @@ Au Blind test, le titre et l’artiste apparaissent dans un même bandeau. Les p
 Au Bingo musical, le titre du tirage et les cartons occupent le centre du plateau. Les cases s’éclairent et le tracé du Bingo conduit à l’annonce du palier, puis au récapitulatif. Les chemins de deux cartons ex æquo restent visibles et les noms sont affichés ensemble. [Capture Studio 54](captures/tv-studio-54-verdict-integre.jpg)
 
 Les captures proviennent de l’écran TV de l’application dans Chromium avec des données synthétiques. Le test vérifie l’ordre de la révélation du Blind test et que les statistiques du Bingo arrivent après le palier.
+
+## Maillon faible, Dernier survivant et Tyrolien · Verdicts intégrés
+
+- [Maillon faible](captures/tv-maillon-faible-verdict-integre.jpg). Le capital sécurisé ouvre le verdict, suivi par le titre puis les votes. Le verdict de vote occupe le plateau pendant le dépouillement et l’élimination.
+- [Dernier survivant](captures/tv-dernier-survivant-verdict-integre.jpg). Les éliminations et les vies perdues ont chacune leur compteur. Les joueurs concernés passent en tête de la liste TV, puis les votes apparaissent.
+- [Tyrolien](captures/tv-tyrolien-verdict-integre.jpg). La légende du gros plan laisse place au bilan de l’équipe, avec son palier ou sa sortie de course. En mouvement réduit, le bilan apparaît immédiatement.
+
+Les captures proviennent de Chromium avec des données synthétiques. La recette vérifie aussi un scénario de douze joueurs dans l’arène, la lisibilité du palier après l’attaque et la conservation de la trajectoire après réception d’un nouvel état réseau.

@@ -237,6 +237,7 @@ export function mountainPanel(game, role, esc, animate, now=Date.now()) {
   const from=subject?trackPoint(subject.position-1,g.levels):{x:50,y:50};
   const to=subject?trackPoint(subject.position,g.levels):from;
   const elapsed=g.showStartedAt?Math.min(9000,Math.max(0,now-g.showStartedAt)):0;
+  const stageOutcome=tv&&game.phase==='reveal'&&subject&&['attack','climb','fall'].includes(moment.kind);
   const mapKey=JSON.stringify([game.gameId,game.phase,g.phase,round,g.loser,g.target,g.winner,animate,g.showStartedAt,
     g.teams.map(item=>[item.id,item.position,item.eliminated,item.name,item.color,item.icon])]);
   const targets=g.teams.filter(item=>!item.eliminated&&item.id!==g.beneficiary);
@@ -257,7 +258,7 @@ export function mountainPanel(game, role, esc, animate, now=Date.now()) {
       ${tv&&['climb','attack','fall','podium'].includes(moment.kind)?'<i class="ty-summit-flare" aria-hidden="true"></i>':''}
       ${tv?alpineCinema(game,esc,animate&&(!g.showUntil||now<g.showUntil)):''}
      </div>`:''}
-    ${finale}${g.suddenDeath&&!finished?'<p class="ty-sudden-death">DÉPARTAGE · LES PLUS BAS RESTENT EN COURSE</p>':''}${message&&!finished?`<p class="ty-live-message" data-moment="${moment.kind}" role="status">${message}</p>`:''}
+    ${finale}${g.suddenDeath&&!finished?'<p class="ty-sudden-death">DÉPARTAGE · LES PLUS BAS RESTENT EN COURSE</p>':''}${message&&!finished?`<p class="ty-live-message${stageOutcome?' ty-verdict-tv':''}" data-moment="${moment.kind}"${stageOutcome?` style="--alpine-elapsed:${elapsed}ms"`:''} role="status">${stageOutcome?`<strong>${message}</strong><span>${subject.eliminated?'Équipe hors course':`Palier ${subject.position} / ${g.levels}`}</span>`:message}</p>`:''}
     ${host?mountainExplanation(game).map(note=>`<p class="ty-round-reason">${esc(note)}</p>`).join(''):''}
     ${clock?vote:''}
     ${host&&best&&game.phase==='reveal'?`<p class="ty-round-leader">Meilleure performance · <b>${best}</b></p>`:''}

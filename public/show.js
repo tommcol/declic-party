@@ -476,7 +476,7 @@ export function playTVVerdict(root, game, previousTimeline=new Map()) {
   {opacity:1,transform:'none'}
  ];
  const bingoMilestone=root.querySelector('.bingo-tv-verdict[data-bingo-milestone]');
- const statisticsAt={blind:850,bingo:bingoMilestone?0:450,coversQuiz:1090}[musicGame]??260;
+ const statisticsAt={blind:850,bingo:bingoMilestone?0:450,coversQuiz:1090,chain:830,survival:950}[musicGame]??260;
  if(!elimination&&!bingoMilestone){
   enter('[data-qcm-verdict="true"] .tv-qcm-card',up(12,.98),320,statisticsAt,70);
   enter('.tv-qcm-meter',[
@@ -569,6 +569,7 @@ export function playTVVerdict(root, game, previousTimeline=new Map()) {
    enter('.vinyl-stage .vinyl-votes,.vinyl-stage .tv-qcm-caption,.vinyl-stage .show-recap',up(8),280,1050,38);
    break;
   case 'survival':
+   enter('.arena-verdict-impact > strong',up(15,.94),370,120);
    enter('.arena-lost-heart',[
     {opacity:1,transform:'scale(1.25)'},{opacity:.75,transform:'translateY(6px) rotate(16deg)'},
     {opacity:.2,transform:'translateY(18px) rotate(28deg)'}
@@ -604,6 +605,8 @@ export function playTVVerdict(root, game, previousTimeline=new Map()) {
      {opacity:1,transform:'none'}
     ],310,430);
     enter('.chain-tv-locked[data-secured="false"]',up(9),360);
+    enter('.chain-verdict-answer',up(14),360,560);
+    enter('.chain-verdict-statistics .show-recap,.chain-verdict-statistics .show-awards',up(10),310,1160);
    }
    break;
   default:

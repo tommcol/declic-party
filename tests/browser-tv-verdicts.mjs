@@ -325,11 +325,16 @@ try{
  const eliminated=scene.locator('[data-chain-verdict="elimination"]');
  await eliminated.waitFor({state:'attached'});
  assert.equal(await eliminated.evaluate(node=>node.getAnimations().length),1);
+ assert.equal(await scene.locator('.chain-verdict-tv .tv-qcm-panel').count(),0);
+ assert.equal(await scene.locator('.chain-verdict-tv .chain-tv-locked').count(),0);
+
  const [tyrolien,tyrolienQuestion,{mountain}]=scenes[8];
  display([tyrolien,tyrolienQuestion,{mountain:{...mountain,teams:mountain.teams.map(team=>
   team.id==='b'?{...team,position:7,eliminated:true}:team)}}]);
  const falling=scene.locator('.ty-climber.falling');
  await falling.waitFor({state:'attached'});
+ await scene.locator('.ty-verdict-tv[data-moment="fall"]').getByText('Équipe hors course',{exact:true}).waitFor({state:'attached'});
+
  assert.equal(await falling.evaluate(node=>getComputedStyle(node).animationName),'alpine-fall-to-floor');
  await scene.locator('.ty-live-map').evaluate(node=>node.dataset.testRetained='yes');
  await falling.evaluate(node=>{node.testFallAnimation=node.getAnimations().find(animation=>animation.animationName==='alpine-fall-to-floor');});
@@ -339,7 +344,10 @@ try{
  display([tyrolien,tyrolienQuestion,{mountain:{...mountain,phase:'attack',beneficiary:'a',target:'b',
   teams:mountain.teams.map(team=>team.id==='b'?{...team,position:4}:team)}}]);
  await scene.locator('.ty-live-map[data-moment="attack"] .ty-attack-route').waitFor();
+ await scene.locator('.ty-verdict-tv[data-moment="attack"]').getByText('Palier 4 / 6',{exact:true}).waitFor({state:'attached'});
+
  assert.equal(await scene.locator('.ty-live-map .ty-climber.climbing').count(),1);
+ assert.equal(await scene.locator('.ty-verdict-tv[data-moment="attack"]').evaluate(node=>getComputedStyle(node).visibility),'hidden');
  const endedAttack={...mountain,phase:'attack',beneficiary:'a',target:'b',
   showStartedAt:Date.now()-12000,showUntil:Date.now()-2000,
   teams:mountain.teams.map(team=>team.id==='b'?{...team,position:4}:team)};
@@ -347,6 +355,9 @@ try{
  await scene.locator('.ty-live-map .ty-climber.climbing').waitFor({state:'detached'});
  assert.equal(await scene.locator('.ty-live-map .ty-climber').count(),2);
 
+ const alpineVerdict=scene.locator('.ty-verdict-tv[data-moment="attack"]');
+ await alpineVerdict.waitFor({state:'visible'});
+ if(captures)await television.screenshot({path:join(captures,'tyrolien-palier.jpg'),type:'jpeg',quality:86});
  const denseTimeline=Array.from({length:11},(_,index)=>({...base,year:1970+index*2,
   id:index===6?'timeline':'record-'+index,title:index===6?'Le titre placé exactement au milieu de la frise':'Titre '+index}));
  display(['timeline',{target:'timeline',title:denseTimeline[6].title},{
@@ -361,6 +372,17 @@ try{
  await chronology.getByText('3 votes · 2 autres positions',{exact:true}).waitFor();
  assert.equal(await chronology.locator('.chronoscope-revealed').evaluate(node=>node.getAnimations().length),0);
  assert.ok(await chronology.evaluate(node=>node.getBoundingClientRect().bottom<=innerHeight));
+ const [arena,arenaQuestion,arenaContext]=scenes[6];
+ const crowdedArena=[...Array.from({length:10},(_,i)=>({id:'extra-'+i,name:'Joueur '+(i+1),score:0,lives:3})),
+  teams[0],{...teams[1],lives:0,eliminated:true}];
+ display([arena,arenaQuestion,{...arenaContext,teams:crowdedArena,gameId:'arena-crowded'}],'reveal',true);
+ const impact=scene.locator('#app.no-show-animation .arena-verdict-impact');
+ await impact.getByText('1 élimination',{exact:true}).waitFor();
+ await impact.getByText('1 vie perdue',{exact:true}).waitFor();
+ const arenaRows=scene.locator('.arena-verdict-tv .arena-roster li');
+ assert.equal(await arenaRows.count(),8);
+ assert.equal(await arenaRows.first().getAttribute('data-outcome'),'eliminated');
+ assert.equal(await arenaRows.nth(1).getAttribute('data-outcome'),'lost');
  display(scenes[0],'reveal',true);
  await scene.locator('#app.no-show-animation .blind-reveal').waitFor();
  await scene.locator('.show-motion-plane').waitFor({state:'hidden'});

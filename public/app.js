@@ -831,6 +831,7 @@ function stage(){if(!game)return grandSoirWelcome();const q=currentQ(),phase=gam
  }
  if(phase==='lobby')return `<div class="stage-content"><span class="eyebrow">PRÊTS À FAIRE LE DÉCLIC ?</span><div class="stage-wave" aria-hidden="true">${homeIcon('wave')}</div><h1>La soirée commence ici.</h1><p class="help">${game.mode==='phone'?'Scannez le QR code pour rejoindre la soirée.':'Installez vos équipes et testez vos touches !'}</p><p class="mini" style="color:#c4b2dc">${game.teams.length} équipe(s) · ${total} questions</p></div>`;
  if(role==='tv'&&phase==='reveal'&&game.settings?.bingo&&q)return bingoTVVerdict(q,total);
+ if(role==='tv'&&phase==='reveal'&&game.settings?.chain&&q)return chainTVVerdict(q);
  if(game.musicGame==='blind'&&q&&(q.title||phase!=='reveal')&&['playing','buzzed','reveal'].includes(phase))return blindStage(q,phase,total);
  if(q?.target==='soundtrack'&&phase==='reveal')return `<div class="stage-content cinema-stage"><span class="eyebrow">Ciné Palace</span>${cinemaReveal(q)}${tvQcmCards(q,phase)}${roundRecap()}</div>`;
  if(q?.target==='soundtrack'&&phase==='playing')return `<div class="stage-content cinema-stage"><span class="eyebrow">Ciné Palace</span><div class="cinema-live-screen"><i class="cinema-projector-glass" aria-hidden="true"></i><h1>${esc(q.prompt)}</h1></div>${timerMarkup()}${tvQcmCards(q,phase)}</div>`;
@@ -913,14 +914,22 @@ function survivalStage(q,phase,total){
   reveal?survivalRoundTitle(q):count?`Départ dans ${count}`:phase==='lobby'?'Entrez dans l’arène':phase==='ready'?'Prochain extrait':q?.prompt||'À vous de jouer';
  const visible=finished?active:[...active,...game.teams.filter(player=>player.eliminated&&outcomes?.some(result=>result.id===player.id))];
  const duel=role==='tv'&&visible.length===2&&active.length===2&&!finished&&['playing','ready','reveal'].includes(phase);
+ const staged=role==='tv'&&reveal;
+ const impacted=new Map((outcomes||[]).map(row=>[row.id,row.status]));
+ const priority={eliminated:0,lost:1,shield:2};
+ const roster=staged?[...visible].sort((a,b)=>(priority[impacted.get(a.id)]??3)-(priority[impacted.get(b.id)]??3)):visible;
+ const eliminated=staged?(outcomes||[]).filter(row=>row.status==='eliminated').length:0;
+ const lost=staged?(outcomes||[]).filter(row=>row.status==='lost').length:0;
  const label=active.length===1?'joueur en lice':'joueurs en lice';
- return `<div class="stage-content arena-stage" data-arena-phase="${phase}" data-arena-duel="${duel}"><span class="eyebrow">${duel?'Duel · Last One Standing':'Last One Standing'}</span>
+ return `<div class="stage-content arena-stage${staged?' arena-verdict-tv':''}" data-arena-phase="${phase}" data-arena-duel="${duel}"><span class="eyebrow">${duel?'Duel · Last One Standing':'Last One Standing'}</span>
  ${game.survivalTieBreak&&!finished&&!winner?'<p class="arena-comeback">Mort subite · justesse puis rapidité</p>':''}${winner?`<p class="arena-champion">${avatarBadge(winner)} Dernier survivant</p>`:''}<h1>${esc(title)}</h1>
  ${finished?`<p>${game.historyCount??game.history?.length??0} manches jouées</p>`:`<p class="arena-counter">${active.length} ${label} · Manche ${game.index+1} / ${total}</p>`}
  ${phase==='lobby'?`<p>Deux joueurs minimum. Une erreur ou une absence coûte une vie.</p>`:''}
  ${reveal&&q?`<p class="reveal-artist">${esc(q.target==='artist'?q.title:q.artist)}</p>${q.target==='screenWork'?workVisual(q)+workCredit(q):''}`:''}
  ${reveal&&game.survivalRound?.replay?'<p class="arena-comeback">Tous les joueurs encore en lice repartent avec une vie.</p>':''}
- ${tvQcmCards(q,phase)}${visible.length?survivalRoster(visible,outcomes,{limit:8}):''}
+ ${staged?`<div class="arena-verdict-impact">${eliminated?`<strong data-impact="eliminated">${eliminated} élimination${eliminated===1?'':'s'}</strong>`:''}${lost?`<strong data-impact="lost">${lost} vie${lost===1?' perdue':'s perdues'}</strong>`:''}</div>`:tvQcmCards(q,phase)}
+ ${roster.length?survivalRoster(roster,outcomes,{limit:8}):''}
+ ${staged?tvQcmCards(q,phase):''}
  ${phase==='playing'?`${role==='tv'?'':`<p>${answered} / ${eligible} réponses</p>`}${timerMarkup()}`:''}
  </div>`;
 }
@@ -2279,6 +2288,15 @@ function bingoPhone(){
  ${phase==='reveal'?`<p role="status">${!card.card.some(song=>song.id===q.id)?modern&&game.me?.correct?'Titre absent de votre carton · +20 pts':'Ce morceau ne figurait pas sur votre grille.':!game.me?.attempts?'Non trouvé · case cochée automatiquement':game.me.correct?'Bonne réponse ✓':'Réponse incorrecte · case cochée automatiquement'}</p><p class="round-points">+${game.me?.total||0} points</p>
  ${fastest?'<span class="bingo-honour">L’Éclair</span>':''}${combo?'<span class="bingo-honour">Combo</span>':''}`:''}
  ${ownProgress?`<p class="bingo-congrats">Bravo ! ${ownProgress.count} combinaison(s) complète(s)</p>`:''}`}</div></section>${eveningRanking()}</main>`;
+}
+function chainTVVerdict(q){
+ const vote=chainVotePanel();
+ if(vote)return `<div class="stage-content chain-verdict-tv" data-chain-focus="vote"><span class="eyebrow">Maillon faible · Vote</span>${vote}</div>`;
+ const title=q.target==='artist'?q.artist||q.answer:q.title||q.answer;
+ return `<div class="stage-content chain-verdict-tv" data-chain-focus="capital"><span class="eyebrow">Maillon faible · Verdict</span>
+  ${chainTVReveal()}<div class="chain-verdict-answer"><h1>${esc(title)}</h1>${q.target==='artist'||!q.artist?'':`<p>${esc(q.artist)}</p>`}</div>
+  <div class="chain-verdict-statistics">${questionExplanation(q)}${tvQcmCards(q,'reveal')}${roundRecap()}${showRoundAwards()}${recordingCreditMarkup(q)}</div>
+ </div>`;
 }
 function chainTVReveal(){
  if(role!=='tv'||!game.settings?.chain||game.phase!=='reveal')return '';
