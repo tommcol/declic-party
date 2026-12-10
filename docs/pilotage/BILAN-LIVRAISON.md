@@ -1,10 +1,8 @@
 # Déclic Party — bilan de livraison
 
-## Grand Soir — état au 9 décembre 2026
+## Grand Soir — version de recette du 10 décembre 2026
 
-Référence logicielle `2b5166a` sur [show-experience](https://github.com/tommcol/declic-party/tree/show-experience). Les essais ci-dessous sont réalisés sur serveur local et dans Chromium. La validation en salle et l’acceptation artistique restent ouvertes.
-
-La suite Node complète a réussi sur cette révision. **271 tests réussis, aucun échec ni test ignoré**, en 88,2 secondes dans l’environnement local de recette.
+Référence logicielle `e28324b` sur [show-experience](https://github.com/tommcol/declic-party/tree/show-experience). [GitHub Actions](https://github.com/tommcol/declic-party/actions/runs/48568547690) a confirmé **274 tests Node et 11 scénarios Chromium réussis**. Les huit verdicts TV et le bloc sonore sont intégrés. L’écoute, la lisibilité et la fluidité sur le matériel de soirée restent à valider.
 
 ### Les huit jeux
 
@@ -30,22 +28,14 @@ Les essais de vote mesurent aussi la rafale complète, de l’envoi à la récep
 | TV 16:9 | [Huit manches](captures/tv-manches-huit-jeux.webp), [Grand Studio du décompte au podium](captures/tv-grand-studio-phases.webp), [verdicts](TV-VERDICTS-GRAND-SOIR.md) et [cérémonies](TV-CEREMONIES-GRAND-SOIR.md) | Lisibilité à distance, fluidité sur TV et validation artistique des mises en scène. |
 | Régie et smartphones | [Régie de conduite](REGIE-CONDUITE-GRAND-SOIR.md) et [huit parcours smartphone](SMARTPHONE-GRAND-SOIR.md) | Lisibilité avec un animateur en situation, Android et iPhone physiques. |
 | Moteur graphique | WebGL et secours Canvas 2D, mouvement réduit, reprise du prototype 3D alpin après perte de contexte | Fluidité et consommation GPU sur appareils réels. Intégration Three.js dans la TV de partie encore ouverte. |
-| Identité sonore | [Aperçu des signatures des huit jeux](SON-GRAND-SOIR.md), [huit effets Kenney et licence CC0](CARTOUCHEUR-BANQUE-KENNEY.md), [inventaire des candidats](RESSOURCES-ARTISTIQUES-WORK.md) | Compléter la banque finale et équilibrer les volumes à l’écoute. |
+| Identité sonore | [Aperçu des signatures des huit jeux](SON-GRAND-SOIR.md), [inventaire et licences des 102 sons locaux du cartoucheur et du public](CARTOUCHEUR-BANQUE-KENNEY.md) | Équilibre des volumes et synchronisation à l’écoute sur la TV. |
 | Cartoucheur et audio TV | [Transfert entre deux TV puis régie, sons personnels et annulation au changement de sortie](CARTOUCHEUR-LIAISON.md) | Cast et sortie physique, niveaux perçus, contrôle avec une tablette hors du profil navigateur de régie. |
 
 La [matrice des 72 contrôles](RECETTE-72-CONTROLES.md) conserve les preuves partielles et les conditions de chaque essai. Les résultats locaux et les captures n’attestent pas le débit du Wi-Fi en salle ou la capacité de l’installation Batocera.
 
-### Répétition physique à consigner
+### Recette physique
 
-| Situation | Résultat attendu |
-|---|---|
-| Régie, TV et deux téléphones sur le réseau de la salle | Les deux appareils rejoignent par le QR code. Une reconnexion en manche retrouve le choix et la même échéance. |
-| Activation du son dans l’onglet TV puis diffusion de cet onglet | Le test sonore, un extrait et un jingle sortent du téléviseur. Une seule sortie est audible. |
-| Deux TV ouvertes, transfert du son puis retour PC | L’extrait reprend à la position courante et un seul écran joue le jingle du cartoucheur. |
-| Cartoucheur sur tablette après rechargement | L’association est conservée. La révélation visuelle apparaît sur l’écran et un son personnel valide se joue. |
-| TV en niveaux Léger, Standard et Spectaculaire | Le cadre 16:9 reste entier et sans défilement. Les compteurs, réponses et résultats se lisent depuis les places les plus éloignées. |
-
-Pour la procédure, voir [mise à jour, sauvegarde et retour arrière](../../BATOCERA-VALIDATION.md) et [répétition générale](../LABORATOIRE-REPETITION.md#répétition-générale).
+La [fiche d’essai](../../BATOCERA-VALIDATION.md#2-faire-lessai-réel) réunit les contrôles d’accueil, de TV, de son, de cartoucheur, de reconnexion et d’archivage. Le même document décrit la sauvegarde, la mise à jour et le retour arrière de Studio TV.
 
 ## Bilan des premiers lots
 ## État de la version

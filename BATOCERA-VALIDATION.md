@@ -62,16 +62,21 @@ choisissez un port libre dans la commande.
 
 ## 2. Faire l’essai réel
 
-1. Reprendre une soirée ou en créer une avec quatre personnes. Scanner le QR
-   code avec Android et iPhone. Déconnecter puis reconnecter un téléphone.
-2. Jouer un extrait réel. Vérifier le volume musique, ambiance et effets
-   depuis la position d’écoute des invités. Essayer les commandes de pause.
-3. Passer un jeu en équipe et un jeu individuel. Tester la révélation, une
-   distinction de l’Assistant et un podium sur la télévision.
-4. Pendant une manche d’essai, arrêter puis relancer Studio TV. Vérifier la
-   reprise, le pseudo, l’avatar et les réponses déjà enregistrées.
-5. Terminer la soirée puis ouvrir **Historique des soirées** depuis l’accueil.
-   Vérifier le bilan et son export.
+La référence de recette est le commit `e28324b` sur `show-experience`. Notez le commit affiché en fin de mise à jour, les appareils utilisés et le réseau. Préparez une soirée d’essai, deux téléphones sur le même Wi-Fi, la TV et quelques extraits de votre bibliothèque. Le **Mode répétition** reste disponible pour un premier passage avec des données séparées.
+
+| Étape | Manipulation | Résultat à observer |
+|---|---|---|
+| 1 · Accueil | Depuis la régie, ouvrir **Écran TV**, puis scanner le QR code avec les deux téléphones. | Les deux appareils rejoignent le bon salon et leurs pseudos apparaissent sur la TV. |
+| 2 · Cadre TV | Passer en plein écran et essayer **Léger**, **Standard** et **Spectaculaire**. Observer depuis la place la plus éloignée. | Cadre 16:9 centré, textes lisibles, bandeaux et options sans chevauchement ni défilement. Noter le premier niveau qui devient saccadé. |
+| 3 · Son et cast | Diffuser l’onglet TV, puis cliquer sur **Activer et tester le son TV**. Lancer un extrait et régler séparément **Extrait** et **Effets** depuis la régie. | Le signal, l’extrait et les effets sortent de la TV une seule fois. Les commandes modifient le volume attendu sans faire repartir l’extrait. |
+| 4 · Cartoucheur | Associer une tablette ou un téléphone au cartoucheur, recharger sa page et lancer les applaudissements ainsi qu’un son personnel pendant un extrait. Réessayer avec une seconde fenêtre TV et revenir à la régie. | L’association est conservée. L’extrait garde sa position et l’effet s’entend uniquement sur la sortie active. |
+| 5 · Réponse et reconnexion | Au Blind test, répondre sur un téléphone, couper brièvement son Wi-Fi puis revenir. Faire une pause et reprendre depuis la régie. | Le même pseudo et le choix confirmé reviennent. Le chrono et le verdict concordent entre la régie, la TV et le téléphone. |
+| 6 · Mises en scène | Regarder un verdict dans chacun des huit jeux. Provoquer si possible une ligne de Bingo, une élimination, une montée du Tyrolien et un podium. | La conséquence du jeu est lisible avant le récapitulatif. Noter la scène et le décalage constaté si l’image et le son semblent désynchronisés. |
+| 7 · Reprise et archive | Pendant une soirée d’essai, redémarrer uniquement Studio TV, reprendre la soirée, puis la clôturer. Ouvrir **Historique des soirées** et exporter le bilan. | Les joueurs, les résultats et le classement sont récupérés. L’export correspond à la soirée d’essai. |
+
+Consigner chaque étape comme **réussie**, **en échec** ou **à refaire**. Pour un échec, noter le jeu, la commande, l’appareil, la sortie sonore et le résultat observé. Une photo du téléviseur ou une courte vidéo peut aider à retrouver le moment concerné.
+
+La référence a passé [274 tests Node et 11 scénarios Chromium sur GitHub](https://github.com/tommcol/declic-party/actions/runs/48568547690). Dix contrôles ciblés ont aussi réussi en local sous Node 22, dont le redémarrage du serveur, les cycles automatiques simulés des huit jeux et le transfert Music Studio. La [matrice des 72 contrôles](docs/pilotage/RECETTE-72-CONTROLES.md) conserve ces preuves partielles. Les résultats des essais sur le matériel de soirée restent à consigner.
 
 ## 3. Revenir à la version précédente
 
