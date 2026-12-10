@@ -1,5 +1,5 @@
 import {playShowCue} from './show.js';
-import {stageAccent,STAGE_ACCENT_FILES} from './show-sound.js';
+import {stageAccent,stageAudience,STAGE_ACCENT_FILES,STAGE_AUDIENCE_FILE} from './show-sound.js';
 
 const CARTOUCHEUR_VOICES=3;
 const CARTOUCHEUR_PEAK=.28;
@@ -226,6 +226,21 @@ export class SoundDesk {
    this.effectGain.gain.value=this.effects;
    this.effectGain.connect(this.ctx.destination);
   }
+  const audience=stageAudience(type),buffered=this.stageAccents?.get(STAGE_AUDIENCE_FILE);
+  if(audience&&buffered&&this.ctx.state==='running'){
+   this.stopAudience();
+   const crowd=this.ctx.createBufferSource(),gain=this.ctx.createGain();
+   crowd.buffer=buffered;
+   gain.gain.value=audience.level*(this.source ? .45 : 1);
+   crowd.connect(gain);gain.connect(this.effectGain);
+   this.audienceSource=crowd;
+   crowd.onended=()=>{
+    if(this.audienceSource===crowd)this.audienceSource=null;
+    crowd.disconnect();gain.disconnect();
+   };
+   crowd.start(this.ctx.currentTime+audience.delay);
+   if(type==='applause')return;
+  }
   playShowCue(this.ctx,type,this.effectGain);
   const accent=stageAccent(type);
   if(!accent||this.ctx.state!=='running')return;
@@ -237,7 +252,12 @@ export class SoundDesk {
   source.onended=()=>{source.disconnect();gain.disconnect();};
   source.start(this.ctx.currentTime+offset);
  }
+ stopAudience(){
+  this.audienceSource?.stop();
+  this.audienceSource=null;
+ }
  stopCartoucheur(){
+  this.stopAudience();
   this.cartoucheurRoute?.abort();
   this.cartoucheurRoute=null;
   for(const source of this.cartoucheurSources||[])source.stop();

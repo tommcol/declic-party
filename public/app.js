@@ -428,11 +428,11 @@ function handleCartoucheurCommand(message){
   channel.postMessage(url?{type:'tv-sound-asset',owner:tvAudioOwner,url}:{type:'tv-jingle',owner:tvAudioOwner,cue:message.cue});
   return;
  }
- const playing=url?desk.playAsset(url):desk.unlock().then(()=>{if(!tvAudioOwner)desk.jingle(message.cue);});
+ const playing=url?desk.playAsset(url):desk.unlock().then(()=>{if(!tvAudioOwner){void desk.prepareStageAccents();desk.jingle(message.cue);}});
  void playing.catch(error=>toast(error.message||'Son indisponible : vérifiez la sortie audio.'));
 }
 async function launchCartoucheur(){
- await desk.unlock();const popup=window.open('about:blank','declic-cartoucheur','popup,width=1200,height=760');if(!popup){toast('Autorisez l’ouverture de la fenêtre cartoucheur dans votre navigateur.');return;}
+ await desk.unlock();if(!tvAudioOwner)void desk.prepareStageAccents();const popup=window.open('about:blank','declic-cartoucheur','popup,width=1200,height=760');if(!popup){toast('Autorisez l’ouverture de la fenêtre cartoucheur dans votre navigateur.');return;}
  if(role==='host'&&room&&auth?.type==='host'){try{const paired=await hostRequest('/api/cartoucheur/pair','POST',{room,roomToken:auth.token});const target=new URL('/cartoucheur',location.origin);target.hash=new URLSearchParams({room,token:paired.token}).toString();popup.location=target.href;const address=new URL('/cartoucheur',location.origin).href;const displayCode=paired.code.slice(0,8)+'-'+paired.code.slice(8);modal(`<div class="top"><h2>Cartoucheur prêt</h2><button class="iconbtn" data-action="close-modal" aria-label="Fermer">×</button></div><p>Sur la tablette, ouvrez cette adresse et ajoutez-la aux favoris :</p><div class="cartoucheur-address-row"><input id="cartoucheur-address" aria-label="Adresse fixe du cartoucheur" readonly value="${esc(address)}"><button class="btn ghost" data-action="cartoucheur-copy-address">Copier l’adresse</button></div><p class="cartoucheur-access-code"><span>Code cartoucheur</span><strong>${esc(displayCode)}</strong></p><p class="help">Saisissez ce code sur la tablette. Il change à chaque soirée. La fenêtre de commande reste ouverte sur cet ordinateur.</p>`);}catch(error){popup.close();toast(error.message||'Impossible d’associer le cartoucheur.');}}
  else{cartoucheurLocal=true;popup.location=new URL('/cartoucheur#local=1',location.origin).href;}
 }
@@ -1103,7 +1103,7 @@ function showCeremony(message){
  render();
  if(ceremonyDisplay!=='ranking'&&ceremony?.some(row=>row.points>0)&&showAnimations){
   if(role==='tv')showTVReaction({kind:'final',label:'Les champions de la soirée',players:ceremony.slice(0,1)});
-  if(role==='host')desk.jingle('final');
+  if(role==='host')playOnAirCue('final');
  }
 }
 function ceremonyMarkup(){

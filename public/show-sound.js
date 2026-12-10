@@ -30,7 +30,15 @@ const accents={
  'alpine-attack':['impactMetal_heavy_001.ogg',.38,.05],
  'alpine-summit':['impactBell_heavy_001.ogg',.27,.14],
 };
-export const STAGE_ACCENT_FILES=Object.freeze([...new Set(Object.values(accents).map(([file])=>file))]);
+export const STAGE_AUDIENCE_FILE='grand-soir-public.ogg';
+export const STAGE_ACCENT_FILES=Object.freeze([...new Set([...Object.values(accents).map(([file])=>file),STAGE_AUDIENCE_FILE])]);
+export function stageAudience(cue){
+ if(cue==='applause')return {delay:0,level:.72};
+ if(cue==='podium'||cue==='alpine-summit')return {delay:.23,level:.47};
+ const [scope,game,kind,...rest]=typeof cue==='string'?cue.split(':'):[];
+ if(cue==='final'||(scope==='world'&&kind==='victory'&&!rest.length&&Object.hasOwn(profiles,game)))return {delay:.36,level:.62};
+ return null;
+}
 export function stageAccent(cue){
  return Object.hasOwn(accents,cue)?accents[cue]:null;
 }

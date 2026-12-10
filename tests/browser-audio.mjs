@@ -75,7 +75,7 @@ try{
   await desk.unlock();
   await desk.load({id:'audible',audioUrl:'/api/music/preview/1'});
   await desk.prepareStageAccents();
-  const {worldCue}=await import('/show-sound.js');
+  const {worldCue,STAGE_AUDIENCE_FILE}=await import('/show-sound.js');
   const accent=desk.stageAccents.get('cardPlace2.ogg'),starts=[];
   const createBufferSource=desk.ctx.createBufferSource.bind(desk.ctx);
   desk.ctx.createBufferSource=()=>{
@@ -93,6 +93,15 @@ try{
   const scheduled=starts.length===1&&starts[0]>=before&&starts[0]<=before+.05;
   const excerptUnaffected=desk.source===excerpt;
   const decoded=desk.stageAccents.size;
+  const noCrowdAtOrdinaryReveal=!desk.audienceSource;
+  desk.jingle(worldCue('bingo','victory'));
+  const celebration=desk.audienceSource;
+  const recordedCrowd=celebration?.buffer===desk.stageAccents.get(STAGE_AUDIENCE_FILE);
+  desk.jingle('applause');
+  const replacedCrowd=Boolean(desk.audienceSource&&desk.audienceSource!==celebration);
+  desk.stopCartoucheur();
+  const stoppedCrowd=desk.audienceSource===null;
+  const excerptUnderCrowd=desk.source===excerpt;
   const started=!!desk.source,offset=desk.offset;
   await new Promise(resolve=>setTimeout(resolve,300));
   const ended=desk.source===null;
@@ -102,11 +111,14 @@ try{
   const paused=desk.source===null;
   const silent=await error(2),corrupt=await error(3);
   await desk.ctx.close();
-  return {first,silent,corrupt,started,offset,ended,resumed,paused,decoded,scheduled,excerptUnaffected};
+  return {first,silent,corrupt,started,offset,ended,resumed,paused,decoded,scheduled,excerptUnaffected,noCrowdAtOrdinaryReveal,recordedCrowd,replacedCrowd,stoppedCrowd,excerptUnderCrowd};
  });
  assert.equal(result.decoded,STAGE_ACCENT_FILES.length);
  assert.equal(result.scheduled,true);
  assert.equal(result.excerptUnaffected,true);
+ for(const check of ['noCrowdAtOrdinaryReveal','recordedCrowd','replacedCrowd','stoppedCrowd','excerptUnderCrowd']){
+  assert.equal(result[check],true,check);
+ }
  assert.equal(result.first.duration,2);
  assert.ok(result.first.leadingSilence>.95&&result.first.leadingSilence<=1);
  assert.match(result.silent,/pas de son audible/);
@@ -134,7 +146,7 @@ try{
   if(kind==='tick')assert.ok(duration<=.11,`${game} : décompte trop long`);
  }
  console.log('Chromium : 36 jingles rendus par Web Audio, niveau non saturé et décomptes courts.');
- console.log('Chromium : huit accents OGG décodés et accent du Bingo planifié sans interrompre l’extrait.');
+ console.log('Chromium : accents OGG et public décodés, réaction de victoire et sortie audio contrôlées sans interrompre l’extrait.');
  console.log('Chromium : décodage WAV, durée, silence initial conservé, fichier silencieux et fichier corrompu refusés.');
 }finally{
  await browser?.close();

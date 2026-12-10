@@ -62,3 +62,9 @@ Les cinq packs sont publiés sous CC0 1.0. Les copies proviennent du miroir CC0 
 | Tyrolien | Bois à la montée, impact amorti à la chute, métal à l’attaque et cloche au sommet |
 
 Ces accents reprennent huit fichiers locaux déjà inventoriés. Ils sont préchargés sur la sortie active et suivent le volume d’effets. L’accent et le jingle sont programmés sur la même horloge audio. Si un fichier est indisponible au moment de la scène, le jingle joue seul. Les fichiers se chargent en arrière-plan.
+
+## Public Grand Soir
+
+L’enregistrement [Sound Effects – Applause after a concert](https://commons.wikimedia.org/wiki/File:Sound_Effects_-_Applause_after_a_concert.ogg) est une création d’Amada44 publiée sous [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Le fichier local `grand-soir-public.ogg` est un extrait stéréo de 3,2 secondes, filtré et fondu. Le pic mesuré après encodage est de −14,8 dBFS.
+
+Les applaudissements accompagnent les victoires, les podiums, l’arrivée au sommet et la clôture de la soirée. La régie peut également les déclencher dans le cartoucheur. L’ambiance est moins forte pendant un extrait en cours. Un nouveau déclenchement remplace le précédent, et un changement de sortie coupe le public sur l’ancienne sortie. Si le fichier est indisponible, le bouton Applaudissements utilise la synthèse intégrée.

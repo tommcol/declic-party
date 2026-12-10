@@ -142,8 +142,8 @@ test('Le serveur Node synchronise une manche et reprend ses données et alarmes 
  assert.equal((await sampleCue).kind,'sound');
  const sounds=Object.keys(CARTOUCHEUR_SAMPLES);
  assert.equal(sounds.length,102);
- for(const cue of sounds){
-  const audio=await fetch(origin+cartoucheurSampleUrl(cue));
+ for(const path of [...sounds.map(cartoucheurSampleUrl),'/cartoucheur-audio/grand-soir-public.ogg']){
+  const audio=await fetch(origin+path);
   assert.equal(audio.status,200);
   assert.equal(audio.headers.get('content-type'),'audio/ogg');
   assert.equal(Buffer.from(await audio.arrayBuffer()).subarray(0,4).toString(),'OggS');

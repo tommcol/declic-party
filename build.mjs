@@ -2,6 +2,7 @@ import {createHash,randomUUID} from 'node:crypto';
 import {pathToFileURL} from 'node:url';
 import {readFile,writeFile,mkdir,rename} from 'node:fs/promises';
 import {CARTOUCHEUR_SAMPLES,cartoucheurSampleUrl} from './public/spectacle.js';
+import {STAGE_ACCENT_FILES} from './public/show-sound.js';
 const files=['index.html','style.css','screen.js','app.js','host-navigation.js','selection-plan.js','qcm-verdict.js','rule-demo.js','engine.js','audio.js','catalog.js','qrcode.js','music-library.js','music-studio.js','work-posters.js','screen-titles.js','tyrolien-ui.js','roulette.js','teams.js','team-ui.js','show.js','show-motion.js','show-cinema.js','show-events.js','show-props.js','show-sound.js','show-finale.js','show-broadcast.js','spectacle.js','show.css','host-home.css','tyrolien-3d.html','tyrolien-3d.css','tyrolien-3d.js','tyrolien-3d-motion.js','vendor/three.module.min.js'];
 const types={html:'text/html; charset=utf-8',css:'text/css; charset=utf-8',js:'text/javascript; charset=utf-8'};
 const assets={};for(const f of files)assets['/'+f]={body:await readFile(new URL('public/'+f,import.meta.url),'utf8'),type:types[f.split('.').pop()]};
@@ -9,8 +10,7 @@ for(const file of ['tyrolien-plateau.webp','jeux-plateaux.webp','grand-soir.webp
  body:(await readFile(new URL('public/'+file,import.meta.url))).toString('base64'),
  type:file.endsWith('.woff')?'font/woff':'image/webp',base64:true
 };
-for(const cue of Object.keys(CARTOUCHEUR_SAMPLES)){
- const path=cartoucheurSampleUrl(cue);
+for(const path of new Set([...Object.keys(CARTOUCHEUR_SAMPLES).map(cartoucheurSampleUrl),...STAGE_ACCENT_FILES.map(file=>'/cartoucheur-audio/'+file)])){
  assets[path]={body:(await readFile(new URL('public'+path,import.meta.url))).toString('base64'),type:'audio/ogg',base64:true};
 }
 // The five stage paintings and six team mascots are bundled locally.
