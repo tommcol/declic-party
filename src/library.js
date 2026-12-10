@@ -110,7 +110,8 @@ const editorialAliasGroups=[
  [["Être un homme comme vous","José Germain & Jean Stout"],["Être un homme comme vous","Le Roi Louie & Baloo (VF)"]],
  [["L'Amour brille sous les étoiles","Emmanuel Curtil & Maïdi Roth"],["L'Amour brille sous les étoiles","VF Le Roi Lion"]],
  [["Tout le monde veut devenir un cat","José Germain"],["Tout le monde veut devenir un cat","VF Les Aristochats"]],
- [["Un jour mon prince viendra","Lucienne Dugard"],["Un jour mon prince viendra","VF Blanche-Neige"]]
+ [["Un jour mon prince viendra","Lucienne Dugard"],["Un jour mon prince viendra","VF Blanche-Neige"]],
+ [["Inspecteur Gadget","Jacques Cardona"],["Inspecteur Gadget","Générique VF"]]
 ].map(group=>group.map(([title,artist])=>recordingKey(title,artist)));
 // Verified translated song pairs. Remove only screen categories, never the VO recording.
 // Original-language songs with no confirmed replacement remain untouched.
@@ -154,6 +155,8 @@ const frenchScreenPairs=[
  ["Des gammes et des arpèges","Les Aristochats",[["Scales and Arpeggios","Robie Lester"]]],
  ["Soyez prêtes","Jean Piat",[["Be Prepared","Jeremy Irons"]]]
 ].map(([title,artist,rows])=>[recordingKey(title,artist),rows.map(([t,a])=>recordingKey(t,a))]);
+// Preferred credited French television/film recordings; other credits are not proven identical.
+const screenCreditPreferences=[[["Capitaine Flam","Richard Simon"],[["Capitaine Flam","Jean-Jacques Debout"],["Capitaine Flam","Richard Clayderman & Jean-Jacques Debout"],["Capitaine Flam","Sébastien Parmi"]]],[["Ulysse 31","Lionel Leroy"],[["Ulysse 31","Denis Duran"]]],[["L'Histoire de la vie","Debbie Davis"],[["L'Histoire de la vie","Michel Barouille (VF)"]]],[["Les Mystérieuses Cités d'Or","Jacques Cardona"],[["Les Mystérieuses Cités d'or","Jacques Cardona & Leslie Mann"],["Les Mystérieuses Cités d'or","Noam Kaniel"],["Les Mystérieuses Cités d'or","Sabine & Jacques Cardona"]]]].map(([preferred,others])=>[recordingKey(...preferred),others.map(row=>recordingKey(...row))]);
 // Verified editorial credit corrections keep the old IDs; prior automatic audio must be checked against the new credit.
 const editorialCreditFixes=new Map([["Un poco loco","Andrea Santamaria & Ary Abittan","Un Poco Loco","Andrea Santamaria & Damien Ferrette","https://www.mediatheques.strasbourg.eu/doc/IGUANA_2/962259/coco-bande-originale-francaise-du-film"],["Denver, le dernier dinosaure","Générique VF","Denver, le dernier dinosaure","Bernard Lorne","https://bibliotheques.agglopolys.fr/EXPLOITATION/Default/doc/AGLO/500549"]].map(([oldTitle,oldArtist,title,artist,source])=>[recordingKey(oldTitle,oldArtist),{title,artist,source}]));
 // Compare stable provider identifiers and recording codes before display names.
@@ -797,6 +800,12 @@ export class MusicLibrary extends DurableObject {
    const vf=(editorialAliasIndex.get(preferred)||[preferred]).map(id=>byId.get(id)).find(t=>t&&!excluded.has(t.id)&&t.playlists.some(tag=>screenPlaylistTags.has(tag)));
    if(vf)for(const id of alternatives)suppressed.add(id);
   }
+  // Keep alternative credits in the general catalogue, outside the screen categories, pending listening.
+  const screenCreditReview=new Set();
+  for(const [preferred,alternatives] of screenCreditPreferences){
+   const main=byId.get(preferred);
+   if(main&&!excluded.has(main.id)&&main.playlists.some(tag=>screenPlaylistTags.has(tag)))for(const id of alternatives){suppressed.add(id);screenCreditReview.add(id);}
+  }
   // Incorrect/unsupported credits are not automatically treated as an identical recording.
   const denver=byId.get(recordingKey('Denver, le dernier dinosaure','Générique VF'));
   if(denver&&!excluded.has(denver.id))suppressed.add(recordingKey('Denver, le dernier dinosaure','Jean-Claude Corbel'));
@@ -810,6 +819,7 @@ export class MusicLibrary extends DurableObject {
   const note=(id,reason)=>{if(!reasons.has(id))reasons.set(id,new Set());reasons.get(id).add(reason);};
   for(const group of detected)for(const id of group.ids)note(id,duplicateReason(group.key));
   for(const track of active){
+   if(screenCreditReview.has(track.id)&&!track.manualCorrection)note(track.id,'Autre crédit conservé hors des catégories écran — écoute à confirmer');
    const creditPending=track.creditCorrected&&!['manual','credit-verified'].includes(previews.get(track.id)?.status);
    if(creditPending||[recordingKey('Denver, le dernier dinosaure','Jean-Claude Corbel'),recordingKey('Je suis ton meilleur ami (Toy Story)','Richard Darbois / VF'),recordingKey('Ami, entends-tu / Je suis ton ami','Charlie Pivot (VF)')].includes(track.id))note(track.id,creditPending?'Crédit corrigé — contrôle audio conseillé':'Crédit ou version du film à confirmer');
   }

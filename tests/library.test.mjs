@@ -53,6 +53,11 @@ test('Le catalogue local croise les filtres, conserve les références et retrou
  assert.equal((await request('/tracks?playlist=mix&q=Ce+reve+bleu')).total,1);
  const uncertain=(await request('/tracks?playlist=mix&review=duplicates&q=Inspecteur+Gadget')).tracks;
  assert.ok(uncertain.some(t=>t.duplicateReasons.length>0));
+ assert.equal((await request('/tracks?playlist=cartoons&q=Capitaine+Flam+Richard+Simon')).total,1);
+ assert.equal((await request('/tracks?playlist=cartoons&q=Capitaine+Flam+Jean+Jacques+Debout')).total,0);
+ assert.equal((await request('/tracks?playlist=mix&q=Capitaine+Flam+Jean+Jacques+Debout')).total,2);
+ assert.equal((await request('/tracks?playlist=disney&q=L+Histoire+de+la+vie+Debbie+Davis')).total,1);
+ assert.equal((await request('/tracks?playlist=disney&q=L+Histoire+de+la+vie+Michel+Barouille')).total,0);
  const coco=await request('/tracks?playlist=disney&q=Un+Poco+Loco');
  assert.equal(coco.total,1);
  assert.equal(coco.tracks[0].artist,'Andrea Santamaria & Damien Ferrette');
