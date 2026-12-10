@@ -53,6 +53,16 @@ jobs:
         run: node tests/browser-tv-verdicts.mjs
       - name: Vérifier le GPU et le secours 2D
         run: node tests/browser-show-cinema.mjs
+      - name: Vérifier les roulettes, les reconnexions et l’export de soirée
+        run: node tests/browser-roulette.mjs
+      - name: Vérifier les commandes de manche au clavier
+        run: node tests/browser-round-restart.mjs
+      - name: Vérifier l’arrêt à la première ligne de Bingo
+        run: node tests/browser-bingo-first-line.mjs
+      - name: Vérifier le jeu et le bilan après élimination
+        run: node tests/browser-post-elimination.mjs
+      - name: Vérifier la régie, le cartoucheur et le mode répétition
+        run: node tests/browser-rehearsal.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
