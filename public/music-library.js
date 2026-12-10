@@ -30,7 +30,7 @@ export function openMusicLibrary(root, request, escape, options={}) {
   return p;
  };
  const audioMessages={'credit-review':'Crédit corrigé · ancienne association conservée, extrait à contrôler','no-match':'Aucune correspondance reconnue',ambiguous:'Version ou crédits à confirmer',unavailable:'Titre trouvé · extrait indisponible',legacy:'Aucun extrait associé · relancer la recherche'};
- const trackStatus=track=>previewFor(track)?.message||audioMessages[track.audioStatus]||(track.audioReviewed?'Aucun extrait associé · relancer la recherche':'Extrait non recherché');
+ const trackStatus=track=>{const base=previewFor(track)?.message||audioMessages[track.audioStatus]||(track.audioReviewed?'Aucun extrait associé · relancer la recherche':'Extrait non recherché');return base+(track.audioRetryAt&&!track.localFile?' · '+(track.audioRetryAt>Date.now()?'Relance à partir du '+new Date(track.audioRetryAt).toLocaleString('fr-FR'):'Relance disponible au prochain passage'):'');};
  const pageControls=(previous,next,action)=>`<div class="row">${previous===null?'':button('← Précédent',action,String(previous))}
   ${next===null?'':button('Suivant →',action,String(next))}</div>`;
  const card=item=>`<div class="library-card">
@@ -51,7 +51,7 @@ export function openMusicLibrary(root, request, escape, options={}) {
   const c=summary.audioCounts;
   if(!c)return '';
   const count=n=>format.format(n||0);
-  return '<strong>Audio · '+count(c.local)+' MP3 locaux disponibles · '+count(c.verified)+' extraits Deezer validés auparavant</strong><br>'+count(c.linked)+' associés non contrôlés · '+count(c.unsearched)+' non recherchés · '+count(c.unavailable)+' indisponibles · '+count(c.noMatch)+' sans correspondance · '+count(c.ambiguous)+' versions incertaines · '+count(c.legacy)+' anciens résultats à reprendre';
+  return '<strong>Audio · '+count(c.local)+' MP3 locaux disponibles · '+count(c.verified)+' extraits Deezer validés auparavant</strong><br>'+count(c.linked)+' associés non contrôlés · '+count(c.unsearched)+' non recherchés · '+count(c.unavailable)+' indisponibles · '+count(c.noMatch)+' sans correspondance · '+count(c.ambiguous)+' versions incertaines · '+count(c.legacy)+' anciens résultats à reprendre'+(summary.audioRetryCounts?'<br>Relances · '+count(summary.audioRetryCounts.scheduled)+' différées · '+count(summary.audioRetryCounts.due)+' disponibles au prochain passage':'');
  }
  function artworkSummaryMarkup(){
   const c=summary.artworkCounts;
@@ -238,7 +238,7 @@ export function openMusicLibrary(root, request, escape, options={}) {
   let hit,status;
   try{
    if(track.localFile&&track.preview){return {message:'MP3 local disponible',url:track.preview.preview};}
-   if(track.preview&&(track.manualAudio||track.audioRetryAt)){
+   if(track.preview&&(track.manualAudio||track.audioReviewed&&track.audioRetryAt)){
     try{await options.checkPreview(track.preview.preview);await rememberRetry(track,'success');return {message:track.manualAudio?'Association Deezer manuelle protégée':'Extrait vérifié',url:track.preview.preview,recovered:true};}
     catch{await rememberRetry(track,'playback');return {message:'Lecture temporairement indisponible · association conservée',url:track.preview.preview,retry:true};}
    }

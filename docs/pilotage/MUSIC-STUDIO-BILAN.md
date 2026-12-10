@@ -84,3 +84,5 @@ Dix familles d’alias existants (génériques ou crédits génériques VF) regr
 
 ### Reprise des recherches audio — lot 6
 Table locale indépendante `library_preview_retry` : tentative, raison, prochaine date ; délai progressif de 5 minutes à 7 jours pour les erreurs temporaires, 24 heures à 7 jours pour les titres indisponibles. Associations et choix manuels préservés ; la recherche suivante ignore les tentatives non arrivées à échéance, teste la source existante lorsqu'elle existe et s'arrête après trois erreurs fournisseur consécutives. MP3 locaux ignorés par le scan Deezer. Le contrôle reste déclenché depuis le Music Studio, il n'y a pas de tâche de fond serveur. Tests persistants ajoutés ; CI lot 5 : serveur/compilation et Music Studio navigateur réussis, échec de reconnexion smartphone ligne 253 hors périmètre musique.
+
+Complément : affichage de la date de relance et des compteurs différés/échus. Un extrait simplement associé, non contrôlé, continue de passer par la recherche d'identité ; la relecture directe n'est réservée qu'aux associations déjà validées ou manuelles.
