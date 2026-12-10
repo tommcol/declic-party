@@ -99,7 +99,16 @@ try{
   const recordedCrowd=celebration?.buffer===desk.stageAccents.get(STAGE_AUDIENCE_FILE);
   desk.jingle('applause');
   const replacedCrowd=Boolean(desk.audienceSource&&desk.audienceSource!==celebration);
+  const oldEffects=desk.effectGain;
+  let disconnectedEffects=false;
+  const disconnect=oldEffects.disconnect.bind(oldEffects);
+  oldEffects.disconnect=()=>{
+   disconnectedEffects=true;
+   return disconnect();
+  };
   desk.stopCartoucheur();
+  desk.jingle(worldCue('bingo','tick'));
+  const freshEffects=Boolean(desk.effectGain&&desk.effectGain!==oldEffects);
   const stoppedCrowd=desk.audienceSource===null;
   const excerptUnderCrowd=desk.source===excerpt;
   const started=!!desk.source,offset=desk.offset;
@@ -111,12 +120,12 @@ try{
   const paused=desk.source===null;
   const silent=await error(2),corrupt=await error(3);
   await desk.ctx.close();
-  return {first,silent,corrupt,started,offset,ended,resumed,paused,decoded,scheduled,excerptUnaffected,noCrowdAtOrdinaryReveal,recordedCrowd,replacedCrowd,stoppedCrowd,excerptUnderCrowd};
+  return {first,silent,corrupt,started,offset,ended,resumed,paused,decoded,scheduled,excerptUnaffected,noCrowdAtOrdinaryReveal,recordedCrowd,replacedCrowd,stoppedCrowd,excerptUnderCrowd,disconnectedEffects,freshEffects};
  });
  assert.equal(result.decoded,STAGE_ACCENT_FILES.length);
  assert.equal(result.scheduled,true);
  assert.equal(result.excerptUnaffected,true);
- for(const check of ['noCrowdAtOrdinaryReveal','recordedCrowd','replacedCrowd','stoppedCrowd','excerptUnderCrowd']){
+ for(const check of ['noCrowdAtOrdinaryReveal','recordedCrowd','replacedCrowd','stoppedCrowd','excerptUnderCrowd','disconnectedEffects','freshEffects']){
   assert.equal(result[check],true,check);
  }
  assert.equal(result.first.duration,2);

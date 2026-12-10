@@ -262,6 +262,9 @@ export class SoundDesk {
   this.cartoucheurRoute=null;
   for(const source of this.cartoucheurSources||[])source.stop();
   this.cartoucheurSources?.clear();
+  // Scheduled jingles may outlive the route that started them.
+  this.effectGain?.disconnect();
+  this.effectGain=null;
  }
  async playAsset(url){
   if(this.muted)return;

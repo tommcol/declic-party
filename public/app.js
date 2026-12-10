@@ -1750,7 +1750,7 @@ function receiveShowCue(message){
  if(!cue)return;
  if(role==='host'){
   if(message.visualOnly)return;
-  if(!['spotlight','card'].includes(cue.effect))desk.jingle(cue.effect==='opening'?'final':cue.effect);
+  if(!['spotlight','card'].includes(cue.effect))playOnAirCue(cue.effect==='opening'?'final':cue.effect);
   return;
  }
  if(role!=='tv'||cue.distribution&&!['reveal','finished'].includes(game?.phase))return;
@@ -4309,7 +4309,7 @@ function showWheel(state){
  if(state?.result&&state.animation&&wheelCelebration!==state.id){
   wheelCelebration=state.id;
   if(state.mode==='vote'&&!state.tiebreak)celebrate();
-  if(role==='host')desk.jingle('podium');
+  if(role==='host')playOnAirCue('podium');
  }
 }
 function voteMarkup(){
@@ -4417,7 +4417,7 @@ function animateWheel(root){
    if(phone){phone.querySelector('[aria-current]')?.removeAttribute('aria-current');phone.querySelector('[data-draw-choice="'+index+'"]')?.setAttribute('aria-current','true');}
    tracks.forEach((row,i)=>{const offset=i-2;const j=((index+offset)%choices.length+choices.length)%choices.length;row.hidden=offset< -Math.floor((choices.length-1)/2)||offset>Math.ceil((choices.length-1)/2);row.querySelector('b').textContent=String(j+1).padStart(2,'0');row.querySelector('span').textContent=choices[j].name;});
    if(role==='host'&&state.animation&&!state.result&&previousIndex!==-1&&now-lastTick>=42){
-    desk.jingle('wheel-tick');lastTick=now;
+    playOnAirCue('wheel-tick');lastTick=now;
    }
    previousIndex=index;
   }
