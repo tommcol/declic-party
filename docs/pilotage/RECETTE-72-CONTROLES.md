@@ -106,3 +106,5 @@ Les assertions vérifient les verdicts, la synchronisation avec la régie et la 
 DECLIC_LOAD_GAME=blind DECLIC_LOAD_ROUNDS=5 DECLIC_LOAD_RECONNECTS=30 node scripts/check-local-load.mjs 300
 DECLIC_LOAD_GAME=blind DECLIC_LOAD_ROUNDS=5 DECLIC_LOAD_RECONNECTS=100 node scripts/check-local-load.mjs 300
 ```
+
+Sur le même code, `npm test` a terminé avec **273 tests réussis**, zéro échec et zéro test ignoré. La suite comprend le cycle automatique des huit jeux sur horloge simulée.
