@@ -600,11 +600,29 @@ export class MusicLibrary extends DurableObject {
   return {results};
  }
  inspectImport(source){
-  const index=importIdentityIndex(this.allTracks(),this.previews()),excluded=this.exclusions(),rows=[],seen=new Set();
+  const all=this.allTracks(),index=importIdentityIndex(all,this.previews()),excluded=this.exclusions(),rows=[],seen=new Set();
+  // Compare against a snapshot taken before the import, including dynamic playlists and grouped aliases.
+  const active=new Map(this.catalogView(all).filter(t=>!excluded.has(t.id)).map(t=>[t.id,t]));
+  const aliases=new Map(this.catalogView(all,'duplicates').filter(t=>t.duplicateGroup).map(t=>[t.id,t.duplicateGroup]));
+  const saved=this.savedPlaylists(),bySavedId=new Map(saved.map(p=>[p.id,p]));
+  const matchesPlaylist=id=>id==='mix'?()=>true:bySavedId.has(id)&&!bySavedId.get(id).imported?matchesFilters(bySavedId.get(id).filters):track=>track.playlists.includes(id);
+  const matchesFilters=selection=>{
+   const families=Object.values(selection).map(ids=>ids.map(matchesPlaylist));
+   return track=>families.every(family=>family.some(match=>match(track)));
+  };
+  const playlistChecks=[...libraryGroups().flatMap(group=>group.playlists.filter(p=>p.id!=='mix').map(p=>({id:p.id,name:p.name,category:group.name}))),...saved.map(p=>({id:p.id,name:p.name,category:'Playlists personnalisées'}))].map(p=>({...p,match:matchesPlaylist(p.id)}));
+  const membershipCache=new Map();
+  function memberships(id){
+   const canonical=aliases.get(id)||id,track=active.get(canonical);
+   if(!track)return [];
+   if(!membershipCache.has(canonical))membershipCache.set(canonical,playlistChecks.filter(p=>p.match(track)).map(({id,name,category})=>({id,name,category})));
+   return membershipCache.get(canonical);
+  }
   for(const song of source.songs){
    const {id,item:known,conflict,alreadyLinked}=index.resolve(song);
    const status=conflict?'conflict':excluded.has(id)?'excluded':seen.has(id)?'duplicate':known?'existing':'new';
-   rows.push({...song,id,...(known?{title:known.title,artist:known.artist}:{}),status,alreadyLinked:Boolean(alreadyLinked),mp3Present:!conflict&&Boolean(known?.localId&&this.musicAssistant?.hasAudio(known.localId))});
+   const existingInLibrary=active.has(aliases.get(id)||id);
+   rows.push({...song,id,sourceTitle:song.title,sourceArtist:song.artist,...(known?{title:known.title,artist:known.artist}:{}),status,existingInLibrary,existingPlaylists:existingInLibrary?memberships(id):[],alreadyLinked:Boolean(alreadyLinked),mp3Present:!conflict&&Boolean(known?.localId&&this.musicAssistant?.hasAudio(known.localId))});
    if(!['conflict','excluded'].includes(status)){
     seen.add(id);
     index.add({...known,...(!known?{id,title:song.title,artist:song.artist}:{}),deezerId:known?.deezerId||song.providerId,isrc:known?.isrc||song.isrc});
@@ -612,6 +630,7 @@ export class MusicLibrary extends DurableObject {
   }
   return {sourceId:source.id,name:source.name,rows,existing:rows.filter(r=>r.status==='existing').length,
    added:rows.filter(r=>r.status==='new').length,conflicts:rows.filter(r=>r.status==='conflict').length,
+   duplicates:rows.filter(r=>r.status==='duplicate').length,excluded:rows.filter(r=>r.status==='excluded').length,
    mp3Present:rows.filter(r=>r.mp3Present).length,mp3Missing:rows.filter(r=>!r.mp3Present).length,mp3Configured:Boolean(this.musicAssistant?.configured().mp3Configured)};
  }
  importDeezer(source){
@@ -857,7 +876,7 @@ export class MusicLibrary extends DurableObject {
   const needsSaved=[...playlists,...(filters.base||[])].some(customId);
   const saved=needsSaved?new Map(this.savedPlaylists().map(item=>[item.id,item])):new Map();
   if([...playlists,...(filters.base||[])].some(id=>customId(id)&&!saved.has(id)))return null;
-  const byId=id=>saved.has(id)&&!saved.get(id).imported?byFilters(saved.get(id).filters):track=>track.playlists.includes(id);
+  const byId=id=>id==='mix'?()=>true:saved.has(id)&&!saved.get(id).imported?byFilters(saved.get(id).filters):track=>track.playlists.includes(id);
   const byFilters=selection=>{
    const families=Object.values(selection).map(ids=>ids.map(byId));
    return track=>families.every(family=>family.some(match=>match(track)));

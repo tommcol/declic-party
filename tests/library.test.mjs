@@ -263,7 +263,19 @@ test('Le catalogue local croise les filtres, conserve les références et retrou
   const locked=(await request('/tracks?playlist=disney&q=Liberee+delivree')).tracks.find(t=>t.id===manualId);
   assert.equal(locked.manualAudio,true);assert.equal(locked.preview.id,'98765');
   await request('/manual-preview',{id:manualId,action:'confirm',link:'12345'},'POST',409);
+  const {playlist:cinemaReport}=await request('/playlists',{name:'Cinéma — rapport import',filters:{base:['films']}});
+  const {playlist:nestedReport}=await request('/playlists',{name:'Cinéma années 70 — rapport import',filters:{base:[cinemaReport.id],period:['1970']}});
   const inspected=await request('/deezer-import',{id:'123',action:'inspect'},'POST',200);
+  const existingRow=inspected.rows.find(row=>row.providerId==='12345'),newRow=inspected.rows.find(row=>row.providerId==='12346');
+  assert.equal(existingRow.existingInLibrary,true);
+  assert.ok(existingRow.existingPlaylists.some(p=>p.id==='films'));
+  assert.ok(existingRow.existingPlaylists.some(p=>p.id===cinemaReport.id));
+  assert.ok(existingRow.existingPlaylists.some(p=>p.id===nestedReport.id));
+  assert.ok(!existingRow.existingPlaylists.some(p=>p.id==='mix'));
+  assert.equal(newRow.existingInLibrary,false);
+  assert.deepEqual(newRow.existingPlaylists,[]);
+  assert.equal(inspected.duplicates,0);
+  assert.equal(inspected.excluded,0);
   assert.equal(inspected.existing,1);assert.equal(inspected.added,1);
   assert.equal((await request('')).total,5521);
   const imported=await request('/deezer-import',{id:'123',action:'apply'},'POST',200);
@@ -296,6 +308,7 @@ test('Le catalogue local croise les filtres, conserve les références et retrou
   await app.close();app=null;await boot();
   const second=await request('/deezer-import',{id:'123',action:'apply'},'POST',200);
   assert.equal(second.playlistId,imported.playlistId);
+  assert.ok(second.rows.every(row=>row.existingInLibrary&&row.existingPlaylists.some(p=>p.id===imported.playlistId)));
   assert.equal((await request('')).total,5522);
   await request('/deezer-import',{action:'undo'},'POST',200);
   assert.equal((await request('')).total,5522);
