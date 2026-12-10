@@ -103,7 +103,7 @@ Arrêtez Studio TV. Exécutez le bloc ci-dessous. Remplacez `CHEMIN_AFFICHE` par
   reprise="$(mktemp -d /opt/applications/declic-party-reprise-XXXXXXXX)"
   if [ -d "$sauvegarde/donnees" ]; then cp -a "$sauvegarde/donnees/." "$reprise/"; fi
   printf "Données de la version reprise : %s\n" "$reprise"
-  exec env DECLIC_DATA_DIR="$reprise" node dev.mjs --port 3101
+  exec env DECLIC_DATA_DIR="$reprise" node dev.mjs --port 3101 --rehearsal-port 3102
 ' sh CHEMIN_AFFICHE
 )
 ```
@@ -125,3 +125,16 @@ contient les nouvelles données. Sauvegardez ce répertoire avant une autre mise
 à jour. La procédure de la section 1 vise le répertoire standard
 `.declic-local`. Le dossier de répétition voisin, suffixé `-repetition`, est
 séparé et se sauvegarde à part si vous souhaitez conserver les essais.
+
+
+## 5. Résultat de la répétition de mise à jour
+
+Essai effectué dans une copie Linux isolée sous Node 22.24.0, de `60ba426` vers `56ce8dd`. Le serveur Studio TV et le mode répétition ont démarré sur les ports 3101 et 3102. L’essai a utilisé des soirées de test créées via les routes du serveur.
+
+| Contrôle | Résultat observé |
+|---|---|
+| Mise à jour avec la base existante | La soirée active et l’archive de test ont été retrouvées. La soirée du mode répétition est restée distincte. |
+| Retour à la version précédente | La version précédente a retrouvé l’état d’avant mise à jour depuis une copie de la sauvegarde. |
+| Conservation des fichiers | Les empreintes des fichiers de sauvegarde et des données de la version mise à jour étaient identiques avant et après le retour arrière. |
+
+Le lancement sous le chroot de la tour, une archive issue d’une soirée réelle et la diffusion sur les appareils de la salle restent à vérifier.
