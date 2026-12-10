@@ -100,3 +100,37 @@ test('La fin programmée libère la source et une ancienne notification ne coupe
  desk.play(1);const old=desk.source;desk.ctx.currentTime=11;old.onended();assert.equal(desk.source,null);
  desk.play(2,0);const next=desk.source;old.onended();assert.equal(desk.source,next);desk.stop();assert.equal(desk.source,null);
 });
+
+test('Une rafale du cartoucheur recycle les trois voix et limite les crêtes sans toucher à l’extrait',async t=>{
+ const sources=[],gains=[],desk=new SoundDesk();
+ const quiet=decodedAudio([.05,-.08]),loud=decodedAudio([.9,-1]);
+ desk.ctx={
+  currentTime:10,state:'running',destination:{},
+  decodeAudioData:async bytes=>new Uint8Array(bytes)[0]===1?loud:quiet,
+  createBufferSource(){
+   const source={playbackRate:{},connect(){},disconnect(){},start(){},stops:0,stop(){this.stops++;}};
+   sources.push(source);
+   return source;
+  },
+  createGain(){
+   const node={gain:{value:0},connect(){},disconnect(){this.disconnected=true;}};
+   gains.push(node);
+   return node;
+  }
+ };
+ t.mock.method(globalThis,'fetch',async url=>new Response(Uint8Array.of(url.endsWith('fort')?1:0)));
+ desk.buffer={duration:30};
+ desk.play();
+ await Promise.all(['fort','doux','doux','fort','doux'].map(label=>desk.playAsset('/'+label)));
+ assert.equal(desk.cartoucheurSources.size,3);
+ assert.deepEqual(sources.map(source=>source.stops),[0,1,1,0,0,0]);
+ assert.deepEqual(gains.map(node=>node.gain.value),[desk.master,desk.effects,.28,1,1,.28,1]);
+ assert.equal(desk.source,sources[0]);
+ assert.equal(desk.excerptGain.gain.value,desk.master);
+ sources[1].onended();
+ assert.equal(gains[2].disconnected,true);
+ assert.equal(desk.cartoucheurSources.size,3);
+ desk.stopCartoucheur();
+ assert.equal(desk.cartoucheurSources.size,0);
+ assert.deepEqual(sources.map(source=>source.stops),[0,1,1,1,1,1]);
+});

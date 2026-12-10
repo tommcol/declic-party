@@ -21,3 +21,9 @@ Le scénario Chromium importe deux fichiers WAV via le Cartoucheur, recharge la 
 Lorsque la régie ou une TV cède la sortie audio, elle annule les téléchargements de sons du cartoucheur et arrête ceux qu’elle joue déjà. Un décodage entamé ne peut plus démarrer un son après le transfert. La sortie active traite normalement les nouvelles commandes.
 
 Le scénario Chromium retient la réponse d’un fichier audio personnel sur la première TV, transfère le son vers la seconde, puis libère la réponse. Il vérifie qu’aucune lecture tardive ne démarre sur la première TV et que la seconde diffuse toujours la prochaine commande.
+
+## Plusieurs fichiers audio au même moment
+
+Le cartoucheur lit jusqu’à trois fichiers en parallèle. Si un quatrième démarre, le plus ancien cède sa place. Les crêtes des fichiers forts sont atténuées avant le réglage de volume des effets. Les sons déjà doux gardent leur niveau relatif. L’extrait conserve sa propre source et son réglage de volume.
+
+Un test Node envoie cinq effets simultanément, contrôle quels sons s’arrêtent, le gain de chaque fichier et la continuité de la source musicale. La recette Chromium vérifie la lecture d’un WAV importé pendant l’extrait et les transferts de sortie. L’équilibre perçu et le niveau du mix complet restent à vérifier à l’écoute sur le matériel de la salle.

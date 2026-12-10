@@ -1,5 +1,8 @@
 import {playShowCue} from './show.js';
 
+const CARTOUCHEUR_VOICES=3;
+const CARTOUCHEUR_PEAK=.28;
+
 function lobbyInstrumental(context) {
  const beats=[48,55,59,64,45,52,55,60,50,57,60,65,43,50,53,59];
  const beat=.55;
@@ -243,12 +246,22 @@ export class SoundDesk {
    this.effectGain.connect(this.ctx.destination);
   }
   this.cartoucheurSources??=new Set();
-  if(this.cartoucheurSources.size>=3)this.cartoucheurSources.values().next().value.stop();
-  const source=this.ctx.createBufferSource();
+  if(this.cartoucheurSources.size>=CARTOUCHEUR_VOICES){
+   const oldest=this.cartoucheurSources.values().next().value;
+   this.cartoucheurSources.delete(oldest);
+   oldest.stop();
+  }
+  let peak=0;
+  for(let channel=0;channel<buffer.numberOfChannels;channel++){
+   const samples=buffer.getChannelData(channel);
+   for(let index=0;index<samples.length;index++)peak=Math.max(peak,Math.abs(samples[index]));
+  }
+  const source=this.ctx.createBufferSource(),gain=this.ctx.createGain();
   source.buffer=buffer;
-  source.connect(this.effectGain);
+  gain.gain.value=peak>CARTOUCHEUR_PEAK?CARTOUCHEUR_PEAK/peak:1;
+  source.connect(gain);gain.connect(this.effectGain);
   this.cartoucheurSources.add(source);
-  source.onended=()=>{this.cartoucheurSources.delete(source);source.disconnect();};
+  source.onended=()=>{this.cartoucheurSources.delete(source);source.disconnect();gain.disconnect();};
   source.start();
  }
 }
