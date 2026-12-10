@@ -46,7 +46,7 @@ try {
  await once(socket,'open');
  const send=value=>socket.send(JSON.stringify(value));
  const waitFor=predicate=>new Promise((resolve,reject)=>{
-  const timeout=setTimeout(()=>{socket.off('message',receive);reject(Error('État roulette manquant'));},10000);
+  const timeout=setTimeout(()=>{socket.off('message',receive);reject(Error('État roulette manquant : '+predicate));},10000);
   function receive(raw){
    const message=JSON.parse(raw.toString());
    if(!predicate(message))return;
@@ -89,6 +89,9 @@ try {
    categories:grouped?groups.map(group=>({...group,playlists})):undefined});
   const {wheel}=await start;
   let expected=waitFor(message=>message.wheel?.id===wheel.id&&message.wheel.result);
+  // The server can advance while Chromium is still drawing the category result.
+  const categoryNext=grouped?waitFor(message=>message.wheel?.id!==wheel.id&&
+   message.wheel?.category&&message.wheel.stopAt===null):null;
   if(mode==='participatory'){
    await phone.getByRole('button',{name:'STOP',exact:true}).click();
   }else if(mode==='vote'){
@@ -102,7 +105,7 @@ try {
    await checkPointer(tv,games,finish.result);
   }
   if(grouped){
-   const stage=await waitFor(message=>message.wheel?.category&&message.wheel.stopAt===null);
+   const stage=await categoryNext;
    assert.equal(stage.wheel.category.id,finish.result.id);
    expected=waitFor(message=>message.wheel?.id===stage.wheel.id&&message.wheel.result);
    await phone.getByRole('button',{name:'STOP',exact:true}).click();
