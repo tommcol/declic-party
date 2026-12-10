@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chronoscope · Maquette du verdict</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#100e0b;color:#f8eaca;font-family:Arial,sans-serif}
+main{width:min(100%,1440px);margin:auto;padding:16px}
+.controls{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 0 12px}
+button{color:#f8eaca;background:#2c2317;border:1px solid #a47742;padding:8px 14px;cursor:pointer}
+.viewport{position:relative;overflow:hidden;aspect-ratio:16/9;background:#080807}
+.plateau{width:1920px;height:1080px;position:absolute;transform-origin:top left;background:#191511 url('../../../motion-studio/site/media/chrono.webp') center/cover}
+.plateau::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#100c08d9 0%,#100c0860 55%,#090806ec 100%)}
+header,.axis,.stations,.detail{position:absolute}
+header{inset:92px 126px auto;text-align:center}
+.kicker{margin:0 0 16px;color:#edc886;font-size:27px;font-weight:bold;letter-spacing:.24em;text-transform:uppercase}
+h1{font-family:Georgia,serif;font-size:100px;margin:0;text-shadow:0 3px 25px #000}
+.artist{margin:16px 0;font-size:39px;color:#f1dbb5}
+.axis{left:152px;right:152px;top:574px;height:7px;background:linear-gradient(90deg,#885429,#ffe0a2,#885429);box-shadow:0 0 23px #dba7648c}
+.stations{inset:395px 152px auto;display:grid;grid-template-columns:repeat(3,1fr);align-items:end;text-align:center;gap:42px}
+.station{position:relative;padding:26px 26px 38px;min-height:180px;background:#1a130df2;border:1px solid #9a6e40;border-radius:4px}
+.station::after{content:"";position:absolute;width:18px;height:18px;border-radius:50%;background:#dfad67;left:calc(50% - 9px);bottom:-12px}
+.year{display:block;font:52px Georgia,serif}
+.station b{display:block;font-size:28px;margin-top:8px}
+.current{background:#332317;border:2px solid #f0c77b;box-shadow:0 0 34px #66471f}
+.current .year{color:#ffd78b;font-size:66px}
+.detail{inset:670px 315px auto;padding:29px 42px;background:#100c09ed;border-top:2px solid #c99756}
+.detail h2{margin:0 0 24px;font:38px Georgia,serif}
+.row{display:grid;grid-template-columns:360px 1fr 132px;gap:18px;align-items:center;margin-top:20px;font-size:29px}
+.row strong{text-align:right}
+.track{height:13px;background:#ffffff21}
+.bar{display:block;height:100%;width:var(--share);transform-origin:left;background:#e4b66d}
+.missed .bar{background:#c08c82}
+[data-play] h1,[data-play] .artist{animation:appear .38s both}
+[data-play] .artist{animation-delay:.19s}
+[data-play] .axis{animation:axis .65s .22s both}
+[data-play] .current{animation:insert .58s .32s both}
+[data-play] .detail{animation:appear .38s .90s both}
+[data-play] .bar{animation:axis .45s 1.05s both}
+[data-play][data-paused] *{animation-play-state:paused!important}
+@keyframes appear{from{opacity:0;transform:translateY(17px)}to{opacity:1;transform:none}}
+@keyframes axis{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes insert{from{opacity:0;transform:translateY(-104px) scale(.9)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.plateau *{animation:none!important}}
+</style>
+</head>
+<body>
+<main>
+ <div class="controls"><span>Maquette TV · Frise musicale</span><div><button id="restart">Rejouer</button> <button id="pause" aria-pressed="false">Pause</button></div></div>
+ <div class="viewport">
+  <article class="plateau" data-play>
+   <header><p class="kicker">Chronoscope · Verdict</p><h1>Le dernier refrain</h1><p class="artist">Les Échos du soir</p></header>
+   <div class="axis"></div>
+   <div class="stations">
+    <div class="station"><span class="year">1976</span><b>Premier signal</b></div>
+    <div class="station current"><span class="year">1982</span><b>Le dernier refrain</b></div>
+    <div class="station"><span class="year">1990</span><b>Minuit sur la bande</b></div>
+   </div>
+   <section class="detail">
+    <h2>Où le public l’a placé</h2>
+    <div class="row"><span>Entre 1976 et 1990 · Juste</span><span class="track"><span class="bar" style="--share:75%"></span></span><strong>36 votes</strong></div>
+    <div class="row missed"><span>Après 1990 · Hors ordre</span><span class="track"><span class="bar" style="--share:25%"></span></span><strong>12 votes</strong></div>
+   </section>
+  </article>
+ </div>
+</main>
+<script>
+const viewport=document.querySelector('.viewport');
+const stage=document.querySelector('.plateau');
+new ResizeObserver(()=>{stage.style.transform='scale('+viewport.clientWidth/1920+')';}).observe(viewport);
+const pause=document.querySelector('#pause');
+function setPaused(paused){
+ stage.toggleAttribute('data-paused',paused);
+ pause.setAttribute('aria-pressed',String(paused));
+ pause.textContent=paused?'Reprendre':'Pause';
+}
+pause.onclick=()=>setPaused(!stage.hasAttribute('data-paused'));
+document.querySelector('#restart').onclick=()=>{
+ setPaused(false);
+ stage.removeAttribute('data-play');
+ requestAnimationFrame(()=>requestAnimationFrame(()=>stage.setAttribute('data-play','')));
+};
+</script>
+</body>
+</html>
