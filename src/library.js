@@ -92,7 +92,19 @@ const editorialAliasGroups=[
  [["Eye of the Tiger","Survivor"],["Rocky (Eye of the Tiger)","Survivor"]],
  [["I’ll Be There for You","The Rembrandts"],["Friends (I'll Be There for You)","The Rembrandts"]],
  [["Comptine d'un autre été","Yann Tiersen"],["Le Fabuleux Destin d'Amélie Poulain (Comptine d'un autre été)","Yann Tiersen"]],
- [["Ce rêve bleu","Paolo Domingo & Karine Costa"],["Ce rêve bleu","Karine Costa & Paolo Domingo (VF)"]]
+ [["Ce rêve bleu","Paolo Domingo & Karine Costa"],["Ce rêve bleu","Karine Costa & Paolo Domingo (VF)"]],
+ [["C'est la fête","Daniel Beretta"],["C'est la fête","VF La Belle et la Bête"]],
+ [["Histoire éternelle","Lucie Dolène"],["Histoire éternelle","VF La Belle et la Bête"]],
+ [["Il en faut peu pour être heureux","Jean Stout & Pascal Bressy"],["Il en faut peu pour être heureux","Mowgli & Baloo (VF)"]],
+ [["Je suis ton meilleur ami","Richard Darbois"],["Je suis ton meilleur ami","VF Aladdin"]],
+ [["Je voudrais déjà être roi","Dimitri Rougeul & Michel Elias"],["Je voudrais déjà être roi","VF Le Roi Lion"]],
+ [["Hakuna Matata","Jean-Philippe Puymartin, Michel Elias & Emmanuel Curtil"],["Hakuna Matata","VF Le Roi Lion"]],
+ [["Jeanne et Serge","Claude Lombard"],["Jeanne et Serge","Générique VF"]],
+ [["Pokémon (Attrapez-les tous)","Jean-Marc Anthony Kabeya"],["Pokémon (Attrapez-les tous)","Pokémon FR"]],
+ [["Premiers baisers","Emmanuelle Mottaz"],["Premiers Baisers","Emmanuelle"]],
+ [["Dragon Ball Z","Ariane"],["Dragon Ball Z","Ariane Gil (Club Dorothée)"]],
+ [["Un poco loco","Andrea Santamaria & Ary Abittan"],["Un Poco Loco","Andrea Santamaria & Damien Ferrette"]],
+ [["Denver, le dernier dinosaure","Générique VF"],["Denver, le dernier dinosaure","Bernard Lorne"]]
 ].map(group=>group.map(([title,artist])=>recordingKey(title,artist)));
 // Verified translated song pairs. Remove only screen categories, never the VO recording.
 // Original-language songs with no confirmed replacement remain untouched.
@@ -113,8 +125,18 @@ const frenchScreenPairs=[
  ['Histoire éternelle','Lucie Dolène',[['Beauty and the Beast','Angela Lansbury']]],
  ['Hakuna Matata','Jean-Philippe Puymartin, Michel Elias & Emmanuel Curtil',[['Hakuna Matata','Nathan Lane & Ernie Sabella']]],
  ['Je voudrais déjà être roi','Dimitri Rougeul & Michel Elias',[["I Just Can't Wait to Be King",'Jason Weaver']]],
- ["L'Amour brille sous les étoiles",'Emmanuel Curtil & Maïdi Roth',[['Can You Feel the Love Tonight','Joseph Williams & Sally Dworsky']]]
+ ["L'Amour brille sous les étoiles",'Emmanuel Curtil & Maïdi Roth',[['Can You Feel the Love Tonight','Joseph Williams & Sally Dworsky']]],
+ ["Ce rêve bleu","Paolo Domingo & Karine Costa",[["A Whole New World","Brad Kane & Lea Salonga"],["A Whole New World","Peabo Bryson & Regina Belle"]]],
+ ["Je suis ton meilleur ami","Richard Darbois",[["Friend Like Me","Robin Williams"]]],
+ ["Prince Ali","Richard Darbois",[["Prince Ali","Robin Williams"]]],
+ ["Il en faut peu pour être heureux","Jean Stout & Pascal Bressy",[["The Bare Necessities","Phil Harris"],["The Bare Necessities","Phil Harris & Bruce Reitherman"]]],
+ ["Un jour mon prince viendra","Lucienne Dugard",[["Some Day My Prince Will Come","Adriana Caselotti"]]],
+ ["Un poco loco","Andrea Santamaria & Ary Abittan",[["Un Poco Loco","Anthony Gonzalez & Gael García Bernal"]]],
+ ["Supercalifragilisticexpialidocious","Éliane Thibault & Michel Roux",[["Supercalifragilisticexpialidocious","Julie Andrews & Dick Van Dyke"]]],
+ ["Dragon Ball Z","Ariane",[["Dragon Ball Z (Cha-La Head-Cha-La)","Hironobu Kageyama"]]]
 ].map(([title,artist,rows])=>[recordingKey(title,artist),rows.map(([t,a])=>recordingKey(t,a))]);
+// Verified editorial credit corrections keep the old IDs; prior automatic audio must be checked against the new credit.
+const editorialCreditFixes=new Map([["Un poco loco","Andrea Santamaria & Ary Abittan","Un Poco Loco","Andrea Santamaria & Damien Ferrette","https://www.mediatheques.strasbourg.eu/doc/IGUANA_2/962259/coco-bande-originale-francaise-du-film"],["Denver, le dernier dinosaure","Générique VF","Denver, le dernier dinosaure","Bernard Lorne","https://bibliotheques.agglopolys.fr/EXPLOITATION/Default/doc/AGLO/500549"]].map(([oldTitle,oldArtist,title,artist,source])=>[recordingKey(oldTitle,oldArtist),{title,artist,source}]));
 // Compare stable provider identifiers and recording codes before display names.
 const validRecordingIsrc=value=>/^[A-Z]{2}[A-Z0-9]{3}\d{7}$/i.test(String(value||''))?String(value).toUpperCase():null;
 const editorialAliasIndex=new Map(editorialAliasGroups.flatMap(group=>group.map(id=>[id,group])));
@@ -256,7 +278,12 @@ export function seedLibrary() {
  for(const track of seedTracks){
   if(verifiedCoverKeys.has(track.artist+'|'+track.title)&&!track.playlists.includes('covers'))track.playlists.push('covers');
   track.workUnconfirmed=unconfirmedWorkKeys.has(track.artist+'|'+track.title);
-  track.search=normalizeLibraryText(track.title+' '+track.artist+' '+(track.work??''));
+  const fix=editorialCreditFixes.get(track.id);
+  if(fix){
+   const oldSearch=track.title+' '+track.artist;
+   track.title=fix.title;track.artist=fix.artist;track.workSource=fix.source;track.creditCorrected=true;
+   track.search=normalizeLibraryText(track.title+' '+track.artist+' '+(track.work??'')+' '+oldSearch);
+  }else track.search=normalizeLibraryText(track.title+' '+track.artist+' '+(track.work??''));
   for(const playlist of new Set([...track.playlists,'mix'])){
    if(!tracksByPlaylist.has(playlist))tracksByPlaylist.set(playlist,[]);
    tracksByPlaylist.get(playlist).push(track);
@@ -639,7 +666,7 @@ export class MusicLibrary extends DurableObject {
  }
  previewReference(id){
   const item=this.allTracks().find(track=>track.id===id);
-  return item?{id:item.id,title:item.title,artist:item.artist,work:item.work||null,deezerId:item.deezerId||null,isrc:item.isrc||null}:null;
+  return item?{id:item.id,title:item.title,artist:item.artist,work:item.work||null,deezerId:item.creditCorrected?null:item.deezerId||null,isrc:item.creditCorrected?null:item.isrc||null}:null;
  }
  metadataPending(limit=5){
   return this.importState().tracks.filter(item=>!item.metadataChecked).sort((a,b)=>(a.metadataRetryAt||0)-(b.metadataRetryAt||0)).slice(0,limit).map(({id,title,artist,deezerId,year})=>({id,title,artist,deezerId,year:tracksById.get(id)?.year||year}));
@@ -749,6 +776,11 @@ export class MusicLibrary extends DurableObject {
    const vf=byId.get(preferred);
    if(vf&&!excluded.has(preferred)&&vf.playlists.some(tag=>screenPlaylistTags.has(tag)))for(const id of alternatives)suppressed.add(id);
   }
+  // Incorrect/unsupported credits are not automatically treated as an identical recording.
+  const denver=byId.get(recordingKey('Denver, le dernier dinosaure','Générique VF'));
+  if(denver&&!excluded.has(denver.id))suppressed.add(recordingKey('Denver, le dernier dinosaure','Jean-Claude Corbel'));
+  const toy=byId.get(recordingKey('Je suis ton ami','Charlélie Couture'));
+  if(toy&&!excluded.has(toy.id))for(const id of [recordingKey('Je suis ton meilleur ami (Toy Story)','Richard Darbois / VF'),recordingKey('Ami, entends-tu / Je suis ton ami','Charlie Pivot (VF)')])suppressed.add(id);
   const screenView=item=>suppressed.has(item.id)&&!item.manualCorrection?{...item,playlists:item.playlists.filter(tag=>!screenPlaylistTags.has(tag))}:item;
   const raw=all.map(screenView);
   const known=new Map(raw.map(t=>[t.id,t]));
@@ -756,6 +788,7 @@ export class MusicLibrary extends DurableObject {
   const detected=recordingDuplicateGroups(active,previews),reasons=new Map();
   const note=(id,reason)=>{if(!reasons.has(id))reasons.set(id,new Set());reasons.get(id).add(reason);};
   for(const group of detected)for(const id of group.ids)note(id,duplicateReason(group.key));
+  for(const track of active)if(track.creditCorrected||[recordingKey('Denver, le dernier dinosaure','Jean-Claude Corbel'),recordingKey('Je suis ton meilleur ami (Toy Story)','Richard Darbois / VF'),recordingKey('Ami, entends-tu / Je suis ton ami','Charlie Pivot (VF)')].includes(track.id))note(track.id,track.creditCorrected?'Crédit corrigé — contrôle audio conseillé':'Crédit ou version du film à confirmer');
   const editorial=editorialAliasGroups.filter(group=>group.filter(id=>known.has(id)&&!excluded.has(id)).length>1);
   for(const group of editorial)for(const id of group)note(id,'Alias éditorial identifié');
   const hidden=new Set(),replacement=new Map(),grouped=new Map(),used=new Set();
@@ -862,8 +895,8 @@ export class MusicLibrary extends DurableObject {
   }
   return [...rows.values()].sort((a,b)=>a.title.localeCompare(b.title,'fr'));
  }
- describe({id,title,artist,year,work,source,workSource,workUnconfirmed,playlists,deezerId,localId,proposedYear,yearSource,artwork,album,isrc,genreLabels,classificationSource,classificationReview,manualCorrection,confirmedCover,duplicateReasons,duplicateGroup}) {
-  return {id,title,artist,duplicateReasons:duplicateReasons||[],duplicateGroup:duplicateGroup||null,confirmedCover:confirmedCover||null,manualCorrection:manualCorrection===true,artwork:artwork||null,album:album||null,isrc:isrc||null,genreLabels:genreLabels||[],classificationSource:classificationSource||null,classificationReview:classificationReview===true,year:year||null,proposedYear:proposedYear||null,yearSource:yearSource||null,localFile:Boolean(localId&&this.musicAssistant?.hasAudio(localId)),...(deezerId?{deezerId,deezerLink:'https://www.deezer.com/track/'+deezerId}:{}),work:work?cleanScreenWorkTitle(work):work,workSource,workUnconfirmed,source:librarySources[source]??source??null,
+ describe({id,title,artist,year,work,source,workSource,workUnconfirmed,playlists,deezerId,localId,proposedYear,yearSource,artwork,album,isrc,genreLabels,classificationSource,classificationReview,manualCorrection,confirmedCover,duplicateReasons,duplicateGroup,creditCorrected}) {
+  return {id,title,artist,creditCorrected:Boolean(creditCorrected),duplicateReasons:duplicateReasons||[],duplicateGroup:duplicateGroup||null,confirmedCover:confirmedCover||null,manualCorrection:manualCorrection===true,artwork:artwork||null,album:album||null,isrc:isrc||null,genreLabels:genreLabels||[],classificationSource:classificationSource||null,classificationReview:classificationReview===true,year:year||null,proposedYear:proposedYear||null,yearSource:yearSource||null,localFile:Boolean(localId&&this.musicAssistant?.hasAudio(localId)),...(deezerId?{deezerId,deezerLink:'https://www.deezer.com/track/'+deezerId}:{}),work:work?cleanScreenWorkTitle(work):work,workSource,workUnconfirmed,source:librarySources[source]??source??null,
    genres:playlists.filter(tag=>validFilters.genres.has(tag)),
    origins:playlists.filter(tag=>validFilters.origin.has(tag)),playlists};
  }
@@ -890,6 +923,8 @@ export class MusicLibrary extends DurableObject {
     ...(track.deezerId?{link:'https://www.deezer.com/track/'+track.deezerId}:{})}};
   }
   const row=previews.get(track.id);
+  if(track.creditCorrected&&row?.status!=='manual'&&row?.status!=='credit-verified'&&row?.provider_id)return {audioReviewed:false,preview:null,audioStatus:'credit-review',deezerLink:'https://www.deezer.com/track/'+row.provider_id};
+  if(track.creditCorrected&&!row&&track.deezerId)return {audioReviewed:false,preview:null,audioStatus:'credit-review',deezerLink:'https://www.deezer.com/track/'+track.deezerId};
   if(!row&&track.deezerId&&track.hasPreview)return {audioReviewed:false,preview:{id:track.deezerId,title:track.title,artist:track.artist,preview:'/api/music/preview/'+track.deezerId,provider:'Deezer',link:'https://www.deezer.com/track/'+track.deezerId,explicit:Boolean(track.explicit),artwork:track.artwork||null}};
   if(!row)return {};
   const preview=row.provider_id?{
@@ -901,8 +936,12 @@ export class MusicLibrary extends DurableObject {
  }
 
  savePreview(id,providerId,explicit,status) {
-  if(!this.localAudio||!this.allTracks().some(track=>track.id===id))return false;
-  if(status!=='manual'&&this.previews().get(id)?.status==='manual')return true;
+  const reference=this.allTracks().find(track=>track.id===id);
+  if(!this.localAudio||!reference)return false;
+  const prior=this.previews().get(id);
+  if(status!=='manual'&&prior?.status==='manual')return true;
+  if(reference.creditCorrected&&!providerId&&prior?.provider_id)return true;
+  if(reference.creditCorrected&&status==='verified'&&providerId)status='credit-verified';
   this.db.exec('CREATE TABLE IF NOT EXISTS library_preview (id TEXT PRIMARY KEY, provider_id TEXT, explicit INTEGER NOT NULL)');
   this.db.exec(`
    INSERT INTO library_preview (id,provider_id,explicit) VALUES (?,?,?)

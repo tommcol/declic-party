@@ -53,6 +53,17 @@ test('Le catalogue local croise les filtres, conserve les références et retrou
  assert.equal((await request('/tracks?playlist=mix&q=Ce+reve+bleu')).total,1);
  const uncertain=(await request('/tracks?playlist=mix&review=duplicates&q=Inspecteur+Gadget')).tracks;
  assert.ok(uncertain.some(t=>t.duplicateReasons.length>0));
+ const coco=await request('/tracks?playlist=disney&q=Un+Poco+Loco');
+ assert.equal(coco.total,1);
+ assert.equal(coco.tracks[0].artist,'Andrea Santamaria & Damien Ferrette');
+ assert.equal(coco.tracks[0].creditCorrected,true);
+ const denver=await request('/tracks?playlist=cartoons&q=Denver');
+ assert.ok(denver.tracks.some(t=>t.artist==='Bernard Lorne'));
+ assert.ok(denver.tracks.every(t=>t.artist!=='Jean-Claude Corbel'));
+ assert.equal((await request('/tracks?playlist=disney&q=A+Whole+New+World')).total,0);
+ assert.equal((await request('/tracks?playlist=disney&q=Friend+Like+Me')).total,0);
+ assert.equal((await request('/tracks?playlist=disney&q=The+Bare+Necessities')).total,0);
+ assert.equal((await request('/tracks?playlist=mix&q=Jeanne+et+Serge')).total,1);
  assert.ok(summary.disneyFilms.length>=60);
  const disney=await request('/tracks?playlist=disney&work='+encodeURIComponent('Dumbo'));
  assert.ok(disney.tracks.some(track=>track.title==='Baby Mine'&&track.artist==='Betty Noyes'));
