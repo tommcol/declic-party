@@ -97,6 +97,12 @@ try {
  const acceptingTv=tvPage.waitForResponse(response=>new URL(response.url()).pathname===samplePath);
  await sampleButton.click();
  assert.equal((await acceptingTv).status(),200);
+ await bank.selectOption('jingles');
+ const jingles=cartoucheurPopup.locator('[data-action="cartoucheur-fire"][data-value^="kenney-"]');
+ assert.equal(await jingles.count(),8);
+ const finale=tvPage.waitForResponse(response=>new URL(response.url()).pathname==='/cartoucheur-audio/jingles_STEEL01.ogg');
+ await cartoucheurPopup.getByRole('button',{name:'Finale steel',exact:false}).click();
+ assert.equal((await finale).status(),200);
  await revealButton.click();
  await cartoucheurPopup.getByText('Commande transmise.',{exact:true}).waitFor();
  await tvPage.close();

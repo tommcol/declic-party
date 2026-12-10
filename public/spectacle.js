@@ -17,7 +17,15 @@ export const CARTOUCHEUR_SAMPLES = Object.freeze({
   'kenney-close': ['Fermeture', 'close_001.ogg'],
   'kenney-pluck': ['Corde pincée', 'pluck_001.ogg'],
   'kenney-scratch': ['Scratch', 'scratch_001.ogg'],
-  'kenney-reward': ['Récompense', 'maximize_001.ogg']
+  'kenney-reward': ['Récompense', 'maximize_001.ogg'],
+  'kenney-hit-short': ['Top plateau', 'jingles_HIT00.ogg', 'jingles'],
+  'kenney-hit-verdict': ['Accord de verdict', 'jingles_HIT02.ogg', 'jingles'],
+  'kenney-pizzi-mark': ['Repère', 'jingles_PIZZI00.ogg', 'jingles'],
+  'kenney-pizzi-progress': ['Progression pizzicato', 'jingles_PIZZI01.ogg', 'jingles'],
+  'kenney-sax-accent': ['Accent saxophone', 'jingles_SAX00.ogg', 'jingles'],
+  'kenney-sax-break': ['Interlude saxophone', 'jingles_SAX01.ogg', 'jingles'],
+  'kenney-steel-cue': ['Relance steel', 'jingles_STEEL00.ogg', 'jingles'],
+  'kenney-steel-final': ['Finale steel', 'jingles_STEEL01.ogg', 'jingles']
 });
 
 export function cartoucheurSampleUrl(cue) {

@@ -6,6 +6,7 @@ import {join} from 'node:path';
 import test from 'node:test';
 import {setTimeout as sleep} from 'node:timers/promises';
 import {WebSocket} from 'ws';
+import {CARTOUCHEUR_SAMPLES,cartoucheurSampleUrl} from '../public/spectacle.js';
 import {buildLocal} from '../build.mjs';
 import {createLocalServer} from '../local/server.mjs';
 
@@ -139,6 +140,18 @@ test('Le serveur Node synchronise une manche et reprend ses données et alarmes 
  tabletSocket.send({type:'cartoucheur-fire',kind:'sound',cue:'kenney-confirm'});
  assert.equal((await tabletSocket.waitFor(message=>message.type==='cartoucheur-fired')).delivered,true);
  assert.equal((await sampleCue).kind,'sound');
+ const jingles=Object.entries(CARTOUCHEUR_SAMPLES).filter(([,sample])=>sample[2]==='jingles');
+ assert.equal(jingles.length,8);
+ for(const [cue] of jingles){
+  const audio=await fetch(origin+cartoucheurSampleUrl(cue));
+  assert.equal(audio.status,200);
+  assert.equal(audio.headers.get('content-type'),'audio/ogg');
+  assert.equal(Buffer.from(await audio.arrayBuffer()).subarray(0,4).toString(),'OggS');
+ }
+ const finalCue=cartoucheurHost.waitFor(message=>message.type==='cartoucheur-command'&&message.cue==='kenney-steel-final');
+ tabletSocket.send({type:'cartoucheur-fire',kind:'sound',cue:'kenney-steel-final'});
+ assert.equal((await tabletSocket.waitFor(message=>message.type==='cartoucheur-fired')).delivered,true);
+ assert.equal((await finalCue).kind,'sound');
  tabletSocket.send({type:'cartoucheur-fire',kind:'visual',effect:'reveal'});
  const revealFired=await tabletSocket.waitFor(message=>message.type==='cartoucheur-fired');
  assert.equal(revealFired.delivered,true);

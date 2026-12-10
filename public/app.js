@@ -340,7 +340,8 @@ function cartoucheurMarkup(){
  if(!cartoucheurLocal&&(!room||!cartoucheurToken))return cartoucheurPairingMarkup();
  const sounds=cartoucheurAssets.filter(x=>x.kind==='sound'),visuals=cartoucheurAssets.filter(x=>x.kind==='visual');
  const assetButton=(asset,kind)=>`<button class="cartoucheur-button cartoucheur-custom" data-action="cartoucheur-fire" data-kind="${kind}" data-id="${esc(asset.id)}" title="${esc(asset.name)}">${kind==='visual'&&asset.url?`<img src="${esc(asset.url)}" alt="">`:''}<span>${esc(asset.name)}</span>${cartoucheurEdit?`<i data-action="cartoucheur-remove" data-value="${esc(asset.id)}" aria-label="Supprimer">×</i>`:''}</button>`;
- const soundsInBank=cartoucheurBank==='kenney'?Object.entries(CARTOUCHEUR_SAMPLES).map(([cue,[label]])=>[cue,label]):cartoucheurBuiltins.sound;
+ const soundsInBank=cartoucheurBank==='standard'?cartoucheurBuiltins.sound:Object.entries(CARTOUCHEUR_SAMPLES)
+  .filter(([,sample])=>(sample[2]||'kenney')===cartoucheurBank).map(([cue,[label]])=>[cue,label]);
  const built=kind=>(kind==='sound'?soundsInBank:cartoucheurBuiltins.visual).map(([value,label])=>`<button class="cartoucheur-button" data-action="cartoucheur-fire" data-kind="${kind}" data-value="${value}"><span class="cartoucheur-icon">${kind==='sound'?'♪':'✦'}</span><span>${label}</span></button>`).join('');
  return `<main class="cartoucheur-shell">
   <header class="cartoucheur-head"><div class="cartoucheur-brand"><span class="cartoucheur-mark">DP</span><div><small>DÉCLIC PARTY · LE GRAND SOIR</small><h1>Cartoucheur</h1></div></div><div class="cartoucheur-tools"><span class="cartoucheur-status">${cartoucheurLocal?'Ordinateur de régie':connected?'Connecté à la soirée':'Connexion…'}</span><button class="cartoucheur-tool" data-action="cartoucheur-edit" aria-pressed="${cartoucheurEdit}">${cartoucheurEdit?'Terminer':'Modifier'}</button><button class="cartoucheur-tool" data-action="cartoucheur-fullscreen">⛶</button></div></header>
@@ -348,6 +349,7 @@ function cartoucheurMarkup(){
    <section class="cartoucheur-section sound"><div class="cartoucheur-section-head"><div><small>01 · À ENTENDRE</small><h2>Effets sonores</h2></div><select class="cartoucheur-bank" aria-label="Banque sonore">
     <option value="standard"${cartoucheurBank==='standard'?' selected':''}>Grand Soir</option>
     <option value="kenney"${cartoucheurBank==='kenney'?' selected':''}>Effets Kenney</option>
+    <option value="jingles"${cartoucheurBank==='jingles'?' selected':''}>Jingles musicaux</option>
    </select><label class="cartoucheur-add">＋ Ajouter un son<input type="file" accept="audio/mpeg,audio/wav,audio/ogg,.mp3,.wav,.ogg" data-cart-upload="sound"></label></div><div class="cartoucheur-grid">${built('sound')}${sounds.map(a=>assetButton(a,'sound')).join('')}</div><p class="cartoucheur-note">Le son suit la sortie choisie dans la régie.</p></section>
    <div class="cartoucheur-divider"></div>
    <section class="cartoucheur-section visual"><div class="cartoucheur-section-head"><div><small>02 · À VOIR</small><h2>Effets visuels</h2></div><label class="cartoucheur-add">＋ Ajouter un visuel<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" data-cart-upload="visual"></label></div><div class="cartoucheur-grid">${built('visual')}${visuals.map(a=>assetButton(a,'visual')).join('')}</div><p class="cartoucheur-note">Les visuels apparaissent sur l’écran TV.</p></section>
@@ -3347,7 +3349,7 @@ setInterval(()=>{
 },150);
 document.addEventListener('change',event=>{
  if(role!=='cartoucheur'||!event.target.matches('.cartoucheur-bank'))return;
- cartoucheurBank=event.target.value==='kenney'?'kenney':'standard';
+ cartoucheurBank=['kenney','jingles'].includes(event.target.value)?event.target.value:'standard';
  render();
  $('.cartoucheur-bank')?.focus({preventScroll:true});
 });
