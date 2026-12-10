@@ -3132,3 +3132,34 @@ html.cartoucheur-portrait .cartoucheur-pages button{padding:.1em .55em;font-size
 .tv-shell .battle-verdict .battle-duo small{font-size:18px;color:#ffe4b6;}
 .tv-shell .battle-verdict .battle-duo p{margin:0;font-size:19px;overflow-wrap:anywhere;}
 .tv-shell .battle-verdict .battle-duo .battle-sleeve{width:128px;height:128px;}
+
+/* Le Grand Studio keeps the two revealed credits in a single spotlight. */
+.tv-shell .blind-verdict-tv {--qcm-fill-delay:.85s;}
+.tv-shell .blind-verdict-tv .blind-reveal {
+ width:min(100%,1080px);display:grid;grid-template-columns:1fr;gap:6px;padding:12px 40px 18px;
+ border-block:1px solid #edc18880;background:linear-gradient(90deg,transparent,#101e2bea 15%,#101e2bea 85%,transparent);
+}
+.tv-shell .blind-verdict-tv .blind-reveal > div{padding:0 12px;}
+.tv-shell .blind-verdict-tv .blind-reveal > div + div{border:0;}
+.tv-shell .blind-verdict-tv .blind-reveal > div > span{font-size:19px;color:#edca89;}
+.tv-shell .blind-verdict-tv .blind-reveal h1{
+ display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;
+ font-family:Georgia,serif;
+}
+.tv-shell .blind-verdict-tv .blind-reveal strong{
+ font:700 41px/1.1 Georgia,serif;
+ display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;
+}
+/* Studio 54 places the traced cartons and award above the audience recap. */
+.tv-shell .bingo-tv-verdict .bingo-verdict-track h1{margin:.08em 0;text-align:center;overflow-wrap:anywhere;}
+.tv-shell .bingo-verdict-track p{margin:0;color:#ead8ba;font-size:30px;}
+.tv-shell .bingo-tv-verdict[data-bingo-milestone] .bingo-verdict-track h1{font-size:55px;}
+.tv-shell .bingo-tv-verdict .bingo-announcement{
+ width:min(100%,1120px);display:flex;align-items:center;justify-content:center;gap:32px;margin:12px auto;
+ padding:12px 30px;background:linear-gradient(110deg,#35231bdf,#23151aeb);border-block:1px solid #dda6608f;
+}
+.tv-shell .bingo-tv-verdict .bingo-tv-grids{flex:0 1 auto;margin:0;}
+.tv-shell .bingo-tv-verdict [data-bingo-award]{min-width:0;text-align:left;}
+.tv-shell .bingo-tv-verdict [data-bingo-award] strong{font:700 49px/1.07 Georgia,serif;color:#ffdd91;}
+.tv-shell .bingo-tv-verdict [data-bingo-award] p{overflow-wrap:anywhere;margin:8px 0;}
+.tv-shell .bingo-verdict-statistics{margin-top:12px;}

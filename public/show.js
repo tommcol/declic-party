@@ -475,8 +475,9 @@ export function playTVVerdict(root, game, previousTimeline=new Map()) {
   {opacity:0,transform:`translateY(${distance}px) scale(${scale})`},
   {opacity:1,transform:'none'}
  ];
- const statisticsAt={blind:720,coversQuiz:1090}[musicGame]??260;
- if(!elimination){
+ const bingoMilestone=root.querySelector('.bingo-tv-verdict[data-bingo-milestone]');
+ const statisticsAt={blind:850,bingo:bingoMilestone?0:450,coversQuiz:1090}[musicGame]??260;
+ if(!elimination&&!bingoMilestone){
   enter('[data-qcm-verdict="true"] .tv-qcm-card',up(12,.98),320,statisticsAt,70);
   enter('.tv-qcm-meter',[
    {transform:'scaleX(0)'},{transform:'scaleX(1)'}
@@ -489,7 +490,8 @@ export function playTVVerdict(root, game, previousTimeline=new Map()) {
     {opacity:.2,clipPath:'inset(0 100% 0 0)'},{opacity:1,clipPath:'inset(0)'}
    ],360);
    enter('.blind-reveal > div:nth-child(2)',up(15),370,370);
-   enter('.blind-stage .show-round-distinction > span',up(12),340,770,90);
+   enter('.blind-verdict-tv .show-recap,.blind-verdict-tv .show-awards',up(10),320,1210,80);
+   enter('.blind-stage .show-round-distinction > span',up(12),340,1260,90);
    break;
   case 'bingo':
    for(const cell of root.querySelectorAll('[data-bingo-line]')){
@@ -508,6 +510,12 @@ export function playTVVerdict(root, game, previousTimeline=new Map()) {
     {boxShadow:'0 0 0 #f6b25300'}
    ],580,awardAt-140);
    enter('[data-bingo-award]',up(18,.91),420,awardAt);
+   enter('.bingo-verdict-track',up(12),330);
+   if(bingoMilestone){
+    const statisticsAfter=awardAt+420;
+    bingoMilestone.style.setProperty('--qcm-fill-delay',statisticsAfter+'ms');
+    enter('.bingo-verdict-statistics',up(10),320,statisticsAfter);
+   }
    break;
   case 'timeline':
    openTimelineSlot(root,previousTimeline);

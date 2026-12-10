@@ -102,3 +102,11 @@ Vinyl Factory agrandit la pochette gagnante et son disque. Les trois autres poch
 Battle Stage place la version diffusée à gauche et la réponse attendue à droite, avec des légendes qui identifient l’original et la reprise. La version diffusée entre avant la réponse attendue, suivie de la répartition des votes. [Capture Battle Stage](captures/tv-battle-stage-verdict-integre.jpg)
 
 Les captures sont issues du scénario Chromium sur des données et des pochettes de test. La recette vérifie la taille relative des pochettes, les quatre résultats, le placement des deux versions et l’ordre de leurs animations.
+
+## Grand Studio et Studio 54 · Verdicts intégrés
+
+Au Blind test, le titre et l’artiste apparaissent dans un même bandeau. Les propositions et leurs votes suivent, puis les distinctions et les points. [Capture Grand Studio](captures/tv-grand-studio-verdict-integre.jpg)
+
+Au Bingo musical, le titre du tirage et les cartons occupent le centre du plateau. Les cases s’éclairent et le tracé du Bingo conduit à l’annonce du palier, puis au récapitulatif. Les chemins de deux cartons ex æquo restent visibles et les noms sont affichés ensemble. [Capture Studio 54](captures/tv-studio-54-verdict-integre.jpg)
+
+Les captures proviennent de l’écran TV de l’application dans Chromium avec des données synthétiques. Le test vérifie l’ordre de la révélation du Blind test et que les statistiques du Bingo arrivent après le palier.

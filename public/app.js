@@ -732,6 +732,17 @@ function bingoAnnouncement(){
  return `<div class="bingo-announcement">${featured.length?`<div class="bingo-tv-grids">${featured.map(row=>`<figure class="bingo-tv-console">${bingoTVGrid(row.spotlight)}<figcaption>${participantNames([row.id])}</figcaption></figure>`).join('')}</div>`:''}
  <div data-bingo-award><strong>${bingoNames[highest]} !</strong><p>${participantNames(ids.slice(0,12))}${ids.length>12?` et ${ids.length-12} autres`:''}</p>${official.length?'<small>Victoire officielle</small>':''}</div></div>`;
 }
+function bingoTVVerdict(q,total){
+ const announcement=bingoAnnouncement();
+ const target=targets(q)[0];
+ const expected=target==='title'?q.title||q.answer:target==='artist'?q.artist||q.answer:q.answer;
+ const credit=target==='artist'?q.title:q.artist;
+ return `<span class="counter">${game.index+1} / ${total}</span><div class="stage-content bingo-tv-verdict"${announcement?' data-bingo-milestone':''}>
+  <header class="bingo-verdict-track"><span class="eyebrow">Studio 54 · Le tirage</span><h1>${esc(expected)}</h1>${credit?`<p>${esc(credit)}</p>`:''}</header>
+  ${announcement}
+  <div class="bingo-verdict-statistics">${tvQcmCards(q,'reveal')}${roundRecap({includeBingo:false})}${recordingCreditMarkup(q)}</div>
+ </div>`;
+}
 function showRoundAwards(){
  if(role!=='tv'||game.mountain||game.tyrolien||game.timelineMode||game.settings?.timelineMode)return '';
  const awards=(game.history?.at(-1)?.results||[]).filter(row=>row.result.total>0);
@@ -741,7 +752,7 @@ function showRoundAwards(){
   `<li>${avatarBadge(game.teams.find(player=>player.id===row.id))}<span>${esc(row.name)}</span><b>+${row.result.total} pts</b></li>`
  ).join('')}${awards.length>4?`<li>+ ${awards.length-4} autres</li>`:''}</ul>`;
 }
-function roundRecap(){
+function roundRecap({includeBingo=true}={}){
  const round=game.history?.at(-1);
  if(!round||game.mode!=='phone'||game.input==='buzzer')return '';
  const summary=showRoundSummary(round);
@@ -755,7 +766,7 @@ function roundRecap(){
  return `<div class="round-recap show-recap"><p>${counts.join(' · ')}</p>
  ${role==='tv'&&game.timelineMode?'':`<div class="show-round-distinction">${distinction(summary.fastest,'L’Éclair')}${distinction(summary.slowest,'La dernière bonne réponse')}</div>`}
  ${role==='host'&&summary.median!==null?`<p>Temps médian des bonnes réponses · ${seconds(summary.median)}</p>`:''}
- ${game.jokerAwards?`<p>🃏 ${game.jokerAwards} joker(s) débloqué(s)</p>`:''}${combos.length?`<p><strong>Combo</strong> · ${names(combos)}</p>`:''}${game.settings?.bingo?bingoAnnouncement():''}</div>`;
+ ${game.jokerAwards?`<p>🃏 ${game.jokerAwards} joker(s) débloqué(s)</p>`:''}${combos.length?`<p><strong>Combo</strong> · ${names(combos)}</p>`:''}${includeBingo&&game.settings?.bingo?bingoAnnouncement():''}</div>`;
 }
 function grandSoirWelcome(){
  return '<div class="stage-content grand-welcome"><span class="eyebrow">DÉCLIC PARTY PRÉSENTE</span><h1>Grand Soir</h1><p>Le plateau ouvre ses portes</p></div>';
@@ -819,6 +830,7 @@ function stage(){if(!game)return grandSoirWelcome();const q=currentQ(),phase=gam
   return `<div class="stage-content"><h1>Morceau de départ</h1>${timelineList(anchor?[anchor]:[],[])}</div>`;
  }
  if(phase==='lobby')return `<div class="stage-content"><span class="eyebrow">PRÊTS À FAIRE LE DÉCLIC ?</span><div class="stage-wave" aria-hidden="true">${homeIcon('wave')}</div><h1>La soirée commence ici.</h1><p class="help">${game.mode==='phone'?'Scannez le QR code pour rejoindre la soirée.':'Installez vos équipes et testez vos touches !'}</p><p class="mini" style="color:#c4b2dc">${game.teams.length} équipe(s) · ${total} questions</p></div>`;
+ if(role==='tv'&&phase==='reveal'&&game.settings?.bingo&&q)return bingoTVVerdict(q,total);
  if(game.musicGame==='blind'&&q&&(q.title||phase!=='reveal')&&['playing','buzzed','reveal'].includes(phase))return blindStage(q,phase,total);
  if(q?.target==='soundtrack'&&phase==='reveal')return `<div class="stage-content cinema-stage"><span class="eyebrow">Ciné Palace</span>${cinemaReveal(q)}${tvQcmCards(q,phase)}${roundRecap()}</div>`;
  if(q?.target==='soundtrack'&&phase==='playing')return `<div class="stage-content cinema-stage"><span class="eyebrow">Ciné Palace</span><div class="cinema-live-screen"><i class="cinema-projector-glass" aria-hidden="true"></i><h1>${esc(q.prompt)}</h1></div>${timerMarkup()}${tvQcmCards(q,phase)}</div>`;
@@ -982,7 +994,7 @@ function blindStage(q,phase,total){
  const count=phase==='playing'&&Math.max(0,Math.ceil((game.startAt-roundNow())/1000));
  const answered=game.answered?.length??Object.keys(game.answers||{}).length;
  const holding=game.teams.find(team=>team.id===game.buzz);
- return `<div class="stage-content blind-stage">
+ return `<div class="stage-content blind-stage${role==='tv'&&phase==='reveal'&&q.target!=='screenWork'?' blind-verdict-tv':''}">
  <span class="eyebrow">Le Grand Studio · ${blindModeLabel(game.mode,game.input)}</span>
  <p>Manche ${game.index+1} / ${total}</p>
  ${phase==='reveal'?blindReveal(q)+blindAnswerBreakdown(q)+roundRecap()+showRoundAwards():`<h1>${count?`Départ dans ${count}`:esc(q.prompt)}</h1>

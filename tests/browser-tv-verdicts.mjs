@@ -140,6 +140,14 @@ try{
    return animated.getAnimations().map(animation=>animation.effect.getTiming().duration);
   });
   assert.ok(timing.some(duration=>duration>200),id+' doit animer son élément de jeu');
+  if(id==='blind'){
+   const revealTimes=await scene.locator('.blind-verdict-tv').evaluate(stage=>{
+    const timing=selector=>stage.querySelector(selector).getAnimations().find(animation=>!(animation instanceof CSSAnimation)).effect.getTiming();
+    const slices=['.blind-reveal > div:first-child','.blind-reveal > div:nth-child(2)','.tv-qcm-card','.show-recap'];
+    return slices.map(selector=>timing(selector).delay);
+   });
+   assert.deepEqual(revealTimes,[0,370,850,1210]);
+  }
   if(id==='bingo'){
    assert.equal(await scene.locator('.bingo-tv-console').count(),2);
    assert.equal(await scene.locator('.bingo-tv-grid').count(),2);
@@ -153,6 +161,10 @@ try{
    assert.match(traces[1].angle,/rotate\(1\.5708\d*rad\)/);
    const reveal=await scene.locator('[data-bingo-award]').evaluate(node=>node.getAnimations()[0].effect.getTiming().delay);
    assert.ok(reveal>800);
+   const statistics=await scene.locator('.bingo-verdict-statistics').evaluate(node=>
+    node.getAnimations().find(animation=>!(animation instanceof CSSAnimation)).effect.getTiming().delay);
+   assert.ok(statistics>=reveal+420,'Le récapitulatif suit la remise du palier');
+   assert.equal(await scene.locator('.bingo-tv-verdict [data-bingo-award]').count(),1);
   }
   if(id==='chain')await scene.locator('.chain-vault-bolt').waitFor({state:'attached'});
   if(id==='coversQuiz'){
