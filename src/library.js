@@ -70,7 +70,29 @@ const editorialAliasGroups=[
  [['Je voudrais un bonhomme de neige','Emmylou Homs'],['Je voudrais un bonhomme de neige','Emmylou Homs (VF)']],
  [['Ne parlons pas de Bruno','Distribution Encanto'],['Ne parlons pas de Bruno','VF Encanto']],
  [['A Star Is Born (Shallow)','Lady Gaga & Bradley Cooper'],['Shallow','Lady Gaga & Bradley Cooper']],
- [["L'Air du vent",'Laura Mayne'],["L'Air du vent",'Laura Mayne (VF)']]
+ [["L'Air du vent",'Laura Mayne'],["L'Air du vent",'Laura Mayne (VF)']],
+ [["Take My Breath Away","Berlin"],["Top Gun (Take My Breath Away)","Berlin"]],
+ [["Gonna Fly Now","Bill Conti"],["Rocky (Gonna Fly Now)","Bill Conti"]],
+ [["You Never Can Tell","Chuck Berry"],["Pulp Fiction (You Never Can Tell)","Chuck Berry"]],
+ [["Your Eyes","Cook da Books"],["La Boum 2 (Your Eyes)","Cook da Books"]],
+ [["Axel F","Harold Faltermeyer"],["Le Flic de Beverly Hills (Axel F)","Harold Faltermeyer"]],
+ [["The Power of Love","Huey Lewis and the News"],["Retour vers le futur (The Power of Love)","Huey Lewis and the News"]],
+ [["Miami Vice Theme","Jan Hammer"],["Deux flics à Miami (Miami Vice Theme)","Jan Hammer"]],
+ [["I'm Always Here","Jimi Jamison"],["Alerte à Malibu (I'm Always Here)","Jimi Jamison"]],
+ [["Summer Nights","John Travolta & Olivia Newton-John"],["Grease (Summer Nights)","John Travolta & Olivia Newton-John"]],
+ [["You’re the One That I Want","John Travolta & Olivia Newton-John"],["Grease (You're the One That I Want)","John Travolta & Olivia Newton-John"]],
+ [["The Imperial March","John Williams"],["The Imperial March (Darth Vader's Theme)","John Williams"]],
+ [["Running Up That Hill","Kate Bush"],["Running Up That Hill (A Deal with God)","Kate Bush"]],
+ [["Danger Zone","Kenny Loggins"],["Top Gun (Danger Zone)","Kenny Loggins"]],
+ [["Stranger Things","Kyle Dixon & Michael Stein"],["Stranger Things (Main Theme)","Kyle Dixon & Michael Stein"]],
+ [["Teardrop","Massive Attack"],["Dr House (Teardrop)","Massive Attack"]],
+ [["Fort Boyard","Paul Koulak"],["Fort Boyard (Générique)","Paul Koulak"]],
+ [["Reality","Richard Sanderson"],["La Boum (Reality)","Richard Sanderson"]],
+ [["Oh Pretty Woman","Roy Orbison"],["Pretty Woman (Oh, Pretty Woman)","Roy Orbison"]],
+ [["Eye of the Tiger","Survivor"],["Rocky (Eye of the Tiger)","Survivor"]],
+ [["I’ll Be There for You","The Rembrandts"],["Friends (I'll Be There for You)","The Rembrandts"]],
+ [["Comptine d'un autre été","Yann Tiersen"],["Le Fabuleux Destin d'Amélie Poulain (Comptine d'un autre été)","Yann Tiersen"]],
+ [["Ce rêve bleu","Paolo Domingo & Karine Costa"],["Ce rêve bleu","Karine Costa & Paolo Domingo (VF)"]]
 ].map(group=>group.map(([title,artist])=>recordingKey(title,artist)));
 // Verified translated song pairs. Remove only screen categories, never the VO recording.
 // Original-language songs with no confirmed replacement remain untouched.
@@ -143,17 +165,31 @@ function importIdentityIndex(tracks,previews){
  }
  return {add,resolve};
 }
-function duplicateReviewKeys(tracks){
+function recordingDuplicateGroups(tracks,previews){
  const groups=new Map();
+ function put(key,id){if(!groups.has(key))groups.set(key,new Set());groups.get(key).add(id);}
  for(const track of tracks){
-  const keys=[];
-  if(track.deezerId)keys.push('deezer:'+track.deezerId);
-  if(track.isrc)keys.push('isrc:'+String(track.isrc).toUpperCase());
+  for(const provider of new Set([track.deezerId,previews.get(track.id)?.provider_id].filter(Boolean)))put('deezer:'+provider,track.id);
+  const isrc=validRecordingIsrc(track.isrc);if(isrc)put('isrc:'+isrc,track.id);
   const artist=normalizeLibraryText(track.artist.replace(/\s*\(VF\)\s*$/i,''));
-  keys.push('text:'+artist+'|'+normalizeLibraryText(track.title));
-  for(const key of keys){if(!groups.has(key))groups.set(key,[]);groups.get(key).push(track.id);}
+  put('text:'+artist+'|'+normalizeLibraryText(track.title),track.id);
+  // Same title and screen work with different performers is only a review signal.
+  if(track.work&&track.playlists.some(tag=>screenPlaylistTags.has(tag)))put('screen:'+screenWorkKey(track.work)+'|'+normalizeLibraryText(track.title),track.id);
  }
- return new Set([...groups.values()].filter(ids=>ids.length>1).flat());
+ return [...groups].filter(([,ids])=>ids.size>1).map(([key,ids])=>({key,ids:[...ids]}));
+}
+const duplicateReason=key=>key.startsWith('deezer:')?'Même référence Deezer':key.startsWith('isrc:')?'Même code ISRC':key.startsWith('screen:')?'Même chanson et œuvre, crédits différents':'Titre et artiste similaires';
+function safeRecordingGroup(members,previews,assistant){
+ if(members.length<2||members.some(t=>t.confirmedCover||t.playlists.includes('covers')))return false;
+ const workKeys=new Set(members.filter(t=>t.work&&!t.workUnconfirmed).map(t=>screenWorkKey(t.work)));
+ if(workKeys.size>1)return false;
+ const codes=new Set(members.map(t=>validRecordingIsrc(t.isrc)).filter(Boolean));
+ if(codes.size>1)return false;
+ const manualProviders=new Set(members.filter(t=>previews.get(t.id)?.status==='manual').map(t=>previews.get(t.id)?.provider_id));
+ if(manualProviders.size>1)return false;
+ const local=members.filter(t=>t.localId&&assistant?.hasAudio(t.localId));
+ if(local.length>1&&!local.every(t=>t.localId===local[0].localId||assistant?.sameAudio?.(local[0].localId,t.localId)))return false;
+ return true;
 }
 
 const editablePlaylistIds=new Set(groups.filter(([id])=>!['artists','decades'].includes(id))
@@ -717,19 +753,34 @@ export class MusicLibrary extends DurableObject {
   const raw=all.map(screenView);
   const known=new Map(raw.map(t=>[t.id,t]));
   const active=raw.filter(t=>!excluded.has(t.id));
-  const reviewIds=duplicateReviewKeys(active);
-  for(const group of editorialAliasGroups)if(group.filter(id=>known.has(id)&&!excluded.has(id)).length>1)for(const id of group)reviewIds.add(id);
-  if(review==='duplicates')return raw.map(t=>({...t,duplicateReview:reviewIds.has(t.id)}));
-  const hidden=new Set(),replacement=new Map();
+  const detected=recordingDuplicateGroups(active,previews),reasons=new Map();
+  const note=(id,reason)=>{if(!reasons.has(id))reasons.set(id,new Set());reasons.get(id).add(reason);};
+  for(const group of detected)for(const id of group.ids)note(id,duplicateReason(group.key));
+  const editorial=editorialAliasGroups.filter(group=>group.filter(id=>known.has(id)&&!excluded.has(id)).length>1);
+  for(const group of editorial)for(const id of group)note(id,'Alias éditorial identifié');
+  const hidden=new Set(),replacement=new Map(),grouped=new Map(),used=new Set();
+  const editorialIds=new Set(editorial.flat());
+  const stable=detected.filter(g=>g.key.startsWith('isrc:')||g.key.startsWith('deezer:')).filter(g=>g.ids.every(id=>!editorialIds.has(id)));
+  const automatic=stable.filter(g=>{
+   // Do not collapse overlapping or contradictory groups transitively.
+   if(stable.some(other=>other!==g&&other.ids.some(id=>g.ids.includes(id))&&!(other.ids.length===g.ids.length&&other.ids.every(id=>g.ids.includes(id)))))return false;
+   return safeRecordingGroup(g.ids.map(id=>known.get(id)),previews,this.musicAssistant);
+  }).map(g=>g.ids);
   const score=t=>t.localId&&this.musicAssistant?.hasAudio(t.localId)?4:previews.get(t.id)?.status==='manual'?3:previews.get(t.id)?.provider_id?2:t.hasPreview&&t.deezerId?1:0;
-  for(const group of editorialAliasGroups){
+  for(const group of [...editorial,...automatic]){
    const members=group.map(id=>known.get(id)).filter(t=>t&&!excluded.has(t.id));
-   if(members.length<2)continue;
+   if(members.length<2||members.some(t=>used.has(t.id)))continue;
+   // Explicit aliases are curated even when editorial work labels differ; avoid hiding conflicting local/manual audio.
+   const local=members.filter(t=>t.localId&&this.musicAssistant?.hasAudio(t.localId));
+   if(local.length>1&&!local.every(t=>t.localId===local[0].localId||this.musicAssistant?.sameAudio?.(local[0].localId,t.localId)))continue;
+   const manualProviders=new Set(members.filter(t=>previews.get(t.id)?.status==='manual').map(t=>previews.get(t.id)?.provider_id));
+   if(manualProviders.size>1)continue;
    const best=members.reduce((a,b)=>score(b)>score(a)?b:a);
-   const canonical=members[0];
-   for(const t of members)if(t.id!==best.id)hidden.add(t.id);
-   replacement.set(best.id,{...best,work:canonical.work||best.work,workSource:canonical.workSource||best.workSource,search:members.map(t=>t.search).join(' '),playlists:[...new Set(members.flatMap(t=>t.playlists))]});
+   const canonical=members.find(t=>t.work&&!t.workUnconfirmed)||members[0];
+   for(const t of members){used.add(t.id);grouped.set(t.id,best.id);if(t.id!==best.id)hidden.add(t.id);}
+   replacement.set(best.id,{...best,work:best.manualCorrection?best.work:canonical.work||best.work,workSource:best.manualCorrection?best.workSource:canonical.workSource||best.workSource,workUnconfirmed:best.manualCorrection?best.workUnconfirmed:canonical.workUnconfirmed,artwork:best.artwork||members.find(t=>t.artwork)?.artwork,search:members.map(t=>t.search).join(' '),playlists:[...new Set(members.flatMap(t=>t.playlists))]});
   }
+  if(review==='duplicates')return raw.map(t=>({...t,duplicateReview:reasons.has(t.id),duplicateReasons:[...(reasons.get(t.id)||[])],duplicateGroup:grouped.get(t.id)||null}));
   return raw.filter(t=>!hidden.has(t.id)).map(t=>replacement.get(t.id)||t);
  }
 
@@ -768,7 +819,9 @@ export class MusicLibrary extends DurableObject {
   const artworkCounts={local:0,remote:0,missing:0};
   for(const track of active)artworkCounts[!track.artwork?'missing':track.artwork.startsWith('/api/music/artwork/')?'local':'remote']++;
   const reviewCounts=Object.fromEntries(['genre','year','artwork','audio','corrected'].map(review=>[review,active.filter(track=>musicReviewMatch(track,review,review==='audio'?this.previewInfo(previews,track):{})).length]));
-  reviewCounts.duplicates=this.catalogView(historical,'duplicates').filter(t=>!excluded.has(t.id)&&t.duplicateReview).length;
+  const duplicateRows=this.catalogView(historical,'duplicates').filter(t=>!excluded.has(t.id)&&t.duplicateReview);
+  reviewCounts.duplicates=duplicateRows.length;
+  const duplicateCounts={grouped:duplicateRows.filter(t=>t.duplicateGroup&&t.duplicateGroup!==t.id).length,unresolved:duplicateRows.filter(t=>!t.duplicateGroup).length};
   const disneyFilms=new Map();
   for(const track of active)if(track.playlists.includes('disney')&&track.work&&!track.workUnconfirmed){const name=cleanScreenWorkTitle(track.work),key=screenWorkKey(name);const old=disneyFilms.get(key)||{name,count:0};old.count++;disneyFilms.set(key,old);}
   const saved=this.savedPlaylists();
@@ -776,7 +829,7 @@ export class MusicLibrary extends DurableObject {
    playlists:saved.map(item=>({...item,icon:'🎛️',references:this.matches({playlists:[item.id],filters:{}})
     .filter(track=>!excluded.has(track.id)).length,playable:null}))});
   return {...(this.localAudio?{localAudio:true}:{}),categories,references:categories.find(group=>group.id==='hits').playlists.find(item=>item.id==='mix').references,
-   total:historical.length,audioCounts,artworkCounts,artworkCovered:artworkCounts.local+artworkCounts.remote,artworkLocal:artworkCounts.local,playable:null,filterFamilies,deezerSources:this.importedSources(),assistant:this.musicAssistant?.configured(),musicPending:this.importState().tracks.filter(item=>!tracksById.has(item.id)&&item.classificationVersion!==1).length,musicClassificationReview:all.filter(item=>!excluded.has(item.id)&&item.classificationReview===true).length,reviewCounts,disneyFilms:[...disneyFilms.values()].sort((a,b)=>a.name.localeCompare(b.name,'fr')),manualMusicTags:[...manualMusicTags],manualCorrectionCount:all.filter(item=>item.manualCorrection).length,metadataPending:this.importState().tracks.filter(item=>!item.metadataChecked).length,linkProposals:this.linkProposals(),yearProposals:this.yearProposals().filter(row=>!correctedYears.has(row.id)).slice(0,100),import:this.refresh()};
+   total:historical.length,audioCounts,artworkCounts,duplicateCounts,artworkCovered:artworkCounts.local+artworkCounts.remote,artworkLocal:artworkCounts.local,playable:null,filterFamilies,deezerSources:this.importedSources(),assistant:this.musicAssistant?.configured(),musicPending:this.importState().tracks.filter(item=>!tracksById.has(item.id)&&item.classificationVersion!==1).length,musicClassificationReview:all.filter(item=>!excluded.has(item.id)&&item.classificationReview===true).length,reviewCounts,disneyFilms:[...disneyFilms.values()].sort((a,b)=>a.name.localeCompare(b.name,'fr')),manualMusicTags:[...manualMusicTags],manualCorrectionCount:all.filter(item=>item.manualCorrection).length,metadataPending:this.importState().tracks.filter(item=>!item.metadataChecked).length,linkProposals:this.linkProposals(),yearProposals:this.yearProposals().filter(row=>!correctedYears.has(row.id)).slice(0,100),import:this.refresh()};
  }
 
  list(params) {
@@ -809,8 +862,8 @@ export class MusicLibrary extends DurableObject {
   }
   return [...rows.values()].sort((a,b)=>a.title.localeCompare(b.title,'fr'));
  }
- describe({id,title,artist,year,work,source,workSource,workUnconfirmed,playlists,deezerId,localId,proposedYear,yearSource,artwork,album,isrc,genreLabels,classificationSource,classificationReview,manualCorrection,confirmedCover}) {
-  return {id,title,artist,confirmedCover:confirmedCover||null,manualCorrection:manualCorrection===true,artwork:artwork||null,album:album||null,isrc:isrc||null,genreLabels:genreLabels||[],classificationSource:classificationSource||null,classificationReview:classificationReview===true,year:year||null,proposedYear:proposedYear||null,yearSource:yearSource||null,localFile:Boolean(localId&&this.musicAssistant?.hasAudio(localId)),...(deezerId?{deezerId,deezerLink:'https://www.deezer.com/track/'+deezerId}:{}),work:work?cleanScreenWorkTitle(work):work,workSource,workUnconfirmed,source:librarySources[source]??source??null,
+ describe({id,title,artist,year,work,source,workSource,workUnconfirmed,playlists,deezerId,localId,proposedYear,yearSource,artwork,album,isrc,genreLabels,classificationSource,classificationReview,manualCorrection,confirmedCover,duplicateReasons,duplicateGroup}) {
+  return {id,title,artist,duplicateReasons:duplicateReasons||[],duplicateGroup:duplicateGroup||null,confirmedCover:confirmedCover||null,manualCorrection:manualCorrection===true,artwork:artwork||null,album:album||null,isrc:isrc||null,genreLabels:genreLabels||[],classificationSource:classificationSource||null,classificationReview:classificationReview===true,year:year||null,proposedYear:proposedYear||null,yearSource:yearSource||null,localFile:Boolean(localId&&this.musicAssistant?.hasAudio(localId)),...(deezerId?{deezerId,deezerLink:'https://www.deezer.com/track/'+deezerId}:{}),work:work?cleanScreenWorkTitle(work):work,workSource,workUnconfirmed,source:librarySources[source]??source??null,
    genres:playlists.filter(tag=>validFilters.genres.has(tag)),
    origins:playlists.filter(tag=>validFilters.origin.has(tag)),playlists};
  }

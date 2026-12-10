@@ -89,7 +89,8 @@ try{
  await page.locator('[data-action="settings"]').click();
  await page.getByRole('heading',{name:'Paramètres et outils'}).waitFor();
  assert.equal(await page.locator('[data-action="music-hub"]').count(),0);
- await page.goto(origin);
+ await page.locator('[data-action="home"]').first().click();
+ await page.locator('[data-action="music-hub"]').waitFor({state:'visible'});
  assert.equal(await page.locator('[data-action="music-hub"]').count(),1);
  await page.locator('[data-action="music-hub"]').click();
  await page.locator('[data-library="analysis"]').click();

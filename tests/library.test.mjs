@@ -44,6 +44,15 @@ test('Le catalogue local croise les filtres, conserve les références et retrou
  assert.equal((await request('/tracks?playlist=disney&q=Liberee+delivree')).total,1);
  assert.ok((await request('/tracks?playlist=mix&review=duplicates&q=Le+Bleu+lumiere')).total>=3);
  assert.ok(summary.reviewCounts.duplicates>=3);
+ assert.ok(summary.duplicateCounts.grouped>=20);
+ assert.equal((await request('/tracks?playlist=mix&q=Take+My+Breath+Away')).total,1);
+ assert.equal((await request('/tracks?playlist=films&q=Top+Gun+Take+My+Breath+Away')).total,1);
+ const aliases=(await request('/tracks?playlist=mix&review=duplicates&q=Take+My+Breath+Away')).tracks;
+ assert.equal(aliases.length,2);
+ assert.ok(aliases.every(t=>t.duplicateReasons.includes('Alias éditorial identifié')&&t.duplicateGroup));
+ assert.equal((await request('/tracks?playlist=mix&q=Ce+reve+bleu')).total,1);
+ const uncertain=(await request('/tracks?playlist=mix&review=duplicates&q=Inspecteur+Gadget')).tracks;
+ assert.ok(uncertain.some(t=>t.duplicateReasons.length>0));
  assert.ok(summary.disneyFilms.length>=60);
  const disney=await request('/tracks?playlist=disney&work='+encodeURIComponent('Dumbo'));
  assert.ok(disney.tracks.some(track=>track.title==='Baby Mine'&&track.artist==='Betty Noyes'));
