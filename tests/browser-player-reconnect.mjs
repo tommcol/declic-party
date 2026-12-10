@@ -209,6 +209,11 @@ try{
       if(!args.length&&this.loop&&Math.abs((this.buffer?.duration||0)-30)<.01)window.testExcerptStops++;
       return result;
      };
+     const connect=AudioBufferSourceNode.prototype.connect;
+     AudioBufferSourceNode.prototype.connect=function(node,...args){
+      if(this.loop&&Math.abs((this.buffer?.duration||0)-30)<.01)window.testExcerptGain=node;
+      return connect.call(this,node,...args);
+     };
      const start=AudioBufferSourceNode.prototype.start;
      AudioBufferSourceNode.prototype.start=function(...args){
       const result=start.apply(this,args);
@@ -239,6 +244,12 @@ try{
    const onTV=await canvas.evaluate(()=>window.testExcerptStarts[0]);
    assert.ok(onTV.offset>=second.offset&&onTV.offset<20);
    assert.equal(await host.evaluate(()=>window.testExcerptStarts.length),2,'Le PC reste silencieux quand la TV possède le son');
+   const initialGain=await canvas.evaluate(()=>window.testExcerptGain.gain.value);
+   await host.locator('[data-mix="excerpt"]').evaluate(input=>{
+    input.value='25';
+    input.dispatchEvent(new Event('input',{bubbles:true}));
+   });
+   await canvas.waitForFunction(initial=>Math.abs(window.testExcerptGain.gain.value/initial-1/3)<.01,initialGain);
    await cue.click();
    await canvas.waitForFunction(()=>window.testCartStarts===1);
    await sleep(900);
@@ -274,6 +285,7 @@ try{
    await muteCanvas.waitForFunction(()=>window.testExcerptStarts.length===1);
    await canvas.waitForFunction(()=>window.testExcerptStops===1);
    releaseSound();
+   assert.ok(Math.abs((await muteCanvas.evaluate(()=>window.testExcerptGain.gain.value))/initialGain-1/3)<.01);
    const secondTvStart=await muteCanvas.evaluate(()=>window.testExcerptStarts[0]);
    assert.ok(secondTvStart.offset>=onTV.offset&&secondTvStart.offset<22);
    await host.waitForFunction(()=>window.testTvOwners.length===2);

@@ -249,12 +249,16 @@ channel.addEventListener('message',({data})=>{
   if(data.owner===null&&data.previous&&data.previous!==tvAudioOwner)return;
   tvAudioOwner=data.owner||null;tvAudioReady=null;
   if(tvAudioOwner){desk.stopCartoucheur();desk.stop();broadcastTV();}
-  channel.postMessage({type:'tv-audio-owner-state',owner:tvAudioOwner});
+  channel.postMessage({type:'tv-audio-owner-state',owner:tvAudioOwner,excerpt:desk.master,effects:desk.effects});
  }
  if(data.type==='tv-audio-owner-state'&&role==='tv'){
   tvAudioOwner=data.owner||null;
   if(tvAudioOwner!==tvInstanceId){tvAudioEnabled=false;desk.stopCartoucheur();desk.stop();}
+  else{desk.setLevel('excerpt',data.excerpt);desk.setLevel('effects',data.effects);}
   render();
+ }
+ if(data.type==='tv-audio-mix'&&role==='tv'&&tvAudioEnabled&&tvAudioOwner===tvInstanceId&&data.owner===tvInstanceId){
+  desk.setLevel('excerpt',data.excerpt);desk.setLevel('effects',data.effects);
  }
  if(data.type==='tv-audio-ready'&&role==='host'&&data.owner===tvAudioOwner)tvAudioReady=data.questionId;
  if(data.type==='tv-jingle'&&role==='tv'&&tvAudioEnabled&&tvAudioOwner===tvInstanceId&&data.owner===tvInstanceId)desk.jingle(data.cue);
@@ -1072,6 +1076,9 @@ function publishCeremony(open,display='podium'){
 }
 function publishSetupPreview(){
  publishLobbyPreview({rules:'rules',music:'world',cast:'cast'}[setupStep]||'welcome');
+}
+function channelStateForTv(){
+ channel.postMessage({type:'tv-audio-mix',owner:tvAudioOwner,excerpt:desk.master,effects:desk.effects});
 }
 function playOnAirCue(cue){
  if(!cue||role!=='host')return;
@@ -3849,6 +3856,7 @@ document.addEventListener('input',e=>{
   const value=e.target.valueAsNumber;
   desk.setLevel(channel,value/100);
   mixLevels[channel]=value/100;
+  if(tvAudioOwner&&channel!=='ambience')channelStateForTv();
   const output=$(`[data-level="${channel}"]`);
   if(output)output.value=`${value} %`;
   return;
