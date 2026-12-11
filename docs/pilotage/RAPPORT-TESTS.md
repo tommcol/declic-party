@@ -211,3 +211,9 @@ Mesures sous Chromium à 320 × 680 sur une maquette qui reprend les règles CSS
 | Envoi de votre réponse… | 10,50:1 |
 
 Cette mesure couvre le bandeau commun et l’état d’envoi. La confirmation finale dans les interfaces propres à chaque jeu, les textes superposés à des images et l’annonce des mises à jour par un lecteur d’écran restent à contrôler.
+
+### Confirmation de réponse et lecture d’écran sur smartphone
+
+La recette de reconnexion vérifie sur les huit jeux actifs que Chromium reconnaît la confirmation comme un élément de rôle `status` avant et après rechargement. Le serveur confirme un seul essai, le choix reste verrouillé pendant la manche et le verdict se retrouve après un second rechargement. [Journal Chromium](https://github.com/tommcol/declic-party/actions/runs/48830010373/job/150141542561).
+
+Le bandeau de manche affiche les phases en texte. Il n’a pas de zone d’annonce persistante. L’écran de jeu est remplacé au changement d’état, ce qui empêche de conclure à partir du rôle seul que les messages sont prononcés. Préparer une annonce persistante et unique par changement significatif, sans annoncer chaque seconde du chrono. Vérifier la restitution avec un lecteur d’écran lors d’une recette dédiée.
