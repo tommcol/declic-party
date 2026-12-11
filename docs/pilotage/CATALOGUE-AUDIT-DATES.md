@@ -1,6 +1,6 @@
 # Audit des 21 références sans année
 
-Relevé Deezer du 11 décembre 2026. Pour 19 références, une piste correspondante a été trouvée et le serveur a renvoyé 4 096 octets au format MP3 (HTTP 206). Il s’agit d’un contrôle du début du fichier via le fournisseur. La lecture intégrale, le décodage dans la régie et la disponibilité future restent à vérifier.
+Relevé Deezer du 11 décembre 2026. Pour 19 références, une piste correspondante a été trouvée et le serveur a renvoyé 4 096 octets au format MP3 (HTTP 206). Les 19 fichiers ont ensuite été téléchargés et décodés entièrement avec FFmpeg, sans erreur ni silence intégral. Les durées mesurées vont de 29,98 à 30,01 secondes. Le décodage dans la régie et la disponibilité future restent à vérifier. [Tests du catalogue et compilation](https://github.com/tommcol/declic-party/actions/runs/48746531459).
 
 | Artiste | Titre | Année | Source |
 |---|---|---:|---|
