@@ -41,6 +41,8 @@ jobs:
         run: |
           npm install --no-save --package-lock=false playwright@1.58.2
           npx playwright install --with-deps chromium
+      - name: Vérifier la régie, le cartoucheur et le mode répétition
+        run: node tests/browser-rehearsal.mjs
       - name: Vérifier le choix de dossiers et les modes solo
         run: node tests/browser-solo-studio.mjs
       - name: Vérifier les huit jeux actifs sur smartphone et la reconnexion
@@ -65,8 +67,6 @@ jobs:
         run: node tests/browser-bingo-first-line.mjs
       - name: Vérifier le jeu et le bilan après élimination
         run: node tests/browser-post-elimination.mjs
-      - name: Vérifier la régie, le cartoucheur et le mode répétition
-        run: node tests/browser-rehearsal.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
