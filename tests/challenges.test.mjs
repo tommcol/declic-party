@@ -543,3 +543,72 @@ test('Une manche de Frise annulée préserve la frise et restitue l’indice de 
  assert.equal(cancelled.teams[0].joker.held,'decade');
  assert.equal(cancelled.teams[0].joker.decade,undefined);
 });
+
+test('Passer un extrait en cours garde les résultats et ne valide pas les réponses du tirage interrompu',()=>{
+ const participants=[...teams,{id:'c',name:'Gamma'}];
+ const modes=[
+  ['blind','title',{}],
+  ['covers','coverChoice',{}],
+  ['coversQuiz','coversQuiz',{}],
+  ['timeline','timeline',{timelineMode:'collective',timelineAnchor:{...audio,id:'ancre',year:1970}}],
+  ['chain','title',{chain:true}],
+  ['survival','title',{survival:true,survivalLives:2}],
+  ['bingo','title',{bingo:true}]
+ ];
+ for(const [musicGame,target,settings] of modes){
+  const questions=Array.from({length:16},(_,i)=>({...audio,id:'incident-'+i,
+   trackId:String(100+i),title:'Extrait '+i,year:1980+i,target}));
+  let game={...createGame(questions,participants,'phone','qcm',{speed:false,streak:false,...settings}),musicGame};
+  game=applyAction(game,{type:'play'},1000);
+  if(settings.survival)for(const team of participants)game=applyAction(game,{type:'answer',team:team.id,answer:audio.answer},4200);
+  game=applyAction(game,{type:'reveal'},34001);
+  assert.equal(game.history.length,1,musicGame);
+  game=applyAction(game,{type:'next'},34100);
+  game=applyAction(game,{type:'play'},34200);
+  const oldQuestion=game.questions[game.index];
+  const oldPublicId=publicGame(game,'a').question.id;
+  const history=game.history;
+  const before=game.teams.map(team=>[team.id,team.score,team.lives,team.unbanked,team.bingo?.marked]);
+  const skipped=applyAction(game,{type:'skip',questionId:oldQuestion.id},38000);
+  assert.equal(skipped.phase,'ready',musicGame);
+  assert.equal(skipped.questions[skipped.index].id,questions[2].id,musicGame);
+  assert.deepEqual(skipped.history,history,musicGame);
+  assert.deepEqual(skipped.teams.map(team=>[team.id,team.score,team.lives,team.unbanked,team.bingo?.marked]),before,musicGame);
+  assert.deepEqual(skipped.answers,{},musicGame);
+  assert.deepEqual(snapshotGame(skipped).interruptedRounds.at(-1),{index:1,status:'cancelled',trackId:oldQuestion.trackId},musicGame);
+  assert.equal(applyAction(skipped,{type:'skip',questionId:oldQuestion.id},38100),skipped,musicGame);
+  game=applyAction(skipped,{type:'play'},38200);
+  const late=musicGame==='bingo'?{type:'bingo-mark',song:oldQuestion.id}:{type:'answer',answer:audio.answer};
+  assert.equal(applyAction(game,{...late,team:'a',questionId:oldPublicId},41500),game,musicGame);
+ }
+});
+
+test('Relance QCM : Pochettes, Reprises et Frise écartent les réponses de l’ancien essai',()=>{
+ const modes=[
+  ['covers','coverChoice',{}],
+  ['coversQuiz','coversQuiz',{}],
+  ['timeline','timeline',{timelineMode:'collective',timelineAnchor:{...audio,id:'ancre',year:1970}}]
+ ];
+ for(const [musicGame,target,settings] of modes){
+  const question={...audio,id:'ancien-essai',year:1980,target};
+  let game={...createGame([question],teams,'phone','qcm',settings),musicGame};
+  game=applyAction(game,{type:'play'},1000);
+  const answer=musicGame==='timeline'?'1':audio.answer;
+  game=applyAction(game,{type:'answer',team:'a',answer,questionId:question.id},4200);
+  assert.ok(game.answers.a,musicGame);
+  game=applyAction(game,{type:'restart-round',questionId:question.id},4300);
+  assert.equal(game.phase,'ready',musicGame);
+  const retry=game.questions[game.index];
+  assert.equal(retry.sourceId,question.id,musicGame);
+  assert.notEqual(retry.id,question.id,musicGame);
+  assert.deepEqual(game.answers,{},musicGame);
+  assert.equal(game.interruptedRounds.at(-1).status,'restarted',musicGame);
+  if(musicGame==='timeline')assert.deepEqual(game.timelineCards.map(card=>card.id),['ancre']);
+  game=applyAction(game,{type:'play'},5000);
+  assert.equal(applyAction(game,{type:'answer',team:'a',answer,questionId:question.id},8200),game,musicGame);
+  game=applyAction(game,{type:'answer',team:'a',answer,questionId:retry.id},8300);
+  game=applyAction(game,{type:'reveal'},39000);
+  assert.equal(game.history.length,1,musicGame);
+  assert.equal(game.history[0].question.id,retry.id,musicGame);
+ }
+});

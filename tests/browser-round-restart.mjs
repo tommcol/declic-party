@@ -28,7 +28,7 @@ try{
   return response.json();
  }
  const {active:{code,token}}=await request('/api/evening',{expected:null,id:crypto.randomUUID()});
- const questions=Array.from({length:3},(_,i)=>({
+ const questions=Array.from({length:4},(_,i)=>({
   id:'essai-'+i,title:'Mélodie '+i,artist:'Studio',universe:'music',kind:'question',target:'title',
   prompt:'Quel titre ?',answer:'Mélodie '+i,options:['Mélodie '+i,'Autre titre'],duration:10,points:100
  }));
@@ -118,7 +118,18 @@ try{
  assert.equal(cancelled.interruptedRounds.at(-1).status,'cancelled');
  assert.deepEqual(cancelled.answers,{});
  await host.waitForFunction(()=>document.activeElement.matches('button[data-action="play"]:enabled'),null,{timeout:3500});
- console.log('Chromium : relance et annulation au clavier, reprise du focus et verdict officiel unique.');
+ await host.keyboard.press('Space');
+ const third=await state(value=>value.phase==='playing'&&value.index===2,'troisième manche');
+ await sleep(Math.max(0,third.startAt-Date.now())+40);
+ await host.locator('.desk-command-rail [data-action="skip"]').click();
+ const skipped=await state(value=>value.phase==='ready'&&value.index===3,'remplacement par le prochain extrait');
+ assert.equal(skipped.questions[skipped.index].id,questions[3].id);
+ assert.deepEqual(skipped.history,cancelled.history);
+ assert.deepEqual(skipped.answers,{});
+ assert.deepEqual(skipped.interruptedRounds.map(round=>round.status),['restarted','cancelled','cancelled']);
+ await host.locator('.desk-command-rail [data-action="play"]').click();
+ await state(value=>value.phase==='playing'&&value.index===3,'départ avec le nouvel extrait');
+ console.log('Chromium : relance, annulation et passage à l’extrait suivant sans modifier le verdict officiel.');
 }finally{
  control?.close();
  await browser?.close();
