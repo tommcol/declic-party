@@ -291,6 +291,25 @@ try {
    body:JSON.stringify({type:'status'})
   });
   assert.equal((await response.json()).players,3);
+
+  // Use the built-in melodies so this check does not depend on the music provider.
+  async function activate(selector,key='Enter'){
+   await host.locator(selector).waitFor();
+   await tabTo(selector);
+   await host.keyboard.press(key);
+  }
+  await activate('[data-action="setup-step"][data-value="music"]');
+  await activate(`.playlist-chip[data-value="${playlist}"]`,'Space');
+  await host.locator(`.playlist-chip[data-value="${playlist}"]`).waitFor({state:'detached'});
+  await activate('[data-action="setup-choice"][data-key="source"][data-value="demo"]');
+  await activate('.setup-music [data-action="setup-step"][data-value="cast"]');
+  await activate('[data-action="teams-config"][data-value="2"]');
+  await host.locator('[data-action="teams-config"][data-value="2"][aria-pressed="true"]').waitFor();
+  await activate('[data-action="teams-shuffle"]');
+  await activate('.setup-launch [data-action="launch"]:enabled');
+  await activate('.desk-command-rail [data-action="play"]:enabled','Space');
+  await host.locator('.desk-command-rail [data-action="pause"]').waitFor();
+  console.log('Chromium : équipes réparties et première manche du Tyrolien démarrée au clavier.');
  }
  const liveEvening=await fetch('http://127.0.0.1:'+livePort+'/api/evening',{headers:{authorization}});
  assert.deepEqual(await liveEvening.json(),{active:null});
