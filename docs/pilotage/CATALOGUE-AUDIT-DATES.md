@@ -29,3 +29,9 @@ Relevé Deezer du 11 décembre 2026. Pour 19 références, une piste corresponda
 - **La Danse des petits chats.** Le 45 tours date de 1981. La recherche Deezer effectuée n’a pas donné de piste correspondante.
 - **Coco et La Différence.** Un contrôle ciblé a confirmé l’extrait du titre crédité à Guy2Bezbar avec Tayc et celui de l’album 2024 de Santa. Le résultat initial pour Santa était la version single de 2025.
 - **Baby Mine.** La date de 1996 correspond à l’enregistrement d’Alison Krauss, distinct de la version de Betty Noyes. Le lien Deezer testé provient d’une compilation. L’identité de ce fichier avec l’édition de 1996 reste à vérifier.
+
+## Vérification avec la recherche de Déclic Party
+
+Le moteur `libraryPreviewMatch` de `show-experience` a été exécuté avec les réponses réelles de Deezer pour les 21 fiches d’origine, sans ajout d’identifiant fournisseur. Il a retrouvé **18 extraits sur 21**. Il a choisi la version album 2024 de « La Différence » et la version de compilation de « Baby Mine » déjà contrôlée.
+
+« Coco » est le seul extrait disponible dans l’échantillon que la recherche automatique rate. Deezer renvoie « Coco (feat. Tayc) » et la fiche contient « Coco ». La comparaison exige le même titre complet. Un rapprochement limité au suffixe de crédit invité, avec contrôle du crédit de l’artiste principal, permettrait de récupérer cette fiche. Les indications de version comme live, remix ou version single doivent rester distinctes. Les deux autres résultats vides concernent J.J. Lionel et la fiche au crédit Marc Lavoine.
