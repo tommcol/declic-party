@@ -121,13 +121,15 @@ try{
  await host.keyboard.press('Space');
  const third=await state(value=>value.phase==='playing'&&value.index===2,'troisième manche');
  await sleep(Math.max(0,third.startAt-Date.now())+40);
- await host.locator('.desk-command-rail [data-action="skip"]').click();
+ await host.locator('.desk-command-rail [data-action="skip"]').focus();
+ await host.keyboard.press('Space');
  const skipped=await state(value=>value.phase==='ready'&&value.index===3,'remplacement par le prochain extrait');
  assert.equal(skipped.questions[skipped.index].id,questions[3].id);
  assert.deepEqual(skipped.history,cancelled.history);
  assert.deepEqual(skipped.answers,{});
  assert.deepEqual(skipped.interruptedRounds.map(round=>round.status),['restarted','cancelled','cancelled']);
- await host.locator('.desk-command-rail [data-action="play"]').click();
+ await host.waitForFunction(()=>document.activeElement.matches('button[data-action="play"]:enabled'),null,{timeout:3500});
+ await host.keyboard.press('Space');
  await state(value=>value.phase==='playing'&&value.index===3,'départ avec le nouvel extrait');
  console.log('Chromium : relance, annulation et passage à l’extrait suivant sans modifier le verdict officiel.');
 }finally{
