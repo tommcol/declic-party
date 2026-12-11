@@ -6,7 +6,6 @@ import {gameStatus,hostBack,liveGameWarning,afterGameState,roundStartKey,hostAut
 import {normalizeLobbyPreview,playlistShowTheme,showRoundSummary,roundHighlights,vinylVoteCounts,showScene,showVenue,stageReaction,playTVEntrance,playTVVerdict,updateTVRound,updateLobbyArrivals,updateShow,reactAvatars,regieLiveInstruction} from './show.js';
 import {teamCards,teamGather,teamHost} from './team-ui.js';
 import {changeRoulette,rouletteView,rouletteAdvanceAt,wheelChoices,wheelSector,wheelTurn,roulettePresentation,wheelReel} from './roulette.js';
-import {syncAlpineShot} from './tyrolien-tv-shot.js';
 import {tyrolienScreen,mountainPanel,mountainMoment,mountainExplanation,mountainReaction} from './tyrolien-ui.js';
 import {openMusicLibrary} from './music-library.js';
 import {openMusicStudio} from './music-studio.js';
@@ -599,7 +598,6 @@ function render(){
   return;
  }
  if(role==='tv'){
-  const alpineShotOptions={enabled:!reduced&&showQuality==='spectacular'&&showAnimations&&game?.showAnimations!==false,now:roundNow};
   const previousMap=a.querySelector('.ty-live-map');
   const alpineScoresOpen=a.querySelector('.ty-live-individual')?.open;
   const finalDetails=a.querySelector('.game-ceremony-scores');
@@ -612,7 +610,6 @@ function render(){
   const markup=tvScreen();
   if(markup===lastTvMarkup&&reduced===lastTvReduced&&a.firstElementChild===lastTvRoot){
    updateTVRound(a,game,roundNow());
-   syncAlpineShot(a,game,alpineShotOptions);
    return;
   }
   lastTvMarkup=markup;
@@ -620,7 +617,6 @@ function render(){
   const retained=previousMap&&patchAlpineMarkup(a,markup,previousMap);
   if(!retained)a.innerHTML=markup;
   lastTvRoot=a.firstElementChild;
-  syncAlpineShot(a,game,alpineShotOptions);
   const nextFinalDetails=a.querySelector('.game-ceremony-scores');
   if(finalScoresOpen&&nextFinalDetails&&finalDetails.dataset.game===nextFinalDetails.dataset.game){
    nextFinalDetails.open=true;

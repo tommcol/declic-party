@@ -1,6 +1,10 @@
-# Tyrolien — proposition de plan rapproché 3D
+# Tyrolien — retour au plateau illustré
 
-**Statut** — plan rapproché intégré sur le niveau Spectaculaire. Le plateau alpin illustré et ses personnages en 2,5D restent la vue générale et le rendu de secours. [Capture du verdict TV](captures/tv-tyrolien-verdict-integre.jpg). Le prototype Three.js se lance depuis **Paramètres et outils → Tyrolien · Essai 3D Three.js**. Il dispose de sa propre simulation. [Documentation du prototype](../tyrolien-laboratoire-3d.md).
+**Version actuelle** — en partie, les trois qualités TV utilisent le plateau alpin et les personnages illustrés en 2,5D, y compris pendant les montées et les chutes. Le retour a été demandé par le créateur. Pour les autres jeux, privilégier la 2,5D lorsque sa lisibilité, son rendu ou sa fluidité sont meilleurs. Le prototype Three.js reste accessible depuis **Paramètres et outils → Tyrolien · Essai 3D Three.js**.
+
+## Essai précédent du gros plan 3D
+
+Les séquences et captures ci-dessous documentent l’ancien essai. [Capture du plateau illustré](captures/tv-tyrolien-verdict-integre.jpg). [Documentation du prototype](../tyrolien-laboratoire-3d.md).
 
 ## Séquence proposée
 
@@ -30,4 +34,3 @@ Le test TV Chromium exerce la réception du verdict en cours de mouvement, la co
 
 [Montée 3D](captures/tyrolien-montee-3d.webp) · [Chute 3D](captures/tyrolien-chute-3d.webp) · [Rendu de secours](captures/tyrolien-secours-2d.webp)
 
-Pour revenir au rendu illustré à tout moment, choisir **Standard** ou **Léger** dans la qualité de l’écran TV.

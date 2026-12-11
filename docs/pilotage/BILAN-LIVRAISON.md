@@ -49,7 +49,7 @@ Les essais de vote mesurent aussi la rafale complète, de l’envoi à la récep
 |---|---|---|
 | TV 16:9 | [Huit manches](captures/tv-manches-huit-jeux.webp), [Grand Studio du décompte au podium](captures/tv-grand-studio-phases.webp), [verdicts](TV-VERDICTS-GRAND-SOIR.md) et [cérémonies](TV-CEREMONIES-GRAND-SOIR.md) | Lisibilité à distance, fluidité sur TV et validation artistique des mises en scène. |
 | Régie et smartphones | [Régie de conduite](REGIE-CONDUITE-GRAND-SOIR.md) et [huit parcours smartphone](SMARTPHONE-GRAND-SOIR.md) | Lisibilité avec un animateur en situation, Android et iPhone physiques. |
-| Moteur graphique | WebGL et secours Canvas 2D, mouvement réduit, reprise du prototype 3D alpin après perte de contexte | Fluidité et consommation GPU sur appareils réels. Intégration Three.js dans la TV de partie encore ouverte. |
+| Moteur graphique | WebGL et secours Canvas 2D, mouvement réduit, reprise du prototype 3D alpin après perte de contexte | Fluidité et consommation GPU sur appareils réels. [Tyrolien en 2,5D sur les trois qualités TV](TYROLIEN-3D-INTEGRATION.md). |
 | Identité sonore | [Aperçu des signatures des huit jeux](SON-GRAND-SOIR.md), [inventaire et licences des 102 sons locaux du cartoucheur et du public](CARTOUCHEUR-BANQUE-KENNEY.md) | Équilibre des volumes et synchronisation à l’écoute sur la TV. |
 | Cartoucheur et audio TV | [Transfert entre deux TV puis régie, sons personnels et annulation au changement de sortie](CARTOUCHEUR-LIAISON.md) | Cast et sortie physique, niveaux perçus, contrôle avec une tablette hors du profil navigateur de régie. |
 

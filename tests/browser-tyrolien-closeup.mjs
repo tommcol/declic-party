@@ -50,7 +50,7 @@ try{
    answered:['a'],history:[],startAt:epoch-1000,endAt:epoch+24000,mountain};
   socket.send(JSON.stringify({type:'state',state}));
  }
- const closeUp=scene.locator('.ty-tv-shot canvas');
+ const closeUp=scene.locator('.ty-tv-shot');
  const map=scene.locator('.ty-live-map');
  async function capture(name){
   if(!captures)return;
@@ -58,35 +58,27 @@ try{
   await television.screenshot({path:join(captures,name+'.jpg'),type:'jpeg',quality:90});
  }
 
- // The first TV verdict arrives mid-movement, as it would on reconnection.
+ // Join mid-verdict in Spectacular, the quality that previously enabled the 3D shot.
  display(mountain);
- await closeUp.waitFor();
- assert.equal(await closeUp.evaluate(node=>node.width),1440);
- await closeUp.evaluate(node=>{node.dataset.originalShot='yes';});
+ const climber=map.locator('.ty-climber.climbing');
+ await climber.locator('.ty-puppet').waitFor({state:'attached'});
+ assert.equal(await closeUp.count(),0);
+ await climber.evaluate(node=>{node.dataset.originalClimber='yes';});
  display({...mountain,suddenDeath:true});
  await scene.locator('.ty-sudden-death').waitFor({state:'attached'});
- assert.equal(await closeUp.getAttribute('data-original-shot'),'yes');
- await capture('tyrolien-gros-plan-3d');
- await closeUp.evaluate(node=>node.getContext('webgl2').getExtension('WEBGL_lose_context').loseContext());
- await closeUp.waitFor({state:'detached'});
- display(mountain);
- await scene.locator('.ty-sudden-death').waitFor({state:'detached'});
- await map.locator('.ty-climber.climbing').waitFor({state:'attached'});
- assert.equal(await closeUp.count(),0);
- await capture('tyrolien-gros-plan-secours');
+ assert.equal(await climber.getAttribute('data-original-climber'),'yes');
+ await capture('tyrolien-montee-illustree');
 
  const fall={...mountain,round:2,teams:[teams[0],{...teams[1],position:7,eliminated:true}]};
  display(fall);
- await closeUp.waitFor();
- await capture('tyrolien-chute-3d');
- await root.evaluate(node=>{node.ownerDocument.defaultView.alpineTestTime+=5000;});
- await closeUp.waitFor({state:'detached'});
- display({...fall,round:3,showStartedAt:epoch+650,showUntil:epoch+10650});
- await closeUp.waitFor();
- await television.emulateMedia({reducedMotion:'reduce'});
- await closeUp.waitFor({state:'detached'});
+ const falling=map.locator('.ty-climber.falling');
+ await falling.locator('.ty-puppet').waitFor({state:'attached'});
+ assert.equal(await falling.evaluate(node=>getComputedStyle(node).animationName),'alpine-fall-to-floor');
+ assert.equal(await closeUp.count(),0);
+ await capture('tyrolien-chute-illustree');
  assert.deepEqual(errors,[]);
- console.log('Tyrolien TV : montée, chute, verdict en cours, perte WebGL, sortie et mouvement réduit.');
+ console.log('Tyrolien TV : montée et chute illustrées en qualité Spectaculaire.');
+
 }finally{
  await browser?.close();
  app.server.closeAllConnections();
