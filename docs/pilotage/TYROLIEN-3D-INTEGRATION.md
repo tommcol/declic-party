@@ -1,6 +1,6 @@
 # Tyrolien — proposition de plan rapproché 3D
 
-**Statut** — proposition à valider. Le jeu utilise actuellement le plateau alpin illustré avec des personnages animés en 2,5D. [Capture du verdict TV](captures/tv-tyrolien-verdict-integre.jpg). Le prototype Three.js se lance depuis **Paramètres et outils → Tyrolien · Essai 3D Three.js**. Il dispose de sa propre simulation. [Documentation du prototype](../tyrolien-laboratoire-3d.md).
+**Statut** — plan rapproché intégré sur le niveau Spectaculaire. Le plateau alpin illustré et ses personnages en 2,5D restent la vue générale et le rendu de secours. [Capture du verdict TV](captures/tv-tyrolien-verdict-integre.jpg). Le prototype Three.js se lance depuis **Paramètres et outils → Tyrolien · Essai 3D Three.js**. Il dispose de sa propre simulation. [Documentation du prototype](../tyrolien-laboratoire-3d.md).
 
 ## Séquence proposée
 
@@ -22,4 +22,10 @@ Le premier essai couvre la montée et la chute. La 3D se charge à l’avance et
 
 ## Vérification de l’existant
 
-Sur le commit `9b3a878`, les 23 tests ciblés du jeu, de la mise en scène Tyrolien et des mouvements du prototype passent. Ces tests portent sur l’existant. Le plan proposé reste à développer après accord et fera l’objet d’un essai visuel et de mesures dédiées.
+Sur le commit `9b3a878`, les 23 tests ciblés du jeu, de la mise en scène Tyrolien et des mouvements du prototype passent. Ces tests portent sur l’existant. Le contrôle ajouté vérifie la fenêtre déterminée par l’heure du serveur et les paliers de départ pour la montée et la chute.
+
+## Validation du plan intégré
+
+Le test TV Chromium exerce la réception du verdict en cours de mouvement, la conservation de la scène lors d’une mise à jour réseau, le retrait du plan lors d’une perte WebGL, puis la chute et le mouvement réduit. Le workflow GitHub dépose ses captures dans l’artefact `grand-soir-tv-visuals`. Les mesures sur le téléviseur et l’appréciation de la lisibilité à distance dépendent de la répétition physique.
+
+Pour revenir au rendu illustré à tout moment, choisir **Standard** ou **Léger** dans la qualité de l’écran TV.
