@@ -1488,12 +1488,19 @@ function renderDesk(root,markup){
   const openPanels=['.automatic-rescue','.regie-exit','.regie-round-details','.regie-game-stats','#setup-invitations','details:has([data-desk-score-list="evening"])']
    .filter(selector=>content.querySelector(selector)?.open||supplement.querySelector(selector)?.open);
   const focusedCommand=content.querySelector('button:is([data-action="pause"],[data-action="resume"],[data-action="restart-round"],[data-action="cancel-round"]):focus');
+  const search=content.querySelector('#setup-playlist-search:focus');
+  const searchSelection=search&&[search.selectionStart,search.selectionEnd,search.selectionDirection];
   const action=focusedCommand?.dataset.action;
   const cancelled=action==='cancel-round'&&content.deskRoundIndex!==game?.index;
   content.deskRoundIndex=game?.index;
   content.dataset.view=view;
   content.deskMarkup=markup;
   content.innerHTML=markup;
+  const refreshedSearch=searchSelection&&content.querySelector('#setup-playlist-search');
+  if(refreshedSearch){
+   refreshedSearch.focus({preventScroll:true});
+   refreshedSearch.setSelectionRange(...searchSelection);
+  }
   supplement.replaceChildren();
   if(live){
    for(const section of content.querySelectorAll('[data-desk-detail]'))supplement.append(section);

@@ -15,7 +15,7 @@ const {default:worker,PartyRoom,MusicLibrary}=await import('../dist/local-worker
 const directory=await mkdtemp(join(tmpdir(),'declic-rehearsal-browser-'));
 const runtime={worker,PartyRoom,MusicLibrary};
 const live=createLocalServer(runtime,join(directory,'live'));
-let rehearsal,browser,socket,control;
+let rehearsal,browser,socket,control,latePlayer;
 async function listen(app){
  app.server.listen(0,'127.0.0.1');
  await once(app.server,'listening');
@@ -273,8 +273,21 @@ try {
   await tabTo('#setup-playlist-search');
   const firstTile=host.locator('.playlist-tile strong').first();
   const searchText=await firstTile.textContent();
-  await host.keyboard.type(searchText.trim());
-  assert.equal(await search.evaluate(node=>node===document.activeElement),true);
+  const query=searchText.trim();
+  await host.keyboard.type(query);
+  await host.keyboard.press('Shift+ArrowLeft');
+  const previousSelection=await search.evaluate(node=>[node.selectionStart,node.selectionEnd]);
+  const {active:nextEvening}=await (await fetch(origin+'/api/evening',{headers:{authorization}})).json();
+  latePlayer=new WebSocket(origin.replace('http:','ws:')+'/api/rooms/'+nextEvening.code,{origin});
+  await once(latePlayer,'open');
+  latePlayer.send(JSON.stringify({type:'join',name:'Arrivée pendant la saisie',avatar:0}));
+  await host.locator('#setup-invitations').getByText('4 participant(s)',{exact:true}).waitFor({state:'attached'});
+  assert.deepEqual(await search.evaluate(node=>({
+   focused:node===document.activeElement,value:node.value,selection:[node.selectionStart,node.selectionEnd]
+  })),{focused:true,value:query,selection:previousSelection});
+  await host.keyboard.press('Backspace');
+  await host.keyboard.type(query.slice(-1));
+  assert.equal(await search.inputValue(),query);
   const tile=host.locator('.playlist-tile[aria-pressed="false"]').first();
   await tile.waitFor();
   const playlist=await tile.getAttribute('data-value');
@@ -308,7 +321,7 @@ try {
   await activate('[data-action="teams-config"][data-value="2"]');
   await host.locator('[data-action="teams-config"][data-value="2"][aria-pressed="true"]').waitFor();
   await activate('[data-action="teams-shuffle"]');
-  await host.locator('[data-team-admin]').getByText('3 participant(s) · 2 équipes · 0 sans équipe',{exact:true}).waitFor();
+  await host.locator('[data-team-admin]').getByText('4 participant(s) · 2 équipes · 0 sans équipe',{exact:true}).waitFor();
   await activate('.setup-launch [data-action="launch"]:enabled');
   await activate('.desk-command-rail [data-action="play"]:enabled','Space');
   await host.locator('.desk-command-rail [data-action="pause"]').waitFor();
@@ -318,6 +331,7 @@ try {
  assert.deepEqual(await liveEvening.json(),{active:null});
  console.log(`Chromium : répétition avec ${count} figurants, reconnexion, résultats et séparation des soirées.`);
 } finally {
+ latePlayer?.close();
  control?.close();
  socket?.close();
  await browser?.close();
