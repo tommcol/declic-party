@@ -35,6 +35,22 @@ try {
  const hostKey=await host.evaluate(()=>JSON.parse(localStorage.getItem('declic.hostKey')));
  const response=await fetch(origin+'/api/evening',{headers:{Authorization:'Bearer '+hostKey}});
  const {active:{code,token}}=await response.json();
+ // Keep the brief category verdict on the TV until its frame has been checked.
+ // The real server, phone, and host still advance on their normal schedule.
+ let pendingTvCategoryTransition;
+ let holdTvCategoryTransition=false;
+ await television.routeWebSocket('**/api/rooms/'+code,connection=>{
+  const server=connection.connectToServer();
+  server.onMessage(raw=>{
+   const message=JSON.parse(raw.toString());
+   if(holdTvCategoryTransition&&message.type==='roulette'&&message.wheel?.category
+     &&message.wheel.stage==='choice'){
+    pendingTvCategoryTransition=()=>connection.send(raw);
+    return;
+   }
+   connection.send(raw);
+  });
+ });
  await television.goto(origin+'/tv?code='+code);
  const tv=television.frameLocator('iframe');
  await phone.goto(origin+'/join?code='+code);
@@ -84,12 +100,12 @@ try {
  const modes=['automatic','participatory','vote'];
  for(const mode of modes){
   const grouped=mode==='participatory';
+  holdTvCategoryTransition=grouped;
   const start=waitFor(message=>message.wheel?.mode===mode&&message.wheel.stopAt===null);
   send({type:'roulette-start',kind:grouped?'playlist':'game',mode,options:grouped?groups:games,
    categories:grouped?groups.map(group=>({...group,playlists})):undefined});
   const {wheel}=await start;
   let expected=waitFor(message=>message.wheel?.id===wheel.id&&message.wheel.result);
-  // The server can advance while Chromium is still drawing the category result.
   const categoryNext=grouped?waitFor(message=>message.wheel?.id!==wheel.id&&
    message.wheel?.category&&message.wheel.stopAt===null):null;
   if(mode==='participatory'){
@@ -107,6 +123,10 @@ try {
   if(grouped){
    const stage=await categoryNext;
    assert.equal(stage.wheel.category.id,finish.result.id);
+   holdTvCategoryTransition=false;
+   pendingTvCategoryTransition?.();
+   pendingTvCategoryTransition=undefined;
+   await tv.locator('.wheel-category').getByText(finish.result.name,{exact:true}).waitFor();
    expected=waitFor(message=>message.wheel?.id===stage.wheel.id&&message.wheel.result);
    await phone.getByRole('button',{name:'STOP',exact:true}).click();
    const {wheel:result}=await expected;
