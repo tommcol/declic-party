@@ -28,7 +28,7 @@ Relevé Deezer du 11 décembre 2026. Pour 19 références, une piste corresponda
 - **Les Yeux de la mama.** Je n’ai pas confirmé le crédit Marc Lavoine. La version commercialisée trouvée est celle de Kendji Girac. L’entrée reste intacte pour vérification éditoriale. [Crédits TF1](https://www.tf1info.fr/culture/revivez-programmes-tv-the-voice-2020-abi-remporte-l-edition-2020-antoine-gustine-tom-tf1-2156467.html)
 - **La Danse des petits chats.** Le 45 tours date de 1981. La recherche Deezer effectuée n’a pas donné de piste correspondante.
 - **Coco et La Différence.** Un contrôle ciblé a confirmé l’extrait du titre crédité à Guy2Bezbar avec Tayc et celui de l’album 2024 de Santa. Le résultat initial pour Santa était la version single de 2025.
-- **Baby Mine.** La date de 1996 correspond à l’enregistrement d’Alison Krauss, distinct de la version de Betty Noyes. Le lien Deezer testé provient d’une compilation. L’identité de ce fichier avec l’édition de 1996 reste à vérifier.
+- **Baby Mine.** La date de 1996 correspond à l’enregistrement d’Alison Krauss, distinct de la version de Betty Noyes. La [piste Deezer 92873434](https://www.deezer.com/track/92873434) vient de la compilation *A Hundred Miles Or More: A Collection* et porte le code d’enregistrement `USWD10629264`. [MusicBrainz](https://musicbrainz.org/artist/6b064ead-91a4-4ac8-8076-b1febe4f4aac/recordings) rattache ce code au même enregistrement sur cette compilation et sur *The Best of Country Sing the Best of Disney*. La [fiche Apple Music](https://music.apple.com/us/song/1440790947) date cette dernière parution de 1996. Le rapprochement porte sur l’enregistrement, pas sur l’identité des fichiers audio.
 
 ## Vérification avec la recherche de Déclic Party
 
