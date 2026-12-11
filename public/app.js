@@ -671,6 +671,8 @@ function render(){
  const focusedSetupButton=a.querySelector('.game-setup button[data-action]:focus-visible');
  const priorSetupStep=a.querySelector('.game-setup')?.dataset.step;
  const focusedSetupHeading=a.querySelector('[data-setup-heading]:focus');
+ const playlistSearchField=a.querySelector('#setup-playlist-search:focus');
+ const playlistCaret=playlistSearchField&&[playlistSearchField.selectionStart,playlistSearchField.selectionEnd,playlistSearchField.selectionDirection];
  if(role==='host'&&['salon','setup','studio','history'].includes(view)){
   renderDesk(a,view==='salon'?eveningSalon():view==='setup'?setupScreen():view==='history'?historyScreen():view==='archives'?archiveScreen():game?.hostPlayer?hostPlayerStudio():studio());
  }else{
@@ -679,7 +681,11 @@ function render(){
  for(const selector of openRegieDetails){const details=a.querySelector(selector);if(details)details.open=true;}
  const setupHeading=$('[data-setup-heading]');
  const setupStepChanged=priorSetupStep!==setupHeading?.closest('.game-setup').dataset.step;
- if(view==='setup'&&focusedSetupHeading){
+ if(view==='setup'&&!setupStepChanged&&playlistCaret){
+  const search=$('#setup-playlist-search');
+  search?.focus({preventScroll:true});
+  search?.setSelectionRange(...playlistCaret);
+ }else if(view==='setup'&&focusedSetupHeading){
   setupHeading?.focus({preventScroll:!setupStepChanged});
  }else if(view==='setup'&&focusedSetupButton&&setupStepChanged){
   setupHeading?.focus();
