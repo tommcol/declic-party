@@ -318,6 +318,9 @@ try{
   const banner=mobile.locator(`[data-phone-game="${musicGame}"][data-phone-round-state="open"]`);
   await banner.getByText('Réponses ouvertes',{exact:true}).waitFor();
   assert.match(await banner.textContent(),/Manche 1/);
+  const announcement=mobile.locator('#phone-round-announcer[role="status"]');
+  await announcement.getByText('Réponses ouvertes.',{exact:true}).waitFor({state:'attached'});
+  await announcement.evaluate(node=>{node.dataset.testPersistent='yes';});
   if(captures)await mobile.screenshot({path:join(captures,musicGame+'-manche.png')});
   const receiptCount=compactReceipts.length;
   const choice=mobile.locator(`[data-action="${action}"][data-value="${value}"]:enabled`);
@@ -327,6 +330,8 @@ try{
   }else await choice.click();
   const stage=mobile.locator('.phone-shell .stage');
   await stage.getByRole('status').filter({hasText:receipt}).first().waitFor();
+  await announcement.getByText('Réponse enregistrée.',{exact:true}).waitFor({state:'attached'});
+  assert.equal(await announcement.getAttribute('data-test-persistent'),'yes');
   if(settings.bingo){
    const frames=compactReceipts.slice(receiptCount);
    assert.equal(frames.length,1);

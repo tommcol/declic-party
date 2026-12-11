@@ -655,6 +655,7 @@ function render(){
   a._lastPhoneMarkup=markup;
   a.phoneRoundKey=roundKey;
   paintPendingAnswer(a);
+  announcePhoneRound(a,roundKey);
   const next=a.querySelector('[data-ty-reaction-key]');
   if(previous&&next&&previous.dataset.tyReactionKey===next.dataset.tyReactionKey&&previous.dataset.animate===next.dataset.animate)next.replaceWith(previous);
   if(writing){
@@ -2352,6 +2353,41 @@ function chainControls(me){
    </section>`;
  }
  return bankPanel+chainVotePanel();
+}
+function announcePhoneRound(root,roundKey){
+ let region=$('#phone-round-announcer');
+ if(!region){
+  region=document.createElement('div');
+  region.id='phone-round-announcer';
+  region.setAttribute('role','status');
+  region.setAttribute('aria-atomic','true');
+  root.after(region);
+ }
+ const phase=root.querySelector('.phone-round-banner')?.dataset.phoneRoundState;
+ const attempts=game?.me?.attempts||0;
+ const previous=region.phoneRound;
+ const sameRound=previous?.key===roundKey;
+ region.phoneRound={key:roundKey,phase,attempts};
+ if(phase==='open'){
+  for(const status of root.querySelectorAll('.stage [role="status"]')){
+   if(/Réponse (?:reçue|enregistrée)|^Votre (?:choix|réponse) ·/i.test(status.textContent.trim())){
+    status.setAttribute('aria-live','off');
+   }
+  }
+ }
+ if(!phase){region.textContent='';return;}
+ let message='';
+ if(phase==='open'&&attempts>(sameRound?previous.attempts:0)){
+  message=attempts===1?'Réponse enregistrée.':`Réponse enregistrée. Tentative ${attempts}.`;
+ }else if(phase==='open'&&(!sameRound||previous.phase!=='open')){
+  message='Réponses ouvertes.';
+ }else if(sameRound&&(
+   phase==='closed'&&previous.phase!=='closed'||
+   phase==='reveal'&&['open','paused','buzzed'].includes(previous.phase)
+  )){
+  message='Réponses closes.';
+ }
+ if(message&&region.textContent!==message)region.textContent=message;
 }
 function phoneRoundBanner(){
  const {phase,musicGame,index,total}=game||{};
