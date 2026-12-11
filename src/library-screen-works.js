@@ -286,7 +286,7 @@ export const DISNEY_FILM_RECORDINGS = [
    [
     "Baby Mine",
     "Alison Krauss",
-    null
+    1996
    ]
   ]
  ],

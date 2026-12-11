@@ -1,0 +1,31 @@
+# Audit des 21 références sans année
+
+Relevé Deezer du 11 décembre 2026. Pour 19 références, une piste correspondante a été trouvée et le serveur a renvoyé 4 096 octets au format MP3 (HTTP 206). Il s’agit d’un contrôle du début du fichier via le fournisseur. La lecture intégrale, le décodage dans la régie et la disponibilité future restent à vérifier.
+
+| Artiste | Titre | Année | Source |
+|---|---|---:|---|
+| Adèle Castillon | Été avec toi | 2026 | [Parution](https://music.apple.com/us/song/6771462936) |
+| Alison Krauss | Baby Mine | 1996 | [Parution](https://music.apple.com/us/song/1440790947) |
+| Eva | Sur la piste | 2026 | [Parution](https://www.ultratop.be/fr/song/286444/Eva-%5BFR%5D-Sur-la-piste) |
+| Gims | Horizon | 2022 | [Parution](https://music.apple.com/us/song/1654987005) |
+| Guy2Bezbar | Coco | 2024 | [Parution](https://music.apple.com/fr/song/1783140573) |
+| J.J. Lionel | La Danse des petits chats | 1981 | [Parution](https://www.encyclopedisque.fr/artiste/2337.html) |
+| Josman | Intro | 2022 | [Parution](https://music.apple.com/us/song/1611396823) |
+| L2B | Pélican | 2025 | [Parution](https://music.apple.com/us/song/1818532335) |
+| La Fève | MAUVAIS PAYEUR | 2021 | [Parution](https://www.qobuz.com/fr-fr/album/mauvais-payeur-la-feve/lwxkzq61spzrb) |
+| Lacrim | A.W.A | 2014 | [Parution](https://www.youtube.com/watch?v=tOwuXkPIl-s) |
+| Léa | Plus fort | 2022 | [Parution](https://music.apple.com/us/artist/l%C3%A9a/1675023315) |
+| Linh | Autour de toi | 2022 | [Parution](https://music.apple.com/us/album/autour-de-toi-single/1624472255) |
+| Mauvais djo | Pilé | 2025 | [Parution](https://music.apple.com/us/artist/mauvais-djo/1590123413) |
+| Michel Delpech | Un jour tu verras | 1974 | [Parution](https://www.ultratop.be/fr/song/817af/Michel-Delpech-Un-jour-tu-verras) |
+| Michel Jonasz | La Maison de retraite | 2019 | [Parution](https://open.spotify.com/intl-fr/track/6KUwHRJw9COsd5714IkSec) |
+| Oria | Soirée mondaine | 2025 | [Parution](https://www.chartoo.fr/apple-music/album/1852526122-soir%C3%A9e-mondaine-single) |
+| Santa | Dis-moi oui | 2025 | [Parution](https://www.qobuz.com/fr-fr/album/dis-moi-oui-santa/hytrvs4vufnhb) |
+| Santa | La Différence | 2024 | [Parution](https://www.ultratop.be/fr/song/2576bf/Santa-La-difference) |
+| Tayc | Réanymé | 2026 | [Parution](https://www.youtube.com/watch?v=jmR-sytFeNg) |
+| Upsilone | Everytime We Touch | 2024 | [Parution](https://music.apple.com/us/artist/upsilone/887145374) |
+
+- **Les Yeux de la mama.** Je n’ai pas confirmé le crédit Marc Lavoine. La version commercialisée trouvée est celle de Kendji Girac. L’entrée reste intacte pour vérification éditoriale. [Crédits TF1](https://www.tf1info.fr/culture/revivez-programmes-tv-the-voice-2020-abi-remporte-l-edition-2020-antoine-gustine-tom-tf1-2156467.html)
+- **La Danse des petits chats.** Le 45 tours date de 1981. La recherche Deezer effectuée n’a pas donné de piste correspondante.
+- **Coco et La Différence.** Un contrôle ciblé a confirmé l’extrait du titre crédité à Guy2Bezbar avec Tayc et celui de l’album 2024 de Santa. Le résultat initial pour Santa était la version single de 2025.
+- **Baby Mine.** La date de 1996 correspond à l’enregistrement d’Alison Krauss, distinct de la version de Betty Noyes. Le lien Deezer testé provient d’une compilation. L’identité de ce fichier avec l’édition de 1996 reste à vérifier.
