@@ -117,3 +117,24 @@ test('Recherche d’extrait : le nom du film est retiré et les deux crédits so
   duet=false;assert.equal((await libraryPreviewMatch(reference)).status,'ambiguous');
  }finally{globalThis.fetch=original;globalThis.caches=cache;}
 });
+
+test('La recherche accepte le crédit invité en suffixe, en gardant la priorité au titre exact',async()=>{
+ const {libraryPreviewMatch}=await import('../src/catalog.js');
+ const original=globalThis.fetch;
+ const row=(id,title,artist='Guy2bezbar')=>({id,title,artist:{name:artist},preview:'https://audio.dzcdn.net/extrait.mp3'});
+ const wrongVersions=[
+  row(1,'Coco (Live) (feat. Tayc)'),row(2,'Coco (Remix)'),row(3,'Coco (Single Version)'),
+  row(4,'Coco (feat. Tayc)','Autre artiste')
+ ];
+ const guest=row(5,'Coco (feat. Tayc)');
+ let data=[...wrongVersions,guest];
+ globalThis.fetch=async()=>Response.json({data});
+ try{
+  const reference={title:'Coco',artist:'Guy2Bezbar'};
+  assert.equal((await libraryPreviewMatch(reference)).hit.id,'5');
+  data.push(row(6,'Coco'));
+  assert.equal((await libraryPreviewMatch(reference)).hit.id,'6');
+  data=wrongVersions;
+  assert.equal((await libraryPreviewMatch(reference)).status,'no-match');
+ }finally{globalThis.fetch=original;}
+});
