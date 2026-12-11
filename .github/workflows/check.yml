@@ -49,9 +49,11 @@ jobs:
         run: node tests/browser-audio.mjs
       - name: Vérifier le remplacement des extraits audio illisibles
         run: node tests/browser-tyrolien-audio.mjs
-      - name: Vérifier les plateaux TV actifs et la compatibilité des archives
+      - name: Vérifier les gros plans 3D du Tyrolien et le secours 2D
         env:
-          DECLIC_TV_CAPTURES: .tv-visuals/verdicts
+          DECLIC_TV_CAPTURES: .tv-visuals/tyrolien-closeup
+        run: node tests/browser-tyrolien-closeup.mjs
+      - name: Vérifier les plateaux TV actifs et la compatibilité des archives
         run: node tests/browser-tv-verdicts.mjs
       - name: Vérifier le GPU et le secours 2D
         run: node tests/browser-show-cinema.mjs

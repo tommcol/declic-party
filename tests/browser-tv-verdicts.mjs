@@ -17,7 +17,7 @@ let browser;
 try{
  app.server.listen(0,'127.0.0.1');
  await once(app.server,'listening');
- browser=await chromium.launch({executablePath:process.env.DECLIC_CHROMIUM_PATH,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+ browser=await chromium.launch({executablePath:process.env.DECLIC_CHROMIUM_PATH,args:['--disable-gpu']});
  const television=await browser.newPage({viewport:{width:1280,height:1024}});
  const captures=process.env.DECLIC_TV_CAPTURES;
  if(captures)await mkdir(captures,{recursive:true});
@@ -358,33 +358,6 @@ try{
  const alpineVerdict=scene.locator('.ty-verdict-tv[data-moment="attack"]');
  await alpineVerdict.waitFor({state:'visible'});
  if(captures)await television.screenshot({path:join(captures,'tyrolien-palier.jpg'),type:'jpeg',quality:86});
- // The active TV receives an in-progress verdict, as it would after reconnecting.
- await television.evaluate(()=>localStorage.setItem('declic.showQuality',JSON.stringify('spectacular')));
- const activeClimb={...mountain,showStartedAt:Date.now()-3650,showUntil:Date.now()+6350};
- const closeUp=scene.locator('.ty-tv-shot canvas');
- const showAlpine=mountain=>display([tyrolien,tyrolienQuestion,{mountain}]);
- showAlpine(activeClimb);
- await closeUp.waitFor();
- assert.equal(await closeUp.evaluate(node=>node.width),1440);
- await closeUp.evaluate(node=>{node.dataset.originalShot='yes';});
- showAlpine(activeClimb);
- assert.equal(await closeUp.getAttribute('data-original-shot'),'yes');
- if(captures)await television.screenshot({path:join(captures,'tyrolien-gros-plan-3d.jpg'),type:'jpeg',quality:88});
- await closeUp.evaluate(node=>node.getContext('webgl2').getExtension('WEBGL_lose_context').loseContext());
- await closeUp.waitFor({state:'detached'});
- showAlpine(activeClimb);
- assert.equal(await closeUp.count(),0);
- await scene.locator('.ty-live-map .ty-climber.climbing').waitFor({state:'attached'});
- const fallStarted=Date.now()-3600;
- const activeFall={...activeClimb,round:2,showStartedAt:fallStarted,showUntil:fallStarted+10000,
-  teams:mountain.teams.map(team=>team.id==='b'?{...team,position:7,eliminated:true}:team)};
- showAlpine(activeFall);
- await closeUp.waitFor();
- if(captures)await television.screenshot({path:join(captures,'tyrolien-chute-3d.jpg'),type:'jpeg',quality:88});
- await television.emulateMedia({reducedMotion:'reduce'});
- await closeUp.waitFor({state:'detached'});
- await television.evaluate(()=>localStorage.setItem('declic.showQuality',JSON.stringify('light')));
- await television.emulateMedia({reducedMotion:'no-preference'});
  const denseTimeline=Array.from({length:11},(_,index)=>({...base,year:1970+index*2,
   id:index===6?'timeline':'record-'+index,title:index===6?'Le titre placé exactement au milieu de la frise':'Titre '+index}));
  display(['timeline',{target:'timeline',title:denseTimeline[6].title},{

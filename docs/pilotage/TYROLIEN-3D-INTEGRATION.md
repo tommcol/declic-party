@@ -26,6 +26,8 @@ Sur le commit `9b3a878`, les 23 tests ciblés du jeu, de la mise en scène Tyrol
 
 ## Validation du plan intégré
 
-Le test TV Chromium exerce la réception du verdict en cours de mouvement, la conservation de la scène lors d’une mise à jour réseau, le retrait du plan lors d’une perte WebGL, puis la chute et le mouvement réduit. Le workflow GitHub dépose ses captures dans l’artefact `grand-soir-tv-visuals`. Les mesures sur le téléviseur et l’appréciation de la lisibilité à distance dépendent de la répétition physique.
+Le test TV Chromium exerce la réception du verdict en cours de mouvement, la conservation de la scène lors d’une mise à jour réseau, le retrait du plan lors d’une perte WebGL, puis la chute et le mouvement réduit. Le workflow GitHub dépose ses captures dans l’artefact `grand-soir-tv-visuals`. Le test dédié passe en Chromium avec SwiftShader. La suite Node compte 275 tests réussis, dont 24 ciblés sur le jeu, la mise en scène, les mouvements et l’horodatage du verdict. Les mesures sur le téléviseur et l’appréciation de la lisibilité à distance dépendent de la répétition physique.
+
+[Montée 3D](captures/tyrolien-montee-3d.webp) · [Chute 3D](captures/tyrolien-chute-3d.webp) · [Rendu de secours](captures/tyrolien-secours-2d.webp)
 
 Pour revenir au rendu illustré à tout moment, choisir **Standard** ou **Léger** dans la qualité de l’écran TV.
