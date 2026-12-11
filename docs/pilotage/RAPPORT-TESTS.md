@@ -196,3 +196,18 @@ Les feuilles de style de `show-experience` ont été chargées dans Chromium sur
 | Manche et fin de jeu | 13,11:1 |
 
 Le contour clavier mesuré est de 3 px, décalé de 3 px. Son contraste atteint au moins 8,89:1 sur le fond bleu de cette maquette. La mesure concerne ces commandes actives et les couleurs de fond de la maquette. Le contrôle visuel des autres composants, des états superposés et de la restitution par lecteur d’écran reste ouvert.
+
+### Contrastes des messages de manche sur smartphone
+
+Mesures sous Chromium à 320 × 680 sur une maquette qui reprend les règles CSS du bandeau de manche et du message d’envoi. Les messages d’état combinent texte et couleur.
+
+| Texte contrôlé | Rapport texte / fond |
+|---|---:|
+| Blind test | 13,64:1 |
+| Manche 1 / 10 | 9,81:1 |
+| Départ imminent | 9,17:1 |
+| Réponses ouvertes | 11,90:1 |
+| Réponses closes | 9,40:1 |
+| Envoi de votre réponse… | 10,50:1 |
+
+Cette mesure couvre le bandeau commun et l’état d’envoi. La confirmation finale dans les interfaces propres à chaque jeu, les textes superposés à des images et l’annonce des mises à jour par un lecteur d’écran restent à contrôler.
