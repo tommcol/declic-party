@@ -266,6 +266,8 @@ try {
    }
    assert.fail('Commande inaccessible par Tab : '+selector);
   }
+  await tabTo('.show-rules [data-action="setup-choice"][data-key="participation"][data-value="team"]');
+  await host.keyboard.press('Space');
   await tabTo('.show-rules [data-action="setup-step"][data-value="music"]');
   await host.keyboard.press('Enter');
   assert.equal(await currentHeading('On écoute quoi ?'),true);
@@ -306,6 +308,7 @@ try {
   await activate('[data-action="teams-config"][data-value="2"]');
   await host.locator('[data-action="teams-config"][data-value="2"][aria-pressed="true"]').waitFor();
   await activate('[data-action="teams-shuffle"]');
+  await host.locator('[data-team-admin]').getByText('3 participant(s) · 2 équipes · 0 sans équipe',{exact:true}).waitFor();
   await activate('.setup-launch [data-action="launch"]:enabled');
   await activate('.desk-command-rail [data-action="play"]:enabled','Space');
   await host.locator('.desk-command-rail [data-action="pause"]').waitFor();
