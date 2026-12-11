@@ -180,8 +180,8 @@ test('Le catalogue local croise les filtres, conserve les références et retrou
   assert.equal(track?.year,year);
   assert.ok(track.playlists.includes('year-'+year));
  }
- const uncertain=await request('/tracks?playlist=mix&q=Les%20Yeux%20de%20la%20mama');
- assert.ok(uncertain.tracks.some(track=>track.artist==='Marc Lavoine'&&track.year===null));
+ const disputedCredit=await request('/tracks?playlist=mix&q=Les%20Yeux%20de%20la%20mama');
+ assert.ok(disputedCredit.tracks.some(track=>track.artist==='Marc Lavoine'&&track.year===null));
  const sorted=await request('/tracks?playlist=fr&sort=year');
  assert.ok(sorted.tracks.every((track,i)=>!i||track.year>=sorted.tracks[i-1].year));
  const filtered=[
