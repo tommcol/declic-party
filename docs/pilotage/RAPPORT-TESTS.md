@@ -184,3 +184,15 @@ Chromium en 390 × 844. Les neuf maquettes ont été vérifiées. Le scénario v
 ### Préparation du jeu au clavier
 
 Dans Chromium sous Node.js 22, la recette du laboratoire sélectionne le Tyrolien avec Entrée, atteint les boutons de navigation avec Tab, saisit une recherche de playlist, ajoute un résultat avec Espace et ouvre l’étape Participants. Elle vérifie que le focus rejoint le titre de chaque nouvelle étape. Avant correction, le focus se perdait dès le passage du choix du jeu à ses règles. Le scénario s’arrête à la préparation des participants.
+
+### Contrastes des commandes de manche
+
+Les feuilles de style de `show-experience` ont été chargées dans Chromium sur une page reproduisant les classes des commandes principales. La mesure utilise les couleurs calculées par le navigateur au repos et avec le focus clavier. Le bouton principal utilise le point le plus sombre de son dégradé pour le calcul.
+
+| Commandes | Rapport texte / fond |
+|---|---:|
+| Lancer la manche, Reprendre, Révéler | 8,83:1 minimum |
+| Mettre en pause, Passer l’extrait, Annuler cette manche | 14,50:1 |
+| Manche et fin de jeu | 13,11:1 |
+
+Le contour clavier mesuré est de 3 px, décalé de 3 px. Son contraste atteint au moins 8,89:1 sur le fond bleu de cette maquette. La mesure concerne ces commandes actives et les couleurs de fond de la maquette. Le contrôle visuel des autres composants, des états superposés et de la restitution par lecteur d’écran reste ouvert.
