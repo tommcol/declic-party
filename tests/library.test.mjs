@@ -174,8 +174,14 @@ test('Le catalogue local croise les filtres, conserve les références et retrou
   assert.ok(result.tracks.length>0);
   assert.ok(result.tracks.every(track=>track.playlists.includes(item.id)));
  }
- const missingYear=await request('/tracks?playlist='+santa.id);
- assert.ok(missingYear.tracks.some(track=>track.year===null));
+ const santaTracks=await request('/tracks?playlist='+santa.id);
+ for(const [title,year] of [['La Différence',2024],['Dis-moi oui',2025]]){
+  const track=santaTracks.tracks.find(track=>track.title===title);
+  assert.equal(track?.year,year);
+  assert.ok(track.playlists.includes('year-'+year));
+ }
+ const uncertain=await request('/tracks?playlist=mix&q=Les%20Yeux%20de%20la%20mama');
+ assert.ok(uncertain.tracks.some(track=>track.artist==='Marc Lavoine'&&track.year===null));
  const sorted=await request('/tracks?playlist=fr&sort=year');
  assert.ok(sorted.tracks.every((track,i)=>!i||track.year>=sorted.tracks[i-1].year));
  const filtered=[
