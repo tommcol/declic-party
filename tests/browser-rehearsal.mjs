@@ -266,8 +266,6 @@ try {
    }
    assert.fail('Commande inaccessible par Tab : '+selector);
   }
-  await tabTo('.show-rules [data-action="setup-choice"][data-key="participation"][data-value="team"]');
-  await host.keyboard.press('Space');
   await tabTo('.show-rules [data-action="setup-step"][data-value="music"]');
   await host.keyboard.press('Enter');
   assert.equal(await currentHeading('On écoute quoi ?'),true);
@@ -300,7 +298,9 @@ try {
    await tabTo(selector);
    await host.keyboard.press(key);
   }
-  await activate('[data-action="setup-step"][data-value="music"]');
+  await activate('.setup-step-link[data-value="rules"]');
+  await activate('.show-rules [data-action="setup-choice"][data-key="participation"][data-value="team"]','Space');
+  await activate('.show-rules [data-action="setup-step"][data-value="music"]');
   await activate(`.playlist-chip[data-value="${playlist}"]`,'Space');
   await host.locator(`.playlist-chip[data-value="${playlist}"]`).waitFor({state:'detached'});
   await activate('[data-action="setup-choice"][data-key="source"][data-value="demo"]');
