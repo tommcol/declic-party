@@ -358,6 +358,7 @@ try{
   }
   await stage.getByText(verdict).first().waitFor();
   await mobile.locator('[data-phone-round-state="reveal"]').getByText('Verdict',{exact:true}).waitFor();
+  await announcement.getByText('Réponses closes.',{exact:true}).waitFor({state:'attached'});
   await mobile.reload();
   await stage.getByText(verdict).first().waitFor();
   if(!['timeline','bingo'].includes(musicGame)){
