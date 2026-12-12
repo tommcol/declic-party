@@ -655,7 +655,9 @@ function render(){
   a._lastPhoneMarkup=markup;
   a.phoneRoundKey=roundKey;
   paintPendingAnswer(a);
-  announcePhoneRound(a,roundKey);
+  // Bingo publishes a draw ID while answers are open and the song ID at the verdict.
+  const announcementKey=game?.settings?.bingo?JSON.stringify([game.gameId,game.index]):roundKey;
+  announcePhoneRound(a,announcementKey);
   const next=a.querySelector('[data-ty-reaction-key]');
   if(previous&&next&&previous.dataset.tyReactionKey===next.dataset.tyReactionKey&&previous.dataset.animate===next.dataset.animate)next.replaceWith(previous);
   if(writing){
