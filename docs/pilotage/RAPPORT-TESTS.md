@@ -221,3 +221,7 @@ Le bandeau de manche affiche les phases en texte. Il n’a pas de zone d’annon
 Une zone d’annonce persistante complète désormais le bandeau joueur. Elle annonce les réponses ouvertes, enregistrées ou closes selon l’état de la manche. Le test Chromium vérifie l’ouverture, la réception et la conservation du même élément lors de la mise à jour sur les huit jeux actifs. La restitution vocale avec un lecteur d’écran reste à vérifier. [Scénario smartphone](https://github.com/tommcol/declic-party/actions/runs/48877177953/job/150308880528).
 
 Le scénario smartphone vérifie aussi « Réponses closes » après le passage au verdict sur les huit jeux actifs. Au Bingo, l’annonce conserve son état lors du passage de l’identifiant du tirage à celui du morceau. [Validation dans Chromium](https://github.com/tommcol/declic-party/actions/runs/48944012602/job/150536208064).
+
+La [campagne complète sur show-experience](https://github.com/tommcol/declic-party/actions/runs/48944494458) a réussi après le correctif des annonces au Bingo. Elle couvre 278 tests Node, la compilation du serveur local et les scénarios Chromium.
+
+Pour la recette vocale, faire un essai du Bingo avec TalkBack ou VoiceOver. Attendre « Réponses ouvertes », répondre et écouter « Réponse enregistrée », puis afficher le verdict et écouter « Réponses closes ». Refaire une manche en laissant le chrono expirer. Relever les messages manquants, répétés ou annoncés dans le désordre. La recette vocale est reportée avec les essais matériels.
