@@ -225,3 +225,7 @@ Le scénario smartphone vérifie aussi « Réponses closes » après le passage 
 La [campagne complète sur show-experience](https://github.com/tommcol/declic-party/actions/runs/48944494458) a réussi après le correctif des annonces au Bingo. Elle couvre 278 tests Node, la compilation du serveur local et les scénarios Chromium.
 
 Pour la recette vocale, faire un essai du Bingo avec TalkBack ou VoiceOver. Attendre « Réponses ouvertes », répondre et écouter « Réponse enregistrée », puis afficher le verdict et écouter « Réponses closes ». Refaire une manche en laissant le chrono expirer. Relever les messages manquants, répétés ou annoncés dans le désordre. La recette vocale est reportée avec les essais matériels.
+
+### Contraste des verdicts TV sur décor clair
+
+Calcul sur les couleurs de `show-experience`, avec un fond blanc derrière les bandeaux pour simuler un décor très clair. Au Blind test, la zone de fondu pouvait atteindre la zone de texte. Après correction, le fondu occupe 3 % de chaque bord, soit 32,4 px au maximum sur un bandeau de 1 080 px. Le retrait horizontal du texte est de 52 px. La légende dorée sur la partie sombre du bandeau donne un rapport de 8,53:1. Le texte secondaire du verdict Tyrolien donne 10,37:1 sur son fond sombre semi-transparent. Ces rapports sont calculés d’après le CSS. Ils ne mesurent ni les photogrammes rendus ni la lisibilité à distance.
