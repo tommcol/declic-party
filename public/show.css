@@ -3057,6 +3057,9 @@ html.cartoucheur-portrait .cartoucheur-pages button{padding:.1em .55em;font-size
  width:min(100%,1450px);margin:auto;padding:16px 30px 24px;position:relative;
  text-align:center;color:#fff0d3;
 }
+.tv-shell .chronoscope-verdict-title {
+ background:#100c09ed;border-radius:12px;
+}
 .tv-shell .chronoscope-verdict-title h1 {
  margin:12px auto 4px;max-width:1320px;font:700 72px/1.05 Georgia,serif;
  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;
