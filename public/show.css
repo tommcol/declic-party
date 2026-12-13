@@ -3137,7 +3137,7 @@ html.cartoucheur-portrait .cartoucheur-pages button{padding:.1em .55em;font-size
 .tv-shell .blind-verdict-tv {--qcm-fill-delay:.85s;}
 .tv-shell .blind-verdict-tv .blind-reveal {
  width:min(100%,1080px);display:grid;grid-template-columns:1fr;gap:6px;padding:12px 40px 18px;
- border-block:1px solid #edc18880;background:linear-gradient(90deg,transparent,#101e2bea 15%,#101e2bea 85%,transparent);
+ border-block:1px solid #edc18880;background:linear-gradient(90deg,transparent,#101e2bea 3%,#101e2bea 97%,transparent);
 }
 .tv-shell .blind-verdict-tv .blind-reveal > div{padding:0 12px;}
 .tv-shell .blind-verdict-tv .blind-reveal > div + div{border:0;}
