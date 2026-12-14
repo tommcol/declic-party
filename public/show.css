@@ -3176,6 +3176,10 @@ html.cartoucheur-portrait .cartoucheur-pages button{padding:.1em .55em;font-size
 }
 .tv-shell .chain-verdict-tv .chain-tv-locked > strong{font:700 56px/1 Georgia,serif;}
 .tv-shell .chain-verdict-tv .chain-tv-locked > span:first-child{font-size:27px;}
+.tv-shell .chain-verdict-answer {
+ width:min(100%,1080px);margin-inline:auto;
+ background:#181615ed;border-radius:12px;
+}
 .tv-shell .chain-verdict-answer h1{margin:.06em 0;text-align:center;overflow-wrap:anywhere;}
 .tv-shell .chain-verdict-answer p{margin:0;color:#e4c59e;font-size:28px;}
 .tv-shell .chain-verdict-tv[data-chain-focus="vote"] .reaction-vote{
