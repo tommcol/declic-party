@@ -60,7 +60,7 @@ try{
  const settings=timeline?{timelineMode:'collective',timelineAnchor:{id:'anchor',title:'Ancre',artist:'Studio',year:1960}}:{};
  const questions=Array.from({length:timeline?5:4},(_,i)=>({
   id:'essai-'+i,title:'Mélodie '+i,artist:'Studio',universe:'music',kind:'question',target:'title',
-  prompt:'Quel titre ?',answer:'Mélodie '+i,options:['Mélodie '+i,'Autre titre'],duration:10,points:100,year:1970+i,...(timeline?{trackId:String(i+1)}:{}),...questionDetails
+  prompt:'Quel titre ?',answer:'Mélodie '+i,options:['Mélodie '+i,'Autre titre'],duration:10,points:100,year:1970+i,...(timeline?{trackId:String(i+1),provider:'Deezer',link:'https://www.deezer.com/track/'+(i+1)}:{}),...questionDetails
  }));
  await request('/api/rooms',{room:code,token,musicGame,input:'qcm',questions,settings});
  await request('/api/rehearsal/players',{type:'start',count:3});
