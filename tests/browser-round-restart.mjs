@@ -39,7 +39,7 @@ try{
  const {active:{code,token}}=await request('/api/evening',{expected:null,id:crypto.randomUUID()});
  const timeline=musicGame==='timeline';
  const settings=timeline?{timelineMode:'collective',timelineAnchor:{id:'anchor',title:'Ancre',artist:'Studio',year:1960}}:{};
- const questions=Array.from({length:4},(_,i)=>({
+ const questions=Array.from({length:timeline?5:4},(_,i)=>({
   id:'essai-'+i,title:'Mélodie '+i,artist:'Studio',universe:'music',kind:'question',target:'title',
   prompt:'Quel titre ?',answer:'Mélodie '+i,options:['Mélodie '+i,'Autre titre'],duration:10,points:100,year:1970+i,...questionDetails
  }));
