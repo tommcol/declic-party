@@ -128,12 +128,53 @@ try{
   if(captures&&id!=='soundtrack')await television.screenshot({path:join(captures,id+'-manche.jpg'),type:'jpeg',quality:86});
  }
  const verdictSignatures=new Set();
+ const verdictText={
+  bingo:'.bingo-verdict-track :is(h1,p)',
+  timeline:'.chronoscope-verdict-title :is(h1,p)',
+  coversQuiz:'.battle-verdict > h1',
+  covers:'.vinyl-stage[data-vinyl-phase="reveal"] > :is(h1,.reveal-artist)',
+  survival:'.arena-verdict-tv > :is(h1,.reveal-artist,.arena-counter)',
+  chain:'.chain-verdict-answer :is(h1,p)',
+  tyrolien:'.ty-verdict-tv span'
+ };
+ async function checkVerdictContrast(id){
+  const selector=verdictText[id];
+  if(!selector)return;
+  const labels=scene.locator(selector);
+  await labels.first().waitFor({state:'attached'});
+  const measurements=await labels.evaluateAll(nodes=>{
+   const channels=value=>(value.match(/[\d.]+/g)||[]).map(Number);
+   const luminance=rgb=>rgb.slice(0,3).reduce((sum,byte,i)=>{
+    const x=byte/255;
+    return sum+(x<=.04045?x/12.92:((x+.055)/1.055)**2.4)*[.2126,.7152,.0722][i];
+   },0);
+   return nodes.filter(node=>node.textContent.trim()).map(node=>{
+    for(let panel=node;panel;panel=panel.parentElement){
+     const surface=getComputedStyle(panel);
+     const [r,g,b,alpha=1]=channels(surface.backgroundColor);
+     if(!alpha)continue;
+     // Composite the backing over white, a conservative bright-scene reference.
+     const background=luminance([r,g,b].map(byte=>byte*alpha+255*(1-alpha)));
+     const foreground=luminance(channels(getComputedStyle(node).color));
+     return [node.textContent.trim(),surface.backgroundImage,(Math.max(background,foreground)+.05)/(Math.min(background,foreground)+.05)];
+    }
+    return [node.textContent.trim(),'none',0];
+   });
+  });
+  assert.ok(measurements.length,id+' : textes du verdict présents');
+  for(const [label,image,ratio] of measurements){
+   assert.equal(image,'none',id+' : fond simple pour '+label);
+   assert.ok(ratio>=4.5,id+' : contraste de '+label+' = '+ratio.toFixed(2));
+  }
+  console.log(id+' : contraste du verdict ≥ '+Math.min(...measurements.map(row=>row[2])).toFixed(2)+':1');
+ }
  const verdictKinds={bingo:'bingo',chain:'bank',survival:'elimination',tyrolien:'climb'};
  for(const fixture of scenes){
   const [id,,,target]=fixture;
   display(fixture);
   const node=scene.locator(target);
   await node.first().waitFor({state:'attached'});
+  await checkVerdictContrast(id);
   if(id==='blind'){const panel=scene.locator('[data-qcm-verdict="true"]');await panel.waitFor();assert.equal(await panel.locator('.tv-qcm-card').count(),4);assert.equal(await panel.locator('[data-correct="true"]').getAttribute('data-votes'),'1');assert.equal(await panel.locator('[data-correct="false"][data-votes="0"]').count(),3);}
   const timing=await node.first().evaluate(element=>{
    const animated=element.closest('.ty-climber')||element;

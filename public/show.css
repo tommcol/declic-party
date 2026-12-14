@@ -3226,3 +3226,12 @@ html.cartoucheur-portrait .cartoucheur-pages button{padding:.1em .55em;font-size
 @media (prefers-reduced-motion: reduce) {
  .ty-tv-shot { display: none; }
 }
+
+/* Solid backing under verdict text, including when stage lighting is bright. */
+.tv-shell .bingo-verdict-track,
+.tv-shell .battle-verdict > h1,
+.tv-shell .vinyl-stage[data-vinyl-phase="reveal"] > :is(h1,.reveal-artist),
+.tv-shell .arena-verdict-tv > :is(h1,.reveal-artist,.arena-counter) {
+ background:#101a26ed;
+ border-radius:8px;
+}
