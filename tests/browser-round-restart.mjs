@@ -14,7 +14,8 @@ const artwork=['a','b','c','d'].map(name=>'https://cover.dzcdn.net/'+name);
 const questionDetails={
  blind:{},
  covers:{target:'coverChoice',answer:'A',options:['A','B','C','D'],optionArtwork:artwork,artwork:artwork[0]},
- coversQuiz:{target:'coversQuiz'}
+ coversQuiz:{target:'coversQuiz'},
+ timeline:{target:'timeline'}
 }[musicGame];
 assert.ok(questionDetails,'Jeu non pris en charge par ce scénario');
 const path=process.env.DECLIC_PLAYWRIGHT_PATH;
@@ -36,11 +37,13 @@ try{
   return response.json();
  }
  const {active:{code,token}}=await request('/api/evening',{expected:null,id:crypto.randomUUID()});
+ const timeline=musicGame==='timeline';
+ const settings=timeline?{timelineMode:'collective',timelineAnchor:{id:'anchor',title:'Ancre',artist:'Studio',year:1960}}:{};
  const questions=Array.from({length:4},(_,i)=>({
   id:'essai-'+i,title:'Mélodie '+i,artist:'Studio',universe:'music',kind:'question',target:'title',
-  prompt:'Quel titre ?',answer:'Mélodie '+i,options:['Mélodie '+i,'Autre titre'],duration:10,points:100,...questionDetails
+  prompt:'Quel titre ?',answer:'Mélodie '+i,options:['Mélodie '+i,'Autre titre'],duration:10,points:100,year:1970+i,...questionDetails
  }));
- await request('/api/rooms',{room:code,token,musicGame,input:'qcm',questions});
+ await request('/api/rooms',{room:code,token,musicGame,input:'qcm',questions,settings});
  await request('/api/rehearsal/players',{type:'start',count:3});
  control=new WebSocket(origin.replace('http:','ws:')+'/api/rooms/'+code,{origin});
  const states=[];
@@ -50,8 +53,8 @@ try{
  });
  await once(control,'open');
  const send=message=>control.send(JSON.stringify(message));
- async function state(predicate,label){
-  const deadline=Date.now()+5000;
+ async function state(predicate,label,timeout=5000){
+  const deadline=Date.now()+timeout;
   while(Date.now()<deadline){
    const index=states.findIndex(predicate);
    if(index!==-1)return states.splice(index,1)[0];
@@ -107,13 +110,14 @@ try{
  await sleep(Math.max(0,restarted.startAt-Date.now())+40);
  await request('/api/rehearsal/players',{type:'answer',questionId:nextId,scenario:'tie'});
  await state(value=>value.phase==='playing'&&value.questions[0].id===nextId&&Object.keys(value.answers).length===2,'nouvelles réponses');
- await host.locator('[data-action="reveal"]').click();
- const revealed=await state(value=>value.phase==='reveal','verdict après relance');
+ if(!timeline)await host.locator('[data-action="reveal"]').click();
+ const revealed=await state(value=>value.phase==='reveal','verdict après relance',15000);
+ if(timeline)assert.deepEqual(revealed.timelineCards.map(card=>card.id),['anchor',nextId]);
  assert.equal(revealed.history.length,1);
  assert.equal(revealed.history[0].question.id,nextId);
  assert.equal(revealed.history[0].results.filter(row=>row.result.correct).length,2);
  await host.locator('[data-action="next"]').click();
- await host.locator('[data-action="play"]').click();
+ if(!timeline)await host.locator('[data-action="play"]').click();
  const second=await state(value=>value.phase==='playing'&&value.index===1,'deuxième manche');
  await sleep(Math.max(0,second.startAt-Date.now())+40);
  if(!await incidents.evaluate(summary=>summary.parentElement.open)){
@@ -131,6 +135,7 @@ try{
  assert.equal(cancelled.history.length,1);
  assert.equal(cancelled.interruptedRounds.at(-1).status,'cancelled');
  assert.deepEqual(cancelled.answers,{});
+ if(timeline)assert.deepEqual(cancelled.timelineCards,revealed.timelineCards);
  await host.waitForFunction(()=>document.activeElement.matches('button[data-action="play"]:enabled'),null,{timeout:3500});
  await host.keyboard.press('Space');
  const third=await state(value=>value.phase==='playing'&&value.index===2,'troisième manche');
@@ -140,6 +145,7 @@ try{
  const skipped=await state(value=>value.phase==='ready'&&value.index===3,'remplacement par le prochain extrait');
  assert.equal(skipped.questions[skipped.index].id,questions[3].id);
  assert.deepEqual(skipped.history,cancelled.history);
+ if(timeline)assert.deepEqual(skipped.timelineCards,revealed.timelineCards);
  assert.deepEqual(skipped.answers,{});
  assert.deepEqual(skipped.interruptedRounds.map(round=>round.status),['restarted','cancelled','cancelled']);
  await host.waitForFunction(()=>document.activeElement.matches('button[data-action="play"]:enabled'),null,{timeout:3500});
