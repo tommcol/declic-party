@@ -15,7 +15,7 @@ const questionDetails={
  blind:{},
  covers:{target:'coverChoice',answer:'A',options:['A','B','C','D'],optionArtwork:artwork,artwork:artwork[0]},
  coversQuiz:{target:'coversQuiz'},
- timeline:{target:'timeline'}
+ timeline:{target:'timeline',kind:'audio'}
 }[musicGame];
 assert.ok(questionDetails,'Jeu non pris en charge par ce scénario');
 const path=process.env.DECLIC_PLAYWRIGHT_PATH;
@@ -25,6 +25,25 @@ const {default:worker,PartyRoom,MusicLibrary}=await import('../dist/local-worker
 const directory=await mkdtemp(join(tmpdir(),'declic-relance-'));
 const app=createLocalServer({worker,PartyRoom,MusicLibrary},directory,{active:true});
 let browser,control;
+
+function wave(){
+ const rate=16000, wav=Buffer.alloc(44+rate*2);
+ wav.write('RIFF',0);
+ wav.writeUInt32LE(wav.length-8,4);
+ wav.write('WAVEfmt ',8);
+ wav.writeUInt32LE(16,16);
+ wav.writeUInt16LE(1,20);
+ wav.writeUInt16LE(1,22);
+ wav.writeUInt32LE(rate,24);
+ wav.writeUInt32LE(rate*2,28);
+ wav.writeUInt16LE(2,32);
+ wav.writeUInt16LE(16,34);
+ wav.write('data',36);
+ wav.writeUInt32LE(rate*2,40);
+ for(let n=0;n<rate;n++)wav.writeInt16LE(Math.round(6000*Math.sin(n*2*Math.PI*440/rate)),44+n*2);
+ return wav;
+}
+
 try{
  app.server.listen(0,'127.0.0.1');
  await once(app.server,'listening');
@@ -41,7 +60,7 @@ try{
  const settings=timeline?{timelineMode:'collective',timelineAnchor:{id:'anchor',title:'Ancre',artist:'Studio',year:1960}}:{};
  const questions=Array.from({length:timeline?5:4},(_,i)=>({
   id:'essai-'+i,title:'Mélodie '+i,artist:'Studio',universe:'music',kind:'question',target:'title',
-  prompt:'Quel titre ?',answer:'Mélodie '+i,options:['Mélodie '+i,'Autre titre'],duration:10,points:100,year:1970+i,...questionDetails
+  prompt:'Quel titre ?',answer:'Mélodie '+i,options:['Mélodie '+i,'Autre titre'],duration:10,points:100,year:1970+i,...(timeline?{trackId:String(i+1)}:{}),...questionDetails
  }));
  await request('/api/rooms',{room:code,token,musicGame,input:'qcm',questions,settings});
  await request('/api/rehearsal/players',{type:'start',count:3});
@@ -67,6 +86,10 @@ try{
  browser=await chromium.launch({executablePath:process.env.DECLIC_CHROMIUM_PATH,args:['--disable-gpu']});
  const host=await browser.newPage({viewport:{width:1440,height:900}});
  await host.addInitScript(key=>localStorage.setItem('declic.hostKey',JSON.stringify(key)),credential);
+ if(timeline){
+  const sound=wave();
+  await host.route('**/api/music/preview/*',route=>route.fulfill({contentType:'audio/wav',body:sound}));
+ }
  if(musicGame==='covers'){
   await host.route('https://cover.dzcdn.net/**',route=>route.fulfill({
    status:200,contentType:'image/svg+xml',
