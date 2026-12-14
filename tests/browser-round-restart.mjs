@@ -9,6 +9,14 @@ import {WebSocket} from 'ws';
 import {buildLocal} from '../build.mjs';
 import {createLocalServer} from '../local/server.mjs';
 
+const musicGame=process.env.DECLIC_INCIDENT_GAME||'blind';
+const artwork=['a','b','c','d'].map(name=>'https://cover.dzcdn.net/'+name);
+const questionDetails={
+ blind:{},
+ covers:{target:'coverChoice',answer:'A',options:['A','B','C','D'],optionArtwork:artwork,artwork:artwork[0]},
+ coversQuiz:{target:'coversQuiz'}
+}[musicGame];
+assert.ok(questionDetails,'Jeu non pris en charge par ce scénario');
 const path=process.env.DECLIC_PLAYWRIGHT_PATH;
 const {chromium}=await import(path?pathToFileURL(path).href:'playwright');
 await buildLocal();
@@ -30,9 +38,9 @@ try{
  const {active:{code,token}}=await request('/api/evening',{expected:null,id:crypto.randomUUID()});
  const questions=Array.from({length:4},(_,i)=>({
   id:'essai-'+i,title:'Mélodie '+i,artist:'Studio',universe:'music',kind:'question',target:'title',
-  prompt:'Quel titre ?',answer:'Mélodie '+i,options:['Mélodie '+i,'Autre titre'],duration:10,points:100
+  prompt:'Quel titre ?',answer:'Mélodie '+i,options:['Mélodie '+i,'Autre titre'],duration:10,points:100,...questionDetails
  }));
- await request('/api/rooms',{room:code,token,musicGame:'blind',input:'qcm',questions});
+ await request('/api/rooms',{room:code,token,musicGame,input:'qcm',questions});
  await request('/api/rehearsal/players',{type:'start',count:3});
  control=new WebSocket(origin.replace('http:','ws:')+'/api/rooms/'+code,{origin});
  const states=[];
@@ -56,6 +64,12 @@ try{
  browser=await chromium.launch({executablePath:process.env.DECLIC_CHROMIUM_PATH,args:['--disable-gpu']});
  const host=await browser.newPage({viewport:{width:1440,height:900}});
  await host.addInitScript(key=>localStorage.setItem('declic.hostKey',JSON.stringify(key)),credential);
+ if(musicGame==='covers'){
+  await host.route('https://cover.dzcdn.net/**',route=>route.fulfill({
+   status:200,contentType:'image/svg+xml',
+   body:'<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160"><rect width="160" height="160" fill="gold"/></svg>'
+  }));
+ }
  await host.goto(origin);
  await host.locator('[data-action="resume-evening"]').click();
  await host.locator('[data-action="play"]').waitFor();
@@ -131,7 +145,7 @@ try{
  await host.waitForFunction(()=>document.activeElement.matches('button[data-action="play"]:enabled'),null,{timeout:3500});
  await host.keyboard.press('Space');
  await state(value=>value.phase==='playing'&&value.index===3,'départ avec le nouvel extrait');
- console.log('Chromium : relance, annulation et passage à l’extrait suivant sans modifier le verdict officiel.');
+ console.log(musicGame+' : relance, annulation et passage à l’extrait suivant sans modifier le verdict officiel.');
 }finally{
  control?.close();
  await browser?.close();
