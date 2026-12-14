@@ -67,6 +67,9 @@ jobs:
           DECLIC_INCIDENT_GAME=covers node tests/browser-round-restart.mjs
           DECLIC_INCIDENT_GAME=coversQuiz node tests/browser-round-restart.mjs
           DECLIC_INCIDENT_GAME=timeline node tests/browser-round-restart.mjs
+          DECLIC_INCIDENT_GAME=bingo node tests/browser-round-restart.mjs
+          DECLIC_INCIDENT_GAME=chain node tests/browser-round-restart.mjs
+          DECLIC_INCIDENT_GAME=survival node tests/browser-round-restart.mjs
       - name: Vérifier l’arrêt à la première ligne de Bingo
         run: node tests/browser-bingo-first-line.mjs
       - name: Vérifier le jeu et le bilan après élimination
