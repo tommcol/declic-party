@@ -4,7 +4,7 @@ import {changeRoulette,rouletteView,rouletteIndex,rouletteAdvanceAt} from '../pu
 import {normalizeShowCue,cartoucheurSampleUrl} from '../public/spectacle.js';
 import {applyTyrolien,tyrolienView} from './tyrolien-room.js';
 import { DurableObject } from 'cloudflare:workers';
-import {playerEveningDashboard,uniqueMusicQuestions,returnToLobby,hostPlayerControl,bingoQuestionId,createGame,applyAction,publicGame,publicRoundAnswer,normalizeQuizCredit,roundStatistics,BINGO_CARD_SIZE,BINGO_DRAW_SIZE,competitionRanking,eveningTotals,eveningGameResult,saveGameSnapshot,playedTrackIds,eveningDistinctions,musicPerformance} from '../public/engine.js';
+import {preparePlayerDashboard,playerEveningDashboard,uniqueMusicQuestions,returnToLobby,hostPlayerControl,bingoQuestionId,createGame,applyAction,publicGame,publicRoundAnswer,normalizeQuizCredit,roundStatistics,BINGO_CARD_SIZE,BINGO_DRAW_SIZE,competitionRanking,eveningTotals,eveningGameResult,saveGameSnapshot,playedTrackIds,eveningDistinctions,musicPerformance} from '../public/engine.js';
 import {MusicLibrary,libraryRouteParams} from './library.js';
 export {MusicLibrary};
 import {musicRoute,libraryPreviews,deezerLibraryPlaylist,deezerLibraryMetadata,deezerDiscovery,deezerDiscoveryTrack,libraryPreviewMatch,resolveManualDeezerTrack} from './catalog.js';
@@ -711,7 +711,7 @@ export class PartyRoom extends DurableObject {
   return competitionRanking(Object.values(totals||{}),player=>player.points);
  }
  distinctions(room,ranking){return eveningDistinctions(saveGameSnapshot(room),ranking);}
- sendState(ws,s,a,eveningRanking,teamPlan,awards){
+ sendState(ws,s,a,eveningRanking,teamPlan,awards,preparedDashboard){
   const state=s.tyrolien?tyrolienView(s,a.role,a.team):a.role==='host'
    ?{...s,hostHash:undefined}:publicGame(s,a.role==='player'?a.team:undefined);
   delete state.completedGames;
@@ -721,10 +721,11 @@ export class PartyRoom extends DurableObject {
   state.hostPlayer=s.hostPlayer||null;
   if(a.role==='player'){
    state.hostPlayerControl=hostPlayerControl(s,a.team);
-   if(['lobby','finished','paused'].includes(s.phase)&&!s.tyrolien)state.personalDashboard=playerEveningDashboard(s,a.team);
+   if(['lobby','finished','paused'].includes(s.phase)&&!s.tyrolien)state.personalDashboard=playerEveningDashboard(s,a.team,preparedDashboard);
    else if(['ready','reveal'].includes(s.phase)&&!s.tyrolien&&(s.teams.some(t=>t.id===a.team&&t.eliminated)||s.mountain?.teams.some(t=>t.eliminated&&s.mountain.roster?.some(r=>r.id===a.team&&r.team===t.id)))){
     const row=roundStatistics(s.history,s.teams.filter(t=>t.id===a.team),s.archivedStats)[0];
-    state.personalEliminated={...row,spectator:s.spectatorStatistics?.[a.team]};
+    const result=eveningGameResult(s),personalRank=result.rows.find(r=>r.id===a.team)?.rank;
+    state.personalEliminated={...row,rank:personalRank??null,teamRank:Boolean(s.mountain||s.randomTeamAssignments),spectator:s.spectatorStatistics?.[a.team]};
    }
   }
   if(a.role!=='player')delete state.spectatorPoints;
@@ -790,11 +791,12 @@ export class PartyRoom extends DurableObject {
   const ranking=this.eveningRanking(s);
   const teamPlan=this.teamPlanView(s);
   const awards=s.phase==='finished'?this.distinctions(s,ranking):undefined;
+  const preparedDashboard=['lobby','finished','paused'].includes(s.phase)&&!s.tyrolien?preparePlayerDashboard(s):undefined;
   for(const ws of this.ctx.getWebSockets()){
    const identity=ws.deserializeAttachment();
    if(identity?.role==='host'||identity?.role==='tv'||
       (identity?.role==='player'&&(!respondingPlayer||identity.team===respondingPlayer||hostPlayerControl(s,identity.team)))){
-    this.sendState(ws,s,identity,ranking,teamPlan,awards);
+    this.sendState(ws,s,identity,ranking,teamPlan,awards,preparedDashboard);
    }
   }
  }
@@ -1123,9 +1125,10 @@ export class PartyRoom extends DurableObject {
     }else throw Error('Cette présentation est indisponible.');
     if(typeof m.animation==='boolean')s.showAnimations=m.animation;
     await this.ctx.storage.put('room',s);
+    const preparedDashboard=s.tyrolien?undefined:preparePlayerDashboard(s);
     for(const socket of this.ctx.getWebSockets()){
      const identity=socket.deserializeAttachment();
-     if(['host','tv','player'].includes(identity?.role))this.sendState(socket,s,identity);
+     if(['host','tv','player'].includes(identity?.role))this.sendState(socket,s,identity,undefined,undefined,undefined,preparedDashboard);
     }
     return;
    }

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createGame,applyAction,playerEveningDashboard,mergeSpectatorStats,spectatorRoundStats,returnToLobby,eveningTotals} from '../public/engine.js';
+import {createGame,applyAction,preparePlayerDashboard,playerEveningDashboard,mergeSpectatorStats,spectatorRoundStats,returnToLobby,eveningTotals} from '../public/engine.js';
 const teams=[{id:'a',name:'Alpha'},{id:'b',name:'Beta'}];
 const questions=[1,2].map(n=>({id:'q'+n,kind:'audio',universe:'music',target:'title',title:'Titre '+n,artist:'Artiste',answer:'Titre '+n,options:['Titre '+n,'Autre'],duration:10,points:100}));
 test('Bilan personnel : temps, rang, historique au salon',()=>{
@@ -11,7 +11,8 @@ test('Bilan personnel : temps, rang, historique au salon',()=>{
   game=applyAction(game,{type:'reveal'},game.startAt+4000);
   game=applyAction(game,{type:'next'},game.endAt+1000);
  }
- const data=playerEveningDashboard(game,'a');
+ const prepared=preparePlayerDashboard(game);const data=playerEveningDashboard(game,'a',prepared);
+ assert.equal(playerEveningDashboard(game,'b',prepared).rankings,data.rankings);
  assert.equal(data.correct,2);assert.equal(data.played,2);assert.equal(data.average,2000);assert.equal(data.best,1000);assert.equal(data.slowest,3000);
  assert.equal(data.rank,1);assert.equal(data.wins,1);assert.equal(data.games.length,1);assert.equal(data.rankings.speed[0].id,'a');
  const lobby=returnToLobby(game,eveningTotals(game));const next=playerEveningDashboard(lobby,'a');

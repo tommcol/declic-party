@@ -135,16 +135,33 @@ export function spectatorRoundStats(question,result){
  const correct=roundOutcome(question,result)==='complete',elapsed=responseElapsed(result),timed=correct&&Number.isFinite(elapsed);
  return {answered:1,correct:Number(correct),timed:Number(timed),elapsed:timed?elapsed:0,best:timed?elapsed:null,slowest:timed?elapsed:null,points:result.total||0};
 }
-export function playerEveningDashboard(state,id){
+// Prepared once for a phase broadcast instead of recalculating the evening for each phone.
+export function preparePlayerDashboard(state){
  const completed=state.phase==='finished'?saveGameSnapshot(state):state.completedGames||[];
  const totals=state.phase==='finished'?eveningTotals(state):state.eveningTotals||{};
- const personal=totals[id]||{};
- const rows=Object.values(totals).filter(row=>row.played).map(row=>({id:row.id,name:row.name,points:row.points||0,correct:row.correct||0,played:row.played||0,average:row.timed?row.elapsed/row.timed:null,wins:completed.filter(g=>g.result?.status!=='interrupted'&&g.result?.rows?.some(r=>r.id===row.id&&r.rank===1&&r.points>0)).length}));
- const official=competitionRanking(rows,row=>row.points),mine=official.find(row=>row.id===id);
- const games=completed.flatMap(g=>{const r=g.result?.rows?.find(r=>r.id===id);return r?[{id:g.id,game:g.game,rank:r.rank,points:r.points,status:g.result.status}]:[];});
- const past=completed.map(g=>roundStatistics(g.rounds||[],[{id,name:''}])[0]);
- const times=[personal.slowest,...past.map(r=>r.slowest)].filter(Number.isFinite);
- return {rank:mine?.rank??null,participants:official.length,points:personal.points||0,games,correct:personal.correct||0,played:personal.played||0,average:personal.timed?personal.elapsed/personal.timed:null,best:personal.best??null,slowest:times.length?Math.max(...times):null,bestStreak:Math.max(personal.bestStreak||0,...past.map(r=>r.bestStreak)),wins:mine?.wins||0,spectator:state.phase==='finished'?mergeSpectatorStats(personal.spectator):mergeSpectatorStats(personal.spectator,state.spectatorStatistics?.[id]),rankings:{general:official,answers:competitionRanking(rows,row=>row.correct),speed:competitionRanking(rows.filter(row=>Number.isFinite(row.average)),row=>-row.average),wins:competitionRanking(rows,row=>row.wins)}};
+ const gamesByPlayer=new Map(),pastStats=new Map(),wins=new Map();
+ for(const g of completed){
+  for(const r of g.result?.rows||[]){
+   const games=gamesByPlayer.get(r.id)||[];
+   games.push({id:g.id,game:g.game,rank:r.rank,points:r.points,status:g.result.status});
+   gamesByPlayer.set(r.id,games);
+   if(g.result.status!=='interrupted'&&r.rank===1&&r.points>0)wins.set(r.id,(wins.get(r.id)||0)+1);
+  }
+  for(const r of roundStatistics(g.rounds||[],g.participants?.length?g.participants:Object.values(totals))){
+   const prior=pastStats.get(r.id)||{slowest:null,bestStreak:0};
+   const times=[prior.slowest,r.slowest].filter(Number.isFinite);
+   pastStats.set(r.id,{slowest:times.length?Math.max(...times):null,bestStreak:Math.max(prior.bestStreak,r.bestStreak)});
+  }
+ }
+ const rows=Object.values(totals).filter(row=>row.played).map(row=>({id:row.id,name:row.name,points:row.points||0,correct:row.correct||0,played:row.played||0,average:row.timed?row.elapsed/row.timed:null,wins:wins.get(row.id)||0}));
+ const general=competitionRanking(rows,row=>row.points);
+ return {totals,gamesByPlayer,pastStats,officialById:new Map(general.map(row=>[row.id,row])),
+  rankings:{general,answers:competitionRanking(rows,row=>row.correct),speed:competitionRanking(rows.filter(row=>Number.isFinite(row.average)),row=>-row.average),wins:competitionRanking(rows,row=>row.wins)}};
+}
+export function playerEveningDashboard(state,id,prepared=preparePlayerDashboard(state)){
+ const personal=prepared.totals[id]||{},mine=prepared.officialById.get(id),past=prepared.pastStats.get(id);
+ const times=[personal.slowest,past?.slowest].filter(Number.isFinite);
+ return {rank:mine?.rank??null,participants:prepared.rankings.general.length,points:personal.points||0,games:prepared.gamesByPlayer.get(id)||[],correct:personal.correct||0,played:personal.played||0,average:personal.timed?personal.elapsed/personal.timed:null,best:personal.best??null,slowest:times.length?Math.max(...times):null,bestStreak:Math.max(personal.bestStreak||0,past?.bestStreak||0),wins:mine?.wins||0,spectator:state.phase==='finished'?mergeSpectatorStats(personal.spectator):mergeSpectatorStats(personal.spectator,state.spectatorStatistics?.[id]),rankings:prepared.rankings};
 }
 export function eveningGamePoints(state){
  if(state.phase!=='finished')return {};

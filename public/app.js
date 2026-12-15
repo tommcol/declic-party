@@ -2450,7 +2450,7 @@ function personalPhoneScreen(){
  const original=phoneScreen(),data=game?.personalDashboard;
  if(data&&['lobby','finished','paused'].includes(game.phase)&&(data.played||data.games.length)){
   const dashboard=personalDashboardMarkup(data);
-  if(game.phase==='finished'&&game.showPreview?.game){
+  if(game.phase==='finished'){
    const previous=original.replace(/^<main[^>]*>/,'').replace(/<\/main>$/,'');
    return '<main class="phone-shell"><div class="row">'+brand()+phoneScore()+'</div>'+dashboard+'<details class="control" data-personal-detail="previous"><summary>Résultats du jeu précédent</summary>'+previous+'</details></main>';
   }
@@ -2458,7 +2458,7 @@ function personalPhoneScreen(){
  }
  if(game?.personalEliminated&&['ready','reveal'].includes(game.phase)){
   const stats=game.personalEliminated;
-  return original.replace('</main>','<section class="personal-dashboard"><div class="personal-kicker">HORS COURSE · MA PERFORMANCE</div>'+personalStatTiles(stats)+spectatorStatCard(stats.spectator)+'</section></main>');
+  return original.replace('</main>','<section class="personal-dashboard"><div class="personal-kicker">HORS COURSE · MA PERFORMANCE</div>'+(stats.rank==null?'':'<p>Classement provisoire '+(stats.teamRank?'de votre équipe':'individuel')+' · '+stats.rank+'e</p>')+personalStatTiles(stats)+spectatorStatCard(stats.spectator)+'</section></main>');
  }
  return original;
 }
