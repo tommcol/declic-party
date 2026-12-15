@@ -3235,3 +3235,23 @@ html.cartoucheur-portrait .cartoucheur-pages button{padding:.1em .55em;font-size
  background:#101a26ed;
  border-radius:8px;
 }
+
+/* Grand Soir: shared musical cartouche and verdict readability */
+.tv-shell .common-tv-track{width:min(100%,1500px);box-sizing:border-box;margin:0 auto 12px;padding:12px 24px;background:#101a26ed;border:1px solid #edc58b33;border-radius:8px;text-align:center;overflow-wrap:anywhere;}
+.tv-shell .common-tv-track h1{margin:.06em 0;line-height:1.04;}
+.tv-shell .common-tv-track p,.tv-shell .common-track-credit{margin:0;color:#ead8ba;font-size:30px;line-height:1.15;}
+.tv-shell .common-tv-track small{display:block;color:#ecd5aa;font-size:22px;}
+.tv-shell .blind-verdict-tv .blind-reveal.common-tv-track{width:min(100%,1500px);background:#101a26ed;border-radius:8px;gap:4px;padding:12px 24px;}
+.tv-shell .blind-verdict-tv .blind-reveal.common-tv-track strong{font:700 33px/1.1 inherit;}
+.tv-shell .common-track-title,.tv-shell .common-track-credit{width:min(100%,1500px);box-sizing:border-box;margin-inline:auto;padding:5px 14px;background:#101a26ed;border-radius:8px;}
+.tv-shell .common-round-verdict .tv-qcm-panel{margin-top:12px;}
+.tv-canvas #app[data-show-role="tv"] .ty-full-show .alpine-common-verdict.stage-content{top:155px;left:55px;width:700px;max-width:700px;background:transparent;border:0;padding:0;}
+.ty-full-show .alpine-common-verdict .common-tv-track{margin:0;text-align:left;}
+.ty-full-show .alpine-common-verdict .common-tv-track h1{font-size:48px!important;}
+.ty-full-show .alpine-common-verdict .show-recap{margin:8px 0;background:#101a26ed;border-radius:8px;padding:8px;font-size:20px;}
+.ty-full-show .alpine-common-verdict .show-round-distinction{flex-wrap:wrap;}
+.ty-full-show .alpine-common-verdict .tv-qcm-panel{position:static;width:100%;margin-top:12px;}
+.ty-full-show .alpine-common-verdict .tv-qcm-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
+.ty-full-show .alpine-common-verdict .tv-qcm-option{font-size:21px;}
+.ty-full-show .alpine-common-verdict .tv-qcm-result strong{font-size:28px;}
+.ty-full-show .alpine-common-verdict .tv-qcm-caption{font-size:17px!important;}

@@ -739,13 +739,17 @@ function bingoAnnouncement(){
  return `<div class="bingo-announcement">${featured.length?`<div class="bingo-tv-grids">${featured.map(row=>`<figure class="bingo-tv-console">${bingoTVGrid(row.spotlight)}<figcaption>${participantNames([row.id])}</figcaption></figure>`).join('')}</div>`:''}
  <div data-bingo-award><strong>${bingoNames[highest]} !</strong><p>${participantNames(ids.slice(0,12))}${ids.length>12?` et ${ids.length-12} autres`:''}</p>${official.length?'<small>Victoire officielle</small>':''}</div></div>`;
 }
+// Consistent musical credits across the different game-specific reveals.
+function tvTrackTitle(q){return q.title||q.answer;}
+function tvTrackCredit(q){return [q.artist,Number.isInteger(q.year)?q.year:''].filter(Boolean).map(esc).join(' · ');}
+function tvTrackHeader(q,label='',classes=''){
+ const extra=['screenWork','soundtrack'].includes(q.target)&&q.answer!==q.title?q.answer:'';
+ return '<header class="common-tv-track '+classes+'">'+(label?'<span class="eyebrow">'+esc(label)+'</span>':'')+'<h1>'+esc(tvTrackTitle(q))+'</h1><p>'+tvTrackCredit(q)+'</p>'+(extra?'<small>Réponse · '+esc(extra)+'</small>':'')+'</header>';
+}
 function bingoTVVerdict(q,total){
  const announcement=bingoAnnouncement();
- const target=targets(q)[0];
- const expected=target==='title'?q.title||q.answer:target==='artist'?q.artist||q.answer:q.answer;
- const credit=target==='artist'?q.title:q.artist;
  return `<span class="counter">${game.index+1} / ${total}</span><div class="stage-content bingo-tv-verdict"${announcement?' data-bingo-milestone':''}>
-  <header class="bingo-verdict-track"><span class="eyebrow">Studio 54 · Le tirage</span><h1>${esc(expected)}</h1>${credit?`<p>${esc(credit)}</p>`:''}</header>
+  ${tvTrackHeader(q,'Studio 54 · Le tirage','bingo-verdict-track')}
   ${announcement}
   <div class="bingo-verdict-statistics">${tvQcmCards(q,'reveal')}${roundRecap({includeBingo:false})}${recordingCreditMarkup(q)}</div>
  </div>`;
@@ -839,16 +843,19 @@ function stage(){if(!game)return grandSoirWelcome();const q=currentQ(),phase=gam
  if(phase==='lobby')return `<div class="stage-content"><span class="eyebrow">PRÊTS À FAIRE LE DÉCLIC ?</span><div class="stage-wave" aria-hidden="true">${homeIcon('wave')}</div><h1>La soirée commence ici.</h1><p class="help">${game.mode==='phone'?'Scannez le QR code pour rejoindre la soirée.':'Installez vos équipes et testez vos touches !'}</p><p class="mini" style="color:#c4b2dc">${game.teams.length} équipe(s) · ${total} questions</p></div>`;
  if(role==='tv'&&phase==='reveal'&&game.settings?.bingo&&q)return bingoTVVerdict(q,total);
  if(role==='tv'&&phase==='reveal'&&game.settings?.chain&&q)return chainTVVerdict(q);
+ if(role==='tv'&&phase==='reveal'&&game.mountain&&q)return `<div class="stage-content alpine-common-verdict">${tvTrackHeader(q,'Le Tyrolien · Manche '+questionNumber())}${tvQcmCards(q,'reveal')}${roundRecap()}${recordingCreditMarkup(q)}</div>`;
+ if(role==='tv'&&phase==='reveal'&&game.musicGame==='progressive'&&q)return `<div class="stage-content common-round-verdict">${tvTrackHeader(q,showVenue(game))}${tvQcmCards(q,'reveal')}${roundRecap()}${showRoundAwards()}${recordingCreditMarkup(q)}</div>`;
  if(game.musicGame==='blind'&&q&&(q.title||phase!=='reveal')&&['playing','buzzed','reveal'].includes(phase))return blindStage(q,phase,total);
  if(q?.target==='soundtrack'&&phase==='reveal')return `<div class="stage-content cinema-stage"><span class="eyebrow">Ciné Palace</span>${cinemaReveal(q)}${tvQcmCards(q,phase)}${roundRecap()}</div>`;
  if(q?.target==='soundtrack'&&phase==='playing')return `<div class="stage-content cinema-stage"><span class="eyebrow">Ciné Palace</span><div class="cinema-live-screen"><i class="cinema-projector-glass" aria-hidden="true"></i><h1>${esc(q.prompt)}</h1></div>${timerMarkup()}${tvQcmCards(q,phase)}</div>`;
- if(q?.target==='coversQuiz'&&phase==='reveal')return `<div class="stage-content battle-stage battle-verdict"><span class="eyebrow">Battle Stage</span><h1>${esc(q.title)}</h1>${battleDuo(q)}${tvQcmCards(q,phase)}${roundRecap()}</div>`;
+ if(q?.target==='coversQuiz'&&phase==='reveal')return `<div class="stage-content battle-stage battle-verdict common-verdict"><span class="eyebrow">Battle Stage</span><h1 class="common-track-title">${esc(tvTrackTitle(q))}</h1><p class="common-track-credit">${tvTrackCredit(q)}</p>${battleDuo(q)}${tvQcmCards(q,phase)}${roundRecap()}${recordingCreditMarkup(q)}</div>`;
  if(q?.target==='coversQuiz'&&phase==='playing')return `<div class="stage-content battle-stage"><span class="eyebrow">Battle Stage</span><h1>${esc(q.prompt)}</h1>
  <div class="battle-live-decks">${['Version originale','Reprise'].map((label,index)=>{
   const heard=battleIsOriginal(q)===(index===0);
   return `<div data-heard="${heard}">${battleTurntable()}<strong>${label}</strong><small>${heard?'Extrait diffusé':'À identifier'}</small></div>`;
  }).join('')}</div>${timerMarkup()}${tvQcmCards(q,phase)}</div>`;
  if(q?.target==='coverChoice'&&['ready','playing','reveal'].includes(phase))return vinylStage(q,phase,total);
+ if(role==='tv'&&phase==='reveal'&&q&&(game.timelineMode||game.settings?.timelineMode)==='individual')return `<div class="stage-content common-round-verdict">${tvTrackHeader(q,'Chronoscope · Frise individuelle')}${timelineDistribution()}${roundRecap()}${recordingCreditMarkup(q)}</div>`;
  if(role==='tv'&&phase==='reveal'&&q&&(game.timelineMode||game.settings?.timelineMode)==='collective'){
   const verdict=chronoscopeTVVerdict(q);
   if(verdict)return verdict;
@@ -929,14 +936,14 @@ function survivalStage(q,phase,total){
  const lost=staged?(outcomes||[]).filter(row=>row.status==='lost').length:0;
  const label=active.length===1?'joueur en lice':'joueurs en lice';
  return `<div class="stage-content arena-stage${staged?' arena-verdict-tv':''}" data-arena-phase="${phase}" data-arena-duel="${duel}"><span class="eyebrow">${duel?'Duel · Last One Standing':'Last One Standing'}</span>
- ${game.survivalTieBreak&&!finished&&!winner?'<p class="arena-comeback">Mort subite · justesse puis rapidité</p>':''}${winner?`<p class="arena-champion">${avatarBadge(winner)} Dernier survivant</p>`:''}<h1>${esc(title)}</h1>
+ ${game.survivalTieBreak&&!finished&&!winner?'<p class="arena-comeback">Mort subite · justesse puis rapidité</p>':''}${winner?`<p class="arena-champion">${avatarBadge(winner)} Dernier survivant</p>`:''}<h1 class="${staged?'common-track-title':''}">${esc(staged?tvTrackTitle(q):title)}</h1>
  ${finished?`<p>${game.historyCount??game.history?.length??0} manches jouées</p>`:`<p class="arena-counter">${active.length} ${label} · Manche ${game.index+1} / ${total}</p>`}
  ${phase==='lobby'?`<p>Deux joueurs minimum. Une erreur ou une absence coûte une vie.</p>`:''}
- ${reveal&&q?`<p class="reveal-artist">${esc(q.target==='artist'?q.title:q.artist)}</p>${q.target==='screenWork'?workVisual(q)+workCredit(q):''}`:''}
+ ${reveal&&q?`<p class="reveal-artist common-track-credit">${staged?tvTrackCredit(q):esc(q.target==='artist'?q.title:q.artist)}</p>${q.target==='screenWork'?workVisual(q)+workCredit(q):''}`:''}
  ${reveal&&game.survivalRound?.replay?'<p class="arena-comeback">Tous les joueurs encore en lice repartent avec une vie.</p>':''}
  ${staged?`<div class="arena-verdict-impact">${eliminated?`<strong data-impact="eliminated">${eliminated} élimination${eliminated===1?'':'s'}</strong>`:''}${lost?`<strong data-impact="lost">${lost} vie${lost===1?' perdue':'s perdues'}</strong>`:''}</div>`:tvQcmCards(q,phase)}
  ${roster.length?survivalRoster(roster,outcomes,{limit:8}):''}
- ${staged?tvQcmCards(q,phase):''}
+ ${staged?tvQcmCards(q,phase)+roundRecap()+recordingCreditMarkup(q):''}
  ${phase==='playing'?`${role==='tv'?'':`<p>${answered} / ${eligible} réponses</p>`}${timerMarkup()}`:''}
  </div>`;
 }
@@ -975,8 +982,8 @@ function blindReveal(q){
   const names=(round?.results||[]).filter(row=>row.result.parts?.includes(part));
   return names.length?`<small>${names.length} · ${names.slice(0,3).map(row=>esc(row.name)).join(', ')}${names.length>3?'…':''}</small>`:'';
  };
- return `<div class="blind-reveal"><div data-expected="${wanted.includes('title')}"><span>${wanted.includes('title')?'Titre attendu':'Titre'}</span><h1>${esc(q.title||q.answer)}</h1>${found('title')}</div>
- <div data-expected="${wanted.includes('artist')}"><span>${wanted.includes('artist')?'Artiste attendu':'Artiste'}</span><strong>${esc(q.artist)}</strong>${found('artist')}</div></div>`;
+ return `<div class="blind-reveal common-tv-track"><div data-expected="${wanted.includes('title')}"><span>${wanted.includes('title')?'Titre attendu':'Titre'}</span><h1>${esc(q.title||q.answer)}</h1>${found('title')}</div>
+ <div data-expected="${wanted.includes('artist')}"><span>${wanted.includes('artist')?'Artiste attendu':'Artiste'}</span><strong>${esc(q.artist)}</strong>${Number.isInteger(q.year)?`<small>${q.year}</small>`:''}${found('artist')}</div></div>`;
 }
 function qcmVerdictCaption(stats){
  return `${stats.votes} vote(s) identifié(s) sur ${stats.total} participant(s) en jeu · ${stats.absent} sans réponse${stats.unknown?' · '+stats.unknown+' choix non conservé(s)':''}`;
@@ -1013,7 +1020,7 @@ function blindStage(q,phase,total){
  return `<div class="stage-content blind-stage${role==='tv'&&phase==='reveal'&&q.target!=='screenWork'?' blind-verdict-tv':''}">
  <span class="eyebrow">Le Grand Studio · ${blindModeLabel(game.mode,game.input)}</span>
  <p>Manche ${game.index+1} / ${total}</p>
- ${phase==='reveal'?blindReveal(q)+blindAnswerBreakdown(q)+roundRecap()+showRoundAwards():`<h1>${count?`Départ dans ${count}`:esc(q.prompt)}</h1>
+ ${phase==='reveal'?blindReveal(q)+blindAnswerBreakdown(q)+roundRecap()+showRoundAwards()+recordingCreditMarkup(q):`<h1>${count?`Départ dans ${count}`:esc(q.prompt)}</h1>
  ${role==='tv'?`<div class="blind-studio-desk" aria-hidden="true">
  <div class="blind-record"></div><i class="blind-studio-arm"></i>
  ${!isBuzzer(game)?`<div class="blind-studio-lamps" data-blind-lamps>${'<i></i>'.repeat(12)}</div>`:''}
@@ -1041,7 +1048,7 @@ function workVisual(q){
 }
 function workCredit(q){return `<p class="cinema-credit">${esc(q.title||'')} · ${esc(q.artist||'')}</p>`;}
 function cinemaReveal(q){
- return `<div class="cinema-reveal"><small>L’œuvre à retrouver</small><h1>${esc(q.answer)}</h1>${workVisual(q)}<p class="cinema-credit">${esc(screenTitle(q.title))} · ${esc(q.artist)}${Number.isInteger(q.year)?` · Enregistrement : ${q.year}`:''}</p></div>`;
+ return role==='tv'?`<div class="cinema-reveal">${tvTrackHeader(q,'L’œuvre à retrouver')}${workVisual(q)}</div>`:`<div class="cinema-reveal"><small>L’œuvre à retrouver</small><h1>${esc(q.answer)}</h1>${workVisual(q)}<p class="cinema-credit">${esc(screenTitle(q.title))} · ${esc(q.artist)}${Number.isInteger(q.year)?` · Enregistrement : ${q.year}`:''}</p></div>`;
 }
 function battlePhone(q){
  const {phase}=game,r=game.me||{},now=roundNow(),reveal=phase==='reveal';
@@ -1076,8 +1083,8 @@ function vinylStage(q,phase,total){
  const counts=reveal&&round?.question.id===q.id?vinylVoteCounts(round):undefined;
  return `<span class="counter">${game.index+1} / ${total}</span><div class="stage-content vinyl-stage" data-vinyl-phase="${phase}">
  <span class="eyebrow">Vinyl Factory</span>
- <h1>${reveal?(role==='tv'?esc(q.title||q.answer):`${esc(q.answer)} · ${esc(q.title||q.answer)}`):count?`Départ dans ${count}`:esc(q.prompt)}</h1>
- ${reveal?`<p class="reveal-artist">${esc(q.artist||'')}</p>`:''}
+ <h1 class="${reveal&&role==='tv'?'common-track-title':''}">${reveal?(role==='tv'?esc(tvTrackTitle(q)):`${esc(q.answer)} · ${esc(q.title||q.answer)}`):count?`Départ dans ${count}`:esc(q.prompt)}</h1>
+ ${reveal?`<p class="reveal-artist common-track-credit">${role==='tv'?tvTrackCredit(q):esc(q.artist||'')}</p>`:''}
  ${reveal||phase==='playing'&&roundWindow()==='open'?vinylGrid(q,phase,{counts}):''}
  ${reveal&&role==='tv'&&qcmVerdictForGame(game,q)?`<p class="tv-qcm-caption">${qcmVerdictCaption(qcmVerdictForGame(game,q))} · % des votes identifiés</p>`:''}${reveal?roundRecap():phase==='playing'?timerMarkup():''}
  </div>`;
@@ -2226,7 +2233,7 @@ function chronoscopeTVVerdict(q){
  const additional=votes.slice(4);
  const otherVotes=additional.reduce((sum,[,count])=>sum+count,0);
  return `<div class="chronoscope-verdict-tv stage-content">
-  <header class="chronoscope-verdict-title"><span class="eyebrow">Chronoscope · Verdict</span><h1>${esc(q.title||q.answer)}</h1>${q.artist?`<p>${esc(q.artist)}</p>`:''}</header>
+  ${tvTrackHeader(q,'Chronoscope · Verdict','chronoscope-verdict-title')}
   <div class="chronoscope-verdict-track"><div class="chronoscope-verdict-axis" aria-hidden="true"></div>
   <ol class="chronoscope-verdict-stations" aria-label="Placement du titre sur la frise">${neighbors.map(card=>`<li data-tv-timeline-card="${esc(card.id)}"${card.id===q.id?' class="chronoscope-revealed" aria-current="true"':''}><strong class="chronoscope-year">${esc(card.year)}</strong><span>${esc(card.title)}</span></li>`).join('')}</ol></div>
   <section class="chronoscope-placement" aria-label="Votes de la manche"><h2>Où le public l’a placé</h2>
@@ -2311,7 +2318,7 @@ function chainTVVerdict(q){
  if(vote)return `<div class="stage-content chain-verdict-tv" data-chain-focus="vote"><span class="eyebrow">Maillon faible · Vote</span>${vote}</div>`;
  const title=q.target==='artist'?q.artist||q.answer:q.title||q.answer;
  return `<div class="stage-content chain-verdict-tv" data-chain-focus="capital"><span class="eyebrow">Maillon faible · Verdict</span>
-  ${chainTVReveal()}<div class="chain-verdict-answer"><h1>${esc(title)}</h1>${q.target==='artist'||!q.artist?'':`<p>${esc(q.artist)}</p>`}</div>
+  ${tvTrackHeader(q,'','chain-verdict-answer')}${chainTVReveal()}
   <div class="chain-verdict-statistics">${questionExplanation(q)}${tvQcmCards(q,'reveal')}${roundRecap()}${showRoundAwards()}${recordingCreditMarkup(q)}</div>
  </div>`;
 }

@@ -483,6 +483,7 @@ export function playTVVerdict(root, game, previousTimeline=new Map()) {
    {transform:'scaleX(0)'},{transform:'scaleX(1)'}
   ],420,statisticsAt+160,70);
  }
+ enter('.common-round-verdict .common-tv-track,.alpine-common-verdict .common-tv-track',up(12),330);
  switch(musicGame){
   case 'blind':
    enter('.blind-choice-breakdown li',up(12,.97),340,450,65);
