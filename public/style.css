@@ -742,3 +742,25 @@
  position:absolute;width:1px;height:1px;padding:0;overflow:hidden;
  clip-path:inset(50%);white-space:nowrap;
 }
+
+/* Shared player intermission dashboard */
+.phone-shell .personal-dashboard{color:#f4f3ef;background:#101b2b;border:1px solid #78633d;border-radius:16px;padding:16px;margin:16px 0;text-align:left;}
+.personal-dashboard h2{font-size:1.05rem;margin:18px 0 10px;color:#f5e1b5;}
+.personal-kicker{font-size:.72rem;letter-spacing:.13em;color:#e5bf7c;font-weight:800;}
+.personal-rank{margin-top:12px;padding:16px;border:1px solid #8b7249;border-radius:12px;background:#19283b;display:grid;gap:4px;text-align:center;}
+.personal-rank strong{font-size:2.4rem;line-height:1;color:#f5d18c;}
+.personal-rank b{font-size:1.2rem;}
+.personal-rank small,.personal-rank span,.personal-stat-grid small,.personal-game-row small,.personal-next small{color:#c6d1de;font-size:.78rem;}
+.personal-stat-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
+.personal-stat-grid>div{background:#1a293c;border-radius:10px;padding:12px;display:grid;gap:5px;min-width:0;}
+.personal-stat-grid strong{font-size:1.25rem;color:#f5d18c;overflow-wrap:anywhere;}
+.personal-game-row{display:grid;grid-template-columns:32px minmax(0,1fr) auto;align-items:center;gap:7px;background:#19283b;margin:5px 0;padding:9px;border-radius:7px;font-size:.88rem;}
+.personal-game-row b{color:#e5bf7c;}
+.personal-game-row small{display:block;}
+.personal-game-row[data-me]{border:1px solid #bca26b;}
+.personal-board{border:1px solid #35445a;border-radius:9px;padding:8px;margin:6px 0;}
+.personal-board summary{cursor:pointer;font-weight:700;color:#e5bf7c;}
+.personal-next{text-align:center;border-top:1px solid #35445a;margin-top:18px;padding-top:14px;}
+.personal-next h2{font-size:1.35rem;margin:5px 0;}
+.personal-spectator{background:#19283b;border-left:3px solid #d5ad68;border-radius:7px;padding:10px;margin-top:10px;}
+.personal-spectator p{font-size:.82rem;margin:6px 0;}

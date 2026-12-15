@@ -127,6 +127,25 @@ export function eveningGameResult(state, statistics=roundStatistics(state.histor
   return {id,name,score,rank,bonuses,points,reason,cumulative:(totals[id]?.scoringVersion?totals[id].points||0:0)+points};
  })};
 }
+export function mergeSpectatorStats(a={},b={}){
+ const best=[a.best,b.best].filter(Number.isFinite),slow=[a.slowest,b.slowest].filter(Number.isFinite);
+ return {answered:(a.answered||0)+(b.answered||0),correct:(a.correct||0)+(b.correct||0),timed:(a.timed||0)+(b.timed||0),elapsed:(a.elapsed||0)+(b.elapsed||0),best:best.length?Math.min(...best):null,slowest:slow.length?Math.max(...slow):null,points:(a.points||0)+(b.points||0)};
+}
+export function spectatorRoundStats(question,result){
+ const correct=roundOutcome(question,result)==='complete',elapsed=responseElapsed(result),timed=correct&&Number.isFinite(elapsed);
+ return {answered:1,correct:Number(correct),timed:Number(timed),elapsed:timed?elapsed:0,best:timed?elapsed:null,slowest:timed?elapsed:null,points:result.total||0};
+}
+export function playerEveningDashboard(state,id){
+ const completed=state.phase==='finished'?saveGameSnapshot(state):state.completedGames||[];
+ const totals=state.phase==='finished'?eveningTotals(state):state.eveningTotals||{};
+ const personal=totals[id]||{};
+ const rows=Object.values(totals).filter(row=>row.played).map(row=>({id:row.id,name:row.name,points:row.points||0,correct:row.correct||0,played:row.played||0,average:row.timed?row.elapsed/row.timed:null,wins:completed.filter(g=>g.result?.status!=='interrupted'&&g.result?.rows?.some(r=>r.id===row.id&&r.rank===1&&r.points>0)).length}));
+ const official=competitionRanking(rows,row=>row.points),mine=official.find(row=>row.id===id);
+ const games=completed.flatMap(g=>{const r=g.result?.rows?.find(r=>r.id===id);return r?[{id:g.id,game:g.game,rank:r.rank,points:r.points,status:g.result.status}]:[];});
+ const past=completed.map(g=>roundStatistics(g.rounds||[],[{id,name:''}])[0]);
+ const times=[personal.slowest,...past.map(r=>r.slowest)].filter(Number.isFinite);
+ return {rank:mine?.rank??null,participants:official.length,points:personal.points||0,games,correct:personal.correct||0,played:personal.played||0,average:personal.timed?personal.elapsed/personal.timed:null,best:personal.best??null,slowest:times.length?Math.max(...times):null,bestStreak:Math.max(personal.bestStreak||0,...past.map(r=>r.bestStreak)),wins:mine?.wins||0,spectator:state.phase==='finished'?mergeSpectatorStats(personal.spectator):mergeSpectatorStats(personal.spectator,state.spectatorStatistics?.[id]),rankings:{general:official,answers:competitionRanking(rows,row=>row.correct),speed:competitionRanking(rows.filter(row=>Number.isFinite(row.average)),row=>-row.average),wins:competitionRanking(rows,row=>row.wins)}};
+}
 export function eveningGamePoints(state){
  if(state.phase!=='finished')return {};
  return Object.fromEntries(eveningGameResult(state).rows.map(row=>[row.id,row.points]));
@@ -143,6 +162,7 @@ export function eveningTotals(room){
   const prior=totals[row.id]||{};
   const played=legacy?.played??measured.played, correct=legacy?.points??measured.correct;
   const bestTimes=[prior.best,measured.best].filter(Number.isFinite);
+  const slowTimes=[prior.slowest,measured.slowest].filter(Number.isFinite);
   totals[row.id]={id:row.id,name:player.name,avatar:player.avatar,
    games:(prior.games||0)+1,points:row.cumulative,scoringVersion:2,
    rawPoints:(prior.rawPoints??prior.points??0)+row.score,
@@ -151,7 +171,9 @@ export function eveningTotals(room){
    correct:(prior.correct||0)+correct,played:(prior.played||0)+played,
    partial:(prior.partial||0)+measured.partial,wrong:(prior.wrong||0)+measured.wrong,
    absent:(prior.absent||0)+measured.absent,elapsed:(prior.elapsed||0)+(legacy?.elapsed??measured.elapsed),
-   timed:(prior.timed||0)+(legacy?.points??measured.timed),best:bestTimes.length?Math.min(...bestTimes):null};
+   timed:(prior.timed||0)+(legacy?.points??measured.timed),best:bestTimes.length?Math.min(...bestTimes):null,
+   slowest:slowTimes.length?Math.max(...slowTimes):null,bestStreak:Math.max(prior.bestStreak||0,measured.bestStreak||0),
+   spectator:mergeSpectatorStats(prior.spectator,room.spectatorStatistics?.[row.id])};
  }
  return totals;
 }
@@ -317,7 +339,7 @@ export function roundSuccessRates({played,correct,partial}){
 }
 export function roundStatistics(history,teams,previous) {
  const rows=new Map(teams.map(({id,name})=>[id,{id,name,correct:0,wrong:0,absent:0,
-  played:0,partial:0,timed:0,elapsed:0,best:null,last:null,fastest:0,streak:0,bestStreak:0,...previous?.[id],
+  played:0,partial:0,timed:0,elapsed:0,best:null,slowest:null,last:null,fastest:0,streak:0,bestStreak:0,...previous?.[id],
   bonuses:previous?.[id]?.bonuses?{...previous[id].bonuses}:previous?.[id]?.played?null:{speed:0,streak:0,joker:0}}]));
  for(const round of history||[]){
   let fastest=Infinity;
@@ -341,6 +363,7 @@ export function roundStatistics(history,teams,previous) {
      row.elapsed+=elapsed;
      row.timed++;
      row.best=Math.min(row.best??Infinity,elapsed);
+     row.slowest=Math.max(row.slowest??0,elapsed);
      fastest=Math.min(fastest,elapsed);
      timed.push([row,elapsed]);
     }
@@ -528,6 +551,8 @@ export function applyAction(game, action, now=Date.now()) {
    s.spectatorPoints??={};
    for(const [id,result] of Object.entries(s.spectatorAnswers)){
     s.spectatorPoints[id]=(s.spectatorPoints[id]||0)+result.total;
+    s.spectatorStatistics??={};
+    s.spectatorStatistics[id]=mergeSpectatorStats(s.spectatorStatistics[id],spectatorRoundStats(q,result));
    }
   }
   if(timeline){
@@ -745,14 +770,16 @@ export function applyAction(game, action, now=Date.now()) {
    if(!Object.values(values).some(v=>typeof v==='string'&&v.trim()))return game;
    const result={attempts:(prior?.attempts||0)+1,parts:[...(prior?.parts||[])],total:prior?.total||0};
    for(const part of wanted){if(result.parts.includes(part))continue;const expected=part==='title'?q.title:part==='artist'?q.artist:q.answer;const aliases=part==='artist'?(q.artistAliases||[]):part==='title'?(q.titleAliases||[]):(q.aliases||[]);if(matches(String(values[part]||'').trim().slice(0,180),expected,aliases)){result.parts.push(part);result.total+=part==='title'?s.settings.titlePoints:part==='artist'?s.settings.artistPoints:q.points||100;}}
-   result.correct=result.parts.length>0;s.spectatorAnswers={...s.spectatorAnswers,[id]:result};
+   result.correct=result.parts.length>0;result.elapsed=now-s.startAt;
+   if(wanted.every(part=>result.parts.includes(part)))result.completedElapsed=result.elapsed;
+   s.spectatorAnswers={...s.spectatorAnswers,[id]:result};
   }else{
   if(s.spectatorAnswers?.[action.team]||!q.options?.includes(action.answer))return game;
   const [part]=targets(q);
   const expected=part==='title'?q.title:part==='artist'?q.artist:q.answer;
   const correct=normalize(action.answer)===normalize(expected);
   const points=chain&&s.settings.chainCycle===6?80+10*(s.history.length%6):part==='title'?s.settings.titlePoints:part==='artist'?s.settings.artistPoints:q.points||100;
-  s.spectatorAnswers={...s.spectatorAnswers,[action.team]:{attempts:1,correct,selectedChoice:action.answer,total:correct?points:0}};
+  s.spectatorAnswers={...s.spectatorAnswers,[action.team]:{attempts:1,correct,selectedChoice:action.answer,total:correct?points:0,elapsed:now-s.startAt}};
   }
  }
  else if(!bingo&&action.type==='answer'&&s.mode==='phone'&&['text','qcm'].includes(s.input)&&s.phase==='playing'&&now>=s.startAt&&now<s.endAt&&s.teams.some(t=>t.id===action.team&&(!(chain||survival)||!t.eliminated))){

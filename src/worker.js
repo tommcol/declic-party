@@ -4,7 +4,7 @@ import {changeRoulette,rouletteView,rouletteIndex,rouletteAdvanceAt} from '../pu
 import {normalizeShowCue,cartoucheurSampleUrl} from '../public/spectacle.js';
 import {applyTyrolien,tyrolienView} from './tyrolien-room.js';
 import { DurableObject } from 'cloudflare:workers';
-import {uniqueMusicQuestions,returnToLobby,hostPlayerControl,bingoQuestionId,createGame,applyAction,publicGame,publicRoundAnswer,normalizeQuizCredit,roundStatistics,BINGO_CARD_SIZE,BINGO_DRAW_SIZE,competitionRanking,eveningTotals,eveningGameResult,saveGameSnapshot,playedTrackIds,eveningDistinctions,musicPerformance} from '../public/engine.js';
+import {playerEveningDashboard,uniqueMusicQuestions,returnToLobby,hostPlayerControl,bingoQuestionId,createGame,applyAction,publicGame,publicRoundAnswer,normalizeQuizCredit,roundStatistics,BINGO_CARD_SIZE,BINGO_DRAW_SIZE,competitionRanking,eveningTotals,eveningGameResult,saveGameSnapshot,playedTrackIds,eveningDistinctions,musicPerformance} from '../public/engine.js';
 import {MusicLibrary,libraryRouteParams} from './library.js';
 export {MusicLibrary};
 import {musicRoute,libraryPreviews,deezerLibraryPlaylist,deezerLibraryMetadata,deezerDiscovery,deezerDiscoveryTrack,libraryPreviewMatch,resolveManualDeezerTrack} from './catalog.js';
@@ -717,8 +717,16 @@ export class PartyRoom extends DurableObject {
   delete state.completedGames;
   delete state.archivedRounds;
   delete state.spectatorAnswers;
+  delete state.spectatorStatistics;
   state.hostPlayer=s.hostPlayer||null;
-  if(a.role==='player')state.hostPlayerControl=hostPlayerControl(s,a.team);
+  if(a.role==='player'){
+   state.hostPlayerControl=hostPlayerControl(s,a.team);
+   if(['lobby','finished','paused'].includes(s.phase)&&!s.tyrolien)state.personalDashboard=playerEveningDashboard(s,a.team);
+   else if(['ready','reveal'].includes(s.phase)&&!s.tyrolien&&(s.teams.some(t=>t.id===a.team&&t.eliminated)||s.mountain?.teams.some(t=>t.eliminated&&s.mountain.roster?.some(r=>r.id===a.team&&r.team===t.id)))){
+    const row=roundStatistics(s.history,s.teams.filter(t=>t.id===a.team),s.archivedStats)[0];
+    state.personalEliminated={...row,spectator:s.spectatorStatistics?.[a.team]};
+   }
+  }
   if(a.role!=='player')delete state.spectatorPoints;
   if(a.role==='host'&&s.phase==='finished')state.spectatorTotals=s.spectatorPoints||{};
   if(a.role==='host'&&s.phase==='finished')state.eveningGameResult=eveningGameResult(s);
@@ -734,7 +742,7 @@ export class PartyRoom extends DurableObject {
   state.teamPlay=s.teamPlay;
   state.roulette=rouletteView(s.roulette,Date.now(),a.team);
   state.musicGame=s.musicGame;
-  if(a.role==='tv')state.showPreview=s.showPreview;
+  if(a.role==='tv'||a.role==='player')state.showPreview=s.showPreview;
   else delete state.showPreview;
   state.showAnimations=s.showAnimations;
   state.showTheme=s.showTheme;
@@ -1117,7 +1125,7 @@ export class PartyRoom extends DurableObject {
     await this.ctx.storage.put('room',s);
     for(const socket of this.ctx.getWebSockets()){
      const identity=socket.deserializeAttachment();
-     if(identity?.role==='host'||identity?.role==='tv')this.sendState(socket,s,identity);
+     if(['host','tv','player'].includes(identity?.role))this.sendState(socket,s,identity);
     }
     return;
    }
