@@ -1,4 +1,4 @@
-import {returnToLobby,canCancelRound,canRestartRound,canSkipRound,bingoQuestionId,inChronologicalOrder,isOutOfCompetition,rehearsalAnswerKey} from './engine.js';
+import {uniqueMusicQuestions,returnToLobby,canCancelRound,canRestartRound,canSkipRound,bingoQuestionId,inChronologicalOrder,isOutOfCompetition,rehearsalAnswerKey} from './engine.js';
 import {qcmVerdictForGame} from './qcm-verdict.js';
 import {ruleDemoSteps,gameRuleSummary,gameExample,recordingCredit} from './rule-demo.js';
 import {emptyMusicPool,compatiblePlaylistGroups as filterPlaylistGroups,requiredPlaylistSize,rouletteGameEligible,rouletteGameSettings} from './selection-plan.js';
@@ -315,7 +315,9 @@ function savedMusicGame(key){
  const saved=read(key,null);
  return Array.isArray(saved?.questions)&&saved.questions.every(q=>q.universe==='music'||q.target==='soundtrack')?saved:null;
 }
-function selectedQuestions(){if(config.source==='catalog'&&Object.hasOwn(SPECIAL_TRACKS,config.musicGame))return [];if(config.universe==='music'&&config.challenge==='lyrics')return(config.source==='demo'?DEMO:custom).filter(q=>q.universe===config.universe&&q.kind==='lyrics').slice(0,config.count);if(config.source==='catalog'&&config.universe==='music')return musicQuestions(catalogPool.tracks,config.musicGame==='bingo'?{...config,count:BINGO_DRAW_SIZE,challenge:config.challenge==='artist'?'artist':'title',difficulty:'balanced'}:config);return(config.source==='custom'?custom:DEMO).filter(q=>q.universe===config.universe).slice(0,config.count);}
+// Open-ended elimination games need fresh extracts for their existing tie-break rules.
+function musicalPreparationCount(settings=config){return ['tyrolien','survival'].includes(settings.musicGame)?Math.max(40,Number(settings.count)||10):Number(settings.count)||10;}
+function selectedQuestions(){if(config.source==='catalog'&&Object.hasOwn(SPECIAL_TRACKS,config.musicGame))return [];if(config.universe==='music'&&config.challenge==='lyrics')return(config.source==='demo'?DEMO:custom).filter(q=>q.universe===config.universe&&q.kind==='lyrics').slice(0,config.count);if(config.source==='catalog'&&config.universe==='music')return musicQuestions(catalogPool.tracks,config.musicGame==='bingo'?{...config,count:BINGO_DRAW_SIZE,challenge:config.challenge==='artist'?'artist':'title',difficulty:'balanced'}:{...config,count:musicalPreparationCount(config)});return(config.source==='custom'?custom:DEMO).filter(q=>q.universe===config.universe).slice(0,config.count);}
 let serverClock=null;
 function roundNow(){
  return serverClock&&game?.mode==='phone'?serverClock.time+performance.now()-serverClock.sample:Date.now();
@@ -2052,7 +2054,7 @@ function lobbyScreen(presentation){
  return `<main class="lobby-tv" data-lobby-moment="${moment==='rules'?'world':moment}" data-lobby-arrivals="${moment==='welcome'&&count>0}" data-rules="${moment==='rules'}">
   <div class="lobby-tv-actions">${tvAudioButton()}<button class="btn lobby-tv-fullscreen" data-action="fullscreen">⛶ Plein écran</button></div>
   <div class="lobby-tv-title">${moment==='welcome'?'<span class="eyebrow">DÉCLIC PARTY</span>':''}
-   <h1>${esc(title)}</h1>${detail?`<p>${esc(detail)}</p>`:''}
+   <h1>${esc(title)}</h1>${detail&&detail.trim().toLocaleLowerCase('fr')!==String(title||'').trim().toLocaleLowerCase('fr')?`<p>${esc(detail)}</p>`:''}
    ${moment==='cast'?`<p>${count} participant${count===1?'':'s'}</p>`:''}</div>${rules?`<div class="lobby-rule-block"><span class="lobby-rule-label">PRINCIPE DU JEU</span><p class="lobby-rule-summary">${esc(rules)}</p>${ruleDemoMarkup(gameId)}</div>`:''}
   ${!['world','rules'].includes(moment)?lobbyCast():''}
   ${moment==='welcome'&&game?.phase==='lobby'?tvInvitation():''}
@@ -3097,6 +3099,7 @@ async function launch(verifiedDuos){if(busy)return;
  if(!blind&&!covers&&!special&&config.source==='catalog'&&config.universe==='music'&&(!catalogPool.tracks.length||config.catalogFrom!=='explorer'&&catalogPool.themeKey!==config.themes.join(',')))await loadThemes();
  const selection=special==='soundtrack'?(config.soundtrackCategory||'soundtrack'):special;
  let qs=demoMountain?DEMO.filter(q=>q.kind==='audio').map(q=>({...q,title:q.answer,artist:q.id==='m2'?'Ludwig van Beethoven':'Traditionnel',titleAliases:q.aliases,target:'title'})):selection==='coversQuiz'?(verifiedDuos||await prepareBattle()):special==='soundtrack'?await prepareCinema():selection?await loadSpecialQuestions(selection,selectedPlaylists.length>0):covers?await prepareVinyl():blind?await prepareBlind():selectedQuestions();if(!qs.length)throw Error(covers?'Choisissez des titres issus d’au moins quatre albums différents.':config.challenge==='artistTitle'?'Il faut au moins 4 titres du même artiste pour ce défi. Recherchez un artiste dans Les musiques.':'Aucun contenu jouable dans cette sélection. Ajoutez des titres ou choisissez Découverte.');
+ qs=uniqueMusicQuestions(qs);
  if(bingo){
   if(qs.length<BINGO_DRAW_SIZE)throw Error('Choisissez au moins 40 chansons avec un extrait disponible.');
   qs=qs.map(q=>({...q,prompt:q.target==='screenWork'?q.prompt:config.challenge==='artist'?'Qui interprète cet extrait ?':'Quel est le titre de cet extrait ?'}));
@@ -3104,9 +3107,7 @@ async function launch(verifiedDuos){if(busy)return;
  if(!special&&!bingo&&config.effect==='image'){qs=qs.filter(q=>q.kind==='image'||q.artwork);if(!qs.length)throw Error('Choisissez des questions avec une image ou des pochettes pour cet effet.');}
  const requested=special==='timeline'?Math.max(5,Number(config.timelineCount)||5)+1:bingo?BINGO_DRAW_SIZE:config.count;
  if(!verifiedDuos&&!mountain&&qs.length<requested)throw Error(`La sélection contient ${qs.length} question(s) pour ${requested} demandées. Ajoutez des titres ou réduisez le nombre de questions.`);
- const usedTracks=new Set(qs.map(q=>q.trackId));
- const reserves=!special&&!bingo&&!covers&&!demoMountain?musicQuestions(catalogPool.tracks,{...config,count:qs.length+16})
-  .filter(q=>q.trackId&&!usedTracks.has(q.trackId)):[];
+ const reserves=!special&&!bingo&&!covers&&!demoMountain?uniqueMusicQuestions([...qs,...musicQuestions(catalogPool.tracks,{...config,count:qs.length+16})]).slice(qs.length):[];
  const checked=await verifyGameAudio(qs,reserves);
  qs=checked.questions;
  if(checked.substitutions.length)toast('Extraits remplacés : '+checked.substitutions.slice(0,3).join(' · '));
@@ -4095,6 +4096,7 @@ async function prepareLibrarySelection(selection){
 async function resolvePlaylistSelection(selection,{allowPartial=false}={}){
  if(config.musicGame==='timeline'&&selection.some(([id])=>isChronologyPlaylist(id)))throw Error('Choisissez une playlist couvrant plusieurs époques pour la frise.');
  const required=config.musicGame==='bingo'?BINGO_DRAW_SIZE:config.musicGame==='timeline'?Math.max(5,Number(config.timelineCount)||5)+1:Number(config.count)||10;
+ const desired=['tyrolien','survival'].includes(config.musicGame)?musicalPreparationCount(config):required;
  const settings={...config,count:required,...(config.musicGame==='covers'?{challenge:'coverChoice',artworkPool:vinylArtworkPool}:{})};
  const params=new URLSearchParams(selection.map(([id])=>['playlist',id]));
  const {tracks:references}=await hostRequest('/api/library/candidates?'+params);
@@ -4103,8 +4105,8 @@ async function resolvePlaylistSelection(selection,{allowPartial=false}={}){
  const screenPlaylists=selection.map(([id])=>id);
  const screenOptions=screenChoiceWorks(references,selection.map(([id])=>id));
  const candidates=references.filter(candidate=>Boolean(specialEntry(candidate))&&(!screenMode||candidate.work&&!candidate.workUnconfirmed));
- const choiceTitles=[...new Set(references.map(t=>t.title).filter(Boolean))].slice(0,300);
- const choiceArtists=[...new Set(references.map(t=>t.artist).filter(Boolean))].slice(0,300);
+ const choiceTitles=shuffle([...new Set(references.map(t=>t.title).filter(Boolean))]).slice(0,300);
+ const choiceArtists=shuffle([...new Set(references.map(t=>t.artist).filter(Boolean))]).slice(0,300);
  if(screenMode&&screenOptions.length<4)throw Error('Cette sélection contient moins de quatre œuvres cinéma/TV identifiées. Choisissez une playlist plus large.');
  if(!allowPartial&&candidates.length<required)throw Error(`Cette sélection contient ${candidates.length} titre(s) compatible(s) pour ${required} nécessaires.`);
  const known=new Map(Object.values(verifiedPlaylists).flatMap(playlist=>playlist.tracks)
@@ -4121,8 +4123,9 @@ async function resolvePlaylistSelection(selection,{allowPartial=false}={}){
  const ordered=shuffle(candidates).sort((a,b)=>
   Number(alreadyHeard(a,known.get(a.id)))-Number(alreadyHeard(b,known.get(b.id)))||
   Number(known.has(b.id))-Number(known.has(a.id)));
- const limit=Math.min(ordered.length,Math.max(48,required*3));
- for(let offset=0;offset<limit&&!enough(fresh);offset+=8){
+ const limit=Math.min(ordered.length,Math.max(48,desired*3));
+ const sufficientlyPrepared=tracks=>enough(tracks)&&(desired===required||musicQuestions(tracks,{...settings,count:desired}).length>=desired);
+ for(let offset=0;offset<limit&&!sufficientlyPrepared(fresh);offset+=8){
   const batch=ordered.slice(offset,offset+8);
   const missing=batch.filter(candidate=>!known.has(candidate.id));
   const queries=new URLSearchParams(missing.map(({title,artist})=>['q',((settings.musicGame==='coversQuiz'?coverPair(title,artist)?.[4]||title:title)+' '+artist).slice(0,180)]));

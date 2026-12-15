@@ -11,7 +11,7 @@ function fixture(count, settings={}, options={}){
  const groups=Array.from({length:count},(_,index)=>teamIdentity(index));
  const players=Array.from({length:count+1},(_,index)=>({id:'p'+index,name:'Joueur '+index}));
  const assignments=Object.fromEntries(players.map(({id},index)=>[id,String(index%count)]));
- let room={...createGame(['a','b','c'].map(clip),players,'phone','qcm',settings),mountain:mountainSettings(options)};
+ let room={...createGame(['a',...Array.from({length:29},(_,i)=>'unique-'+i)].map(clip),players,'phone','qcm',settings),mountain:mountainSettings(options)};
  startMountain(room,{groups,assignments});
  room=applyMountain(room,{type:'play'},0);
  return room;
@@ -82,16 +82,17 @@ test('Série collective, attaque votée et participation après élimination',()
  assert.equal(room.mountain.loser,'1');
 });
 
-test('Égalité parfaite, pause, recyclage automatique et historique borné',()=>{
+test('Égalité parfaite, pause, titres uniques et historique borné',()=>{
  let room=fixture(2,{autoNext:true,autoNextSeconds:3});
  room=applyMountain(room,{type:'pause'},room.startAt+500);
  assert.equal(room.phase,'paused');
  room=applyMountain(room,{type:'resume'},10000);
  assert.equal(room.endAt,14500);
- let previous,first;
+ let previous,first;const heard=new Set();
  for(let i=0;i<25;i++){
   const q=room.questions[room.index];
   first??=q;
+  assert.ok(!heard.has(q.title));heard.add(q.title);
   assert.notEqual(q.title,previous?.title);
   assert.notEqual(q.id,previous?.id);
   if(previous)assert.equal(applyMountain(room,{type:'answer',team:'p0',questionId:previous.id,answer:q.answer},room.startAt+100),room);
@@ -176,4 +177,12 @@ test('Tyrolien : passer un extrait ne compte pas comme un palier ni une manche j
  assert.deepEqual(room.answers,{});assert.deepEqual(room.pending,{});
  room=playReady(room,10000);
  assert.equal(applyMountain(room,{type:'answer',team:'p0',questionId,answer:'Chanson a'},room.startAt+100),room);
+});
+
+
+test('Tyrolien : épuisement sans recyclage et sans vainqueur inventé',()=>{
+ let room=fixture(2);room.questions=room.questions.slice(0,1);
+ room=applyMountain(room,{type:'timeout'},room.endAt);
+ room=applyMountain(room,{type:'next'},Math.max(room.endAt+1,room.mountain.showUntil||0));
+ assert.equal(room.phase,'finished');assert.equal(room.finishReason,'interrupted');assert.equal(room.history.length,1);assert.equal(room.questions.length,1);assert.ok(!room.mountain.winner);
 });

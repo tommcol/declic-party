@@ -1,4 +1,4 @@
-import {normalize,randomUUID} from './engine.js';
+import {normalize,randomUUID,uniqueMusicQuestions} from './engine.js';
 import {lookupWorkPoster,workReleaseYear} from './work-posters.js';
 import {cleanScreenWorkTitle} from './screen-titles.js';
 export const THEMES=[['fr','🇫🇷','Variété française','Des classiques aux refrains récents'],['pop','🎸','Pop & rock','Les voix et les riffs incontournables'],['dance','🪩','Disco & dance','De quoi faire danser la salle'],['rap','🎤','Rap français','Flow, refrains et générations'],['eighties','📼','Les années 80','Une sélection de titres de cette décennie'],['family','🌈','En famille','Petits et grands dans la même équipe']];
@@ -155,7 +155,7 @@ export function screenPoster(work){return lookupWorkPoster(work)||lookupWorkPost
 export function fairWrongChoices(values,answer,count,usage=new Map(),recent=[]){
  const unique=[...new Map(values.filter(v=>normalize(v)&&normalize(v)!==normalize(answer)).map(v=>[normalize(v),v])).values()];
  const usedRecently=new Set(recent.map(normalize));
- const picked=shuffle(unique).sort((a,b)=>(usage.get(normalize(a))||0)-(usage.get(normalize(b))||0)||Number(usedRecently.has(normalize(a)))-Number(usedRecently.has(normalize(b)))).slice(0,count);
+ const picked=shuffle(unique).sort((a,b)=>Number(usedRecently.has(normalize(a)))-Number(usedRecently.has(normalize(b)))||(usage.get(normalize(a))||0)-(usage.get(normalize(b))||0)).slice(0,count);
  for(const value of picked)usage.set(normalize(value),(usage.get(normalize(value))||0)+1);
  return picked;
 }
@@ -195,7 +195,7 @@ export function specialQuestions(mode,entries,config){
    const other=mode==='coversQuiz'?[...new Map(values.filter(value=>normalize(value)&&normalize(value)!==normalize(answer)&&
     normalize(value)!==normalize(artist)).map(value=>[normalize(value),value])).values()]:soundtrack?worksOptions.filter(value=>normalize(value)!==normalize(answer)):values.filter(value=>value!==answer);
    if((soundtrack||mode==='coversQuiz')&&other.length<choiceCount-1)continue;
-   const wrong=fairWrongChoices(other,answer,choiceCount-1,usage,recent);recent=wrong;
+   const wrong=fairWrongChoices(other,answer,choiceCount-1,usage,recent);recent=[...wrong,...recent].slice(0,6);
    options=shuffle([answer,...wrong]);
    prompt=mode==='coversQuiz'?((coverDirection||config.coversDirection)==='original'?'Qui a interprété la reprise ?':'Qui a interprété la version originale ?'):'À quel film, série, dessin animé ou émission appartient cette musique ?';
   }
@@ -205,7 +205,7 @@ export function specialQuestions(mode,entries,config){
    explanation:mode==='timeline'?title+' — '+artist+' ('+value+').':(soundtrack?screenTitle(title):title)+' — '+artist+'.',
    trackId:track.id,genre:track.genre,audioUrl:track.preview,duration:config.duration,points:100,provider:track.provider||'Deezer',link:track.link,artwork:track.artwork,otherArtwork:otherTrack?.artwork,otherYear:otherTrack?.year,otherTitle:mode==='coversQuiz'?otherTitle:undefined,timelineWork:mode==='timeline'&&track.timelineWork===true,...(soundtrack?{workPoster:screenPoster(answer)?.url,workPosterSource:screenPoster(answer)?.source}: {})});
  }
- return out.slice(0,config.count);
+ return uniqueMusicQuestions(out).slice(0,config.count);
 }
 // Editorial categories of billed performers for plausible cover distractors.
 // Unknown credits stay unknown; these are not descriptions of the artwork itself.
@@ -235,7 +235,7 @@ function vinylArtworkKey(url){
  return url.match(/\/images\/cover\/([^/]+)\//i)?.[1]||url;
 }
 export function musicQuestions(tracks,config){
- let pool=tracks.filter(t=>t.id&&t.title&&t.artist&&t.preview&&(config.explicit!==false||!t.explicit));const seen=new Set();pool=pool.filter(t=>{const k=normalize(t.artist+cleanTitle(t.title));if(seen.has(k))return false;seen.add(k);return true;});
+ let pool=uniqueMusicQuestions(tracks.filter(t=>t.id&&t.title&&t.artist&&t.preview&&(config.explicit!==false||!t.explicit)).map(t=>({...t,trackId:t.id})));
  if(config.difficulty==='easy')pool.sort((a,b)=>(b.rank||0)-(a.rank||0));else if(config.difficulty==='hard')pool.sort((a,b)=>(a.rank||0)-(b.rank||0));else pool=shuffle(pool);
  if(config.musicGame==='bingo'){
   const labels=new Set();
@@ -255,7 +255,7 @@ export function musicQuestions(tracks,config){
  if(screenMode)pool=pool.filter(t=>t.work&&!t.workUnconfirmed);
  const count=Number(config.count)||10;const preferred=Math.min(pool.length,config.difficulty==='balanced'?pool.length:Math.max(count,Math.ceil(pool.length/2)));
  const chosen=config.challenge==='coverChoice'?[...shuffle(pool.slice(0,preferred)),...shuffle(pool.slice(preferred))]:shuffle(pool.slice(0,preferred)).slice(0,count),out=[];
- const usage=new Map();let recent=[];
+ const usage=new Map(),artworkUsage=new Map();let recent=[],recentArtwork=[];
  for(const [index,t] of chosen.entries()){
   if(out.length>=count)break;
   let target=config.challenge||'title';if(target==='mix'){const variants=['title','artist','cover'];if(config.mode==='usb'||config.input==='text')variants.push('both');target=variants[index%variants.length];}
@@ -263,14 +263,14 @@ export function musicQuestions(tracks,config){
    if(screenMode){
     const answer=frenchScreenTitle(t.work),title=cleanTitle(t.title),artist=t.artist;
     const works=pool.flatMap(v=>[v.work,...(v.screenOptions||[])]).map(frenchScreenTitle);
-    const wrong=fairWrongChoices(works,answer,3,usage,recent);if(wrong.length<3)continue;recent=wrong;
+    const wrong=fairWrongChoices(works,answer,3,usage,recent);if(wrong.length<3)continue;recent=[...wrong,...recent].slice(0,6);
     const poster=screenPoster(t.work)||screenPoster(answer);
     out.push({id:randomUUID(),trackId:t.id,genre:t.genre,year:t.year,universe:'music',kind:'audio',target:'screenWork',prompt:screenQuestionPrompt(t.screenPlaylists),title,artist,answer,aliases:[screenTitle(t.work)],options:shuffle([answer,...wrong]),duration:Math.min(30,Number(config.duration)||30),points:Number(config.settings?.titlePoints)||100,workPoster:poster?.url,workPosterSource:poster?.source,artwork:t.artwork,audioUrl:t.preview,provider:t.provider||'Deezer',link:t.link});
     continue;
    }
   if(target==='coverChoice'){
    const eligible=shuffle([...pool,...(config.artworkPool||[])]).filter(v=>v.artwork&&(config.explicit!==false||!v.explicit)&&vinylArtworkKey(v.artwork)!==vinylArtworkKey(t.artwork)&&vinylRecordingKey(v)!==vinylRecordingKey(t));
-   eligible.sort((a,b)=>{const av=vinylProximity(a,t),bv=vinylProximity(b,t);for(let i=0;i<av.length;i++)if(av[i]!==bv[i])return av[i]-bv[i];return 0;});
+   eligible.sort((a,b)=>{const av=vinylProximity(a,t),bv=vinylProximity(b,t),ak=vinylArtworkKey(a.artwork),bk=vinylArtworkKey(b.artwork);return av[0]-bv[0]||av[1]-bv[1]||Number(recentArtwork.includes(ak))-Number(recentArtwork.includes(bk))||(artworkUsage.get(ak)||0)-(artworkUsage.get(bk)||0)||av[2]-bv[2]||av[3]-bv[3];});
    const images=new Map(),artists=new Set([normalize(t.artist)]);
    // Keep the comparable artist profile as the first criterion, then favor distinct artists.
    const profile=vinylArtistProfile(t),tiers=profile==='unknown'?[eligible]:[eligible.filter(v=>vinylArtistProfile(v)===profile),eligible.filter(v=>vinylArtistProfile(v)==='unknown'),eligible.filter(v=>!['unknown',profile].includes(vinylArtistProfile(v)))];
@@ -284,6 +284,8 @@ export function musicQuestions(tracks,config){
    }
    if(images.size<3)continue;
    const distractors=[...images.values()];
+   recentArtwork=[...images.keys(),...recentArtwork].slice(0,6);
+   for(const key of images.keys())artworkUsage.set(key,(artworkUsage.get(key)||0)+1);
    const optionArtwork=shuffle([t.artwork,...distractors]);
    const options=['A','B','C','D'];
    out.push({id:randomUUID(),trackId:t.id,genre:t.genre,year:t.year,universe:'music',kind:'audio',target,
@@ -301,8 +303,9 @@ export function musicQuestions(tracks,config){
   const fallback=artistTarget?['Queen','Stromae','ABBA','Michael Jackson','Céline Dion','Daft Punk']:['La Vie en rose','Billie Jean','Dancing Queen','Get Lucky','Imagine'];
   const extra=pool.flatMap(v=>artistTarget?(v.choiceArtists||[]):(v.choiceTitles||[]));
    const eligible=target==='artistTitle'?alternatives:[...alternatives,...extra];
-   const candidates=eligible.length>=3||pool.some(v=>v.referenceId)||target==='artistTitle'?eligible:[...eligible,...fallback];
-   const wrong=fairWrongChoices(candidates,answer,3,usage,recent);if(wrong.length<3)continue;recent=wrong;
+   const distinctChoices=new Set(eligible.map(normalize).filter(v=>v&&v!==normalize(answer)));
+   const candidates=distinctChoices.size>=3||pool.some(v=>v.referenceId)||target==='artistTitle'?eligible:[...eligible,...fallback];
+   const wrong=fairWrongChoices(candidates,answer,3,usage,recent);if(wrong.length<3)continue;recent=[...wrong,...recent].slice(0,6);
   const prompts={title:'Quel est le titre de cet extrait ?',artist:'Qui interprète cet extrait ?',both:'Retrouvez le titre et l’artiste.',cover:'À quel artiste appartient cette pochette ?',artistTitle:'Quel titre de cet artiste écoutez-vous ?'};
   out.push({id:randomUUID(),trackId:t.id,genre:t.genre,year:t.year,universe:'music',kind:'audio',target,prompt:prompts[target],title,artist,titleAliases:[t.title],artistAliases:artist.split(/,| & | feat\.? /i).map(v=>v.trim()).filter(Boolean),answer,options:shuffle([answer,...wrong]),duration:Math.min(30,Number(config.duration)||30),points:100,artwork:t.artwork,audioUrl:t.preview,provider:t.provider||'Deezer',link:t.link});
  }

@@ -1,5 +1,4 @@
-import {applyAction, interruptedRound, roundStatistics, targets, normalize} from '../public/engine.js';
-import {rouletteIndex} from '../public/roulette.js';
+import {applyAction, interruptedRound, roundStatistics, targets, musicIdentityKeys} from '../public/engine.js';
 import {resolveTyrolienRound, resolveTyrolienAttack, rankTyrolienTeams, resolveTyrolienTiebreak} from './tyrolien.js';
 
 export const ALPINE_SHOW_MS=10000;
@@ -52,29 +51,20 @@ function attackMountain(room, now) {
 function nextMountainQuestion(room, countRound=true) {
   const mountain = room.mountain;
   const questions = room.questions;
-  const previous = questions[room.index];
-  let index = room.index + 1;
-  if (index >= questions.length) {
-    index = 0;
-    for (let offset = questions.length - 1; offset > 0; offset--) {
-      const pick = rouletteIndex(offset + 1);
-      [questions[offset], questions[pick]] = [questions[pick], questions[offset]];
-    }
-    if (questions.length > 1 && (questions[0].sourceId || questions[0].id) === (previous.sourceId || previous.id)) {
-      [questions[0], questions[1]] = [questions[1], questions[0]];
-    }
-  }
+  const current=questions[room.index];
+  const played=new Set([...(room.archivedRounds||[]),...(room.history||[])].flatMap(round=>musicIdentityKeys(round.question)));
+  for(const key of musicIdentityKeys(current))played.add(key);
+  for(const round of room.interruptedRounds||[])if(round.trackId)played.add('track:'+String(round.trackId));
+  let index=room.index+1;
+  while(index<questions.length&&musicIdentityKeys(questions[index]).some(key=>played.has(key)))index++;
   delete mountain.showStartedAt;delete mountain.showUntil;
-  const question = questions[index];
-  const sourceId = question.sourceId || question.id;
-  let options=question.options;
-  if(room.input==='qcm'&&options?.length===4&&question.target!=='both'){
-   const pool=new Map(questions.filter(q=>q.target===question.target).flatMap(q=>q.options||[]).filter(v=>normalize(v)!==normalize(question.answer)).map(v=>[normalize(v),v]));
-   const use=new Map();for(const round of room.history||[])for(const value of round.question?.options||[])if(normalize(value)!==normalize(round.question.answer))use.set(normalize(value),(use.get(normalize(value))||0)+1);
-   const candidates=[...pool.values()];for(let i=candidates.length-1;i>0;i--){const j=rouletteIndex(i+1);[candidates[i],candidates[j]]=[candidates[j],candidates[i]];}
-   if(candidates.length>=3){options=[question.answer,...candidates.sort((a,b)=>(use.get(normalize(a))||0)-(use.get(normalize(b))||0)).slice(0,3)];for(let i=options.length-1;i>0;i--){const j=rouletteIndex(i+1);[options[i],options[j]]=[options[j],options[i]];}}
+  if(index>=questions.length){
+    // No recycling, even when the players are still tied.
+    return {...room,phase:'finished',finishReason:'interrupted',nextAt:0,pending:{},revision:room.revision+1,event:{type:'podium',id:crypto.randomUUID()}};
   }
-  questions[index] = {...question, options, sourceId, id:crypto.randomUUID(),duration:mountain.suddenDeath?Math.min(question.duration,5):question.duration};
+  const question=questions[index];
+  // Retain the varied answer options prepared against the entire music library.
+  questions[index]={...question,sourceId:question.sourceId||question.id,id:crypto.randomUUID(),duration:mountain.suddenDeath?Math.min(question.duration,5):question.duration};
   Object.assign(mountain, {phase:null, loser:null, target:null, beneficiary:null, results:[], votes:{}, round:(mountain.round || 1) + (countRound?1:0)});
   return {...room,index,phase:'ready',nextAt:0,startAt:0,endAt:0,remaining:0,
     answers:{},pending:{},spectatorAnswers:undefined,event:null,revision:room.revision+1};

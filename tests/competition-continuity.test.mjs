@@ -18,7 +18,7 @@ test('Dernier survivant : limite progressive et départage final',()=>{
  }
  assert.equal(g.survivalWinner,'a');assert.ok(g.teams.filter(t=>t.id!=='a').every(t=>t.eliminated));
 });
-test('Égalité finale : extrait supplémentaire, cinq secondes',()=>{
+test('Égalité finale : aucun recyclage si la réserve est épuisée',()=>{
  let g=createGame([q(0),q(1)],teams,'phone','qcm',{survival:true,survivalSuddenDeath:true,survivalLives:3});
  for(let i=0;i<2;i++){
   g=applyAction(g,{type:'play'},i*60000);
@@ -26,6 +26,6 @@ test('Égalité finale : extrait supplémentaire, cinq secondes',()=>{
   g=applyAction(g,{type:'reveal'},g.startAt+1000);
   g=applyAction(g,{type:'next'},g.endAt+1000);
  }
- assert.equal(g.phase,'ready');assert.equal(g.questions.length,3);assert.equal(g.questions[2].duration,5);
+ assert.equal(g.phase,'finished');assert.equal(g.questions.length,2);assert.equal(g.finishReason,'interrupted');
  assert.equal(g.survivalWinner,undefined);assert.equal(publicGame(g,'a').survivalTieBreak,true);
 });
