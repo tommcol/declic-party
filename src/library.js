@@ -474,8 +474,15 @@ export class MusicLibrary extends DurableObject {
   if(!this.localAudio)return {error:'Serveur local requis.'};
   const track=this.allTracks().find(t=>t.id===id);
   if(!track)return {error:'Titre introuvable.'};
+  const result=this.validateMusicCorrection(track,changes,this.manualCorrections().get(id));
+  if(result.error)return result;
+  this.db.exec('CREATE TABLE IF NOT EXISTS library_music_correction (id TEXT PRIMARY KEY, data TEXT NOT NULL)');
+  this.db.exec('INSERT INTO library_music_correction (id,data) VALUES (?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data',id,JSON.stringify(result.next));
+  return {ok:true};
+ }
+ validateMusicCorrection(track,changes,previous){
   if(!changes||typeof changes!=='object'||Array.isArray(changes)||Object.keys(changes).some(key=>!['title','artist','year','tags','screenTags','work'].includes(key)))return {error:'Correction invalide.'};
-  const next={...this.manualCorrections().get(id)};
+  const next={...previous};
   for(const key of ['title','artist']){
    if(!Object.hasOwn(changes,key))continue;
    const value=changes[key];
@@ -502,9 +509,93 @@ export class MusicLibrary extends DurableObject {
    next.screenTags=[...new Set(tags)];next.work=work.trim();
   }
   if(!Object.keys(next).length)return {error:'Aucune correction.'};
-  this.db.exec('CREATE TABLE IF NOT EXISTS library_music_correction (id TEXT PRIMARY KEY, data TEXT NOT NULL)');
-  this.db.exec('INSERT INTO library_music_correction (id,data) VALUES (?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data',id,JSON.stringify(next));
-  return {ok:true};
+  return {next};
+ }
+ classificationBase(t){
+  return {title:t.title,artist:t.artist,year:t.year||0,tags:t.playlists.filter(id=>manualMusicTags.has(id)).sort(),screenTags:t.playlists.filter(id=>screenPlaylistTags.has(id)).sort(),work:t.work||''};
+ }
+ classificationExport({scope='all',playlists=[],offset=0,limit=500}={}){
+  if(!this.localAudio||!['all','review','new','selection'].includes(scope)||![0,100,250,500].includes(limit)||!Number.isSafeInteger(offset)||offset<0||!Array.isArray(playlists)||playlists.length>100||playlists.some(id=>typeof id!=='string'||!isPlaylist(id))||scope==='selection'&&!playlists.length)return {error:'Paramètres d’export invalides.'};
+  const excluded=this.exclusions(),corrections=this.manualCorrections(),imported=new Set(this.importState().tracks.filter(t=>!tracksById.has(t.id)).map(t=>t.id));
+  let tracks=this.allTracks().filter(t=>!excluded.has(t.id));
+  if(scope==='review')tracks=tracks.filter(t=>t.classificationReview||!t.year||t.workUnconfirmed||!t.playlists.some(id=>validFilters.genres.has(id)));
+  if(scope==='new')tracks=tracks.filter(t=>imported.has(t.id)&&!corrections.has(t.id));
+  if(scope==='selection'){
+   const ids=new Set();
+   for(const id of playlists){const rows=this.matches({playlists:[id],filters:{}});if(!rows)return {error:'Playlist inconnue.'};for(const t of rows)ids.add(t.id);}
+   tracks=tracks.filter(t=>ids.has(t.id));
+  }
+  const total=tracks.length,end=limit?Math.min(total,offset+limit):total;
+  return {schema:'declic-classification-export-v1',exportedAt:new Date().toISOString(),scope,total,offset,next:end<total?end:null,
+   instructions:[
+    'Tu es documentaliste musical pour Déclic Party. Vérifie les enregistrements exacts, pas seulement les artistes. Recherche des sources fiables (MusicBrainz, Discogs, éditeurs, classements, crédits officiels). N’invente rien.',
+    'Retourne exclusivement un fichier JSON schema declic-classification-patch-v1 avec corrections et observations facultatives. Copie id et base EXACTEMENT depuis le titre exporté. changes contient uniquement les champs modifiés; ignore les titres inchangés. Chaque correction contient confidence (high, medium ou low), sources (URLs HTTPS) et reason (justification courte).',
+    'Année = première sortie de CET enregistrement, jamais réédition ni année du film par défaut. Ne change pas une date certaine sans preuve. Les décennies sont recalculées automatiquement.',
+    'tags = liste complète des catégories musicales éditables après correction; conserve les tags valides existants, ajoute uniquement ceux justifiés. Plusieurs genres sont possibles. fr/intl représentent les catégories éditoriales français/francophone et international; ne déduis pas la langue ou l’origine du seul nom. Les catégories ambiance/hits demandent une justification documentée et non le seul genre.',
+    'screenTags = liste complète des catégories écran après correction; fournir work (œuvre exacte) avec toute modification de screenTags ou work. Ne confonds pas reprise, usage dans un film et chanson créée pour un film. Disney/Pixar uniquement sur association confirmée.',
+    'Ne modifie pas les identifiants, liens audio, pochettes, exclusions, playlists personnalisées, artistes dérivés, catégories mix, covers ou duos. Les vraies réidentifications, doublons, relations original/reprise, langue, pays, BPM et album/ISRC manquants sont des observations à vérifier, pas des corrections importables. Ne supprime aucune fiche.',
+    'Respecte les corrections manuelles; une contradiction documentée doit rester une observation. Ne transforme pas une valeur inconnue en supposition. Les sources doivent étayer tous les champs modifiés. Les corrections incertaines doivent être signalées et non appliquées automatiquement.'
+   ],
+   reference:{categories:libraryGroups().map(g=>({id:g.id,name:g.name,playlists:g.playlists.map(({id,name})=>({id,name}))})),editableTags:[...manualMusicTags],editableScreenTags:[...screenPlaylistTags],editableFields:['title','artist','year','tags','screenTags','work']},
+   responseExample:{schema:'declic-classification-patch-v1',corrections:[{id:'COPIER_ID',base:{title:'COPIER_TITRE',artist:'COPIER_ARTISTE',year:0,tags:[],screenTags:[],work:''},changes:{year:1985},confidence:'high',sources:['https://example.org/source-a-remplacer'],reason:'Première sortie documentée'}],observations:[]},
+   tracks:tracks.slice(offset,end).map(t=>{const d=this.describe(t);return {id:t.id,base:this.classificationBase(t),manualCorrection:corrections.has(t.id),manualFields:Object.keys(corrections.get(t.id)||{}),album:d.album,isrc:d.isrc,deezerId:d.deezerId||null,genreLabels:d.genreLabels,playlists:d.playlists,origins:d.origins,genres:d.genres,yearSource:d.yearSource,proposedYear:d.proposedYear,workSource:d.workSource||null,workUnconfirmed:!!d.workUnconfirmed,classificationReview:d.classificationReview,classificationSource:d.classificationSource,confirmedCover:d.confirmedCover,source:d.source,localFile:d.localFile};})};
+ }
+ classificationHistory(){
+  if(!this.db.exec("SELECT 1 FROM sqlite_master WHERE type='table' AND name='library_classification_history'").toArray().length)return [];
+  return this.db.exec('SELECT id,created,count,undone FROM library_classification_history ORDER BY id DESC LIMIT 50').toArray();
+ }
+ classificationPlan(bundle,allowManual=false){
+  if(!bundle||bundle.schema!=='declic-classification-patch-v1'||!Array.isArray(bundle.corrections)||bundle.corrections.length>10000)return {error:'Format de retour IA invalide (10 000 corrections maximum).'};
+  const byId=new Map(this.allTracks().map(t=>[t.id,t])),excluded=this.exclusions(),previous=this.manualCorrections(),seen=new Set(),duplicates=new Set(),rows=[];
+  for(const entry of bundle.corrections){
+   const id=typeof entry?.id==='string'?entry.id:'', track=byId.get(id);
+   const row={id,title:track?.title||'',artist:track?.artist||'',status:'invalid',reason:''};rows.push(row);
+   if(!id||seen.has(id)){duplicates.add(id);row.reason='Identifiant absent ou doublon.';continue;}seen.add(id);
+   if(!track||excluded.has(id)){row.reason='Titre absent ou exclu.';continue;}
+   const current=this.classificationBase(track);
+   if(!entry.base||typeof entry.base!=='object'||Array.isArray(entry.base)||JSON.stringify(current)!==JSON.stringify(Object.fromEntries(Object.keys(current).map(k=>[k,entry.base[k]])))){row.status='conflict';row.reason='Fiche modifiée depuis l’export ou base incomplète.';continue;}
+   if(previous.has(id)&&!allowManual){row.status='protected';row.reason='Correction manuelle protégée.';continue;}
+   if(!['high','medium','low'].includes(entry.confidence)||typeof entry.reason!=='string'||!entry.reason.trim()||entry.reason.length>1000||!Array.isArray(entry.sources)||!entry.sources.length||entry.sources.length>10||entry.sources.some(s=>typeof s!=='string'||s.length>1000||!/^https:\/\/[^\s]+$/i.test(s))){row.reason='Justification, confiance ou sources HTTPS manquantes.';continue;}
+   if(!entry.changes||typeof entry.changes!=='object'||Array.isArray(entry.changes)||!Object.keys(entry.changes).length){row.reason='Aucune modification.';continue;}
+   if((Object.hasOwn(entry.changes,'screenTags')||Object.hasOwn(entry.changes,'work'))&&(!Object.hasOwn(entry.changes,'screenTags')||!Object.hasOwn(entry.changes,'work'))){row.reason='L’œuvre et les catégories écran doivent être fournies ensemble.';continue;}
+   if(entry.changes.year===0&&track.year){row.reason='Effacement d’une année connue refusé.';continue;}
+   const validated=this.validateMusicCorrection(track,entry.changes,previous.get(id));
+   if(validated.error){row.reason=validated.error;continue;}
+   const after=this.classificationBase(this.applyManualCorrection(track,validated.next));
+   if(JSON.stringify(current)===JSON.stringify(after)){row.status='unchanged';row.reason='Aucun changement effectif.';continue;}
+   Object.assign(row,{status:'ready',before:current,after,confidence:entry.confidence,sources:entry.sources,reason:entry.reason,prior:previous.get(id)||null,next:validated.next});
+  }
+  for(const r of rows)if(duplicates.has(r.id)){r.status='invalid';r.reason='Identifiant absent ou dupliqué dans le fichier.';delete r.next;delete r.prior;}
+  return {rows,observationCount:Array.isArray(bundle.observations)?bundle.observations.length:0};
+ }
+ classificationInspect(bundle,allowManual=false){
+  const plan=this.classificationPlan(bundle,allowManual);if(plan.error)return plan;
+  return {rows:plan.rows.map(({prior,next,...row})=>row),observationCount:plan.observationCount};
+ }
+ classificationApply(bundle,selected,allowManual=false){
+  if(!this.localAudio||!Array.isArray(selected)||!selected.length||selected.length>10000||selected.some(id=>typeof id!=='string')||new Set(selected).size!==selected.length)return {error:'Sélection invalide.'};
+  const plan=this.classificationPlan(bundle,allowManual);if(plan.error)return plan;
+  const ids=new Set(selected), rows=plan.rows.filter(r=>ids.has(r.id)&&r.status==='ready');
+  if(rows.length!==ids.size)return {error:'Des fiches sélectionnées ne sont plus valides. Relancez la prévisualisation.'};
+  this.db.exec('BEGIN IMMEDIATE');
+  try{
+   this.db.exec('CREATE TABLE IF NOT EXISTS library_music_correction (id TEXT PRIMARY KEY, data TEXT NOT NULL)');
+   this.db.exec('CREATE TABLE IF NOT EXISTS library_classification_history (id INTEGER PRIMARY KEY AUTOINCREMENT, created TEXT NOT NULL, count INTEGER NOT NULL, data TEXT NOT NULL, undone INTEGER NOT NULL DEFAULT 0)');
+   for(const row of rows)this.db.exec('INSERT INTO library_music_correction (id,data) VALUES (?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data',row.id,JSON.stringify(row.next));
+   this.db.exec('INSERT INTO library_classification_history (created,count,data) VALUES (?,?,?)',new Date().toISOString(),rows.length,JSON.stringify(rows.map(({id,prior,next,confidence,sources,reason})=>({id,prior,next,confidence,sources,reason}))));
+   this.db.exec('COMMIT');return {ok:true,applied:rows.length};
+  }catch(error){this.db.exec('ROLLBACK');throw error;}
+ }
+ classificationUndo(){
+  if(!this.localAudio||!this.classificationHistory().some(h=>!h.undone))return {error:'Aucun import à annuler.'};
+  const history=this.db.exec('SELECT id,data FROM library_classification_history WHERE undone=0 ORDER BY id DESC LIMIT 1').toArray()[0], rows=JSON.parse(history.data),current=this.manualCorrections();
+  if(rows.some(r=>JSON.stringify(current.get(r.id)||null)!==JSON.stringify(r.next)))return {error:'Des fiches ont été modifiées depuis cet import. Annulation bloquée pour conserver ces modifications.'};
+  this.db.exec('BEGIN IMMEDIATE');
+  try{
+   for(const r of rows)if(r.prior)this.db.exec('UPDATE library_music_correction SET data=? WHERE id=?',JSON.stringify(r.prior),r.id);else this.db.exec('DELETE FROM library_music_correction WHERE id=?',r.id);
+   this.db.exec('UPDATE library_classification_history SET undone=1 WHERE id=?',history.id);
+   this.db.exec('COMMIT');return {ok:true,restored:rows.length};
+  }catch(error){this.db.exec('ROLLBACK');throw error;}
  }
  resetMusicCorrection(id){
   if(!this.localAudio||!this.allTracks().some(t=>t.id===id))return false;

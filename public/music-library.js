@@ -45,7 +45,7 @@ export function openMusicLibrary(root, request, escape, options={}) {
  const navigation=()=>`<nav class="music-library-actions music-studio-nav" aria-label="Music Studio">
   <button type="button" class="btn ghost" data-action="library-back">← ${backLabel()}</button>
   ${button('Bibliothèque','playlist','mix')}${button('Catégories','home')}${button('Créer par filtres','dynamic')}
-  ${summary.localAudio?button('Ajouter des titres','discover')+button('Importer & enrichir','assistant')+button('Disney & Pixar','disney')+button('Vérifications','review')+button('Analyse MP3','analysis')+button('Pochettes & extraits','artwork')+button('Affiches cinéma / TV','posters'):''}
+  ${summary.localAudio?button('Ajouter des titres','discover')+button('Importer & enrichir','assistant')+button('Classification IA','classification-transfer')+button('Disney & Pixar','disney')+button('Vérifications','review')+button('Analyse MP3','analysis')+button('Pochettes & extraits','artwork')+button('Affiches cinéma / TV','posters'):''}
   ${button('Sélection rapide Deezer','legacy')}
  </nav>`;
  function audioSummaryMarkup(){
@@ -416,11 +416,67 @@ export function openMusicLibrary(root, request, escape, options={}) {
   discoveryQuery='';discoveryMode='artist';discoveryPage=0;discoveryNext=null;discoveryHistory=[];discoveryRows=[];discoverySelected.clear();
   root.innerHTML='<section class="music-library">'+navigation()+'<h1>Ajouter des titres à la bibliothèque</h1><p>Recherchez dans Deezer, cochez les titres souhaités et ajoutez-les sans créer de nouvelle playlist. Les genres sont classés automatiquement ; les informations incertaines restent à vérifier.</p><div class="row"><select data-discovery-mode aria-label="Mode de recherche"><option value="artist">Par artiste (nom exact)</option><option value="title">Par titre</option></select><input data-discovery-query type="search" maxlength="120" placeholder="Artiste ou titre" aria-label="Artiste ou titre">'+button('Rechercher','discover-search')+'</div><div class="row"><strong data-discovery-selection>0 titre(s) sélectionné(s)</strong>'+button('Ajouter les titres sélectionnés','discover-add','','disabled')+'</div><div data-discovery-results aria-live="polite"></div><p data-library-message role="status"></p></section>';
  }
+ let aiBundle=null,aiRows=[],aiPage=0,aiSelected=new Set(),aiAllowManual=false;
+ const aiEndpoint='/api/library/classification-transfer';
+ async function aiHistory(){
+  const target=root.querySelector('[data-ai-history]');if(!target)return;
+  const {history}=await request(aiEndpoint+'?action=history');
+  if(!target.isConnected)return;
+  target.innerHTML=history.length?history.map(h=>'<p>'+escape(new Date(h.created).toLocaleString('fr-FR'))+' · '+format.format(h.count)+' corrections · '+(h.undone?'Annulé':'Appliqué')+'</p>').join(''):'<p>Aucun import enregistré.</p>';
+  const undo=root.querySelector('[data-library="ai-undo"]');if(undo)undo.disabled=!history.some(h=>!h.undone);
+ }
+ function showAiTransfer(){
+  generation++;clearTimeout(timer);aiBundle=null;aiRows=[];aiPage=0;aiSelected.clear();
+  root.innerHTML='<section class="music-library">'+navigation()+'<h1>Classification IA externe</h1><p>Exportez les métadonnées et les consignes, faites-les vérifier par une IA, puis importez les corrections proposées. Aucun MP3 n’est transmis.</p><h2>1. Exporter</h2><div class="row"><label>Périmètre <select data-ai-scope><option value="all">Toute la bibliothèque active</option><option value="review">Titres à vérifier</option><option value="new">Titres importés non corrigés</option><option value="selection">Sélection de playlists</option></select></label><label>Lot <select data-ai-limit><option value="500">500 titres</option><option value="250">250 titres</option><option value="100">100 titres</option><option value="0">Tous les titres</option></select></label><label>Départ (0 = début) <input data-ai-offset type="number" min="0" value="0"></label></div><label>Playlists (Ctrl/Cmd pour plusieurs) <select data-ai-playlists multiple size="5">'+summary.categories.flatMap(g=>g.playlists.filter(p=>p.id!=='mix').map(p=>'<option value="'+escape(p.id)+'">'+escape(g.name+' · '+p.name)+'</option>')).join('')+'</select></label><div class="row">'+button('Exporter le JSON avec consignes','ai-export')+'</div><h2>2. Importer les propositions</h2><input data-ai-file type="file" accept=".json,application/json"><label><input type="checkbox" data-ai-manual> Autoriser aussi les corrections de fiches déjà modifiées manuellement</label><div class="row">'+button('Analyser le fichier','ai-inspect')+'</div><div data-ai-report></div><h2>3. Historique et restauration</h2>'+button('Annuler le dernier import','ai-undo','','disabled')+'<div data-ai-history></div><p data-library-message role="status" aria-live="polite"></p></section>';
+  void aiHistory().catch(error=>message(error.message));
+ }
+ function renderAiReport(){
+  const panel=root.querySelector('[data-ai-report]');if(!panel)return;
+  const ready=aiRows.filter(r=>r.status==='ready'),start=aiPage*50;
+  const names={ready:'Proposition valide',conflict:'Conflit',protected:'Protégée',unchanged:'Inchangée',invalid:'Refusée'};
+  panel.innerHTML='<h3>Bilan de vérification</h3><p>'+format.format(aiRows.length)+' propositions · '+format.format(ready.length)+' valides · '+format.format(aiRows.length-ready.length)+' non applicables · '+format.format(aiSelected.size)+' sélectionnées</p><div class="row">'+button('Sélectionner confiance haute','ai-high')+button('Tout désélectionner','ai-none')+button('Appliquer la sélection','ai-apply','',aiSelected.size?'':'disabled')+'</div>'+pageControls(aiPage?aiPage-1:null,start+50<aiRows.length?aiPage+1:null,'ai-page')+'<ul>'+aiRows.slice(start,start+50).map(r=>'<li><label>'+(r.status==='ready'?'<input type="checkbox" data-ai-select value="'+escape(r.id)+'" '+(aiSelected.has(r.id)?'checked':'')+'> ':'')+'<strong>'+escape(r.artist+' — '+r.title)+'</strong> · '+escape(names[r.status]||r.status)+'</label><p>'+escape(r.reason||'')+'</p>'+(r.status==='ready'?'<p>Confiance : '+escape(r.confidence)+' · '+escape(JSON.stringify(r.before))+' → '+escape(JSON.stringify(r.after))+'</p><p>'+r.sources.map(s=>escape(s)).join(' · ')+'</p>':'')+'</li>').join('')+'</ul>';
+ }
+ root.addEventListener('change',event=>{
+  if(event.target.matches('[data-ai-scope],[data-ai-limit],[data-ai-playlists]')){const offsetField=root.querySelector('[data-ai-offset]');if(offsetField)offsetField.value='0';}
+  if(event.target.matches('[data-ai-select]')){const id=event.target.value;if(event.target.checked)aiSelected.add(id);else aiSelected.delete(id);renderAiReport();}
+  if(event.target.matches('[data-ai-file],[data-ai-manual]')){aiBundle=null;aiRows=[];aiSelected.clear();const panel=root.querySelector('[data-ai-report]');if(panel)panel.textContent='Relancez l’analyse du fichier.';}
+ });
  root.addEventListener('click',async event=>{
   const target=event.target.closest('button[data-library]');
   if(!target||target.disabled)return;
   const {value,dataset:{library:action}}=target;
   try{
+   if(action==='classification-transfer'){await loadSummary();showAiTransfer();return;}
+   if(action==='ai-export'){
+    target.disabled=true;
+    const params=new URLSearchParams({scope:root.querySelector('[data-ai-scope]').value,limit:root.querySelector('[data-ai-limit]').value,offset:root.querySelector('[data-ai-offset]').value||'0'});
+    for(const option of root.querySelector('[data-ai-playlists]').selectedOptions)params.append('playlist',option.value);
+    const data=await request(aiEndpoint+'?'+params);if(!target.isConnected)return;
+    const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+    a.href=url;a.download='declic-classification-'+data.scope+'-'+data.offset+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+    if(data.next!==null)root.querySelector('[data-ai-offset]').value=data.next;
+    message(data.tracks.length+' titres exportés sur '+data.total+(data.next!==null?' · prochain lot à partir de '+data.next:' · dernier lot'));return;
+   }
+   if(action==='ai-inspect'){
+    const file=root.querySelector('[data-ai-file]').files[0];if(!file||file.size>32*1024*1024){message('Sélectionnez un JSON de moins de 32 Mio.');return;}
+    target.disabled=true;aiBundle=null;aiRows=[];aiSelected.clear();root.querySelector('[data-ai-report]').textContent='';
+    const bundle=JSON.parse(await file.text()),allowManual=root.querySelector('[data-ai-manual]').checked;
+    const data=await request(aiEndpoint,'POST',{action:'inspect',bundle,allowManual});
+    if(!target.isConnected||root.querySelector('[data-ai-file]').files[0]!==file||root.querySelector('[data-ai-manual]').checked!==allowManual)return;
+    aiBundle=bundle;aiAllowManual=allowManual;aiRows=data.rows;aiPage=0;renderAiReport();message(data.observationCount+' observations non importées (à consulter dans le fichier de retour). Vérifiez les sources avant application.');return;
+   }
+   if(action==='ai-page'){aiPage=Number(value);renderAiReport();return;}
+   if(action==='ai-high'||action==='ai-none'){aiSelected=new Set(action==='ai-high'?aiRows.filter(r=>r.status==='ready'&&r.confidence==='high').map(r=>r.id):[]);renderAiReport();return;}
+   if(action==='ai-apply'){
+    if(!aiBundle||!aiSelected.size||!confirm('Appliquer '+aiSelected.size+' corrections sélectionnées ? Une sauvegarde de ces fiches sera conservée.'))return;
+    target.disabled=true;const data=await request(aiEndpoint,'POST',{action:'apply',bundle:aiBundle,selected:[...aiSelected],allowManual:aiAllowManual});
+    options.invalidate();await loadSummary();showAiTransfer();message(data.applied+' corrections appliquées.');return;
+   }
+   if(action==='ai-undo'){
+    if(!confirm('Annuler le dernier import de classification IA ?'))return;
+    target.disabled=true;const data=await request(aiEndpoint,'POST',{action:'undo'});
+    options.invalidate();await loadSummary();showAiTransfer();message(data.restored+' fiches restaurées.');return;
+   }
    if(action==='editor-tab'){
     for(const panel of root.querySelectorAll('[data-editor-pane]'))panel.classList.toggle('hidden',panel.dataset.editorPane!==value);
     for(const tab of root.querySelectorAll('[data-library="editor-tab"]'))tab.setAttribute('aria-pressed',String(tab.value===value));

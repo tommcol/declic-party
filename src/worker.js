@@ -207,6 +207,11 @@ async function libraryRoute(req,env,url){
  }
  if(req.method==='GET'){
   if(url.pathname==='/api/library')return json(await library.summary());
+  if(url.pathname==='/api/library/classification-transfer'&&env.DECLIC_LOCAL==='true'){
+   if(url.searchParams.get('action')==='history')return json({history:await library.classificationHistory()});
+   const result=await library.classificationExport({scope:url.searchParams.get('scope')||'all',playlists:url.searchParams.getAll('playlist'),offset:Number(url.searchParams.get('offset')||0),limit:Number(url.searchParams.get('limit')??500)});
+   return json(result,result.error?400:200);
+  }
   if(url.pathname==='/api/library/candidates'||url.pathname==='/api/library/tracks'){
    const params=libraryRouteParams(url);
    if(!params)return json({error:'Recherche ou filtres invalides.'},400);
@@ -357,6 +362,16 @@ async function libraryRoute(req,env,url){
   }
   if(req.method==='POST'&&url.pathname==='/api/library/refresh'){
    return json({import:await library.refresh(true)},202);
+  }
+  if(req.method==='POST'&&url.pathname==='/api/library/classification-transfer'&&env.DECLIC_LOCAL==='true'){
+   let data;try{data=JSON.parse(await boundedText(req,32*1024*1024));}catch{return json({error:'Fichier JSON invalide ou trop volumineux (32 Mio maximum).'},400);}
+   if(!['inspect','apply','undo'].includes(data?.action))return json({error:'Action invalide.'},400);
+   if(data.action!=='inspect'){
+    const evening=await env.ROOMS.getByName('host:'+await digest(credential)).evening('GET',{});
+    if(evening.body?.active)return json({error:'Clôturez la soirée avant de modifier la classification.'},409);
+   }
+   const result=data.action==='inspect'?await library.classificationInspect(data.bundle,data.allowManual===true):data.action==='apply'?await library.classificationApply(data.bundle,data.selected,data.allowManual===true):await library.classificationUndo();
+   return json(result,result.error?400:200);
   }
   if(req.method==='PATCH'&&url.pathname==='/api/library/correction'&&env.DECLIC_LOCAL==='true'){
    let data;
