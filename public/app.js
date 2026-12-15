@@ -2437,7 +2437,7 @@ function spectatorStatCard(stats){
  return '<div class="personal-spectator"><strong>Après élimination · hors compétition</strong><p>'+stats.correct+' / '+stats.answered+' bonnes réponses · '+stats.points+' pts</p><p>Moyenne '+seconds(stats.timed?stats.elapsed/stats.timed:null)+' · Record '+seconds(stats.best)+' · Plus lente '+seconds(stats.slowest)+'</p></div>';
 }
 function personalDashboardMarkup(data){
- const next=game.showPreview?.game||(game.phase==='lobby'?game.musicGame:null);
+ const next=game.nextGame||(game.phase==='lobby'?game.musicGame:null);
  const gameName=id=>MUSIC_GAMES.find(row=>row[0]===id)?.[1]||id||'';
  const results=data.games||[];
  const boards=[['general','Général',r=>r.points+' pts'],['answers','Bonnes réponses',r=>r.correct+' bonnes'],['speed','Rapidité',r=>seconds(r.average)],['wins','Victoires',r=>r.wins+' victoire(s)']];

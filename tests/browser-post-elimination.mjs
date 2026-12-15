@@ -59,8 +59,8 @@ try{
  await post('/api/rehearsal/players',{type:'start',count:3});
 
  const questions=['one','two'].map(id=>({
-  id,kind:'audio',universe:'music',title:'Mélodie',artist:'Studio',target:'title',
-  answer:'Mélodie',prompt:'Quel titre ?',options:['Mélodie','Autre titre'],points:100,duration:20
+  id,kind:'audio',universe:'music',title:id==='one'?'Premier morceau':'Mélodie',artist:'Studio',target:'title',
+  answer:id==='one'?'Premier morceau':'Mélodie',prompt:'Quel titre ?',options:[id==='one'?'Premier morceau':'Mélodie','Autre titre'],points:100,duration:20
  }));
  await post('/api/rooms',{room:code,token,musicGame:'survival',questions,settings:{survival:true,survivalLives:1},input:'qcm'});
  send('play',{questionId:'one'});
@@ -83,8 +83,8 @@ try{
  send('reveal',{questionId:'two'});
  await mobile.getByText('Bonne réponse hors classement').waitFor();
  send('stop');
- await mobile.getByText('Points hors compétition').waitFor();
- const points=mobile.locator('p').filter({hasText:'Points hors compétition'});
+ await mobile.getByText('Après élimination · hors compétition').waitFor();
+ const points=mobile.locator('.personal-spectator p').first();
  assert.match(await points.innerText(),/50/);
  await mobile.reload();
  await points.waitFor();
