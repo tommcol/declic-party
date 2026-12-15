@@ -4,7 +4,7 @@ import {readFile,readdir} from 'node:fs/promises';
 import vm from 'node:vm';
 import {webcrypto} from 'node:crypto';
 import {QUESTION_BANKS as BANK_INDEX,quizQuestions,quizPool,loadQuizThemes,quizAvailableCount,QUIZ_CATEGORIES,quizCatalogue,categoryQuizSettings,prepareQuizQuestions} from '../public/quiz.js';
-import {createGame,applyAction,publicGame,normalizeQuizCredit,roundStatistics,saveGameSnapshot,eveningTotals} from '../public/engine.js';
+import {uniqueMusicQuestions,createGame,applyAction,publicGame,normalizeQuizCredit,roundStatistics,saveGameSnapshot,eveningTotals} from '../public/engine.js';
 const QUESTION_BANKS=[];
 for(const folder of ['openquizzdb','qulture','learnclash'])for(const f of (await readdir(new URL('../data/'+folder+'/',import.meta.url))).filter(f=>f.endsWith('.json')).sort())QUESTION_BANKS.push(JSON.parse(await readFile(new URL('../data/'+folder+'/'+f,import.meta.url),'utf8')));
 const sourcePacks=new Map(QUESTION_BANKS.map(b=>['/quiz-packs/'+b.id+'.json',b]));
@@ -16,7 +16,7 @@ test('Questionnaire sans audio : QCM, réponse écrite et buzzer attribuent les 
 test('API salons : accepte les jeux musicaux et refuse les anciens quiz généralistes',async()=>{
  const source=await readFile(new URL('../src/worker.js',import.meta.url),'utf8');
  const code=source.replace(/^import .*;$/gm,'').replace('export {MusicLibrary};','').replace('export default {','globalThis.worker = {').replace('export class PartyRoom','class PartyRoom');
- const context=vm.createContext({Response,URL,crypto:webcrypto,TextEncoder,TextDecoder,Uint8Array,console,DurableObject:class{},createGame,normalizeQuizCredit,ASSETS:{},musicRoute:()=>{}});
+ const context=vm.createContext({Response,URL,crypto:webcrypto,TextEncoder,TextDecoder,Uint8Array,console,DurableObject:class{},createGame,normalizeQuizCredit,uniqueMusicQuestions,ASSETS:{},musicRoute:()=>{}});
  vm.runInContext(code,context);
  let captured;
  const env={ROOMS:{getByName:()=>({prepare:async data=>{captured=data;return 200;}})}};
@@ -33,6 +33,8 @@ test('API salons : accepte les jeux musicaux et refuse les anciens quiz généra
  assert.equal((await request([music])).status,200);
  assert.equal(captured.questions[0].universe,'music');
  assert.equal(captured.questions[0].credit,undefined);
+ const recording={...music,kind:'audio',title:'Été',artist:'Artiste',trackId:'1'};
+ assert.equal((await request([recording,{...recording,id:'second',trackId:'2',title:'Ete (Remastered)'}])).status,400);
 });
 
 test('Crédits multi-sources : licences exactes et liens non approuvés rejetés',()=>{for(const b of QUESTION_BANKS){const c=normalizeQuizCredit(b.credit);assert.ok(c);assert.equal(c.license,b.credit.license);assert.equal(c.licenseUrl,b.credit.licenseUrl);}for(const source of ['javascript:alert(1)','https://github.com.evil.test/Zeuh/OpenQuizzDB','https://www.qulture-app.com.evil.test/open-data/qulture-reviewed-questions.json','https://example.com'])assert.equal(normalizeQuizCredit({author:'test',source}),undefined);});

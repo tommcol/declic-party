@@ -67,7 +67,7 @@ test('Les figurants répondent dans les jeux actifs via les mêmes actions que l
   ['tyrolien',{},{}]
  ];
  for(const [musicGame,settings,details] of games){
-  const count=settings.bingo?40:settings.timelineMode?5:settings.chain?7:musicGame==='blind'?4:1;
+  const count=settings.bingo?40:settings.timelineMode?5:settings.chain?7:['blind','tyrolien'].includes(musicGame)?4:1;
   const questions=Array.from({length:count},(_,index)=>{
    const title='Mélodie '+index;
    return {id:musicGame+'-'+index,kind:'audio',universe:'music',title,artist:'Studio',
