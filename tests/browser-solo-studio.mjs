@@ -31,7 +31,7 @@ try{
  await page.locator('#official-music-hub .music-hub-grid [data-action="music-section"][data-value="automation"]').click();
  await page.getByRole('heading',{name:'Automatisation'}).waitFor();
  await page.locator('[data-action="music-workspace-back"]').click();
- await page.locator('[data-action="music-section"][data-value="library"]').click();
+ await page.locator('#official-music-hub .music-hub-grid [data-action="music-section"][data-value="library"]').click();
  await page.locator('[data-library="search"]').waitFor();
  assert.equal(await page.locator('#official-music-hub').count(),0);
  const globalSearch=page.locator('[data-global-library-query]');
