@@ -37,6 +37,7 @@ export function musicSearchMatches(text, query) {
   if (haystack.includes(needle)) return true;
   const words = haystack.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
   return needle.split(/\s+/).filter(Boolean).every(term => words.some(word => {
+    if (word === term) return true;
     const limit = term.length >= 8 ? 2 : term.length >= 5 ? 1 : 0;
     if (!limit || Math.abs(word.length - term.length) > limit) return false;
     const matrix = Array.from({length: term.length + 1}, () => Array(word.length + 1).fill(0));
