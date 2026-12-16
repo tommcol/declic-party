@@ -30,6 +30,13 @@ export function filterMusicAlphabet(items, letter, getLabel = item => item?.name
   return items.filter(item => musicInitial(getLabel(item)) === letter);
 }
 
+export function musicSearchText(item = {}) {
+  return [item.title, item.name, item.artist, item.album, item.year, item.work,
+    ...(item.genreLabels || item.genres || []), ...(item.originLabels || item.origins || []), ...(item.playlists || [])]
+    .filter(value => value !== null && value !== undefined && value !== '')
+    .join(' ');
+}
+
 export function musicSearchMatches(text, query) {
   const needle = normalizeMusicLabel(query);
   if (!needle) return true;
