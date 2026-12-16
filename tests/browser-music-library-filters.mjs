@@ -88,6 +88,6 @@ try{
  await tab.locator('[data-library="browse-mode"][value="playlists"]').click();
  const custom=tab.locator('.library-card').filter({hasText:'Mes classiques'});
  const playlistText=await custom.textContent();
- assert.match(playlistText,/1 chanson/);assert.match(playlistText,/0 avec une source audio/);assert.match(playlistText,/0 MP3/);assert.match(playlistText,/1 ressources audio manquantes/);assert.match(playlistText,/Deezer/);
+ assert.match(playlistText,/1 chanson/);assert.match(playlistText,/0 exploitables/);assert.match(playlistText,/0 extraits/);assert.match(playlistText,/0 MP3/);assert.match(playlistText,/1 ressources audio manquantes/);assert.match(playlistText,/Deezer/);
  console.log('Music Studio : filtres, tris, colonnes, comparaison, actions groupées et compteurs de playlist vérifiés dans Chromium.');
 }finally{await browser?.close();await new Promise(resolve=>server.close(resolve));}
