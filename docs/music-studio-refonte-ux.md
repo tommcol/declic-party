@@ -61,7 +61,7 @@ Les autres outils techniques évoqués dans le cahier des charges existent en pa
 - Tests unitaires locaux de l’alphabet, des accents, du tri naturel, de la tolérance aux fautes et des filtres combinés : 5 réussis.
 - Syntaxe JavaScript du module Music Studio : `node --check public/music-library.js` réussi après récupération de la version publiée.
 - Sur le commit `73b4321`, la suite GitHub Actions complète a réussi : tests de compilation et règles, parcours Chromium de la bibliothèque (filtres, tris, colonnes, comparaison, ajout/retrait groupés et compteurs d’une playlist importée), mode solo, TV, audio et jeux.
-- Dernier ajustement des compteurs Playlists : validation JavaScript locale réussie. Le test Chromium est inclus dans la suite GitHub déclenchée par le commit de cet ajustement.
+- Dernier ajustement des compteurs Playlists : syntaxe JavaScript locale réussie et test Chromium ajouté. La suite GitHub Actions complète (jobs `check` et `tv-browser`, run 533) a réussi sur le commit `706e4d6`.
 - Les 5 tests unitaires locaux passent; `node --check` passe pour le code de bibliothèque et les tests navigateur.
 - La suite navigateur ne contient pas de grand catalogue réel pour valider chaque lettre et ses comptages sur tes données. La consultation sur Batocera reste à effectuer.
 
@@ -72,3 +72,14 @@ Le mode Albums garde maintenant chaque référence séparée, faute d'identifian
 ### Avancement et limites du chantier 02
 
 La navigation, la recherche, les filtres, les tris, les colonnes, la comparaison et les actions groupées sur playlists manuelles sont publiés sur `show-experience`. Estimation actuelle du chantier 02 : **85 %** du travail logiciel prévu. Restent les informations non structurées dans le modèle (éditions d’albums, photos d’artistes, années et affiches d’œuvres, versions live/reprises), les statistiques de ressources pour les playlists dont les associations piste-playlist sont incomplètes, et les fonctions groupées de préparation aux vérifications. Aucune valeur discographique incertaine n’est inventée. La validation sur la bibliothèque réelle et Batocera reste à faire; elle n’est pas comprise dans le pourcentage.
+
+
+### Repères du benchmark logiciel (premier passage)
+
+- [MusicBee](https://getmusicbee.com/) met l'accent sur une bibliothèque rapide pour retrouver et écouter des fichiers locaux. Son usage sert de repère ergonomique; aucun code ni service MusicBee n'est intégré.
+- [Mixxx](https://manual.mixxx.org/2.5/en_gb/chapters/library) documente une liste triable, des colonnes configurables et une recherche qui filtre la vue courante. Ces principes sont repris dans la liste compacte, les colonnes mémorisées et la recherche locale.
+- [MusicBrainz Picard](https://picard-docs.musicbrainz.org/en/v3.0/config/options_tags.html) peut écrire les métadonnées et les images dans les fichiers audio, et son option de nettoyage peut retirer des tags existants. Déclic Party conserve les corrections dans son catalogue et ne touche pas aux MP3 originaux.
+- [beets](https://docs.beets.io/en/stable/guides/tagger.html) propose un mode d'import sans autotag et une base de bibliothèque séparée. Le principe d'une association contrôlée avec les données existantes est pertinent; aucun outil ou dépendance beets n'est ajouté.
+- [Navidrome](https://github.com/navidrome/navidrome) est un serveur libre sous GPL-3.0 avec navigation de collections, artistes, albums et playlists. Il sert de référence pour la couverture des vues; aucun composant GPL n'est incorporé.
+
+Ce premier passage n'est pas une revue exhaustive de tous les produits et forums cités au cahier des charges. Aucune dépendance externe n'a été ajoutée; les fonctionnalités livrées restent en JavaScript natif.
