@@ -96,6 +96,7 @@ try{
  await page.unroute(searchPattern);
  await page.locator('[data-action="music-catalog-back"]').click();
  await page.locator('[data-action="library-back"]').click();
+ await page.locator('[data-action="music-hub-back"]').click();
  await page.locator('[data-action="settings"]').click();
  await page.getByRole('heading',{name:'Paramètres et outils'}).waitFor();
  assert.equal(await page.locator('[data-action="music-hub"]').count(),0);
