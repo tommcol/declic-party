@@ -107,7 +107,7 @@ export function openMusicLibrary(root, request, escape, options={}) {
   for(const track of tracks){
    let key='',name='',artist='';
    if(mode==='artists'){name=(track.artist||'').trim();key=normalizeMusicLabel(name);artist=name;}
-   else if(mode==='albums'){name=(track.album||'').trim();artist=(track.artist||'').trim();if(!name)continue;key=normalizeMusicLabel(artist)+'|'+normalizeMusicLabel(name);}
+   else if(mode==='albums'){name=(track.album||'').trim();artist=(track.artist||'').trim();if(!name)continue;key=track.id;}
    else if(mode==='works'){name=(track.work||'').trim();if(!name||!track.playlists.some(tag=>screenTags.includes(tag)))continue;key=normalizeMusicLabel(name);}
    else continue;
    if(!name)continue;
@@ -158,8 +158,8 @@ export function openMusicLibrary(root, request, escape, options={}) {
    const row=rows.find(item=>item.key===browseDetail);
    if(row){
     const heading=browseMode==='artists'?'<p>'+format.format(row.tracks.length)+' chansons · '+format.format(row.albums)+' albums représentés · '+format.format(row.previews)+' extraits · '+format.format(row.mp3)+' MP3 locaux</p><p class="mini">Les types live, les reprises et les collaborateurs ne sont comptés que si ces informations sont structurées dans le catalogue.</p>':
-     browseMode==='albums'?'<h3>'+escape(row.artist)+'</h3><p>'+format.format(row.tracks.length)+' chansons · édition à confirmer; les pochettes restent attachées aux fiches existantes.</p>':'<p>'+format.format(row.tracks.length)+' chanson(s) associée(s) · liens non confirmés signalés dans chaque fiche.</p>';
-    body='<button type="button" class="btn ghost" data-library="browse-back">← Retour à la liste</button><h2>'+escape(row.name)+'</h2>'+heading+browseTrackList(row.tracks);
+     browseMode==='albums'?'<h3>'+escape(row.artist)+'</h3><p>Une référence du catalogue · aucune édition n’est identifiée, donc les titres similaires restent séparés.</p>':'<p>'+format.format(row.tracks.length)+' chanson(s) associée(s) · liens non confirmés signalés dans chaque fiche.</p>';
+    body='<button type="button" class="btn ghost" data-library="browse-back">← Retour à la liste</button>'+(browseMode==='artists'?button('Rechercher les succès absents sur Deezer','artist-deezer',row.key):'')+'<h2>'+escape(row.name)+'</h2>'+heading+browseTrackList(row.tracks);
    }
   }else if(browseMode==='titles'||browseMode==='search'){
    body='<p><strong>'+format.format(rows.length)+' titre(s)</strong> · '+format.format(browseSelection.size)+' sélectionné(s)</p><div class="row">'+button('Tout désélectionner','browse-clear')+button('Exporter la sélection','browse-export',String(browseSelection.size),browseSelection.size?'':'disabled')+'</div>'+browseTrackList(page)+pageControls(browseOffset?Math.max(0,browseOffset-browsePageSize):null,browseOffset+browsePageSize<rows.length?browseOffset+browsePageSize:null,'browse-page');
@@ -618,12 +618,12 @@ export function openMusicLibrary(root, request, escape, options={}) {
    if(action==='ai-apply'){
     if(!aiBundle||!aiSelected.size||!confirm('Appliquer '+aiSelected.size+' corrections sélectionnées ? Une sauvegarde de ces fiches sera conservée.'))return;
     target.disabled=true;const data=await request(aiEndpoint,'POST',{action:'apply',bundle:aiBundle,selected:[...aiSelected],allowManual:aiAllowManual});
-    options.invalidate();invalidateBrowse();invalidateBrowse();await loadSummary();showAiTransfer();message(data.applied+' corrections appliquées.');return;
+    options.invalidate();invalidateBrowse();await loadSummary();showAiTransfer();message(data.applied+' corrections appliquées.');return;
    }
    if(action==='ai-undo'){
     if(!confirm('Annuler le dernier import de classification IA ?'))return;
     target.disabled=true;const data=await request(aiEndpoint,'POST',{action:'undo'});
-    options.invalidate();await loadSummary();showAiTransfer();message(data.restored+' fiches restaurées.');return;
+    options.invalidate();invalidateBrowse();await loadSummary();showAiTransfer();message(data.restored+' fiches restaurées.');return;
    }
    if(action==='editor-tab'){
     for(const panel of root.querySelectorAll('[data-editor-pane]'))panel.classList.toggle('hidden',panel.dataset.editorPane!==value);
@@ -657,7 +657,7 @@ export function openMusicLibrary(root, request, escape, options={}) {
     for(const node of root.querySelectorAll('[data-editor-audio-status],[data-editor-audio-detail]'))node.textContent=editingTrack.localFile?'MP3 local prioritaire · association Deezer protégée':result.message;
     const listen=root.querySelector('[data-library="listen"]');if(listen)listen.disabled=false;
     const panel=root.querySelector('[data-manual-preview-result]');if(panel)panel.textContent='Version enregistrée et protégée.';
-    manualPreview=null;options.invalidate();await loadSummary();message('Association manuelle enregistrée.');return;
+    manualPreview=null;options.invalidate();invalidateBrowse();await loadSummary();message('Association manuelle enregistrée.');return;
    }
    if(action==='editor-verify'){
     if(editingTrack?.id!==value)return;
@@ -665,7 +665,7 @@ export function openMusicLibrary(root, request, escape, options={}) {
     const result=await verify(track);if(editingTrack?.id!==value)return;
     previews.set(value,result);for(const node of root.querySelectorAll('[data-editor-audio-status],[data-editor-audio-detail]'))node.textContent=result.message;
     const listen=root.querySelector('[data-library="listen"]');if(listen)listen.disabled=!result.url;
-    options.invalidate();message(result.message);return;
+    options.invalidate();invalidateBrowse();message(result.message);return;
    }
    if(action==='edit-music'){
     manualPreview=null;
@@ -676,7 +676,7 @@ export function openMusicLibrary(root, request, escape, options={}) {
     if(!confirm(action==='confirm-cover'?'Confirmez-vous que la version proposée comme originale est bien la première version de la chanson ? Les deux titres doivent être présents dans la bibliothèque.':'Retirer cette paire du jeu Reprises ?'))return;
     target.disabled=true;
     await request('/api/library/assistant','POST',{action,id:editingTrack.id,...(action==='confirm-cover'?{recordingId:value}:{})});
-    options.invalidate();await loadSummary();await loadVersions(editingTrack);message('Validation enregistrée.');return;
+    options.invalidate();invalidateBrowse();await loadSummary();await loadVersions(editingTrack);message('Validation enregistrée.');return;
    }
    if(action==='music-versions'){if(editingTrack?.id!==value)return;target.disabled=true;await loadVersions(editingTrack,true);return;}
    if(action==='version-discover'){editingTrack=null;showDiscovery();const mode=root.querySelector('[data-discovery-mode]'),input=root.querySelector('[data-discovery-query]');mode.value='title';input.value=value;root.querySelector('[data-library="discover-search"]').click();return;}
@@ -704,6 +704,7 @@ export function openMusicLibrary(root, request, escape, options={}) {
     browseQuery=root.querySelector('[data-global-library-query]')?.value.trim()||'';browseLetter='TOUS';browseSelection.clear();void showBrowser('search');return;
    }
    if(action==='browse-mode'){browseQuery='';browseLetter='TOUS';browseSelection.clear();void showBrowser(value);return;}
+   if(action==='artist-deezer'){const artist=browseRows('artists').find(row=>row.key===value);if(artist)window.open('https://www.deezer.com/search/'+encodeURIComponent(artist.name),'_blank','noopener');return;}
    if(action==='library-home'){browseMode='titles';browseQuery='';browseLetter='TOUS';browseSelection.clear();show();return;}
    if(action==='browse-letter'){browseLetter=value; browseOffset=0; renderBrowser();return;}
    if(action==='browse-page'){browseOffset=Number(value)||0;renderBrowser();return;}
@@ -738,7 +739,7 @@ export function openMusicLibrary(root, request, escape, options={}) {
      payload={id:value,action:'save',changes};
     }else if(!confirm('Rétablir les informations automatiques de cette fiche ?'))return;
     await request('/api/library/correction','PATCH',payload);
-    options.invalidate();albumCache=null;await loadSummary();
+    options.invalidate();invalidateBrowse();albumCache=null;await loadSummary();
     if(reviewBatch?.active){reviewBatch.index++;editingTrack=null;if(reviewBatch.index<reviewBatch.rows.length){saveReviewBatch();showMusicEditor(reviewBatch.rows[reviewBatch.index]);message('Correction enregistrée · fiche '+(reviewBatch.index+1)+' sur '+reviewBatch.rows.length);return;}reviewBatch=null;saveReviewBatch();showReview();message('Correction en série terminée.');return;}
     editingTrack=null;offset=0;show();message('Fiche musicale enregistrée.');return;
    }
@@ -786,7 +787,7 @@ export function openMusicLibrary(root, request, escape, options={}) {
       }
       message(counts.added+' ajoutés · '+counts.linked+' associés · '+counts.failed+' erreurs');
      }
-     options.invalidate();await loadSummary();
+     options.invalidate();invalidateBrowse();await loadSummary();
      if(root.querySelector('[data-discovery-results]')){
       const notice=await enrichAssistant();await loadSummary();await loadDiscovery();
       message(counts.added+' ajoutés · '+counts.linked+' associés · '+counts.skipped+' ignorés · '+counts.failed+' erreurs. '+(notice||'Classement automatique effectué ; compléments incertains à vérifier.'));
@@ -805,12 +806,12 @@ export function openMusicLibrary(root, request, escape, options={}) {
     if(action==='choose-link'){
      const providerId=target.parentElement.querySelector('select').value;
      await request('/api/library/assistant','POST',{action:'choose-link',id:value,providerId});
-     options.invalidate();await loadSummary();target.parentElement.remove();message('Lien associé. Lancez l’enrichissement pour compléter la fiche.');return;
+     options.invalidate();invalidateBrowse();await loadSummary();target.parentElement.remove();message('Lien associé. Lancez l’enrichissement pour compléter la fiche.');return;
     }
     if(action==='confirm-year'){
      const year=Number(target.parentElement.querySelector('input').value);
      await request('/api/library/assistant','POST',{action:'confirm-year',id:value,year});
-     options.invalidate();await loadSummary();target.parentElement.remove();message('Année confirmée.');return;
+     options.invalidate();invalidateBrowse();await loadSummary();target.parentElement.remove();message('Année confirmée.');return;
     }
     if(action==='mp3-scan'){
      let offset=0,added=0,matched=0,issues=[],conflicts=[];
@@ -823,7 +824,7 @@ export function openMusicLibrary(root, request, escape, options={}) {
      if(panel)panel.innerHTML='<h2>Analyse MP3</h2><p>'+added+' nouveaux titres · '+matched+' associations · '+issues.length+' fichiers à vérifier · '+conflicts.length+' doublons possibles</p><textarea readonly rows="6" aria-label="Fichiers à vérifier">'+escape([...issues.map(row=>row.file+' — '+row.reason),...conflicts.map(row=>row.artist+' — '+row.title+' : plusieurs fichiers')].join('\n'))+'</textarea>';
     }
     const notice=await enrichAssistant();
-    options.invalidate();await loadSummary();
+    options.invalidate();invalidateBrowse();await loadSummary();
     message(notice||'Mise à jour enregistrée. Rouvrez l’assistant pour voir les vérifications restantes.');
     return;
    }
@@ -836,7 +837,7 @@ export function openMusicLibrary(root, request, escape, options={}) {
     if(action==='deezer-undo'){
      if(!confirm('Annuler la dernière modification ?'))return;
      await request('/api/library/deezer-import','POST',{action:'undo'});
-     options.invalidate();await loadSummary();root.querySelector('[data-library="home"]').click();return;
+     options.invalidate();invalidateBrowse();await loadSummary();root.querySelector('[data-library="home"]').click();return;
     }
     const input=root.querySelector('[data-deezer-link]');
     const raw=(action==='deezer-inspect'?input.value:value).trim();
@@ -846,14 +847,14 @@ export function openMusicLibrary(root, request, escape, options={}) {
     const panelBefore=root.querySelector('[data-deezer-report]');
     const report=await request('/api/library/deezer-import','POST',{id,action:action==='deezer-apply'?'apply':'inspect'});
     if(!panelBefore?.isConnected)return;
-    if(action==='deezer-apply'){options.invalidate();await loadSummary();}
+    if(action==='deezer-apply'){options.invalidate();invalidateBrowse();await loadSummary();}
     const panel=root.querySelector('[data-deezer-report]');
     if(!panel)return;
     const missing=report.rows.filter(row=>!row.mp3Present);
     deezerReport=report;deezerReportFilter='all';deezerReportPage=0;
     panel.innerHTML='<h2>'+escape(report.name)+'</h2><p>'+report.existing+' déjà référencés · '+report.added+' nouveaux · '+report.conflicts+' versions à vérifier · '+(report.duplicates||0)+' doublons internes · '+(report.excluded||0)+' titres exclus.</p><p>'+ (report.mp3Configured?report.mp3Present+' MP3 associés · '+report.mp3Missing+' MP3 à ajouter ou à identifier (après analyse du dossier).':'Dossier MP3 non configuré : présence des fichiers non vérifiée.')+'</p>'+ (action==='deezer-apply'?'<p>Import enregistré. Les anciens titres et fichiers ne sont pas supprimés.</p>':button('Confirmer l’import','deezer-apply',id))+'<h3>Appartenance aux playlists avant import</h3><p class="mini">Les playlists automatiques, personnalisées et déjà importées sont prises en compte. Toutes les musiques n’est pas répétée pour chaque fiche.</p><div data-deezer-report-rows></div><h3>Liste des MP3 à ajouter ou à identifier</h3><textarea readonly rows="8" aria-label="Liste à copier">'+escape(missing.map(row=>row.artist+' - '+row.title+' | https://www.deezer.com/track/'+row.providerId+(row.status==='conflict'?' (version à vérifier)':'')).join('\n'))+'</textarea>';
     renderDeezerReportRows();
-    if(action==='deezer-apply'){const notice=await enrichAssistant();options.invalidate();await loadSummary();message(notice||'Import enregistré. Les vérifications restantes sont dans l’assistant.');}
+    if(action==='deezer-apply'){const notice=await enrichAssistant();options.invalidate();invalidateBrowse();await loadSummary();message(notice||'Import enregistré. Les vérifications restantes sont dans l’assistant.');}
     else message('Vérifiez le résultat avant de confirmer.');
     return;
    }
@@ -896,11 +897,11 @@ export function openMusicLibrary(root, request, escape, options={}) {
    if(action==='exclude'){
     await request('/api/library/tracks','PATCH',{id:value,excluded:!excluded});
     offset=0;
-    options.invalidate();await loadTracks();
+    options.invalidate();invalidateBrowse();await loadTracks();
    }
    if(action==='verify'){
     const track=currentTracks.find(item=>item.id===value);
-    if(track){const result=await verify(track);previews.set(value,result);options.invalidate();}
+    if(track){const result=await verify(track);previews.set(value,result);options.invalidate();invalidateBrowse();}
     await loadTracks();
    }
    if(action==='play'||action==='save'){
@@ -916,7 +917,7 @@ export function openMusicLibrary(root, request, escape, options={}) {
       selectedFilters.base=[playlist];
      }
      const saved=await request('/api/library/playlists','POST',{name,filters:selectedFilters});
-     item=saved.playlist;options.invalidate();
+     item=saved.playlist;options.invalidate();invalidateBrowse();
      if(action==='save')await loadSummary();
     }
     if(action==='save'){
