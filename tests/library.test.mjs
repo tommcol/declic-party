@@ -356,6 +356,13 @@ test('Le catalogue local croise les filtres, conserve les références et retrou
   assert.equal((await request('/tracks?playlist=covers&q=Titre+inédit+de+recherche')).total,0);
   await request('/assistant',{action:'confirm-cover',id:source.id,recordingId:'44444444-4444-4444-8444-444444444444'},'POST',400);
   const confirmed=await request('/assistant',{action:'confirm-cover',id:source.id,recordingId},'POST',200);
+  const originalCard=await request('/track-card?id='+encodeURIComponent(source.id));
+  const coverCard=await request('/track-card?id='+encodeURIComponent(version.id));
+  assert.equal(originalCard.versionTracks[0].id,version.id);
+  assert.equal(originalCard.versionTracks[0].relation,'Reprise validée');
+  assert.equal(coverCard.versionTracks[0].id,source.id);
+  assert.equal(coverCard.versionTracks[0].relation,'Original validé');
+
   assert.equal(confirmed.coverId,version.id);
   const pair=()=>request('/candidates?playlist=covers');
   assert.equal((await pair()).tracks.find(row=>row.id===version.id).confirmedCover.originalId,source.id);
