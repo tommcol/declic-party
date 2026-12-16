@@ -121,13 +121,14 @@ try{
  assert.equal(await tab.evaluate(()=>window.posterRequests),1);
  const scaleTab=await browser.newPage({viewport:{width:1440,height:900}});
  await scaleTab.goto(`http://127.0.0.1:${server.address().port}/scale`);
+ const requestsBeforeBrowse=await scaleTab.evaluate(()=>window.scaleRequests);
  const started=Date.now();
  await scaleTab.locator('[data-library="browse-mode"][value="titles"]').click();
  await scaleTab.locator('.music-library-tracks li').first().waitFor();
  const elapsed=Date.now()-started;
  assert.equal(await scaleTab.locator('.music-library-tracks li').count(),40);
  assert.match(await scaleTab.locator('[data-browse-content]').textContent(),/6\s?000 titre\(s\)/);
- assert.equal(await scaleTab.evaluate(()=>window.scaleRequests),12);
+ assert.equal(await scaleTab.evaluate(()=>window.scaleRequests)-requestsBeforeBrowse,12);
  assert.ok(elapsed<8000,`6,000 references should load and render under 8 seconds (took ${elapsed} ms)`);
  await scaleTab.close();
  console.log('Music Studio : filtres, tris, colonnes, comparaison, actions groupées, playlists et affiches d’œuvres vérifiés dans Chromium.');
