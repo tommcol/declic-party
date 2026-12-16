@@ -57,5 +57,11 @@ try{
  await tab.locator('[data-library="browse-column"][value="genre"]').uncheck();
  assert.equal(await tab.locator('.browse-column-genre').count(),0);
  assert.ok(JSON.parse(await tab.evaluate(()=>localStorage.getItem('declic.musicLibraryColumns'))).includes('artist'));
+ await tab.locator('[data-library="browse-filter-clear"]').click();
+ await tab.locator('[data-library="browse-select"][value="browse-1"]').check();
+ await tab.locator('[data-library="browse-select"][value="browse-2"]').check();
+ await tab.locator('[data-library="browse-compare"]').click();
+ assert.equal(await tab.locator('[aria-label="Comparaison des références"] tbody tr').count(),10);
+ await tab.locator('[data-library="browse-compare-close"]').click();
  console.log('Music Studio : filtres combinés, retrait de critères et tris avancés vérifiés dans Chromium.');
 }finally{await browser?.close();await new Promise(resolve=>server.close(resolve));}
