@@ -53,5 +53,9 @@ try{
  assert.equal(await sort.locator('option[value="popularity"]').count(),1);
  await sort.selectOption('difficulty');
  assert.equal(await tab.locator('.music-library-tracks li strong').first().textContent(),'A Star Is Born (Shallow)');
+ await tab.locator('.music-library-filter-panel').nth(1).locator('summary').click();
+ await tab.locator('[data-library="browse-column"][value="genre"]').uncheck();
+ assert.equal(await tab.locator('.browse-column-genre').count(),0);
+ assert.ok(JSON.parse(await tab.evaluate(()=>localStorage.getItem('declic.musicLibraryColumns'))).includes('artist'));
  console.log('Music Studio : filtres combinés, retrait de critères et tris avancés vérifiés dans Chromium.');
 }finally{await browser?.close();await new Promise(resolve=>server.close(resolve));}
