@@ -41,10 +41,10 @@ jobs:
         run: |
           npm install --no-save --package-lock=false playwright@1.58.2
           npx playwright install --with-deps chromium
+      - name: Vérifier le choix de dossiers, les modes solo et la bibliothèque
+        run: node tests/browser-solo-studio.mjs
       - name: Vérifier la régie, le cartoucheur et le mode répétition
         run: node tests/browser-rehearsal.mjs
-      - name: Vérifier le choix de dossiers et les modes solo
-        run: node tests/browser-solo-studio.mjs
       - name: Vérifier les huit jeux actifs sur smartphone et la reconnexion
         run: node tests/browser-player-reconnect.mjs
       - name: Vérifier le décodage et la lecture réelle Web Audio
