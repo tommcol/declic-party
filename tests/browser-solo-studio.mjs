@@ -86,6 +86,18 @@ try{
  await page.locator('[data-library="search"]').fill('A Star Is Born Shallow');
  const shallow=page.locator('.music-library-tracks li').filter({hasText:'A Star Is Born (Shallow)'}).first();
  await shallow.locator('[data-library="edit-music"]').click();
+ await page.locator('[data-card-availability]').filter({hasText:'Fiche locale'}).waitFor();
+ await page.locator('[data-music-edit="releaseYear"]').fill('2018');
+ await page.locator('[data-library="music-editor-save"]').click();
+ await page.locator('[data-library-message]').filter({hasText:'Fiche musicale enregistrée'}).waitFor();
+ assert.equal(await page.locator('[data-music-edit="releaseYear"]').inputValue(),'2018');
+ await page.locator('[data-library="editor-tab"][value="history"]').click();
+ await page.getByText('Historique des nouvelles corrections',{exact:true}).waitFor();
+ page.once('dialog',dialog=>dialog.accept());
+ await page.locator('[data-library="card-restore"]').click();
+ await page.locator('[data-library-message]').filter({hasText:'Fiche actualisée'}).waitFor();
+ await page.locator('[data-library="editor-tab"][value="identity"]').click();
+ assert.equal(await page.locator('[data-music-edit="releaseYear"]').inputValue(),'');
  await page.locator('[data-library="editor-tab"][value="screen"]').click();
  assert.equal(await page.locator('[data-music-edit="work"]').inputValue(),'A Star Is Born');
  assert.equal(await page.locator('[data-music-edit-screen][value="films"]').isChecked(),true);

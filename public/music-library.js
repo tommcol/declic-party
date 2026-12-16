@@ -478,13 +478,15 @@ export function openMusicLibrary(root, request, escape, options={}) {
    const segments=structure.length?'<p>Structure prédite, à confirmer : '+structure.map(s=>cardValue(s.label)+' '+cardValue(s.start)+'–'+cardValue(s.end)+' s').join(' · ')+'</p>':'';
    const candidates=(analysis?.candidates||[]).map(c=>'<div class="row"><span>'+cardValue(c.start)+'–'+cardValue(c.start+c.duration)+' s · '+cardValue(({easy:'Facile',medium:'Moyen',hard:'Difficile'})[c.review?.difficulty==='auto'?c.difficulty:c.review?.difficulty||c.difficulty])+' · '+cardValue(c.review?.section==='auto'?c.section:c.review?.section||c.section)+'</span>'+button('Écouter','card-excerpt',String(c.start),data.eveningActive?'disabled':'')+'<details><summary>Corriger l’extrait</summary><label>Section <select data-card-section>'+Object.entries({auto:'Automatique',unknown:'Non identifié',intro:'Intro',verse:'Couplet',chorus:'Refrain',bridge:'Pont',outro:'Fin',instrumental:'Instrumental',solo:'Solo',break:'Break','pre-chorus':'Pré-refrain'}).map(([v,n])=>'<option value="'+v+'" '+(v===(c.review?.section||'auto')?'selected':'')+'>'+n+'</option>').join('')+'</select></label><label>Difficulté <select data-card-difficulty>'+Object.entries({auto:'Automatique',easy:'Facile',medium:'Moyen',hard:'Difficile'}).map(([v,n])=>'<option value="'+v+'" '+(v===(c.review?.difficulty||'auto')?'selected':'')+'>'+n+'</option>').join('')+'</select></label><label><input type="checkbox" data-card-title-risk '+(c.review?.titleRisk?'checked':'')+'> Le titre est prononcé</label>'+button('Enregistrer l’extrait','card-excerpt-review',String(c.start),data.eveningActive?'disabled':'')+'</details></div>').join('');
    const observed=(a?.observations||[]).map(o=>'<li>'+cardValue(o.start)+' s · '+cardValue(o.target)+' / '+cardValue(o.input)+' · '+Math.round(o.rate*100)+' % · '+cardValue(o.total)+' réponses · '+cardValue(o.rounds)+' manches</li>').join('');
-   analysisPanel.innerHTML=(data.analysisError?'<p>Erreur de lecture : '+escape(data.analysisError)+'</p>':analysis?'<p>Analyse existante · aucune nouvelle analyse déclenchée.</p>'+profile+segments+candidates:'<p>Aucune analyse enregistrée pour ce MP3.</p>')+'<h3>Statistiques disponibles</h3>'+(a?'<p>'+cardValue(a.heard)+' dernières utilisations d’extraits enregistrées (historique local limité).</p>':'<p>Pas de relevé local associé.</p>')+(observed?'<ul>'+observed+'</ul>':'<p>Aucune difficulté observée disponible.</p>')+'<p class="mini">Les moyennes et résultats globaux non collectés ne sont pas estimés.</p>';
+   const games=typeof options.cardGames==='function'?options.cardGames(track):[];
+   const compatibility=games.length?'<h3>Compatibilité des jeux actifs</h3><ul>'+games.map(g=>'<li><strong>'+escape(g.name)+'</strong> · '+escape(g.missing.length?g.missing.join(' ; '):'Ressources individuelles présentes')+'<small> · '+escape(g.notes)+'</small></li>').join('')+'</ul><p class="mini">Cette vérification individuelle ne garantit pas une partie complète.</p>':'';
+   analysisPanel.innerHTML=(data.analysisError?'<p>Erreur de lecture : '+escape(data.analysisError)+'</p>':analysis?'<p>Analyse existante · aucune nouvelle analyse déclenchée.</p>'+profile+segments+candidates:'<p>Aucune analyse enregistrée pour ce MP3.</p>')+'<h3>Statistiques disponibles</h3>'+(a?'<p>'+cardValue(a.heard)+' dernières utilisations d’extraits enregistrées (historique local limité).</p>':'<p>Pas de relevé local associé.</p>')+(observed?'<ul>'+observed+'</ul>':'<p>Aucune difficulté observée disponible.</p>')+'<p class="mini">Les moyennes et résultats globaux non collectés ne sont pas estimés.</p>'+compatibility;
   }
   const panel=root.querySelector('[data-card-history]');
   if(panel){
    const locks=new Set(track.protectedFields||[]),keys=['title','artist','year',...Object.keys(cardFieldLabels),'tags','screenTags','work'];
    const fields=keys.map(key=>{
-    const value=key==='tags'?track.genres:key==='screenTags'?track.playlists.filter(t=>screenTags.includes(t)):track[key];
+    const value=key==='tags'?track.playlists.filter(t=>(summary.manualMusicTags||[]).includes(t)):key==='screenTags'?track.playlists.filter(t=>screenTags.includes(t)):track[key];
     const recorded=(data.history||[]).find(event=>event.changes.some(c=>c.field===key));
     const status=locks.has(key)?recorded&&recorded.changes.some(c=>c.field===key&&c.protectedAfter)?'Validé manuellement':'Protégé (origine antérieure non précisée)':value===null||value===undefined||value===''||Array.isArray(value)&&!value.length?'Non traité':'À vérifier';
     return '<li><strong>'+escape(cardFieldName(key))+'</strong> · '+cardValue(value)+' · '+escape(status)+(locks.has(key)?' '+button('Déverrouiller','card-unlock',key,data.eveningActive?'disabled':''):'')+'</li>';
@@ -500,7 +502,7 @@ export function openMusicLibrary(root, request, escape, options={}) {
   try{
    const data=await request('/api/library/track-card?id='+encodeURIComponent(track.id));
    if(!panel?.isConnected||editingTrack!==track)return;
-   const fresh={...track,...data.track};
+   const fresh={...data.track,excluded:track.excluded};
    const relevant=['title','artist','year','work','playlists','protectedFields',...Object.keys(cardFieldLabels)];
    if(relevant.some(key=>JSON.stringify(track[key]??null)!==JSON.stringify(fresh[key]??null))){
     if(Object.keys(cardChanges(track)).length){panel.textContent='La fiche a changé depuis la liste. Annulez puis ouvrez à nouveau pour éviter une modification concurrente.';return;}
@@ -879,7 +881,7 @@ export function openMusicLibrary(root, request, escape, options={}) {
     options.invalidate();invalidateBrowse();await loadSummary();
     const data=await request('/api/library/track-card?id='+encodeURIComponent(id));
     if(editingTrack?.id!==id)return;
-    const fresh={...editingTrack,...data.track};editorContext=editorContext.map(row=>row.id===id?fresh:row);
+    const fresh={...data.track,excluded:editingTrack.excluded};editorContext=editorContext.map(row=>row.id===id?fresh:row);
     showMusicEditor(fresh,data,tab);message('Fiche actualisée.');return;
    }
    if(action==='card-excerpt'||action==='card-excerpt-review'){
@@ -989,7 +991,7 @@ export function openMusicLibrary(root, request, escape, options={}) {
     if(reviewBatch?.active){reviewBatch.index++;editingTrack=null;if(reviewBatch.index<reviewBatch.rows.length){saveReviewBatch();showMusicEditor(reviewBatch.rows[reviewBatch.index]);message('Correction enregistrée · fiche '+(reviewBatch.index+1)+' sur '+reviewBatch.rows.length);return;}reviewBatch=null;saveReviewBatch();showReview();message('Correction en série terminée.');return;}
     const tab=activeCardTab(),data=await request('/api/library/track-card?id='+encodeURIComponent(value));
     if(editingTrack?.id!==value)return;
-    const fresh={...editingTrack,...data.track};editorContext=editorContext.map(row=>row.id===value?fresh:row);currentTracks=currentTracks.map(row=>row.id===value?fresh:row);
+    const fresh={...data.track,excluded:editingTrack.excluded};editorContext=editorContext.map(row=>row.id===value?fresh:row);currentTracks=currentTracks.map(row=>row.id===value?fresh:row);
     showMusicEditor(fresh,data,tab);message('Fiche musicale enregistrée.');return;
    }
    if(action==='disney'){await loadSummary();showDisney();return;}

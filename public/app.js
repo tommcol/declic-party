@@ -605,7 +605,7 @@ function render(){
    ...libraryLaunch,returnView:viewBeforeLibrary,favorites:()=>favoritePlaylists,
    favorite:togglePlaylistFavorite,isSelected:id=>selectedPlaylists.includes(id),
    select:(id,checked)=>{selectedPlaylists=checked?[...new Set([...selectedPlaylists,id])]:selectedPlaylists.filter(value=>value!==id);savePlaylistSelection();},
-   invalidate:()=>{playlistGroups=null;vinylPreparation=undefined;blindPreparation=undefined;},match:matchSpecialTrack,checkPreview
+   invalidate:()=>{playlistGroups=null;vinylPreparation=undefined;blindPreparation=undefined;battlePreparation=undefined;cinemaPreparation=undefined;},match:matchSpecialTrack,checkPreview,cardGames:musicCardCompatibility
   });
   return;
  }
@@ -4248,6 +4248,18 @@ async function resolvePlaylistSelection(selection,{allowPartial=false}={}){
  }
  catalogPool={name,tracks,themeKey:'',playlistIds:ids};
  config.catalogFrom='explorer';persistPool();saveConfig();
+}
+function musicCardCompatibility(candidate){
+ const audio=candidate.preview?.preview;
+ const cover=coverEntry(candidate.title,candidate.artist)||candidate.confirmedCover;
+ return MUSIC_GAMES.map(([id,name])=>{
+  const missing=[];
+  if(!audio)missing.push('Source audio à associer');
+  if(id==='timeline'&&!timelineEntry(candidate,false))missing.push('Année du catalogue requise');
+  if(id==='coversQuiz'&&!cover)missing.push('Paire originale / reprise validée requise');
+  if(id==='covers'&&!candidate.artwork)missing.push('Pochette à associer');
+  return {id,name,missing,notes:id==='coversQuiz'?'La direction choisie et la disponibilité de l’autre enregistrement doivent être contrôlées.':id==='covers'?'La pochette et les trois propositions distinctes seront contrôlées à la préparation.':id==='timeline'?'Chronoscope nécessite aussi une sélection de dates adaptées.':'La disponibilité audio et la sélection complète sont vérifiées avant le jeu.'};
+ });
 }
 function specialEntry(candidate){
  const {title,artist,year,work,workUnconfirmed,playlists}=candidate;

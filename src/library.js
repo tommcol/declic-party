@@ -509,7 +509,7 @@ export class MusicLibrary extends DurableObject {
   if(!raw)return null;
   const track=this.catalogView().find(t=>t.id===id)||raw;
   const prior=this.manualCorrections().get(id)||null;
-  return {track:{...this.describe(track),...this.previewInfo(this.previews(),track),...this.previewRetryInfo(this.previewRetryRows(),id)},localId:track.localId||null,revision:JSON.stringify(prior),history:this.cardHistory(id)};
+  return {track:{...Object.fromEntries(cardMetadataFields.map(key=>[key,null])),...this.describe(track),...this.previewInfo(this.previews(),track),...this.previewRetryInfo(this.previewRetryRows(),id)},localId:track.localId||null,revision:JSON.stringify(prior),history:this.cardHistory(id)};
  }
  writeCardCorrection(id,next,action){
   const track=this.allTracks().find(t=>t.id===id);
