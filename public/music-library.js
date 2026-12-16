@@ -1,4 +1,4 @@
-Warning: truncated output (original token count: 26722)
+Warning: truncated output (original token count: 26742)
 Total output lines: 1033
 
 import {knownCoverRelations} from './catalog.js';
@@ -149,18 +149,18 @@ export function openMusicLibrary(root, request, escape, options={}) {
  function browseFilterControls(){
   const tracks=browseTracksCache||[], controls=[];
   const options=(key,title,values)=>{if(values.length)controls.push('<label>'+title+' <select data-library="browse-filter" data-filter="'+key+'"><option value="">Tous</option>'+values.map(([value,name])=>'<option value="'+escape(value)+'" '+(browseFilters[key]===value?'selected':'')+'>'+escape(name)+'</option>').join('')+'</select></label>');};
-  const names=(values)=>[...new Set(values.filter(Boolean).map(value=>label(value)))].sort(compareMusicLabels);
+  const names=(values)=>[...new Map(values.filter(Boolean).map(value=>[normalizeMusicLabel(value),value])).values()].sort((a,b)=>compareMusicLabels(label(a),label(b)));
   const genres=names(tracks.flatMap(track=>track.genreLabels||track.genres||[]));
   const origins=names(tracks.flatMap(track=>track.originLabels||track.origins||[]));
   const decades=[...new Set(tracks.map(track=>Number(track.year||0)).filter(year=>year>0).map(year=>String(Math.floor(year/10)*10)))].sort((a,b)=>Number(a)-Number(b));
-  options('genre','Genre',genres.map(value=>[value,value]));
-  options('origin','Origine',origins.map(value=>[value,value]));
+  options('genre','Genre',genres.map(value=>[value,label(value)]));
+  options('origin','Origine',origins.map(value=>[value,label(value)]));
   options('decade','Décennie',decades.map(value=>[value,value+'–'+(Number(value)+9)]));
   const playlistNames=new Map((summary.categories||[]).flatMap(group=>group.playlists.map(item=>[item.id,item.name])));
   for(const item of summary.playlists||[])playlistNames.set(item.id,item.name);
   const playlistIds=[...new Set(tracks.flatMap(track=>track.playlists||[]))].filter(id=>playlistNames.has(id));
   options('playlist','Playlist',playlistIds.map(id=>[id,playlistNames.get(id)]));
-  if(tracks.some(track=>Object.hasOwn(track,'versionType')))options('version','Version',names(tracks.map(track=>track.versionType)).map(value=>[value,value]));
+  if(tracks.some(track=>Object.hasOwn(track,'versionType')))options('version','Version',names(tracks.map(track=>track.versionType)).map(value=>[value,label(value)]));
   const has=(...keys)=>tracks.some(track=>keys.some(key=>Object.hasOwn(track,key)));
   if(has('localFile'))options('mp3','MP3',[['available','Disponible'],['missing','Manquant']]);
   if(has('preview','audioPreview','audioReviewed'))options('preview','Extrait',[['available','Disponible'],['missing','Manquant']]);
@@ -339,7 +339,7 @@ export function openMusicLibrary(root, request, escape, options={}) {
    <div class="row">${button('Réinitialiser les filtres','reset')}${button('Consulter les chansons','results')}</div>
    <div class="library-filter-grid">${Object.entries(summary.filterFamilies).map(([family,ids])=>
     `<details><summary>${familyNames[family]}</summary>${family==='artists'?`${artistSearch(artistQuery)}
-     <div class="library-filter-options" data-library-artists>${artistChoices()}</…6722 tokens truncated…ink'].includes(row.status)?'disabled':'')+'> Ajouter</label></li>').join('')+'</ul>':'<p>Aucun titre correspondant sur cette page.</p>')+
+    …6742 tokens truncated…ink'].includes(row.status)?'disabled':'')+'> Ajouter</label></li>').join('')+'</ul>':'<p>Aucun titre correspondant sur cette page.</p>')+
    pageControls(discoveryHistory.length?discoveryHistory.at(-1):null,discoveryNext,'discover-page');
   discoverySelection();
  }
