@@ -23,7 +23,7 @@ try{
  // Music Studio opens its six-space dashboard before the library.
  await page.locator('[data-action="music-hub"]').click();
  await page.locator('#official-music-hub').waitFor();
- assert.equal(await page.locator('[data-action="music-section"]').count(),6);
+ assert.equal(await page.locator('#official-music-hub .music-hub-grid [data-action="music-section"]').count(),6);
  await page.locator('[data-action="music-section"][data-value="games"]').click();
  await page.getByRole('heading',{name:'Mes jeux'}).waitFor();
  assert.equal(await page.locator('.music-game-card').count(),8);
