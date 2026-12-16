@@ -34,6 +34,11 @@ try{
  await page.locator('#official-music-hub .music-hub-grid [data-action="music-section"][data-value="library"]').click();
  await page.locator('[data-library="search"]').waitFor();
  assert.equal(await page.locator('#official-music-hub').count(),0);
+ const tracksPattern='**/api/library/tracks?*';
+ await page.route(tracksPattern,route=>route.fulfill({json:{total:2,next:null,tracks:[
+  {id:'browse-1',title:'A Star Is Born (Shallow)',artist:'Lady Gaga',album:'A Star Is Born',year:2018,genres:['pop'],genreLabels:['Pop'],origins:['intl'],originLabels:['International'],playlists:['mix'],localFile:'/music/shallow.mp3',preview:{preview:'/preview/shallow.mp3'},artwork:'/artwork/shallow.jpg',audioReviewed:true},
+  {id:'browse-2',title:'123 — Démo',artist:'Björk',album:'Debut',year:1993,genres:['jazz'],genreLabels:['Jazz'],origins:['intl'],originLabels:['International'],playlists:['mix']}
+ ]}}));
  const globalSearch=page.locator('[data-global-library-query]');
  await globalSearch.fill('A Star Is Born Shallow');await globalSearch.press('Enter');
  await page.locator('.music-library-tracks li').filter({hasText:'A Star Is Born (Shallow)'}).waitFor();
@@ -44,6 +49,16 @@ try{
  await page.locator('[data-library="browse-mode"][value="albums"]').click();
  await page.getByRole('heading',{name:'Ma bibliothèque · Albums'}).waitFor();
  assert.equal(await page.locator('.music-alpha [data-library="browse-letter"]').count(),28);
+ await page.locator('[data-library="browse-mode"][value="titles"]').click();
+ await page.locator('[data-library="browse-query"]').fill('');
+ await page.locator('[data-library="browse-filter"][data-filter="genre"]').selectOption('pop');
+ await page.locator('[data-library="browse-filter"][data-filter="decade"]').selectOption('2010');
+ await page.locator('[data-library="browse-filter"][data-filter="mp3"]').selectOption('available');
+ assert.equal(await page.locator('.music-library-tracks li').count(),1);
+ await page.locator('[data-library="browse-filter"][data-filter="mp3"]').selectOption('missing');
+ assert.equal(await page.locator('.music-library-tracks li').count(),0);
+ await page.locator('[data-library="browse-filter"][data-filter="mp3"]').selectOption('');
+ await page.unroute(tracksPattern);
  await page.locator('[data-library="playlist"][value="mix"]').first().click();
  // Automatic preview scan must be available directly in the main library.
  const previewScan=page.locator('[data-library="scan"]');
