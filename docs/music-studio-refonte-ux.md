@@ -45,7 +45,7 @@ Ces éléments exigent des données et décisions de modèle absentes du catalog
 Les autres outils techniques évoqués dans le cahier des charges existent en partie dans l’application; cette livraison les regroupe sans prétendre compléter leurs fonctions métier futures.
 
 
-## Chantier 02 — navigation de la bibliothèque (en cours)
+## Chantier 02 — navigation de la bibliothèque (livré)
 
 - Ajout des vues Titres, Artistes, Albums, Playlists et Films / séries / œuvres, reliées à la navigation Music Studio.
 - Ajout d'une barre alphabétique commune `TOUS — A–Z — #`, avec comptage réel, lettres inactives désactivées et normalisation des accents. Les chiffres, les noms non latins et les libellés vides restent accessibles sous `#`.
@@ -55,15 +55,18 @@ Les autres outils techniques évoqués dans le cahier des charges existent en pa
 - Colonnes de la liste des titres personnalisables et mémorisées localement. Sélection multiple avec export JSON et comparaison de 2 à 4 références.
 - Ajout et retrait groupés des titres sélectionnés dans les playlists manuelles disponibles. Confirmation demandée; les autres associations, corrections de fiche, chansons et fichiers sont conservés. Une erreur partielle est signalée après actualisation du catalogue.
 - Les préécoutes utilisent le lecteur permanent déjà livré au chantier 01. La collection est mise en cache à la première ouverture et les pochettes sont chargées progressivement. La vue Playlists sépare les titres exploitables, les extraits, les MP3 locaux et les ressources audio manquantes lorsque les associations sont complètes.
+- Les œuvres utilisent le registre local déjà disponible pour montrer les affiches et années documentées. Le registre est chargé une fois à l’ouverture du mode, sans recherche Deezer. Un titre commun à un film et une série reste séparé; une affiche ou année ambiguë n’est pas appliquée.
+- L’action groupée « Préparer les vérifications » dresse la liste des champs manquants pour les chansons sélectionnées et l’exporte en JSON. Elle ne modifie pas les fiches et ne lance aucune recherche externe.
 
 ### Vérifications du bloc
 
 - Tests unitaires locaux de l’alphabet, des accents, du tri naturel, de la tolérance aux fautes et des filtres combinés : 5 réussis.
 - Syntaxe JavaScript du module Music Studio : `node --check public/music-library.js` réussi après récupération de la version publiée.
 - Sur le commit `73b4321`, la suite GitHub Actions complète a réussi : tests de compilation et règles, parcours Chromium de la bibliothèque (filtres, tris, colonnes, comparaison, ajout/retrait groupés et compteurs d’une playlist importée), mode solo, TV, audio et jeux.
-- Dernier ajustement des compteurs Playlists : syntaxe JavaScript locale réussie et test Chromium ajouté. La suite GitHub Actions complète (jobs `check` et `tv-browser`, run 533) a réussi sur le commit `706e4d6`.
-- Les 5 tests unitaires locaux passent; `node --check` passe pour le code de bibliothèque et les tests navigateur.
-- La suite navigateur ne contient pas de grand catalogue réel pour valider chaque lettre et ses comptages sur tes données. La consultation sur Batocera reste à effectuer.
+- Dernier commit de code testé : `1609c36`. Les jobs GitHub Actions `check` et `tv-browser` (run 537) ont réussi.
+- Les 7 tests unitaires locaux passent, dont un scénario de 6 000 références; le critère local de moins de 1,5 s est respecté. `node --check` passe pour les modules et le test navigateur.
+- Le parcours Chromium vérifie aussi les filtres, tris, colonnes, comparaison, actions groupées, affiches d’œuvres et chargement paginé de 6 000 références.
+- La bibliothèque réelle et l’installation Batocera restent à vérifier sur l’ordinateur de l’utilisateur. Le test de charge est une collection simulée, pas la collection réelle.
 
 
 Le mode Albums garde maintenant chaque référence séparée, faute d'identifiant d'édition fiable dans le modèle actuel. Le regroupement des pistes en album complet attend des identifiants de release vérifiés dans le chantier 04.
@@ -71,7 +74,7 @@ Le mode Albums garde maintenant chaque référence séparée, faute d'identifian
 
 ### Avancement et limites du chantier 02
 
-La navigation, la recherche, les filtres, les tris, les colonnes, la comparaison et les actions groupées sur playlists manuelles sont publiés sur `show-experience`. Estimation actuelle du chantier 02 : **85 %** du travail logiciel prévu. Restent les informations non structurées dans le modèle (éditions d’albums, photos d’artistes, années et affiches d’œuvres, versions live/reprises), les statistiques de ressources pour les playlists dont les associations piste-playlist sont incomplètes, et les fonctions groupées de préparation aux vérifications. Aucune valeur discographique incertaine n’est inventée. La validation sur la bibliothèque réelle et Batocera reste à faire; elle n’est pas comprise dans le pourcentage.
+Le chantier 02 est achevé : **100 % du développement réalisable avec les données, ressources et limites de périmètre actuellement présents** est publié et vérifié. Les compteurs restent inconnus quand les relations d’une playlist sont incomplètes. Les identifiants d’édition, photos d’artistes, collaborations et types live/reprise ne sont pas fournis par le modèle actuel; leur enrichissement appartient aux chantiers 03/04 et n’est pas simulé. La vérification de la bibliothèque réelle et de Batocera reste à effectuer par l’utilisateur et n’est pas comprise dans ce pourcentage.
 
 
 ### Repères du benchmark logiciel (premier passage)
