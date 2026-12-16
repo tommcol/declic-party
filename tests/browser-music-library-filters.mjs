@@ -38,7 +38,7 @@ const server=createServer(async(req,res)=>{
  const path=new URL(req.url,'http://localhost').pathname;
  if(path==='/') {res.writeHead(200,{'content-type':'text/html; charset=utf-8'});res.end(page);return;}
  if(path==='/scale') {res.writeHead(200,{'content-type':'text/html; charset=utf-8'});res.end(scalePage);return;}
- if(path==='/music-library.js'||path==='/music-library-browser.js'||path==='/music-card-artwork.js'||path==='/music-resources.js'||path==='/music-quality.js'||path==='/screen-titles.js'){
+ if(path==='/music-library.js'||path==='/music-library-browser.js'||path==='/music-card-artwork.js'||path==='/music-resources.js'||path==='/music-quality.js'||path==='/screen-titles.js'||path==='/music-smart.js'||path==='/music-series.js'||path==='/music-automation.js'){
   res.writeHead(200,{'content-type':'text/javascript; charset=utf-8'});res.end(await readFile(join(root,'public',path.slice(1))));return;
  }
  if(path==='/catalog.js') {res.writeHead(200,{'content-type':'text/javascript; charset=utf-8'});res.end('export function knownCoverRelations(){return [];} export function coverEntry(){return null;} export function isChronologyPlaylist(){return false;} export function isScreenSelection(){return false;} export function timelineEntry(t){return t.year?[t.title,t.artist,t.year]:null;}');return;}

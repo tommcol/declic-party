@@ -1,3 +1,4 @@
+import {parseSmartRules,smartMatches,smartTrackValues,smartDistribution} from './music-smart.js';
 import {verificationFields,currentVerification,verificationIdentityKey,planVerification,shouldVerify,recordResult} from './music-verification.js';
 import {enrichmentProposal} from './deezer-enrichment.js';
 import {cardArtworkUrl} from './music-card-artwork.js';
@@ -445,6 +446,7 @@ export class MusicLibrary extends DurableObject {
   this.db=ctx.storage.sql;
   this.localAudio=env.DECLIC_LOCAL==='true';
   this.musicAssistant=env.musicAssistant;
+  this.smartHistory=env.smartHistory;
   this.musicResources=this.localAudio?env.musicResources:null;
   seedLibrary();
  }
@@ -1403,11 +1405,15 @@ export class MusicLibrary extends DurableObject {
    .sort((a,b)=>a.title.localeCompare(b.title,'fr')||a.id.localeCompare(b.id,'fr'));
  }
  discoveryReport(songs){
-  const index=importIdentityIndex(this.allTracks(),this.previews()),excluded=this.exclusions();
+  const all=this.allTracks(),index=importIdentityIndex(all,this.previews()),excluded=this.exclusions();
+  const base=(title,artist)=>recordingKey(String(title).replace(/\s*(?:\([^()]*\)|\[[^\]]*\]| - [^-]+)\s*$/,'').trim(),artist);
+  const versions=new Map();
+  for(const t of all){const key=base(t.title,t.artist);if(!versions.has(key))versions.set(key,t);}
   return songs.map(song=>{
    const {id,item:existing,conflict,alreadyLinked}=index.resolve(song);
    const status=conflict?'conflict':excluded.has(id)?'excluded':existing?(alreadyLinked?'existing':'link'):'new';
-   return {...song,id,...(existing?{title:existing.title,artist:existing.artist}:{}),status,playlists:existing?.playlists||[],year:existing?.year||null,localFile:Boolean(existing?.localId&&this.musicAssistant?.hasAudio(existing.localId))};
+   const related=!existing&&status==='new'&&importVersionType(song.title)?versions.get(base(song.title,song.artist)):null;
+   return {...song,id,...(existing?{title:existing.title,artist:existing.artist}:{}),status,...(related?{versionCandidate:true,relatedTitle:related.title}:{}),playlists:existing?.playlists||[],year:existing?.year||song.proposedYear||null,localFile:Boolean(existing?.localId&&this.musicAssistant?.hasAudio(existing.localId))};
   });
  }
  importDiscoveredTracks(songs){
@@ -1422,14 +1428,14 @@ export class MusicLibrary extends DurableObject {
    if(!['new','link'].includes(song.status)){results.push({providerId:song.providerId,status:song.status});continue;}
    handled.add(song.id);
    const item=known.get(song.id);
-   if(item){item.deezerId=song.providerId;item.deezerAlbumId=song.albumId||item.deezerAlbumId;item.artwork=song.artwork||item.artwork;item.album=song.album||item.album;item.explicit=song.explicit;item.hasPreview=song.hasPreview;item.metadataChecked=false;}
+   if(item){item.deezerId=song.providerId;item.deezerAlbumId=item.deezerAlbumId||song.albumId;item.artwork=item.artwork||song.artwork;item.album=item.album||song.album;item.explicit=song.explicit;item.hasPreview=song.hasPreview;item.metadataChecked=false;}
    else{
     const tag=artistTags.get(normalizeLibraryText(song.artist)),classification=classifyMusicRecord(song,libraryArtistGenreIndex);
-    const entry={id:song.id,title:song.title,artist:song.artist,year:0,proposedYear:song.proposedYear||0,playlists:[...new Set([...(tag?[tag]:[]),...classification.tags])],genreLabels:song.genreLabels||[],classificationSource:classification.source,classificationReview:classification.review,classified:true,classificationVersion:1,source:'Deezer',work:null,workSource:null,workUnconfirmed:false,search:normalizeLibraryText(song.title+' '+song.artist),deezerId:song.providerId,deezerAlbumId:song.albumId,album:song.album,isrc:song.isrc,artwork:song.artwork,explicit:song.explicit,hasPreview:song.hasPreview};
+    const entry={id:song.id,title:song.title,artist:song.artist,year:0,proposedYear:song.proposedYear||0,versionType:importVersionType(song.title),playlists:[...new Set([...(tag?[tag]:[]),...classification.tags])],genreLabels:song.genreLabels||[],classificationSource:classification.source,classificationReview:classification.review,classified:true,classificationVersion:1,source:'Deezer',work:null,workSource:null,workUnconfirmed:false,search:normalizeLibraryText(song.title+' '+song.artist),deezerId:song.providerId,deezerAlbumId:song.albumId,album:song.album,isrc:song.isrc,artwork:song.artwork,explicit:song.explicit,hasPreview:song.hasPreview};
     next.tracks.push(entry);known.set(song.id,entry);
    }
    index.add({...known.get(song.id),deezerId:song.providerId,isrc:song.isrc||known.get(song.id)?.isrc});
-   results.push({providerId:song.providerId,status:song.status==='new'?'added':'linked'});
+   results.push({providerId:song.providerId,id:song.id,status:song.status==='new'?'added':'linked'});
   }
   if(next.tracks.length>10000)return null;
   if(results.some(row=>['added','linked'].includes(row.status)))this.writeImportState(next,previous);
@@ -1441,11 +1447,7 @@ export class MusicLibrary extends DurableObject {
   const active=new Map(this.catalogView(all).filter(t=>!excluded.has(t.id)).map(t=>[t.id,t]));
   const aliases=new Map(this.catalogView(all,'duplicates').filter(t=>t.duplicateGroup).map(t=>[t.id,t.duplicateGroup]));
   const saved=this.savedPlaylists(),bySavedId=new Map(saved.map(p=>[p.id,p]));
-  const matchesPlaylist=id=>id==='mix'?()=>true:bySavedId.has(id)&&!bySavedId.get(id).imported?matchesFilters(bySavedId.get(id).filters):track=>track.playlists.includes(id);
-  const matchesFilters=selection=>{
-   const families=Object.values(selection).map(ids=>ids.map(matchesPlaylist));
-   return track=>families.every(family=>family.some(match=>match(track)));
-  };
+  const matchesPlaylist=this.playlistMatcher(bySavedId,all);
   const playlistChecks=[...libraryGroups().flatMap(group=>group.playlists.filter(p=>p.id!=='mix').map(p=>({id:p.id,name:p.name,category:group.name}))),...saved.map(p=>({id:p.id,name:p.name,category:'Playlists personnalisées'}))].map(p=>({...p,match:matchesPlaylist(p.id)}));
   const membershipCache=new Map();
   function memberships(id){
@@ -1718,7 +1720,92 @@ export class MusicLibrary extends DurableObject {
  savedPlaylists() {
   this.db.exec('CREATE TABLE IF NOT EXISTS library_playlist (id TEXT PRIMARY KEY, name TEXT NOT NULL, filters TEXT NOT NULL)');
   return [...this.db.exec('SELECT id,name,filters FROM library_playlist ORDER BY name').toArray()
-   .map(row=>({...row,filters:JSON.parse(row.filters)})),...this.importedSources().map(source=>({id:source.playlistId,name:source.name,filters:{},imported:true,sourceId:source.sourceId,image:source.image||null,link:source.link||null}))];
+   .map(row=>{const filters=JSON.parse(row.filters);return {...row,filters,kind:filters.static?'classic':'smart'};}),...this.importedSources().map(source=>({id:source.playlistId,name:source.name,filters:{},imported:true,sourceId:source.sourceId,image:source.image||null,link:source.link||null}))];
+ }
+
+
+ smartContext(tracks=this.allTracks()){
+  const previews=this.previews(),history=this.smartHistory?.()||new Map(),byId=new Map(tracks.map(t=>[t.id,t])),audio=new Map(),cache=new Map();
+  const audioFor=t=>{if(!t)return null;if(!audio.has(t.id))audio.set(t.id,this.previewInfo(previews,t));return audio.get(t.id);};
+  return track=>{
+   if(cache.has(track))return cache.get(track);
+   const info=audioFor(track),remote=info?.preview?.provider==='MP3 local'?this.previewInfo(previews,{...track,localId:null}):info;
+   const keys=[track.id,info?.preview?.id,track.deezerId,...(track.aliasAudioIds||[])].filter(Boolean).map(String);
+   const observations=[...new Set(keys.map(k=>history.get(k)).filter(Boolean))];
+   const stats=observations.length?observations.reduce((sum,row)=>({total:sum.total+row.total,correct:sum.correct+row.correct,rounds:sum.rounds+row.rounds,elapsed:sum.elapsed+row.elapsed,timed:sum.timed+row.timed,lastPlayed:Math.max(sum.lastPlayed,row.lastPlayed)}),{total:0,correct:0,rounds:0,elapsed:0,timed:0,lastPlayed:0}):null;
+   const pair=track.confirmedCover&&byId.get(track.confirmedCover.originalId);
+   const value=smartTrackValues(track,{audio:!!info?.preview,mp3:info?.preview?.provider==='MP3 local',excerpt:!!remote?.preview,stats,pairAudio:!!audioFor(pair)?.preview});
+   value.genre=[...(track.genreLabels||[]),...track.playlists.filter(tag=>validFilters.genres.has(tag))];
+   value.themes=[track.themes,...track.playlists.filter(tag=>validFilters.themes.has(tag))].filter(Boolean);
+   cache.set(track,value);return value;
+  };
+ }
+ smartView(data={}){
+  const all=this.catalogView(this.allTracks()),excluded=this.exclusions(),active=all.filter(t=>!excluded.has(t.id)),values=this.smartContext(all);
+  const saved=this.savedPlaylists(),matcher=this.playlistMatcher(new Map(saved.map(p=>[p.id,p])),all);
+  if(data.action==='balance')return {total:active.length,dimensions:smartDistribution(active.map(values)),historyAvailable:active.some(t=>values(t).plays!==null)};
+  if(data.action==='list')return {playlists:saved.map(p=>({...p,count:active.filter(matcher(p.id)).length}))};
+  const item=saved.find(p=>p.id===data.id),rules=data.rules?parseSmartRules(data.rules):null;
+  if(data.rules&&!rules)return {error:'Critères invalides.'};
+  if(!rules&&!item)return {error:'Playlist ou critères introuvables.'};
+  const skip=new Set(item?.filters?.excluded||[]);
+  const rows=active.filter(t=>rules?!skip.has(t.id)&&t.playlistMembership?.[item?.id]!==false&&smartMatches(rules,values(t)):matcher(item.id)(t));
+  const offset=Number(data.offset||0);if(!Number.isSafeInteger(offset)||offset<0)return {error:'Page invalide.'};
+  const previews=this.previews();
+  return {total:rows.length,next:offset+40<rows.length?offset+40:null,tracks:rows.slice(offset,offset+40).map(t=>({...this.describe(t),...this.previewInfo(previews,t),smart:values(t)}))};
+ }
+ smartCommand(data){
+  const saved=this.savedPlaylists(),item=saved.find(p=>p.id===data.id);
+  if(data.action==='exclude'||data.action==='include'){
+   if(!item?.filters.smart)return {error:'Playlist intelligente inconnue.'};
+   const ids=new Set(item.filters.excluded||[]);
+   if(!this.allTracks().some(t=>t.id===data.track))return {error:'Chanson inconnue.'};
+   if(data.action==='exclude')ids.add(data.track);else ids.delete(data.track);
+   item.filters.excluded=[...ids];
+   this.db.exec('UPDATE library_playlist SET filters=? WHERE id=?',JSON.stringify(item.filters),item.id);return {playlist:item};
+  }
+  if(data.action==='delete'){
+   if(!item||item.imported)return {error:'Playlist personnalisée inconnue.'};
+   if(saved.some(p=>p.id!==item.id&&p.filters.base?.includes(item.id)))return {error:'Cette playlist est utilisée par une autre playlist.'};
+   this.db.exec('DELETE FROM library_playlist WHERE id=?',item.id);return {ok:true};
+  }
+  let filters;
+  if(data.action==='save'){
+   const rules=parseSmartRules(data.rules);if(!rules)return {error:'Critères invalides.'};
+   if(data.id&&(!item||item.imported||item.filters.static))return {error:'Playlist non modifiable.'};
+   filters={smart:rules,excluded:item?.filters.excluded||[]};
+  }else if(data.action==='classic'){filters={static:[]};
+  }else if(data.action==='duplicate'||data.action==='convert'){
+   if(!item)return {error:'Playlist inconnue.'};
+   if(data.action==='convert'||item.imported){
+    const matcher=this.playlistMatcher(new Map(saved.map(p=>[p.id,p])));
+    const excluded=this.exclusions();filters={static:this.catalogView().filter(t=>!excluded.has(t.id)&&matcher(item.id)(t)).map(t=>t.id)};
+   }else filters=structuredClone(item.filters);
+  }else if(data.action==='add'){
+   if(!item?.filters.static||!Array.isArray(data.tracks)||data.tracks.length>100)return {error:'Playlist classique requise.'};
+   const valid=new Set(this.allTracks().map(t=>t.id));if(data.tracks.some(id=>!valid.has(id)))return {error:'Chanson inconnue.'};
+   item.filters.static=[...new Set([...item.filters.static,...data.tracks])];
+   this.db.exec('UPDATE library_playlist SET filters=? WHERE id=?',JSON.stringify(item.filters),item.id);return {playlist:item};
+  }else return {error:'Action inconnue.'};
+  const name=typeof data.name==='string'?data.name.trim():'';
+  if(!name||name.length>80)return {error:'Nom de playlist invalide.'};
+  const editing=data.action==='save'&&item;
+  if(!editing&&saved.length>=100)return {error:'Limite de 100 playlists.'};
+  const id=editing?item.id:'custom-'+crypto.randomUUID();
+  this.db.exec('INSERT OR REPLACE INTO library_playlist (id,name,filters) VALUES (?,?,?)',id,name,JSON.stringify(filters));
+  return {playlist:{id,name,filters,kind:filters.static?'classic':'smart'}};
+ }
+ smartDiscoveryState(key,action,data){
+  if(!this.localAudio||typeof key!=='string'||key.length>300)return null;
+  this.db.exec('CREATE TABLE IF NOT EXISTS library_smart_discovery (id TEXT PRIMARY KEY, data TEXT NOT NULL, updated INTEGER NOT NULL)');
+  if(action==='get'){const row=this.db.exec('SELECT data,updated FROM library_smart_discovery WHERE id=?',key).toArray()[0];return row?{...JSON.parse(row.data),updated:row.updated}:null;}
+  if(action==='set'){
+   this.db.exec('INSERT OR REPLACE INTO library_smart_discovery (id,data,updated) VALUES (?,?,?)',key,JSON.stringify(data),Date.now());
+   if(key.startsWith('search:'))this.db.exec("DELETE FROM library_smart_discovery WHERE id IN (SELECT id FROM library_smart_discovery WHERE id LIKE 'search:%' ORDER BY updated DESC LIMIT -1 OFFSET 100)");
+   return {ok:true};
+  }
+  if(action==='delete'){this.db.exec('DELETE FROM library_smart_discovery WHERE id=?',key);return {ok:true};}
+  return null;
  }
 
  savePlaylist(name,filters) {
@@ -1798,7 +1885,8 @@ export class MusicLibrary extends DurableObject {
   const needsSaved=[...playlists,...(filters.base||[])].some(customId);
   const saved=needsSaved?new Map(this.savedPlaylists().map(item=>[item.id,item])):new Map();
   if([...playlists,...(filters.base||[])].some(id=>customId(id)&&!saved.has(id)))return null;
-  const byId=this.playlistMatcher(saved);
+  const pool=this.catalogView(this.allTracks(),review);
+  const byId=this.playlistMatcher(saved,pool);
   const byFilters=selection=>{
    const families=Object.values(selection).map(ids=>ids.map(byId));
    return track=>families.every(family=>family.some(match=>match(track)));
@@ -1813,18 +1901,26 @@ export class MusicLibrary extends DurableObject {
   }
   const selected=[...selectedFamilies.values()];
   const extra=byFilters(filters);
-  return this.catalogView(this.allTracks(),review).filter(track=>selected.every(family=>family.some(match=>match(track)))&&extra(track));
+  return pool.filter(track=>selected.every(family=>family.some(match=>match(track)))&&extra(track));
  }
 
- playlistMatcher(saved){
-  const matchers=new Map();
+ playlistMatcher(saved,tracks){
+  const matchers=new Map(),resolving=new Set();
+  let context;
+  const values=track=>{context??=this.smartContext(tracks);return context(track);};
   function byId(id){
    if(matchers.has(id))return matchers.get(id);
    if(id==='mix')return ()=>true;
    const playlist=saved.get(id);
    if(!playlist||playlist.imported)return track=>track.playlists.includes(id);
-   const families=Object.values(playlist.filters||{}).map(ids=>ids.map(byId));
-   const match=track=>track.playlistMembership?.[id]??families.every(family=>family.some(test=>test(track)));
+   if(resolving.has(id))return ()=>false;
+   resolving.add(id);
+   const f=playlist.filters||{};
+   let match;
+   if(f.smart){const rules=parseSmartRules(f.smart);const excluded=new Set(f.excluded||[]);match=track=>!excluded.has(track.id)&&track.playlistMembership?.[id]!==false&&!!rules&&smartMatches(rules,values(track));}
+   else if(f.static){const ids=new Set(f.static);match=track=>track.playlistMembership?.[id]??ids.has(track.id);}
+   else {const families=Object.values(f).map(ids=>ids.map(byId));match=track=>track.playlistMembership?.[id]??families.every(family=>family.some(test=>test(track)));}
+   resolving.delete(id);
    matchers.set(id,match);
    return match;
   }
@@ -1852,10 +1948,9 @@ export class MusicLibrary extends DurableObject {
   const duplicateCounts={grouped:duplicateRows.filter(t=>t.duplicateGroup&&t.duplicateGroup!==t.id).length,unresolved:duplicateRows.filter(t=>!t.duplicateGroup).length};
   const disneyFilms=new Map();
   for(const track of active)if(track.playlists.includes('disney')&&track.work&&!track.workUnconfirmed){const name=cleanScreenWorkTitle(track.work),key=screenWorkKey(name);const old=disneyFilms.get(key)||{name,count:0};old.count++;disneyFilms.set(key,old);}
-  const saved=this.savedPlaylists();
+  const saved=this.savedPlaylists(),smartMatcher=this.playlistMatcher(new Map(saved.map(p=>[p.id,p])),active);
   if(saved.length)categories.push({id:'custom',name:'Playlists personnalisées',icon:'🎛️',
-   playlists:saved.map(item=>({...item,icon:'🎛️',references:this.matches({playlists:[item.id],filters:{}})
-    .filter(track=>!excluded.has(track.id)).length,playable:null}))});
+   playlists:saved.map(item=>({...item,icon:'🎛️',references:active.filter(smartMatcher(item.id)).length,playable:null}))});
   return {...(this.localAudio?{localAudio:true}:{}),...(this.musicResources?{resourcesEnabled:true}:{}),categories,references:categories.find(group=>group.id==='hits').playlists.find(item=>item.id==='mix').references,
    total:historical.length,audioCounts,audioRetryCounts,artworkCounts,duplicateCounts,artworkCovered:artworkCounts.local+artworkCounts.remote,artworkLocal:artworkCounts.local,playable:null,filterFamilies,deezerSources:this.importedSources(),assistant:this.musicAssistant?.configured(),musicPending:this.importState().tracks.filter(item=>!tracksById.has(item.id)&&item.classificationVersion!==1).length,musicClassificationReview:all.filter(item=>!excluded.has(item.id)&&item.classificationReview===true).length,reviewCounts,disneyFilms:[...disneyFilms.values()].sort((a,b)=>a.name.localeCompare(b.name,'fr')),manualMusicTags:[...manualMusicTags],manualCorrectionCount:all.filter(item=>item.manualCorrection).length,metadataPending:this.importState().tracks.filter(item=>!item.metadataChecked).length,linkProposals:this.linkProposals(),yearProposals:this.yearProposals().filter(row=>!correctedYears.has(row.id)).slice(0,100),import:this.refresh()};
  }
@@ -1901,8 +1996,11 @@ export class MusicLibrary extends DurableObject {
  candidates(params) {
   const excluded=this.exclusions();
   const previews=this.previews(),retries=this.previewRetryRows();
-  return this.matches({...params,review:''})?.filter(track=>!excluded.has(track.id))
-   .map(track=>({...this.describe(track),...this.previewInfo(previews,track),...this.previewRetryInfo(retries,track.id)}))??null;
+  const rows=this.matches({...params,review:''});if(!rows)return null;
+  const saved=params.playlists?.includes('mix')?this.savedPlaylists():[],matcher=this.playlistMatcher(new Map(saved.map(p=>[p.id,p])),rows);
+  return rows.filter(track=>!excluded.has(track.id)).map(track=>({...this.describe(track),
+   ...(saved.length?{playlists:[...new Set([...track.playlists.filter(id=>!saved.some(p=>p.id===id)),...saved.filter(p=>matcher(p.id)(track)).map(p=>p.id)])]}:{}),
+   ...this.previewInfo(previews,track),...this.previewRetryInfo(retries,track.id)}));
  }
 
  previewRetryRows(){

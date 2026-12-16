@@ -158,16 +158,44 @@ export async function deezerLibraryMetadata(input, albumCache, suppliedTrack, op
 function deezerDiscoveryRow(item){
  const providerId=String(item?.id||''),title=String(item?.title||'').trim().slice(0,180),artist=String(item?.artist?.name||'').trim().slice(0,180);
  if(!/^\d{1,20}$/.test(providerId)||!title||!artist)return null;
- return {providerId,title,artist,albumId:/^\d{1,20}$/.test(String(item.album?.id||''))?String(item.album.id):null,album:String(item.album?.title||'').slice(0,180),explicit:!!item.explicit_lyrics,artwork:libraryArtwork(item.album?.cover_medium||item.album?.cover_big),hasPreview:Boolean(track(item))};
+ return {providerId,title,artist,albumId:/^\d{1,20}$/.test(String(item.album?.id||''))?String(item.album.id):null,album:String(item.album?.title||'').slice(0,180),explicit:!!item.explicit_lyrics,artwork:libraryArtwork(item.album?.cover_medium||item.album?.cover_big),hasPreview:Boolean(track(item)),rank:Number.isFinite(item.rank)&&item.rank>0?item.rank:null,proposedYear:Number(String(item.release_date||'').slice(0,4))||null};
 }
 export async function deezerDiscovery(query,mode,offset){
  const phrase=query.replace(/["\\:]/g,' ').replace(/\s+/g,' ').trim();
  if(phrase.length<2)throw Error('Recherche trop courte.');
- const data=await deezer('/search',{q:mode==='artist'?'artist:"'+phrase+'"':'track:"'+phrase+'"',limit:50,index:offset});
+ if(mode==='historical')return historicalDeezer(phrase,offset);
+ const data=mode==='chart'?await deezer('/chart/0/tracks',{limit:50,index:offset}):await deezer('/search',{q:mode==='artist'?'artist:"'+phrase+'"':mode==='title'?'track:"'+phrase+'"':mode==='year'?'year:"'+phrase+'"':phrase,order:'RANKING',limit:50,index:offset});
  if(!Array.isArray(data.data))throw Error('Recherche Deezer indisponible.');
  const rows=[...new Map(data.data.map(deezerDiscoveryRow).filter(Boolean).filter(row=>mode!=='artist'||musicExact(row.artist)===musicExact(phrase)).map(row=>[row.providerId,row])).values()];
  const next=offset+data.data.length;
- return {songs:rows,next:data.data.length&&next<10000&&(data.next||next<Number(data.total))?next:null,total:Number.isFinite(Number(data.total))?Number(data.total):null};
+ return {songs:(mode==='chart'?rows:rows.sort((a,b)=>(b.rank??0)-(a.rank??0))).map((row,i)=>({...row,reason:mode==='chart'?'Classement Deezer · position '+(offset+i+1):row.rank?'Indice de popularité Deezer : '+row.rank:'Correspondance de recherche Deezer (popularité non confirmée)',source:'Deezer'})),next:data.data.length&&next<10000&&(data.next||next<Number(data.total))?next:null,total:Number.isFinite(Number(data.total))?Number(data.total):null};
+}
+// CC0 chart statements with explicit chart position, date, and source reference.
+// A Wikidata cross-reference is a discovery lead, not a proof of recording identity.
+async function historicalDeezer(phrase,offset){
+ const match=phrase.match(/^(\d{4})(?:[-–](\d{4}))?$/);
+ if(!match)throw Error('Indiquez une année ou une période, exemple 1980-1989.');
+ const first=Number(match[1]),last=Number(match[2]||match[1]);
+ if(first<1900||last<first||last-first>19||last>new Date().getFullYear())throw Error('Période invalide (20 ans maximum).');
+ const sparql='PREFIX prov: <http://www.w3.org/ns/prov#> SELECT DISTINCT ?entity ?title ?chartLabel ?position ?date ?deezer WHERE { VALUES ?chart { wd:Q193259 wd:Q180072 } ?entity p:P2291 ?statement; wdt:P2724 ?deezer; rdfs:label ?title. ?statement ps:P2291 ?chart; pq:P1352 ?position; pq:P585 ?date; prov:wasDerivedFrom ?reference. ?reference pr:P854 ?referenceURL. ?chart rdfs:label ?chartLabel. FILTER(LANG(?title)="en" && LANG(?chartLabel)="en") FILTER(?position >= 1 && ?position <= 10) FILTER(?date >= "'+first+'-01-01T00:00:00Z"^^xsd:dateTime && ?date < "'+(last+1)+'-01-01T00:00:00Z"^^xsd:dateTime) } ORDER BY ?position ?date ?entity ?deezer LIMIT 8 OFFSET '+offset;
+ const url=new URL('https://query.wikidata.org/sparql');url.searchParams.set('query',sparql);url.searchParams.set('format','json');
+ const response=await fetch(url,{headers:{Accept:'application/sparql-results+json','User-Agent':'DeclicParty/0.6 (https://github.com/tommcol/declic-party)'},redirect:'error',signal:AbortSignal.timeout(15000)});
+ if(!response.ok)throw Error('Classements Wikidata momentanément indisponibles.');
+ const raw=JSON.parse(await boundedProviderBody(response,300000)),bindings=raw.results?.bindings;
+ if(!Array.isArray(bindings))throw Error('Réponse Wikidata invalide.');
+ const songs=[],seen=new Set();let failures=0;
+ for(const row of bindings){
+  const id=row.deezer?.value,entity=row.entity?.value?.match(/^https?:\/\/www\.wikidata\.org\/entity\/(Q\d+)$/)?.[1];
+  if(!entity||!/^\d{1,20}$/.test(id||'')||seen.has(id))continue;
+  seen.add(id);
+  try{
+   const track=await deezerDiscoveryTrack(id);
+   if(musicExact(track.title)!==musicExact(row.title?.value))continue;
+   songs.push({...track,source:'Wikidata + Deezer',evidence:'https://www.wikidata.org/wiki/'+entity,reason:'Classement '+String(row.chartLabel?.value||'').slice(0,100)+' · n° '+Number(row.position?.value)+' · '+String(row.date?.value||'').slice(0,10)+' (Wikidata, fiche sourcée)'});
+  }catch{failures++;}
+ }
+ if(!songs.length&&failures)throw Error('Les références Deezer des classements n’ont pas pu être vérifiées.');
+ return {songs,next:bindings.length===8?offset+8:null,total:null};
 }
 export async function deezerVersionPreviews(title,artist){
  const term=value=>value.replace(/["\\:]/g,' ').replace(/\s+/g,' ').trim();

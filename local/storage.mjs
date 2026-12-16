@@ -1,3 +1,4 @@
+import {roundOutcome,responseElapsed} from '../public/engine.js';
 import {existsSync, mkdirSync} from 'node:fs';
 import {join} from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
@@ -51,7 +52,30 @@ export function openStorage(directory, deliverAlarm) {
     timers.set(actor,timer);
   }
 
+  const historyCache=new Map();
   return {
+    musicHistory(owner){
+      const actor='host:'+owner,index=read.get(actor,'archive-index');
+      const sig=index?.value;if(!sig)return new Map();
+      const last=historyCache.get(owner);
+      if(last&&Buffer.from(sig).equals(last.sig))return last.rows;
+      const rows=new Map();
+      for(const entry of deserialize(sig)){
+        const record=read.get(actor,'archive:'+entry.code);if(!record)continue;
+        const archive=deserialize(record.value);
+        for(const game of archive.games||[])for(const round of game.rounds||[]){
+          const q=round.question||{},id=q.trackId;if(!id)continue;
+          const key=String(id),row=rows.get(key)||{total:0,correct:0,rounds:0,elapsed:0,timed:0,lastPlayed:0};
+          row.rounds++;row.lastPlayed=Math.max(row.lastPlayed,Number(archive.endedAt)||0);
+          for(const result of round.results||[]){
+            if(['title','artist','both'].includes(q.target)){row.total++;if(roundOutcome(q,result.result)==='complete')row.correct++;}
+            const time=responseElapsed(result.result||{});if(Number.isFinite(time)&&time>=0){row.elapsed+=time;row.timed++;}
+          }
+          rows.set(key,row);
+        }
+      }
+      if(historyCache.size>=10)historyCache.clear();historyCache.set(owner,{sig:Buffer.from(sig),rows});return rows;
+    },
     eveningActive(){return db.prepare("SELECT 1 FROM records WHERE actor LIKE 'host:%' AND key IN ('active','pending') LIMIT 1").get()!==undefined;},
     restoreAlarms(){
       for(const {actor,at} of alarms.iterate())arm(actor,at);

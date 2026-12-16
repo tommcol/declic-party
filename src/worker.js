@@ -197,7 +197,7 @@ async function automationRun(owner,task,allowed,env){
  if(task.kind==='playlists'){
   const sources=await library.importedSources();
   const cursor=task.cursor||0;
-  if(cursor>=sources.length)return {done:true,total:sources.length};
+  if(cursor>=sources.length){const smart=await library.smartView({action:'list'});return {done:true,total:sources.length,report:{smart:smart.playlists.filter(p=>p.kind==='smart').length}};}
   const source=sources[cursor],remote=await deezerLibraryPlaylist(source.sourceId);
   if(!allowed())return {};
   const sync=await library.automationRefreshPlaylist(remote);
@@ -225,6 +225,24 @@ async function libraryRoute(req,env,url){
  if(!credential)return json({error:'Accès animateur refusé.'},403);
  const owner=await digest(credential);
  const library=env.MUSIC_LIBRARY.getByName(owner);
+ if(url.pathname==='/api/library/smart'&&env.DECLIC_LOCAL==='true'){
+  try{
+   if(req.method==='GET'){
+    const action=url.searchParams.get('action')||'list';
+    if(!['list','balance','preview'].includes(action))return json({error:'Action inconnue.'},400);
+    const result=await library.smartView({action,id:url.searchParams.get('id'),offset:Number(url.searchParams.get('offset')||0)});
+    return json(result,result.error?400:200);
+   }
+   if(req.method!=='POST'||req.headers.get('Origin')!==url.origin)return json({error:'Origine ou méthode refusée.'},403);
+   const data=JSON.parse(await boundedText(req,50000));
+   if(data.action==='preview'){
+    const result=await library.smartView(data);return json(result,result.error?400:200);
+   }
+   const evening=await env.ROOMS.getByName('host:'+owner).evening('GET',{});
+   if(evening.body?.active||env.musicAutomation?.view(owner).evening)return json({error:'Clôturez la soirée avant de modifier les playlists.'},409);
+   const result=await library.smartCommand(data);return json(result,result.error?400:200);
+  }catch(error){return json({error:error.message},400);}
+ }
  if(url.pathname==='/api/library/automation'&&env.DECLIC_LOCAL==='true'&&env.musicAutomation){
   try{
    if(req.method==='GET')return json({...env.musicAutomation.view(owner),history:await library.automationHistory()});
@@ -490,8 +508,17 @@ async function libraryRoute(req,env,url){
   }
   if(url.pathname==='/api/library/discovery'&&env.DECLIC_LOCAL==='true'){
    const query=(url.searchParams.get('q')||'').trim(),mode=url.searchParams.get('mode'),offset=Number(url.searchParams.get('offset')||0);
-   if(query.length<2||query.length>120||!['artist','title'].includes(mode)||!Number.isSafeInteger(offset)||offset<0||offset>=10000)return json({error:'Recherche invalide.'},400);
-   try{const page=await deezerDiscovery(query,mode,offset);return json({rows:await library.discoveryReport(page.songs),next:page.next,total:page.total});}
+   if(query.length<2||query.length>120||!['artist','title','keyword','year','chart','historical'].includes(mode)||!Number.isSafeInteger(offset)||offset<0||offset>=10000)return json({error:'Recherche invalide.'},400);
+   try{
+    const key='search:'+JSON.stringify([query.toLowerCase(),mode,offset]),cached=await library.smartDiscoveryState(key,'get');
+    const evening=await env.ROOMS.getByName('host:'+owner).evening('GET',{});
+    if(evening.body?.active||env.musicAutomation?.view(owner).evening)return json({error:'Découverte suspendue pendant une soirée.'},409);
+    let page=cached&&Date.now()-cached.updated<86400000?cached:null;
+    if(!page){page=await deezerDiscovery(query,mode,offset);await library.smartDiscoveryState(key,'set',page);}
+    const rows=await library.discoveryReport(page.songs),refusals=await library.smartDiscoveryState('refused','get');
+    const refused=new Set(refusals?.ids||[]);
+    return json({rows:rows.filter(r=>!refused.has(r.providerId)),next:page.next,total:page.total,cached:page===cached,refused:refused.size});
+   }
    catch(error){return json({error:'Recherche Deezer impossible : '+error.message},502);}
   }
   if(url.pathname==='/api/library/previews'){
@@ -558,12 +585,27 @@ async function libraryRoute(req,env,url){
   }
   if(req.method==='POST'&&url.pathname==='/api/library/discovery'&&env.DECLIC_LOCAL==='true'){
    let data;
-   try{data=JSON.parse(await boundedText(req,2048));}catch{return json({error:'Demande invalide.'},400);}
+   try{data=JSON.parse(await boundedText(req,16000));}catch{return json({error:'Demande invalide.'},400);}
+   if(req.headers.get('Origin')!==url.origin)return json({error:'Origine refusée.'},403);
+   const evening=await env.ROOMS.getByName('host:'+owner).evening('GET',{});
+   if(evening.body?.active||env.musicAutomation?.view(owner).evening)return json({error:'Découverte suspendue pendant une soirée.'},409);
+   if(data.action==='refuse'||data.action==='restore-refusals'){
+    if(data.action==='restore-refusals'){await library.smartDiscoveryState('refused','delete');return json({ok:true});}
+    if(!/^\d{1,20}$/.test(data.id||''))return json({error:'Référence invalide.'},400);
+    const previous=await library.smartDiscoveryState('refused','get'),ids=[...new Set([...(previous?.ids||[]),data.id])];
+    if(ids.length>10000)return json({error:'Limite des refus atteinte.'},409);
+    await library.smartDiscoveryState('refused','set',{ids});return json({ok:true});
+   }
    if(!Array.isArray(data?.ids)||!data.ids.length||data.ids.length>8||new Set(data.ids).size!==data.ids.length||data.ids.some(id=>typeof id!=='string'||!/^\d{1,20}$/.test(id)))return json({error:'Sélection invalide.'},400);
+   const targets=data.playlists||[];
+   if(!Array.isArray(targets)||targets.length>20)return json({error:'Playlists invalides.'},400);
+   const saved=targets.length?(await library.savedPlaylists()):[];
+   if(targets.some(id=>!saved.some(p=>p.id===id&&p.kind==='classic')))return json({error:'Choisissez des playlists classiques.'},400);
    const fetched=await Promise.allSettled(data.ids.map(deezerDiscoveryTrack));
    const songs=fetched.filter(result=>result.status==='fulfilled').map(result=>result.value);
    const result=await library.importDiscoveredTracks(songs);
    if(!result)return json({error:'Limite de la bibliothèque atteinte.'},409);
+   for(const id of targets){const tracks=result.results.filter(r=>r.id).map(r=>r.id);if(tracks.length)await library.smartCommand({action:'add',id,tracks});}
    const failures=data.ids.filter((_,index)=>fetched[index].status==='rejected').map(providerId=>({providerId,status:'failed'}));
    return json({results:[...result.results,...failures]});
   }

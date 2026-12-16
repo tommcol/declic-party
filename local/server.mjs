@@ -32,8 +32,8 @@ export function createLocalServer({worker, PartyRoom, MusicLibrary}, directory, 
       get:(_,method)=>(...args)=>runRoom(name,room=>room[method](...args))
     })},
     MUSIC_LIBRARY:{getByName:name=>new Proxy({},{
-      get:(_,method)=>(...args)=>storage.library(name,['automationUndo','automationRefreshPlaylist','seriesCommand','verificationMark','verificationStart','verificationControl','verificationFinish','setExcluded','confirmCoverRelation','removeCoverRelation','saveMusicRelations','saveMusicCorrection','rememberDeezerEnrichment','applyDeezerEnrichment','resetMusicCorrection','changeCardProtection','classificationApply','classificationUndo','savePlaylist','savePreview','saveArtwork','rememberArtworkAttempts','changeMusicResource','importDeezer','prepareDeezerJob','renameDeezerPlaylist','startDeezerJob','finishDeezerBatch','importDiscoveredTracks','undoImport','attachLocalMusic','applyMusicClassification','confirmMusicYear','applyMusicMetadata','chooseMusicLink','saveCartoucheurAsset','deleteCartoucheurAsset'].includes(method),state=>
-        new MusicLibrary({storage:state},env)[method](...args))
+      get:(_,method)=>(...args)=>storage.library(name,['smartCommand','smartDiscoveryState','automationUndo','automationRefreshPlaylist','seriesCommand','verificationMark','verificationStart','verificationControl','verificationFinish','setExcluded','confirmCoverRelation','removeCoverRelation','saveMusicRelations','saveMusicCorrection','rememberDeezerEnrichment','applyDeezerEnrichment','resetMusicCorrection','changeCardProtection','classificationApply','classificationUndo','savePlaylist','savePreview','saveArtwork','rememberArtworkAttempts','changeMusicResource','importDeezer','prepareDeezerJob','renameDeezerPlaylist','startDeezerJob','finishDeezerBatch','importDiscoveredTracks','undoImport','attachLocalMusic','applyMusicClassification','confirmMusicYear','applyMusicMetadata','chooseMusicLink','saveCartoucheurAsset','deleteCartoucheurAsset'].includes(method),state=>
+        new MusicLibrary({storage:state},{...env,smartHistory:()=>storage.musicHistory(name)})[method](...args))
     })}
   };
 

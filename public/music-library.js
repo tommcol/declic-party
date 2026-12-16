@@ -1,3 +1,4 @@
+import {openSmartMusic} from './music-smart.js';
 import {openMusicAutomation} from './music-automation.js';
 import {createMusicSeries} from './music-series.js';
 import {createQualityDashboard} from './music-quality.js';
@@ -67,7 +68,7 @@ export function openMusicLibrary(root, request, escape, options={}) {
  const navigation=()=>`<nav class="music-library-actions music-studio-nav" aria-label="Espaces Music Studio">
   <div class="music-workspace-tabs">
    <button type="button" class="btn ghost" data-action="library-back">← ${backLabel()}</button>
-   ${button('Ma bibliothèque','playlist','mix')}${button('Mes playlists','home')}${button('Découvrir','discover')}${button('À vérifier','review')+(summary.localAudio?button('Mémoire des vérifications','verification-home'):'')}
+   ${button('Ma bibliothèque','playlist','mix')}${button('Mes playlists','home')}${summary.localAudio?button('Playlists intelligentes','smart-home'):''}${button('Découvrir','discover')}${button('À vérifier','review')+(summary.localAudio?button('Mémoire des vérifications','verification-home'):'')}
    <button type="button" class="btn ghost" data-library="workspace-games">Mes jeux</button><button type="button" class="btn ghost" data-library="workspace-automation">Automatisation</button>
   </div>
   <div class="music-global-search" role="search"><label class="sr-only" for="music-global-query">Rechercher dans toute la bibliothèque</label><input id="music-global-query" data-global-library-query type="search" maxlength="120" placeholder="Rechercher un titre, artiste, album, playlist, œuvre, année ou genre" value="${escape(browseQuery||query)}"><button type="button" class="btn ghost" data-library="global-search">Rechercher</button></div>
@@ -118,6 +119,11 @@ export function openMusicLibrary(root, request, escape, options={}) {
   const states={running:'En cours ou à reprendre',paused:'En pause',stopped:'Arrêté',done:'Terminé'};
   panel.innerHTML='<h3>'+escape(states[job.status]||job.status)+'</h3><progress max="'+Math.max(1,job.total)+'" value="'+job.processed+'" style="width:100%"></progress><p><strong>'+job.processed+' / '+job.total+' éléments traités</strong> · '+job.ignored+' ignorés dès le départ · '+job.skipped+' devenus inutiles · '+job.recovered+' informations confirmées ou récupérées · '+job.review+' à vérifier · '+job.failed+' échecs</p>'+(job.pauseReason?'<p>'+escape(job.pauseReason)+'</p>':'')+
    (job.status!=='done'?'<div class="row">'+button('Mettre en pause','verification-control','pause',job.status==='running'?'':'disabled')+button('Arrêter','verification-control','stop',job.status!=='stopped'?'':'disabled')+button('Reprendre','verification-control','resume')+'</div>':'');
+ }
+ function showSmart(initial){
+  generation++;clearTimeout(timer);verificationGeneration++;
+  root.innerHTML='<section class="music-library">'+navigation()+'<h1>Playlists intelligentes</h1><div data-smart-workspace></div></section>';
+  openSmartMusic(root.querySelector('[data-smart-workspace]'),{request,escape,initial,onChange:async()=>{options.invalidate();invalidateBrowse();await loadSummary();},onOpen:id=>{playlist=id;category='';dynamic=false;filters={};query='';offset=0;review='';disneyWork='';excluded=false;show();},onDiscover:(q,field)=>{showDiscovery();const input=root.querySelector('[data-discovery-query]');input.value=field==='decade'?q+'-'+(Number(q)+9):field==='genre'||field==='origin'?label(q):q;root.querySelector('[data-discovery-mode]').value=field==='artist'?'artist':field==='year'||field==='decade'?'historical':'keyword';root.querySelector('[data-library="discover-search"]').click();}});
  }
  function showAutomation(){
   generation++;clearTimeout(timer);verificationGeneration++;
@@ -187,7 +193,7 @@ export function openMusicLibrary(root, request, escape, options={}) {
  function browseRows(mode){
   if(mode==='playlists'){
    const customKind=item=>item.imported?'Importée':item.intelligent||item.smart?'Intelligente':item.automatic?'Automatique':item.theme||item.thematic?'Thématique':item.type||item.kind||'Personnalisée';
-   const rows=[...summary.categories.flatMap(group=>group.playlists.map(item=>({...item,kind:'Intégrée',group:group.name}))),
+   const rows=[...summary.categories.flatMap(group=>group.playlists.map(item=>({...item,kind:group.id==='custom'?(item.imported?'Importée Deezer':item.kind==='classic'?'Classique':'Intelligente'):['themes','party','screen'].includes(group.id)?'Thématique':'Intégrée',group:group.name}))),
     ...(summary.playlists||[]).map(item=>({...item,kind:customKind(item),group:item.imported?(item.source||'Deezer'):item.group||'Personnalisée'}))];
    return [...new Map(rows.map(row=>[row.id,row])).values()].map(row=>{const all=browseTracksCache||[],members=all.filter(track=>row.id==='mix'||(track.playlists||[]).includes(row.id)),readinessKnown=row.kind==='Intégrée'||row.id==='mix'||(all.length>0&&all.every(track=>Array.isArray(track.playlists))),hasExcerpt=track=>Boolean(track.preview?.preview||track.preview?.url||track.audioPreview||previews.get(track.id)?.url);return {...row,songCount:row.references??members.length,readinessKnown,playable:readinessKnown?members.filter(track=>track.localFile||hasExcerpt(track)).length:null,excerpts:readinessKnown?members.filter(hasExcerpt).length:null,localMp3:readinessKnown?members.filter(track=>track.localFile).length:null,missing:readinessKnown?members.filter(track=>!track.localFile&&!hasExcerpt(track)).length:null};}).sort((a,b)=>compareMusicLabels(a.name,b.name));
   }
@@ -335,7 +341,7 @@ export function openMusicLibrary(root, request, escape, options={}) {
     body='<button type="button" class="btn ghost" data-library="browse-back">← Retour à la liste</button>'+(browseMode==='artists'?button('Rechercher les succès absents sur Deezer','artist-deezer',row.key):'')+'<h2>'+escape(row.name)+'</h2>'+workArtwork+heading+browseTrackList(row.tracks);
    }
   }else if(browseMode==='titles'||browseMode==='search'){
-   body='<p><strong>'+format.format(rows.length)+' titre(s)</strong> · '+format.format(browseSelection.size)+' sélectionné(s)</p><div class="row">'+button('Tout désélectionner','browse-clear')+button('Comparer ('+browseSelection.size+')','browse-compare',String(browseSelection.size),browseSelection.size>=2&&browseSelection.size<=4?'':'disabled')+button('Préparer les vérifications','browse-review','',browseSelection.size?'':'disabled')+button('Exporter la sélection','browse-export',String(browseSelection.size),browseSelection.size?'':'disabled')+'</div>'+browseBulkPlaylistControls()+browseCompareMarkup()+browseVerificationMarkup()+browseTrackList(page)+pageControls(browseOffset?Math.max(0,browseOffset-browsePageSize):null,browseOffset+browsePageSize<rows.length?browseOffset+browsePageSize:null,'browse-page');
+   body='<p><strong>'+format.format(rows.length)+' titre(s)</strong> · '+format.format(browseSelection.size)+' sélectionné(s)</p><div class="row">'+button('Tout désélectionner','browse-clear')+button('Comparer ('+browseSelection.size+')','browse-compare',String(browseSelection.size),browseSelection.size>=2&&browseSelection.size<=4?'':'disabled')+button('Préparer les vérifications','browse-review','',browseSelection.size?'':'disabled')+button('Exporter la sélection','browse-export',String(browseSelection.size),browseSelection.size?'':'disabled')+(summary.localAudio?button('Enregistrer la recherche intelligente','smart-save-browser'):'')+'</div>'+browseBulkPlaylistControls()+browseCompareMarkup()+browseVerificationMarkup()+browseTrackList(page)+pageControls(browseOffset?Math.max(0,browseOffset-browsePageSize):null,browseOffset+browsePageSize<rows.length?browseOffset+browsePageSize:null,'browse-page');
   }else if(browseMode==='playlists'){
    body='<p>'+format.format(rows.length)+' playlists · intégrées, personnalisées et importées conservées séparément.</p><div class="library-grid">'+page.map(row=>'<div class="library-card">'+(row.image?'<img src="'+escape(row.image)+'" alt="" loading="lazy" width="64" height="64" style="object-fit:cover">':'')+'<strong>'+escape(row.name)+'</strong><span>'+escape(row.group||row.kind)+' · '+format.format(row.songCount||0)+' chanson(s)</span>'+ (row.readinessKnown?'<span>'+format.format(row.playable||0)+' exploitables · '+format.format(row.excerpts||0)+' extraits · '+format.format(row.localMp3||0)+' MP3 · '+format.format(row.missing||0)+' ressources audio manquantes</span>':'<span>Ressources détaillées non calculées pour cette playlist.</span>')+'<span>Type · '+escape(row.kind||'Non renseigné')+'</span>'+button('Ouvrir la playlist','playlist',row.id)+'</div>').join('')+'</div>'+pageControls(browseOffset?Math.max(0,browseOffset-browsePageSize):null,browseOffset+browsePageSize<rows.length?browseOffset+browsePageSize:null,'browse-page');
   }else{
@@ -415,6 +421,7 @@ export function openMusicLibrary(root, request, escape, options={}) {
     </div>
     ${summary.localAudio&&playlist==='mix'&&!review&&!disneyWork&&!excluded?'<p class="mini">Vérification du catalogue complet : les extraits déjà validés et les MP3 locaux sont conservés.</p><p data-library-message role="status" aria-live="polite"></p>':''}
     ${filterMarkup()}
+    ${summary.localAudio&&!excluded&&!review&&!disneyWork&&!playlist.startsWith('custom-')?button('Enregistrer cette recherche intelligente','smart-save-search'):''}
     <div class="music-library-actions">
      <input data-library="search" type="search" maxlength="100" aria-label="Titre ou artiste" placeholder="Titre ou artiste" value="${escape(query)}">
      <select data-library="sort" aria-label="Trier">${[...(summary.playlists||[]).some(p=>p.id===playlist&&p.imported)?[['source','Ordre Deezer']]:[],['title','Titre A–Z'],['artist','Artiste A–Z'],['year','Année croissante'],['year-desc','Année décroissante']].map(([id,name])=>`<option value="${id}" ${sort===id?'selected':''}>${name}</option>`).join('')}</select>
@@ -935,9 +942,10 @@ export function openMusicLibrary(root, request, escape, options={}) {
  }
  function discoveryMarkup(){
   const panel=root.querySelector('[data-discovery-results]');if(!panel)return;
-  const statuses={new:'À ajouter',link:'Déjà référencé · associer Deezer',existing:'Déjà présent',conflict:'Doublon ou version à vérifier',excluded:'Titre exclu'};
+  const visible=discoveryRows.filter(row=>!root.querySelector('[data-discovery-new-only]')?.checked||row.status==='new');
+  const statuses={new:'Nouveauté possible',link:'Déjà référencé · associer Deezer',existing:'Déjà présent',conflict:'Doublon ou version à vérifier',excluded:'Titre exclu'};
   panel.innerHTML='<div class="row">'+button('Tout sélectionner sur cette page','discover-all')+button('Tout désélectionner','discover-clear')+'</div>'+
-   (discoveryRows.length?'<ul class="music-library-tracks">'+discoveryRows.map(row=>'<li><div><strong>'+escape(row.title)+'</strong><span>'+escape(row.artist)+(row.album?' · '+escape(row.album):'')+'</span><small>'+escape(statuses[row.status]||'À vérifier')+' · '+(row.hasPreview?'Extrait annoncé disponible':'Sans extrait Deezer annoncé')+'</small>'+(row.playlists?.length?'<small>'+escape(row.playlists.map(label).join(' · '))+'</small>':'')+'</div><label><input type="checkbox" data-library="discover-select" value="'+escape(row.providerId)+'" '+(discoverySelected.has(row.providerId)?'checked ':'')+(!['new','link'].includes(row.status)?'disabled':'')+'> Ajouter</label></li>').join('')+'</ul>':'<p>Aucun titre correspondant sur cette page.</p>')+
+   (visible.length?'<ul class="music-library-tracks">'+visible.map(row=>'<li>'+(row.artwork?'<img src="'+escape(row.artwork)+'" width="48" height="48" alt="" loading="lazy">':'')+'<div><strong>'+escape(row.title)+'</strong><span>'+escape(row.artist)+(row.album?' · '+escape(row.album):'')+(row.year?' · '+row.year:'')+'</span><small>'+escape(row.versionCandidate?'Version différente proposée · '+row.relatedTitle:statuses[row.status]||'À vérifier')+' · '+(row.hasPreview?'Extrait annoncé disponible':'Sans extrait Deezer annoncé')+'</small><small>'+escape(row.reason||'Source Deezer')+(row.evidence&&/^https:\/\/www\.wikidata\.org\/wiki\/Q\d+$/.test(row.evidence)?' · <a href="'+escape(row.evidence)+'" target="_blank" rel="noopener noreferrer">Classement sourcé</a>':'')+' · <a href="https://www.deezer.com/track/'+escape(row.providerId)+'" target="_blank" rel="noopener noreferrer">Source</a></small>'+(row.playlists?.length?'<small>'+escape(row.playlists.map(label).join(' · '))+'</small>':'')+'</div>'+(row.hasPreview?button('Écouter','discover-listen',row.providerId):'')+button('Écarter','discover-refuse',row.providerId)+'<label><input type="checkbox" data-library="discover-select" value="'+escape(row.providerId)+'" '+(discoverySelected.has(row.providerId)?'checked ':'')+(!['new','link'].includes(row.status)?'disabled':'')+'> Ajouter</label></li>').join('')+'</ul>':'<p>Aucun titre correspondant sur cette page.</p>')+
    pageControls(discoveryHistory.length?discoveryHistory.at(-1):null,discoveryNext,'discover-page');
   discoverySelection();
  }
@@ -954,7 +962,7 @@ export function openMusicLibrary(root, request, escape, options={}) {
  function showDiscovery(){
   generation++;clearTimeout(timer);
   discoveryQuery='';discoveryMode='artist';discoveryPage=0;discoveryNext=null;discoveryHistory=[];discoveryRows=[];discoverySelected.clear();
-  root.innerHTML='<section class="music-library">'+navigation()+'<h1>Ajouter des titres à la bibliothèque</h1><p>Recherchez dans Deezer, cochez les titres souhaités et ajoutez-les sans créer de nouvelle playlist. Les genres sont classés automatiquement ; les informations incertaines restent à vérifier.</p><div class="row">'+(reviewBatch?button('Reprendre la correction en série','batch-review','resume'):'')+'<select data-discovery-mode aria-label="Mode de recherche"><option value="artist">Par artiste (nom exact)</option><option value="title">Par titre</option></select><input data-discovery-query type="search" maxlength="120" placeholder="Artiste ou titre" aria-label="Artiste ou titre">'+button('Rechercher','discover-search')+'</div><div class="row"><strong data-discovery-selection>0 titre(s) sélectionné(s)</strong>'+button('Ajouter les titres sélectionnés','discover-add','','disabled')+'</div><div data-discovery-results aria-live="polite"></div><p data-library-message role="status"></p></section>';
+  root.innerHTML='<section class="music-library">'+navigation()+'<h1>Ajouter des titres à la bibliothèque</h1><p>Découvrez les titres classés par indice Deezer. Une recherche par mots-clés suggère des candidats, sans prouver leur appartenance au thème ni leur notoriété historique. Ajoutez uniquement les titres choisis.</p><div class="row">'+(reviewBatch?button('Reprendre la correction en série','batch-review','resume'):'')+'<select data-discovery-mode aria-label="Mode de recherche"><option value="artist">Par artiste (nom exact)</option><option value="title">Par titre</option><option value="keyword">Thème, genre, ambiance, pays, film, événement (mots-clés)</option><option value="year">Année / période</option><option value="chart">Classement Deezer actuel</option><option value="historical">Top 10 historiques UK / USA (année ou 1980-1989)</option></select><input data-discovery-query type="search" maxlength="120" placeholder="Artiste, titre, période…" aria-label="Artiste, titre ou période">'+button('Rechercher','discover-search')+'</div><div class="row"><label>Suggestions de recherche <select data-library="discover-preset"><option value="">Choisir un thème</option><option value="historical|1980-1989">Top 10 historiques années 80</option><option value="historical|1990-1999">Top 10 historiques années 90</option><option value="historical|2000-2009">Top 10 historiques années 2000</option><option value="keyword|tubes français années 2000">Succès français années 2000 · recherche</option><option value="keyword|tubes été">Tubes de l’été · recherche</option><option value="keyword|musique de films">Cinéma · recherche</option><option value="keyword|génériques télévision">Télévision · recherche</option><option value="keyword|classic rock">Classiques du rock · recherche</option><option value="keyword|party hits">Soirée festive · recherche</option><option value="keyword|live concert">Versions live · recherche</option><option value="keyword|cover reprise">Reprises · recherche</option></select></label></div><div class="row"><strong data-discovery-selection>0 titre(s) sélectionné(s)</strong>'+button('Ajouter les titres sélectionnés','discover-add','','disabled')+'</div><div class="row"><label>Ajouter aussi aux playlists classiques <select data-discovery-dest multiple size="3">'+summary.categories.flatMap(g=>g.playlists.filter(p=>p.kind==='classic').map(p=>'<option value="'+escape(p.id)+'">'+escape(p.name)+'</option>')).join('')+'</select></label>'+button('Rétablir les suggestions écartées','discover-restore')+'</div><label><input type="checkbox" data-library="discover-only-new" data-discovery-new-only> Nouveautés uniquement</label><audio data-discovery-audio controls></audio><div data-discovery-results aria-live="polite"></div><p data-library-message role="status"></p></section>';
  }
  let aiBundle=null,aiRows=[],aiPage=0,aiSelected=new Set(),aiAllowManual=false;
  const aiEndpoint='/api/library/classification-transfer';
@@ -986,6 +994,23 @@ export function openMusicLibrary(root, request, escape, options={}) {
   if(!target||target.disabled)return;
   const {value,dataset:{library:action}}=target;
   try{
+   if(action==='smart-home'){showSmart();return;}
+   if(action==='smart-save-browser'){
+    const rules=browseQuery?[{field:'query',op:'contains',value:browseQuery}]:[];
+    for(const [key,value] of Object.entries(browseFilters)){
+     const field=({playlist:'tag',preview:'excerpt',cover:'artwork'})[key]||key;
+     if(['verified','popularity','difficulty'].includes(key)||key==='playlist'&&value.startsWith('custom-'))throw Error('Ce filtre ne peut pas être enregistré fidèlement. Créez la playlist avec les critères avancés.');
+     rules.push({field,op:'eq',value:['year','decade'].includes(key)?Number(value):['mp3','preview','cover'].includes(key)?value==='available':value});
+    }
+    if(!rules.length)throw Error('Ajoutez un filtre ou une recherche.');
+    showSmart({name:'',groups:[rules]});return;
+   }
+   if(action==='smart-save-search'){
+    const groups=Object.values(filters).reduce((acc,ids)=>acc.flatMap(g=>ids.map(id=>[...g,{field:'tag',op:'eq',value:id}])),[query?[{field:'query',op:'contains',value:query}]:[]]);
+    if(playlist&&playlist!=='mix'&&!playlist.startsWith('custom-'))groups.forEach(g=>g.push({field:'tag',op:'eq',value:playlist}));
+    if(groups.length>12||groups.some(g=>!g.length))throw Error('Ajoutez un filtre ou une recherche (12 combinaisons maximum).');
+    showSmart({name:'',groups});return;
+   }
    if(action==='workspace-automation'&&summary.localAudio){showAutomation();return;}
    if(action==='workspace-games'||action==='workspace-automation'){root.dispatchEvent(new CustomEvent('music-workspace',{detail:{workspace:action==='workspace-games'?'games':'automation'},bubbles:true}));return;}
    if(action==='classification-transfer'){await loadSummary();showAiTransfer();return;}
@@ -1327,9 +1352,12 @@ export function openMusicLibrary(root, request, escape, options={}) {
    if(action==='analysis'||action==='posters'){root.dispatchEvent(new CustomEvent(action==='analysis'?'music-analysis':'music-posters',{bubbles:true}));return;}
    if(action==='artwork'){showArtwork();return;}
    if(action==='discover'){showDiscovery();return;}
+   if(action==='discover-listen'){const audio=root.querySelector('[data-discovery-audio]');audio.src='/api/music/preview/'+value;await audio.play();return;}
+   if(action==='discover-refuse'){await request('/api/library/discovery','POST',{action:'refuse',id:value});discoverySelected.delete(value);discoveryRows=discoveryRows.filter(r=>r.providerId!==value);discoveryMarkup();return;}
+   if(action==='discover-restore'){await request('/api/library/discovery','POST',{action:'restore-refusals'});if(discoveryQuery)await loadDiscovery();message('Suggestions rétablies.');return;}
    if(action==='discover-search'){
     if(discoveryBusy)return;
-    const value=root.querySelector('[data-discovery-query]').value.trim(),mode=root.querySelector('[data-discovery-mode]').value;
+    const mode=root.querySelector('[data-discovery-mode]').value,value=mode==='chart'?'Classement':root.querySelector('[data-discovery-query]').value.trim();
     if(value.length<2)throw Error('Saisissez au moins deux caractères.');
     discoveryQuery=value;discoveryMode=mode;discoveryPage=0;discoveryHistory=[];discoveryNext=null;discoveryRows=[];discoverySelected.clear();
     discoverySelection();target.disabled=true;await loadDiscovery();return;
@@ -1353,7 +1381,8 @@ export function openMusicLibrary(root, request, escape, options={}) {
     try{
      for(let i=0;i<ids.length;i+=8){
       if(!root.isConnected||!root.querySelector('[data-discovery-results]'))break;
-      const result=await request('/api/library/discovery','POST',{ids:ids.slice(i,i+8)});
+      const playlists=[...root.querySelector('[data-discovery-dest]').selectedOptions].map(o=>o.value);
+      const result=await request('/api/library/discovery','POST',{ids:ids.slice(i,i+8),playlists});
       for(const row of result.results){
        if(row.status==='failed'){counts.failed++;continue;}
        if(row.status==='added')counts.added++;else if(row.status==='linked')counts.linked++;else counts.skipped++;
@@ -1542,6 +1571,8 @@ export function openMusicLibrary(root, request, escape, options={}) {
   if(dataset.library==='deezer-report-filter'){
    deezerReportFilter=value;deezerReportPage=0;renderDeezerReportRows();return;
   }
+  if(dataset.library==='discover-preset'){if(value){const [mode,query]=value.split('|');root.querySelector('[data-discovery-mode]').value=mode;root.querySelector('[data-discovery-query]').value=query;root.querySelector('[data-library="discover-search"]').click();}return;}
+  if(dataset.library==='discover-only-new'){discoveryMarkup();return;}
   if(dataset.library==='discover-select'){
    const row=discoveryRows.find(item=>item.providerId===value);
    if(discoveryBusy||!row||!['new','link'].includes(row.status)){event.target.checked=discoverySelected.has(value);return;}
