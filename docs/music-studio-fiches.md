@@ -23,6 +23,9 @@ Dans **Vérifications & historique**, **Restaurer la dernière modification** re
 - [Picard — Cover Art Archive](https://picard-docs.musicbrainz.org/en/v2.13/config/options_cover_art_providers.html) distingue l’image d’une édition de l’image représentative d’un groupe d’éditions.
 - [Chromaprint — code et licence](https://github.com/acoustid/chromaprint/blob/master/LICENSE.md) et [beets — AcoustID](https://docs.beets.io/en/stable/plugins/chroma.html) documentent la reconnaissance par empreinte. Le chantier réutilise le moteur d’analyse FFmpeg et l’import déporté existants, sans intégrer de binaire ou de dépendance supplémentaire.
 - Les références MusicBee, Mixxx, Picard et beets du chantier 02 restent documentées dans [la refonte ergonomique](music-studio-refonte-ux.md).
+- [MediaMonkey — recherche de métadonnées](https://www.mediamonkey.com/wiki/WebHelp%3AGetting_Track_Information_from_the_Internet) et [MusicBee — outils de tags](https://musicbee.fandom.com/wiki/Tools_Menu) distinguent la recherche ciblée de la gestion des tags à l’échelle de la collection.
+- [Rekordbox — manuel](https://cdn.rekordbox.com/files/20261125175011/rekordbox7.3.0_manual_EN.pdf#page=82) sépare les mesures BPM, le classement éditorial et les playlists. Dans Déclic Party, la difficulté estimée, les mesures du morceau et les résultats des joueurs restent des données distinctes.
+- [Spotify — référence des titres](https://developer.spotify.com/personal/documentation/web-api/reference/get-track) et [Apple Music — attributs d’une chanson](https://developer.apple.com/documentation/applemusicapi/songs/attributes-data.dictionary?changes=l_9) servent de repères pour séparer les identifiants de fournisseur des attributs de la chanson. L’intégration active réutilise Deezer.
 
 ## Suite du chantier
 

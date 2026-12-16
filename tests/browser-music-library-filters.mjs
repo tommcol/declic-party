@@ -39,7 +39,7 @@ const server=createServer(async(req,res)=>{
  if(path==='/music-library.js'||path==='/music-library-browser.js'||path==='/music-card-artwork.js'){
   res.writeHead(200,{'content-type':'text/javascript; charset=utf-8'});res.end(await readFile(join(root,'public',path.slice(1))));return;
  }
- if(path==='/catalog.js') {res.writeHead(200,{'content-type':'text/javascript; charset=utf-8'});res.end('export const knownCoverRelations = new Map();');return;}
+ if(path==='/catalog.js') {res.writeHead(200,{'content-type':'text/javascript; charset=utf-8'});res.end('export function knownCoverRelations(){return [];}');return;}
  if(path==='/work-posters.js') {res.writeHead(200,{'content-type':'text/javascript; charset=utf-8'});res.end("let posters={}; export function setWorkPosters(rows){posters=rows||{}} export function lookupWorkPoster(work){return posters[String(work).toLowerCase().replace(/[^a-z0-9]/g,'')]||null} export function workReleaseYear(work){return lookupWorkPoster(work)?.year||null}");return;}
  res.writeHead(404);res.end('not found');
 });
