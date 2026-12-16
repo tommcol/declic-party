@@ -62,3 +62,22 @@ export function musicSearchMatches(text, query) {
 export function compareMusicLabels(a, b, locale = 'fr') {
   return String(a ?? '').localeCompare(String(b ?? ''), locale, {sensitivity: 'base', numeric: true, ignorePunctuation: true});
 }
+
+export function musicTrackMatchesFilters(track, filters = {}, hasPreview = track?.preview?.preview || track?.preview?.url || track?.audioPreview) {
+  for (const [key, expected] of Object.entries(filters)) {
+    if (!expected) continue;
+    if (key === 'genre' && !(track.genreLabels || track.genres || []).some(value => normalizeMusicLabel(value) === normalizeMusicLabel(expected))) return false;
+    if (key === 'origin' && !(track.originLabels || track.origins || []).some(value => normalizeMusicLabel(value) === normalizeMusicLabel(expected))) return false;
+    if (key === 'playlist' && !(track.playlists || []).some(value => normalizeMusicLabel(value) === normalizeMusicLabel(expected))) return false;
+    if (key === 'version' && normalizeMusicLabel(track.versionType) !== normalizeMusicLabel(expected)) return false;
+    if (key === 'decade') {
+      const year = Number(track.year || 0);
+      if (!year || `${Math.floor(year / 10) * 10}` !== expected) return false;
+    }
+    if (key === 'mp3' && Boolean(track.localFile) !== (expected === 'available')) return false;
+    if (key === 'preview' && Boolean(hasPreview) !== (expected === 'available')) return false;
+    if (key === 'cover' && Boolean(track.artwork || track.cover || track.coverUrl) !== (expected === 'available')) return false;
+    if (key === 'verified' && Boolean(track.manualMusicVerified || track.audioReviewed || track.metadataVerified) !== (expected === 'verified')) return false;
+  }
+  return true;
+}
