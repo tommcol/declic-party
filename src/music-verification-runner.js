@@ -1,6 +1,23 @@
 import {verificationCompareValue} from './music-verification.js';
 const verificationOutcome=(status,source,detail,extra={})=>({status,source,detail,...extra});
 const verificationTemporary=(source,error)=>verificationOutcome('temporary-error',source,String(error?.message||error).slice(0,240));
+// Strict candidate scoring: exact credits are required by the provider adapter.
+const candidateNorm=v=>String(v||'').normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+export function automationConfidence(track,candidate,policy){
+ const criteria=[];
+ if(!candidate?.providerId)return {score:0,level:'uncertain',criteria:['Aucun candidat unique']};
+ let score=65;criteria.push('Titre et artiste exacts : 65');
+ const id=track.creditCorrected?null:track.deezerId;
+ if(id&&String(id)!==String(candidate.providerId)||track.isrc&&candidate.isrc&&track.isrc.toUpperCase()!==candidate.isrc.toUpperCase())return {score:0,level:'uncertain',criteria:['Identifiant contradictoire']};
+ if(id&&String(id)===String(candidate.providerId)){score+=35;criteria.push('Identifiant Deezer identique : +35');}
+ if(track.isrc&&candidate.isrc&&track.isrc.toUpperCase()===candidate.isrc.toUpperCase()){score+=35;criteria.push('ISRC identique : +35');}
+ if(track.album&&candidate.album&&candidateNorm(track.album)===candidateNorm(candidate.album)){score+=15;criteria.push('Album identique : +15');}
+ const expected=track.deezerAlbumId||track.deezerAssociation?.albumId;
+ if(expected&&candidate.albumId&&String(expected)!==String(candidate.albumId))return {score:0,level:'uncertain',criteria:['Édition différente']};
+ if(track.album&&candidate.album&&candidateNorm(track.album)!==candidateNorm(candidate.album))score=Math.min(score,64);
+ score=Math.min(score,100);
+ return {score,level:score>=policy.high?'reliable':score>=policy.probable?'probable':'uncertain',criteria};
+}
 export async function inspectVerification({track:t,fields,shared={}},services){
  const out={};const has=f=>fields.includes(f);
  const put=(f,r)=>{if(has(f))out[f]=r;};
@@ -12,7 +29,7 @@ export async function inspectVerification({track:t,fields,shared={}},services){
   put('mp3',t.localFile?verificationOutcome('verified','Index MP3 local','Fichier indexé et inchangé'):t.localId?verificationOutcome('review','Index MP3 local','Fichier absent ou modifié ; réindexer le dossier'):services.mp3Configured?verificationOutcome('missing','Index MP3 local','Aucun MP3 associé dans l’index actuel'):verificationOutcome('review','Index MP3 local','Dossier MP3 non configuré'));
  }
  if(has('classification')){
-  try{const c=await services.classify(t);const consistent=c.tags.every(tag=>t.playlists?.includes(tag));put('classification',verificationOutcome(c.review||!consistent?'review':'verified',c.source||'Classification locale',c.review?'Genres incertains':consistent?'Classification cohérente':'Proposition de catégories à confirmer', {value:c.tags}));}
+  try{const c=await services.classify(t);const consistent=c.tags.every(tag=>t.playlists?.includes(tag));const apply=services.policy&&c.source==='genre'&&!c.review&&c.tags.length&&!t.protectedFields?.includes('tags');put('classification',verificationOutcome(c.review||!consistent&&!apply?'review':'verified',c.source||'Classification locale',c.review?'Genres incertains':consistent?'Classification cohérente':apply?'Catégories issues des genres documentés':'Proposition de catégories à confirmer', {value:c.tags,...(apply&&!consistent?{fill:{autoTags:c.tags}}:{})}));}
   catch(e){put('classification',verificationTemporary('Classification locale',e));}
  }
  if(has('poster')&&!out.poster){
@@ -26,6 +43,7 @@ export async function inspectVerification({track:t,fields,shared={}},services){
    }else if(t.isrc&&m.isrc&&t.isrc.toUpperCase()!==m.isrc.toUpperCase()){
     for(const f of need)put(f,verificationOutcome('review','Deezer','ISRC différent : version à confirmer'));
    }else{
+    const confidence=services.policy?automationConfidence(t,m,services.policy):null;
     put('identity',verificationOutcome('verified','Deezer','Crédits identiques'));
     if(has('album'))put('album',{...verificationCompareValue(t.album,m.album),fill:{album:m.album}});
     if(has('identifiers'))put('identifiers',{...verificationCompareValue(t.isrc,m.isrc),fill:{isrc:m.isrc}});
@@ -45,15 +63,24 @@ export async function inspectVerification({track:t,fields,shared={}},services){
       else put('artwork',verificationOutcome('verified','Deezer','Pochette de la référence exacte',{fill:{artwork:m.artwork},share:Boolean(key?.startsWith('dz:')&&!t.artwork)}));
      }else put('artwork',verificationOutcome('missing','Deezer','Pochette non trouvée',{share:Boolean(key?.startsWith('dz:')&&m.albumId===key.slice(3))}));
     }
+    if(confidence)for(const f of need)if(out[f]){
+     out[f].confidence=confidence;
+     if(out[f].status==='verified'&&confidence.level!=='reliable')out[f]={...out[f],status:'review',detail:confidence.level==='probable'?'Correspondance probable : validation requise':'Correspondance incertaine : à vérifier'};
+    }
    }
   }catch(e){for(const f of need)if(!out[f])put(f,verificationTemporary('Deezer',e));}
  }
  if(has('audio')){
   try{
-   const {hit,status}=await services.audio(t);
-   if(hit){await services.checkAudio(hit);put('audio',verificationOutcome('verified','Deezer','Extrait accessible',{providerId:hit.id,explicit:hit.explicit}));}
+   const {hit,status,metadata}=await services.audio(t);
+   if(hit){
+    const confidence=services.policy?automationConfidence(t,metadata,services.policy):null;
+    if(confidence&&confidence.level!=='reliable')put('audio',verificationOutcome('review','Deezer','Extrait proposé : '+confidence.level,{providerId:hit.id,confidence}));
+    else {await services.checkAudio(hit);put('audio',verificationOutcome('verified','Deezer','Extrait accessible',{providerId:hit.id,explicit:hit.explicit,...(confidence?{confidence}:{})}));}
+   }
    else put('audio',verificationOutcome(status==='ambiguous'?'review':'missing','Deezer',status==='unavailable'?'Version trouvée sans extrait':status==='ambiguous'?'Version à confirmer':'Aucun extrait correspondant'));
   }catch(e){put('audio',verificationTemporary('Deezer',e));}
  }
  return out;
 }
+

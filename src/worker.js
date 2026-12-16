@@ -128,11 +128,115 @@ async function cartoucheurRoute(req,env,url){
  }
  return json({error:'Méthode non autorisée.'},405);
 }
+async function verificationStep(owner,env,url,allowed){
+ const library=env.MUSIC_LIBRARY.getByName(owner);
+   if(verificationBusy.size)return {error:"Une vérification est déjà en cours."};
+   verificationBusy.add(owner);
+   try{
+    const next=await library.verificationNext();
+    if(!next.entry)return {job:next.job};
+    const t=next.track;
+    if(!allowed())return {job:next.job};
+    const policy=next.job.automation?.settings;
+    let candidate;
+    const metadata=async(track,fields)=>{const m=await (candidate??=deezerLibraryMetadata({...track,deezerId:track.creditCorrected?null:track.deezerId},new Map(),undefined,{albumDetails:fields.includes("genre"),strictEdition:true}));return m;};
+    const results=t?await inspectVerification(next,{
+     mp3Configured:env.musicAssistant?.configured()?.mp3Configured,
+     classify:track=>library.verificationClassify(track),
+     metadata,
+     policy,
+     year:(isrc,track)=>env.musicAssistant.musicBrainzYear(isrc,track.title,track.artist,{strict:true}),
+     audio:async track=>{
+      if(!policy)return libraryPreviewMatch({...track,deezerId:track.creditCorrected?null:track.deezerId,isrc:track.creditCorrected?null:track.isrc});
+      const m=await metadata(track,[]);if(!m.providerId)return {hit:null,status:m.choices?.length?'ambiguous':'no-match'};
+      const match=await libraryPreviewMatch({...track,deezerId:m.providerId});
+      return {hit:match.hit?.id===m.providerId?match.hit:null,status:match.status,metadata:m};
+     },
+     checkArtwork:async image=>{
+      const target=new URL(image);if(target.protocol!=='https:'||!target.hostname.endsWith('.dzcdn.net'))throw Error('Adresse image non reconnue.');
+      const response=await fetch(target,{redirect:'error',headers:{Range:'bytes=0-4095'},signal:AbortSignal.timeout(8000)});
+      try{if(!response.ok||!response.headers.get('Content-Type')?.startsWith('image/'))throw Error('Image temporairement inaccessible.');}finally{await response.body?.cancel();}
+     },
+     checkAudio:async hit=>{
+      const response=await musicRoute(new Request(new URL(hit.preview,url.origin)));
+      if(!response.ok){await response.body?.cancel();throw Error('Extrait temporairement inaccessible (HTTP '+response.status+')');}
+      const reader=response.body?.getReader();
+      if(!reader)throw Error('Extrait vide');
+      try{const {value}=await reader.read();if(!value?.length)throw Error('Extrait vide');}finally{await reader.cancel();}
+     },
+     poster:async track=>{
+      const inventory=await library.screenPosterInventory();
+      const work=inventory.find(item=>item.key===screenWorkKey(track.work));
+      if(!work)return {status:'review',source:'Catalogue',detail:'Œuvre ou adaptation à confirmer'};
+      const response=await env.workPosters.refresh([work],0,'',['retry','track','force'].includes(next.job.mode));
+      const poster=response.posters[work.key],attempt=response.attempts[work.key];
+      return poster?{status:'verified',source:poster.source||'Affiches cinéma / TV',detail:'Affiche de l’œuvre trouvée',share:true}:{
+       status:attempt?.status==='temporary'?'temporary-error':'missing',source:'Affiches cinéma / TV',detail:attempt?.message||'Aucune affiche trouvée',share:true};
+     }
+    }):{};
+    const expected=Object.fromEntries(Object.entries(next.records||{}).map(([field,record])=>[field,record.signature]));
+    if(policy&&t?.preview&&!t.localFile&&results.audio?.providerId&&results.audio.providerId!==t.preview.id)results.audio={...results.audio,status:'review',detail:'Une autre association existe : validation manuelle requise'};
+    if(!allowed())return {job:next.job};
+    const result=await library.verificationFinish(next.job.id,next.job.cursor,expected,results);
+    return result;
+   }finally{verificationBusy.delete(owner);}
+}
+async function automationRun(owner,task,allowed,env){
+ const library=env.MUSIC_LIBRARY.getByName(owner);
+ if(task.status==='cancelled'){
+  const job=await library.verificationView();
+  if(job?.id===task.jobId)await library.verificationControl('stop');
+  return {cleaned:true};
+ }
+ if(!allowed())return {};
+ if(task.kind==='duplicates'){
+  const {rows}=await library.qualitySnapshot();
+  const candidates=rows.filter(r=>r.duplicate).map(({id,title,artist})=>({id,title,artist}));
+  return {done:true,report:{duplicates:candidates.length},items:candidates.slice(0,200)};
+ }
+ if(task.kind==='playlists'){
+  const sources=await library.importedSources();
+  const cursor=task.cursor||0;
+  if(cursor>=sources.length)return {done:true,total:sources.length};
+  const source=sources[cursor],remote=await deezerLibraryPlaylist(source.sourceId);
+  if(!allowed())return {};
+  const sync=await library.automationRefreshPlaylist(remote);
+  if(sync.error)throw Error(sync.error);
+  const report=sync.report;
+  const item={sourceId:source.sourceId,title:source.name,added:sync.added,review:sync.review,conflicts:report.conflicts,remote:remote.songs.length,local:source.count};
+  return {cursor:cursor+1,total:sources.length,items:[...(task.items||[]),item],done:cursor+1>=sources.length};
+ }
+ let job=await library.verificationView();
+ if(job?.automation?.taskId!==task.id){
+  if(job&&!['done','stopped'].includes(job.status))return {paused:true,error:'Une vérification manuelle est déjà ouverte.'};
+  const fields={audio:['audio'],images:['artwork','poster'],metadata:['identity','album','year','genre','identifiers'],classification:['classification'],verify:verificationFields}[task.kind];
+  const result=await library.verificationStart(task.mode,null,fields,null,{taskId:task.id,settings:task.settings});
+  if(result.error)throw Error(result.error);
+  return {jobId:result.job.id,job:result.job,done:result.job.status==='done'};
+ }
+ if(job.status==='paused'&&task.job?.status==='paused')job=(await library.verificationControl('resume')).job;
+ if(job.status==='done'||job.status==='stopped')return {jobId:job.id,job,done:true};
+ const result=await verificationStep(owner,env,new URL('http://localhost'),allowed);
+ if(result.error)return {};
+ return {jobId:job.id,job:result.job,done:result.job?.status==='done',paused:result.job?.status==='paused'};
+}
 async function libraryRoute(req,env,url){
  const credential=req.headers.get('Authorization')?.match(/^Bearer ([0-9a-f]{64})$/)?.[1];
  if(!credential)return json({error:'Accès animateur refusé.'},403);
  const owner=await digest(credential);
  const library=env.MUSIC_LIBRARY.getByName(owner);
+ if(url.pathname==='/api/library/automation'&&env.DECLIC_LOCAL==='true'&&env.musicAutomation){
+  try{
+   if(req.method==='GET')return json({...env.musicAutomation.view(owner),history:await library.automationHistory()});
+   if(req.method!=='POST'||req.headers.get('Origin')!==url.origin)return json({error:'Origine ou méthode refusée.'},403);
+   const data=JSON.parse(await boundedText(req,20000));
+   if(data.action==='undo'){
+    if(env.musicAutomation.view(owner).evening||verificationBusy.size)return json({error:'Attendez la fin du traitement ou de la soirée.'},409);
+    const result=await library.automationUndo(data.id);return json(result,result.error?409:200);
+   }
+   return json(env.musicAutomation.command(owner,data));
+  }catch(error){return json({error:error.message},400);}
+ }
  if(url.pathname==='/api/library/series'&&env.DECLIC_LOCAL==='true'){
   if(req.method==='GET')return json({session:await library.seriesView()});
   if(req.method!=='POST'||req.headers.get('Origin')!==url.origin)return json({error:'Origine ou méthode refusée.'},403);
@@ -159,7 +263,7 @@ async function libraryRoute(req,env,url){
    }
    if(req.method!=='POST'||req.headers.get('Origin')!==url.origin)return json({error:'Origine ou méthode refusée.'},403);
    const data=JSON.parse(await boundedText(req,1024*1024));
-   if(['pause','stop','resume'].includes(data.action))return json(await library.verificationControl(data.action));
+   if(['pause','stop','resume'].includes(data.action)){const job=await library.verificationView();if(env.musicAutomation?.owns(owner,job?.id))return json({error:'Pilotez ce traitement depuis Automatisation.'},409);return json(await library.verificationControl(data.action));}
    const evening=await env.ROOMS.getByName('host:'+owner).evening('GET',{});
    if(evening.body?.active)return json({error:'Clôturez la soirée avant de vérifier la bibliothèque.'},409);
    if(verificationBusy.has(owner))return json({error:'Une vérification est déjà en cours. Réessayez dans quelques secondes.'},409);
@@ -171,43 +275,10 @@ async function libraryRoute(req,env,url){
     return json(result,result.error?409:200);
    }
    if(data.action!=='step')return json({error:'Action inconnue.'},400);
-   verificationBusy.add(owner);
-   try{
-    const next=await library.verificationNext();
-    if(!next.entry)return json({job:next.job});
-    const t=next.track;
-    const results=t?await inspectVerification(next,{
-     mp3Configured:env.musicAssistant?.configured()?.mp3Configured,
-     classify:track=>library.verificationClassify(track),
-     metadata:(track,fields)=>deezerLibraryMetadata({...track,deezerId:track.creditCorrected?null:track.deezerId},new Map(),undefined,{albumDetails:fields.includes('genre'),strictEdition:true}),
-     year:(isrc,track)=>env.musicAssistant.musicBrainzYear(isrc,track.title,track.artist,{strict:true}),
-     audio:track=>libraryPreviewMatch({...track,deezerId:track.creditCorrected?null:track.deezerId,isrc:track.creditCorrected?null:track.isrc}),
-     checkArtwork:async image=>{
-      const target=new URL(image);if(target.protocol!=='https:'||!target.hostname.endsWith('.dzcdn.net'))throw Error('Adresse image non reconnue.');
-      const response=await fetch(target,{redirect:'error',headers:{Range:'bytes=0-4095'},signal:AbortSignal.timeout(8000)});
-      try{if(!response.ok||!response.headers.get('Content-Type')?.startsWith('image/'))throw Error('Image temporairement inaccessible.');}finally{await response.body?.cancel();}
-     },
-     checkAudio:async hit=>{
-      const response=await musicRoute(new Request(new URL(hit.preview,url.origin)));
-      if(!response.ok){await response.body?.cancel();throw Error('Extrait temporairement inaccessible (HTTP '+response.status+')');}
-      const reader=response.body?.getReader();
-      if(!reader)throw Error('Extrait vide');
-      try{const {value}=await reader.read();if(!value?.length)throw Error('Extrait vide');}finally{await reader.cancel();}
-     },
-     poster:async track=>{
-      const inventory=await library.screenPosterInventory();
-      const work=inventory.find(item=>item.key===screenWorkKey(track.work));
-      if(!work)return {status:'review',source:'Catalogue',detail:'Œuvre ou adaptation à confirmer'};
-      const response=await env.workPosters.refresh([work],0,'',['retry','track','force'].includes(next.job.mode));
-      const poster=response.posters[work.key],attempt=response.attempts[work.key];
-      return poster?{status:'verified',source:poster.source||'Affiches cinéma / TV',detail:'Affiche de l’œuvre trouvée',share:true}:{
-       status:attempt?.status==='temporary'?'temporary-error':'missing',source:'Affiches cinéma / TV',detail:attempt?.message||'Aucune affiche trouvée',share:true};
-     }
-    }):{};
-    const expected=Object.fromEntries(Object.entries(next.records||{}).map(([field,record])=>[field,record.signature]));
-    const result=await library.verificationFinish(next.job.id,next.job.cursor,expected,results);
-    return json(result,result.error?409:200);
-   }finally{verificationBusy.delete(owner);}
+   const existing=await library.verificationView();
+   if(env.musicAutomation?.owns(owner,existing?.id))return json({job:existing});
+   const result=await verificationStep(owner,env,url,()=>true);
+   return json(result,result.error?409:200);
   }catch(error){return json({error:error.message},400);}
  }
  if(url.pathname==='/api/library/music-resources'&&env.musicResources){
@@ -679,6 +750,7 @@ async function libraryRoute(req,env,url){
  return json({error:'Route de bibliothèque inconnue.'},404);
 }
 export default {
+ automationRun,
  async fetch(req,env){
   try{
    const url=new URL(req.url);
@@ -1605,4 +1677,5 @@ export class PartyRoom extends DurableObject {
  }
  webSocketError(ws){ws.close(1011,'Connexion interrompue');}
 }
+
 

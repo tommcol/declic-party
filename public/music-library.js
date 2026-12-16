@@ -1,3 +1,4 @@
+import {openMusicAutomation} from './music-automation.js';
 import {createMusicSeries} from './music-series.js';
 import {createQualityDashboard} from './music-quality.js';
 import {showMusicResources} from './music-resources.js';
@@ -117,6 +118,11 @@ export function openMusicLibrary(root, request, escape, options={}) {
   const states={running:'En cours ou à reprendre',paused:'En pause',stopped:'Arrêté',done:'Terminé'};
   panel.innerHTML='<h3>'+escape(states[job.status]||job.status)+'</h3><progress max="'+Math.max(1,job.total)+'" value="'+job.processed+'" style="width:100%"></progress><p><strong>'+job.processed+' / '+job.total+' éléments traités</strong> · '+job.ignored+' ignorés dès le départ · '+job.skipped+' devenus inutiles · '+job.recovered+' informations confirmées ou récupérées · '+job.review+' à vérifier · '+job.failed+' échecs</p>'+(job.pauseReason?'<p>'+escape(job.pauseReason)+'</p>':'')+
    (job.status!=='done'?'<div class="row">'+button('Mettre en pause','verification-control','pause',job.status==='running'?'':'disabled')+button('Arrêter','verification-control','stop',job.status!=='stopped'?'':'disabled')+button('Reprendre','verification-control','resume')+'</div>':'');
+ }
+ function showAutomation(){
+  generation++;clearTimeout(timer);verificationGeneration++;
+  root.innerHTML='<section class="music-library">'+navigation()+'<h1>Assistant musical automatique</h1><div data-music-automation></div><p data-library-message role="status"></p></section>';
+  openMusicAutomation(root.querySelector('[data-music-automation]'),{request,escape,playlists:[...entries.values()],selected:[...entries.keys()].filter(id=>options.isSelected?.(id)),onCard:async id=>{try{const data=await request('/api/library/track-card?id='+encodeURIComponent(id));showMusicEditor(data.track,data,'history');}catch(e){message(e.message);}},onPlaylist:async id=>{await loadSummary();root.querySelector('[data-library="assistant"]')?.click();setTimeout(()=>{[...root.querySelectorAll('[data-library="deezer-sync"]')].find(b=>b.value===id)?.click();},100);}});
  }
  async function showVerification(){
   generation++;clearTimeout(timer);verificationGeneration++;
@@ -980,6 +986,7 @@ export function openMusicLibrary(root, request, escape, options={}) {
   if(!target||target.disabled)return;
   const {value,dataset:{library:action}}=target;
   try{
+   if(action==='workspace-automation'&&summary.localAudio){showAutomation();return;}
    if(action==='workspace-games'||action==='workspace-automation'){root.dispatchEvent(new CustomEvent('music-workspace',{detail:{workspace:action==='workspace-games'?'games':'automation'},bubbles:true}));return;}
    if(action==='classification-transfer'){await loadSummary();showAiTransfer();return;}
    if(action==='ai-export'){
@@ -1567,5 +1574,5 @@ export function openMusicLibrary(root, request, escape, options={}) {
   }
  });
  root.textContent='Chargement de la bibliothèque…';
- void loadSummary().then(()=>{if(!root.isConnected)return;show();if(!summary.localAudio)return;const initial=options.initialSection;if(initial==='resource-issues'||initial==='discover'||initial==='artwork'||initial==='import'||initial==='review'||initial==='disney'||initial==='classification'){const action=initial==='import'?'assistant':initial==='classification'?'classification-transfer':initial;root.querySelector('[data-library="'+action+'"]')?.click();}},error=>{root.textContent=error.message;});
+ void loadSummary().then(()=>{if(!root.isConnected)return;show();if(!summary.localAudio)return;const initial=options.initialSection;if(initial==='automation-assistant'){showAutomation();return;}if(initial==='resource-issues'||initial==='discover'||initial==='artwork'||initial==='import'||initial==='review'||initial==='disney'||initial==='classification'){const action=initial==='import'?'assistant':initial==='classification'?'classification-transfer':initial;root.querySelector('[data-library="'+action+'"]')?.click();}},error=>{root.textContent=error.message;});
 }

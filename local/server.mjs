@@ -5,6 +5,7 @@ import {pipeline} from 'node:stream/promises';
 import {WebSocketServer} from 'ws';
 import {openStorage} from './storage.mjs';
 import {rehearsalPlayers} from './rehearsal.mjs';
+import {createMusicAutomation} from './music-automation.mjs';
 import {createMusicAssistant} from './music-assistant.mjs';
 import {createMusicResources} from './music-resources.mjs';
 import {createWorkPosterService} from './work-posters.mjs';
@@ -31,10 +32,13 @@ export function createLocalServer({worker, PartyRoom, MusicLibrary}, directory, 
       get:(_,method)=>(...args)=>runRoom(name,room=>room[method](...args))
     })},
     MUSIC_LIBRARY:{getByName:name=>new Proxy({},{
-      get:(_,method)=>(...args)=>storage.library(name,['seriesCommand','verificationMark','verificationStart','verificationControl','verificationFinish','setExcluded','confirmCoverRelation','removeCoverRelation','saveMusicRelations','saveMusicCorrection','rememberDeezerEnrichment','applyDeezerEnrichment','resetMusicCorrection','changeCardProtection','classificationApply','classificationUndo','savePlaylist','savePreview','saveArtwork','rememberArtworkAttempts','changeMusicResource','importDeezer','prepareDeezerJob','renameDeezerPlaylist','startDeezerJob','finishDeezerBatch','importDiscoveredTracks','undoImport','attachLocalMusic','applyMusicClassification','confirmMusicYear','applyMusicMetadata','chooseMusicLink','saveCartoucheurAsset','deleteCartoucheurAsset'].includes(method),state=>
+      get:(_,method)=>(...args)=>storage.library(name,['automationUndo','automationRefreshPlaylist','seriesCommand','verificationMark','verificationStart','verificationControl','verificationFinish','setExcluded','confirmCoverRelation','removeCoverRelation','saveMusicRelations','saveMusicCorrection','rememberDeezerEnrichment','applyDeezerEnrichment','resetMusicCorrection','changeCardProtection','classificationApply','classificationUndo','savePlaylist','savePreview','saveArtwork','rememberArtworkAttempts','changeMusicResource','importDeezer','prepareDeezerJob','renameDeezerPlaylist','startDeezerJob','finishDeezerBatch','importDiscoveredTracks','undoImport','attachLocalMusic','applyMusicClassification','confirmMusicYear','applyMusicMetadata','chooseMusicLink','saveCartoucheurAsset','deleteCartoucheurAsset'].includes(method),state=>
         new MusicLibrary({storage:state},env)[method](...args))
     })}
   };
+
+  const automation=createMusicAutomation(directory,{enabled:!rehearsal.active,eveningActive:()=>storage.eveningActive()||musicAssistant.isProcessing?.(),run:(owner,task,allowed)=>worker.automationRun(owner,task,allowed,env)});
+  if(!rehearsal.active)env.musicAutomation=automation;
 
   function runRoom(name,action) {
     let entry=rooms.get(name);
@@ -196,6 +200,7 @@ export function createLocalServer({worker, PartyRoom, MusicLibrary}, directory, 
   return {server, async close(){
     closing=true;
     actors?.close();
+    await automation.close();
     storage.stopAlarms();
     for(const socket of sockets.clients)socket.terminate();
     await new Promise(resolve=>server.close(resolve));
@@ -217,4 +222,5 @@ function asRequest(req) {
 }
 
 function reportError(error){console.error('Serveur local Déclic Party :',error.message);}
+
 

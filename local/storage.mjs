@@ -52,6 +52,7 @@ export function openStorage(directory, deliverAlarm) {
   }
 
   return {
+    eveningActive(){return db.prepare("SELECT 1 FROM records WHERE actor LIKE 'host:%' AND key IN ('active','pending') LIMIT 1").get()!==undefined;},
     restoreAlarms(){
       for(const {actor,at} of alarms.iterate())arm(actor,at);
     },
@@ -169,3 +170,4 @@ export function openStorage(directory, deliverAlarm) {
     }
   };
 }
+
