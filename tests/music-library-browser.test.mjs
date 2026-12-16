@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {MUSIC_ALPHABET, alphabetCounts, compareMusicLabels, filterMusicAlphabet, musicInitial, musicSearchMatches, musicSearchText, musicTrackMatchesFilters, normalizeMusicLabel} from '../public/music-library-browser.js';
+import {MUSIC_ALPHABET, alphabetCounts, compareMusicLabels, filterMusicAlphabet, musicInitial, musicSearchMatches, musicSearchText, musicTrackMatchesFilters, musicTrackMissingFields, normalizeMusicLabel} from '../public/music-library-browser.js';
 
 test('alphabet is complete and counts accents, symbols, and numbers safely', () => {
   const rows = ['Édith Piaf', 'À cause', '123 chansons', '#Music', 'Björk', 'Жанна', ''].map(name => ({name}));
@@ -39,4 +39,22 @@ test('combined library filters use only the selected reference data', () => {
   assert.equal(musicTrackMatchesFilters(track, {decade:'1990',genre:'pop'}, true), false);
   assert.equal(musicTrackMatchesFilters(track, {mp3:'missing'}, true), false);
   assert.equal(musicTrackMatchesFilters({year:0,genres:[],playlists:[]}, {decade:'1980'}, false), false);
+});
+
+test('verification checklist reports only missing fields from the track record', () => {
+  assert.deepEqual(musicTrackMissingFields({title:'La vie en rose',artist:'Édith Piaf',album:'Chansons parisiennes',year:1947,genres:['chanson'],versionType:'originale',localFile:'/music/song.mp3',preview:{preview:'/preview/song.mp3'},artwork:'/covers/song.jpg',metadataVerified:true}), []);
+  assert.deepEqual(musicTrackMissingFields({title:'Chanson'}), ['Identité musicale','Album','Année','Genre','Version musicale','MP3 local','Extrait','Pochette','Vérification de la fiche']);
+});
+
+test('alphabet and local filtering handle a 6,000-reference library', () => {
+  const rows=Array.from({length:6000},(_,index)=>({name:`Titre ${index}`,artist:index%2?'Björk':'Édith Piaf',year:1960+index%67,genres:['pop']}));
+  const started=performance.now();
+  const counts=alphabetCounts(rows);
+  const titles=filterMusicAlphabet(rows,'T');
+  const matches=rows.filter(row=>musicSearchMatches(musicSearchText(row),'edith piaf'));
+  const elapsed=performance.now()-started;
+  assert.equal(Object.values(counts).reduce((sum,count)=>sum+count,0),rows.length);
+  assert.equal(titles.length,rows.length);
+  assert.equal(matches.length,3000);
+  assert.ok(elapsed<1500,`6,000 local records should filter quickly (took ${Math.round(elapsed)} ms)`);
 });

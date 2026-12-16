@@ -18,23 +18,34 @@ const escape=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<'
 const page=`<!doctype html><meta charset="utf-8"><div id="root"></div><script type="module">
 import {openMusicLibrary} from '/music-library.js';
 const summary=${JSON.stringify(summary)}, tracks=${JSON.stringify(tracks)};
-window.bulkUpdates=[];
-const request=async(path,method,body)=>{if(path==='/api/library/correction'){window.bulkUpdates.push(body);const track=tracks.find(item=>item.id===body.id);if(track)track.playlists=[...track.playlists.filter(id=>!summary.manualMusicTags.includes(id)),...body.changes.tags];return {};}return path==='/api/library'?summary:path.startsWith('/api/library/tracks')?{tracks,total:tracks.length,next:null}:{};};
+window.bulkUpdates=[];window.fixtureTracks=tracks;window.posterRequests=0;
+const request=async(path,method,body)=>{if(path==='/api/library/correction'){window.bulkUpdates.push(body);const track=tracks.find(item=>item.id===body.id);if(track)track.playlists=[...track.playlists.filter(id=>!summary.manualMusicTags.includes(id)),...body.changes.tags];return {};}if(path==='/api/library/work-posters'){window.posterRequests++;return {posters:{auniquefilm:{url:'https://static.tvmaze.com/uploads/images/original_untouched/41/104565.jpg',source:'TVmaze · test',year:2018}}};}return path==='/api/library'?summary:path.startsWith('/api/library/tracks')?{tracks,total:tracks.length,next:null}:{};};
 openMusicLibrary(document.querySelector('#root'),request,value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char])),{playlist:'mix',favorites:()=>[],isSelected:()=>false,select:()=>{},favorite:()=>{},invalidate:()=>{}});
+</script>`;
+const scaleTracks=Array.from({length:6000},(_,index)=>({id:'scale-'+index,title:`Titre ${index}`,artist:index%2?'Björk':'Édith Piaf',album:`Album ${Math.floor(index/10)}`,year:1960+index%67,genres:['pop'],genreLabels:['Pop'],origins:['intl'],originLabels:['International'],playlists:['mix'],localFile:index%4===0?'/music/'+index+'.mp3':null}));
+const scalePage=`<!doctype html><meta charset="utf-8"><div id="root"></div><script type="module">
+import {openMusicLibrary} from '/music-library.js';
+const summary=${JSON.stringify({...summary,total:6000,references:6000})}, tracks=${JSON.stringify(scaleTracks)};
+window.scaleRequests=0;
+const request=async(path)=>{if(path==='/api/library')return summary;window.scaleRequests++;const offset=Number(new URLSearchParams(path.split('?')[1]).get('offset')||0),next=offset+500;return {tracks:tracks.slice(offset,next),total:tracks.length,next:next<tracks.length?next:null};};
+const escape=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+openMusicLibrary(document.querySelector('#root'),request,escape,{playlist:'mix',favorites:()=>[],isSelected:()=>false,select:()=>{},favorite:()=>{},invalidate:()=>{}});
 </script>`;
 const server=createServer(async(req,res)=>{
  const path=new URL(req.url,'http://localhost').pathname;
  if(path==='/') {res.writeHead(200,{'content-type':'text/html; charset=utf-8'});res.end(page);return;}
+ if(path==='/scale') {res.writeHead(200,{'content-type':'text/html; charset=utf-8'});res.end(scalePage);return;}
  if(path==='/music-library.js'||path==='/music-library-browser.js'){
   res.writeHead(200,{'content-type':'text/javascript; charset=utf-8'});res.end(await readFile(join(root,'public',path.slice(1))));return;
  }
  if(path==='/catalog.js') {res.writeHead(200,{'content-type':'text/javascript; charset=utf-8'});res.end('export const knownCoverRelations = new Map();');return;}
+ if(path==='/work-posters.js') {res.writeHead(200,{'content-type':'text/javascript; charset=utf-8'});res.end("let posters={}; export function setWorkPosters(rows){posters=rows||{}} export function lookupWorkPoster(work){return posters[String(work).toLowerCase().replace(/[^a-z0-9]/g,'')]||null} export function workReleaseYear(work){return lookupWorkPoster(work)?.year||null}");return;}
  res.writeHead(404);res.end('not found');
 });
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 let browser;
 try{
- browser=await chromium.launch({args:['--disable-gpu']});
+ browser=await chromium.launch({args:['--disable-gpu'],executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE||undefined});
  const tab=await browser.newPage({viewport:{width:1440,height:900}});
  await tab.goto(`http://127.0.0.1:${server.address().port}/`);
  await tab.locator('[data-library="browse-mode"][value="titles"]').click();
@@ -61,6 +72,11 @@ try{
  await tab.locator('[data-library="browse-filter-clear"]').click();
  await tab.locator('[data-library="browse-select"][value="browse-1"]').check();
  await tab.locator('[data-library="browse-select"][value="browse-2"]').check();
+ await tab.locator('[data-library="browse-review"]').click();
+ assert.equal(await tab.locator('[aria-label="Préparation des vérifications"] [data-review-track]').count(),2);
+ assert.match(await tab.locator('[data-review-track="browse-2"]').textContent(),/MP3 local · Extrait · Pochette/);
+ assert.match(await tab.locator('[aria-label="Préparation des vérifications"]').textContent(),/ne lance aucune recherche externe/);
+ await tab.locator('[data-library="browse-review-close"]').click();
  await tab.locator('[data-library="browse-compare"]').click();
  assert.equal(await tab.locator('[aria-label="Comparaison des références"] tbody tr').count(),10);
  await tab.locator('[data-library="browse-compare-close"]').click();
@@ -89,5 +105,29 @@ try{
  const custom=tab.locator('.library-card').filter({hasText:'Mes classiques'});
  const playlistText=await custom.textContent();
  assert.match(playlistText,/1 chanson/);assert.match(playlistText,/0 exploitables/);assert.match(playlistText,/0 extraits/);assert.match(playlistText,/0 MP3/);assert.match(playlistText,/1 ressources audio manquantes/);assert.match(playlistText,/Deezer/);
- console.log('Music Studio : filtres, tris, colonnes, comparaison, actions groupées et compteurs de playlist vérifiés dans Chromium.');
+ await tab.evaluate(()=>{window.fixtureTracks[0].work='The Test Film';window.fixtureTracks[0].playlists.push('films');window.fixtureTracks[1].work='The Test Film';window.fixtureTracks[1].playlists.push('series');window.fixtureTracks.push({...window.fixtureTracks[0],id:'browse-3',title:'Unique Film Song',artist:'Test Artist',work:'A Unique Film',playlists:['mix','films']});});
+ await tab.locator('[data-library="browse-mode"][value="works"]').click();
+ assert.equal(await tab.locator('.library-card button[data-library="browse-open"]').count(),3);
+ assert.equal(await tab.locator('.library-card').filter({hasText:'The Test Film'}).count(),2);
+ assert.equal(await tab.locator('[data-work-poster]').count(),1);
+ assert.match(await tab.locator('.library-card').first().textContent(),/Année 2018/);
+ await tab.locator('.library-card button[data-library="browse-open"]').first().click();
+ assert.equal(await tab.locator('[data-work-poster]').count(),1);
+ assert.match(await tab.locator('[data-browse-content]').textContent(),/Affiche disponible/);
+ assert.equal(await tab.evaluate(()=>window.posterRequests),1);
+ await tab.locator('[data-library="browse-back"]').click();
+ await tab.locator('[data-library="browse-mode"][value="works"]').click();
+ assert.equal(await tab.evaluate(()=>window.posterRequests),1);
+ const scaleTab=await browser.newPage({viewport:{width:1440,height:900}});
+ await scaleTab.goto(`http://127.0.0.1:${server.address().port}/scale`);
+ const started=Date.now();
+ await scaleTab.locator('[data-library="browse-mode"][value="titles"]').click();
+ await scaleTab.locator('.music-library-tracks li').first().waitFor();
+ const elapsed=Date.now()-started;
+ assert.equal(await scaleTab.locator('.music-library-tracks li').count(),40);
+ assert.match(await scaleTab.locator('[data-browse-content]').textContent(),/6\s?000 titre\(s\)/);
+ assert.equal(await scaleTab.evaluate(()=>window.scaleRequests),12);
+ assert.ok(elapsed<8000,`6,000 references should load and render under 8 seconds (took ${elapsed} ms)`);
+ await scaleTab.close();
+ console.log('Music Studio : filtres, tris, colonnes, comparaison, actions groupées, playlists et affiches d’œuvres vérifiés dans Chromium.');
 }finally{await browser?.close();await new Promise(resolve=>server.close(resolve));}

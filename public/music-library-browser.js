@@ -88,3 +88,18 @@ export function musicTrackMatchesFilters(track, filters = {}, hasPreview = track
   }
   return true;
 }
+
+export function musicTrackMissingFields(track = {}, hasPreview = track?.preview?.preview || track?.preview?.url || track?.audioPreview) {
+  const genres = track.genreLabels || track.genres || [];
+  const missing = [];
+  if (!track.title || !track.artist) missing.push('Identité musicale');
+  if (!track.album) missing.push('Album');
+  if (!Number(track.year)) missing.push('Année');
+  if (!genres.length) missing.push('Genre');
+  if (!track.versionType) missing.push('Version musicale');
+  if (!track.localFile) missing.push('MP3 local');
+  if (!hasPreview) missing.push('Extrait');
+  if (!(track.artwork || track.cover || track.coverUrl)) missing.push('Pochette');
+  if (!(track.manualMusicVerified || track.metadataVerified)) missing.push('Vérification de la fiche');
+  return missing;
+}
