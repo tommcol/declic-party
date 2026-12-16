@@ -43,3 +43,19 @@ Ces éléments exigent des données et décisions de modèle absentes du catalog
 - Validation ergonomique sur l’installation Batocera et mesure de l’index des albums sur la collection réelle.
 
 Les autres outils techniques évoqués dans le cahier des charges existent en partie dans l’application; cette livraison les regroupe sans prétendre compléter leurs fonctions métier futures.
+
+
+## Chantier 02 — navigation de la bibliothèque (en cours)
+
+- Ajout des vues Titres, Artistes, Albums, Playlists et Films / séries / œuvres, reliées à la navigation Music Studio.
+- Ajout d'une barre alphabétique commune `TOUS — A–Z — #`, avec comptage réel, lettres inactives désactivées et normalisation des accents. Les chiffres, les noms non latins et les libellés vides restent accessibles sous `#`.
+- Recherche locale étendue aux champs présents dans le catalogue (titre, artiste, album, année, genre, origine et œuvre). La consultation n'appelle pas Deezer.
+- Les détails artiste / album / œuvre sont produits à partir des pistes actuellement reliées au catalogue. Les types de version, collaborateurs et informations d'édition absents du modèle ne sont pas inventés; les éditions d'album restent à confirmer.
+- La sélection multiple exporte des références JSON sans toucher aux playlists, MP3 ou corrections manuelles. Les préécoutes utilisent le lecteur persistant déjà livré au chantier 01.
+- La collection est mise en cache en mémoire à la première ouverture des vues qui nécessitent les pistes; les images de liste sont chargées paresseusement. Les vues titres et artistes n'ont pas encore leur tri/colonnes configurables ni les filtres détaillés combinables prévus au cahier des charges.
+
+### Vérifications du bloc
+
+- Tests unitaires locaux des fonctions d'alphabet, d'accentuation et de tri naturel : 3 réussis.
+- Syntaxe JavaScript du module Music Studio : `node --check public/music-library.js` réussi après récupération de la version publiée.
+- Les tests complets de l'application, les parcours navigateur et la consultation sur Batocera restent à effectuer avant la clôture du chantier.
