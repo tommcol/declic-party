@@ -99,9 +99,10 @@ export function openMusicLibrary(root, request, escape, options={}) {
  }
  function browseRows(mode){
   if(mode==='playlists'){
+   const customKind=item=>item.imported?'Importée':item.intelligent||item.smart?'Intelligente':item.automatic?'Automatique':item.theme||item.thematic?'Thématique':item.type||item.kind||'Personnalisée';
    const rows=[...summary.categories.flatMap(group=>group.playlists.map(item=>({...item,kind:'Intégrée',group:group.name}))),
-    ...(summary.playlists||[]).map(item=>({...item,kind:item.imported?'Importée':'Personnalisée',group:item.imported?'Deezer':'Personnalisée'}))];
-   return [...new Map(rows.map(row=>[row.id,row])).values()].map(row=>{const members=(browseTracksCache||[]).filter(track=>row.id==='mix'||track.playlists.includes(row.id));const readinessKnown=row.kind==='Intégrée'||row.id==='mix';return {...row,songCount:row.references??members.length,readinessKnown,playable:readinessKnown?members.filter(track=>track.localFile||previewFor(track)?.url).length:null,localMp3:readinessKnown?members.filter(track=>track.localFile).length:null,missing:readinessKnown?members.filter(track=>!track.localFile&&!previewFor(track)?.url).length:null};}).sort((a,b)=>compareMusicLabels(a.name,b.name));
+    ...(summary.playlists||[]).map(item=>({...item,kind:customKind(item),group:item.imported?(item.source||'Deezer'):item.group||'Personnalisée'}))];
+   return [...new Map(rows.map(row=>[row.id,row])).values()].map(row=>{const all=browseTracksCache||[],members=all.filter(track=>row.id==='mix'||(track.playlists||[]).includes(row.id)),readinessKnown=row.kind==='Intégrée'||row.id==='mix'||(all.length>0&&all.every(track=>Array.isArray(track.playlists)));return {...row,songCount:row.references??members.length,readinessKnown,playable:readinessKnown?members.filter(track=>track.localFile||previewFor(track)?.url).length:null,localMp3:readinessKnown?members.filter(track=>track.localFile).length:null,missing:readinessKnown?members.filter(track=>!track.localFile&&!previewFor(track)?.url).length:null};}).sort((a,b)=>compareMusicLabels(a.name,b.name));
   }
   const tracks=browseTracksCache||[];
   if(mode==='titles'||mode==='search')return tracks;

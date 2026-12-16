@@ -7,12 +7,12 @@ import {chromium} from 'playwright';
 const root=process.cwd();
 const tracks=[
  {id:'browse-1',title:'A Star Is Born (Shallow)',artist:'Lady Gaga',album:'A Star Is Born',year:2018,genres:['pop'],genreLabels:['Pop'],origins:['intl'],originLabels:['International'],playlists:['mix','pop'],localFile:'/music/shallow.mp3',preview:{preview:'/preview/shallow.mp3'},artwork:'/artwork/shallow.jpg',audioReviewed:true,popularity:90,difficulty:2,addedAt:'2026-01-03'},
- {id:'browse-2',title:'123 — Démo',artist:'Björk',album:'Debut',year:1993,genres:['jazz'],genreLabels:['Jazz'],origins:['intl'],originLabels:['International'],playlists:['mix'],popularity:40,difficulty:4,addedAt:'2025-01-03'}
+ {id:'browse-2',title:'123 — Démo',artist:'Björk',album:'Debut',year:1993,genres:['jazz'],genreLabels:['Jazz'],origins:['intl'],originLabels:['International'],playlists:['mix','custom'],popularity:40,difficulty:4,addedAt:'2025-01-03'}
 ];
 const summary={
  categories:[{id:'main',name:'Bibliothèque',icon:'♫',playlists:[{id:'mix',name:'Toutes les chansons',references:2,icon:'♫'},{id:'fr',name:'Français',references:1,icon:'🇫🇷'},{id:'pop',name:'Pop',references:1,icon:'🎸'}]}],
  filterFamilies:{origin:[],period:[],genres:[],artists:[],themes:[]},
- manualMusicTags:['fr','pop'],playlists:[],total:2,references:2,import:{version:'test'},localAudio:false
+ manualMusicTags:['fr','pop'],playlists:[{id:'custom',name:'Mes classiques',references:1,imported:true,source:'Deezer'}],total:2,references:2,import:{version:'test'},localAudio:false
 };
 const escape=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const page=`<!doctype html><meta charset="utf-8"><div id="root"></div><script type="module">
@@ -85,5 +85,9 @@ try{
   {id:'browse-2',action:'save',changes:{tags:[]}}
  ]);
  assert.equal(await tab.locator('.music-library-tracks li').count(),2);
- console.log('Music Studio : filtres, tris, colonnes, comparaison et ajout groupé vérifiés dans Chromium.');
+ await tab.locator('[data-library="browse-mode"][value="playlists"]').click();
+ const custom=tab.locator('.library-card').filter({hasText:'Mes classiques'});
+ const playlistText=await custom.textContent();
+ assert.match(playlistText,/1 chanson/);assert.match(playlistText,/0 avec une source audio/);assert.match(playlistText,/0 MP3/);assert.match(playlistText,/1 ressources audio manquantes/);assert.match(playlistText,/Deezer/);
+ console.log('Music Studio : filtres, tris, colonnes, comparaison, actions groupées et compteurs de playlist vérifiés dans Chromium.');
 }finally{await browser?.close();await new Promise(resolve=>server.close(resolve));}
