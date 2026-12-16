@@ -135,7 +135,7 @@ export function openMusicLibrary(root, request, escape, options={}) {
   if(!needle)return selected;
   return selected.filter(row=>{
    if(typeof row==='string')return normalizeMusicLabel(row).includes(needle);
-   const textForTrack=track=>{if(!browseTextCache.has(track))browseTextCache.set(track,[track.title,track.artist,track.album,track.year,track.work,...(track.genres||[]).map(label),...(track.origins||[]).map(label),...(track.playlists||[]).map(label)].join(' '));return browseTextCache.get(track);};
+   const textForTrack=track=>{if(!browseTextCache.has(track))browseTextCache.set(track,[musicSearchText(track),...(track.genres||[]).map(label),...(track.origins||[]).map(label),...(track.playlists||[]).map(label)].join(' '));return browseTextCache.get(track);};
    const searchable=typeof row.title==='string'?textForTrack(row):[row.name,row.artist,row.year,row.kind,row.group,...(row.tracks||[]).map(textForTrack)].join(' ');
    return musicSearchMatches(searchable,browseQuery);
   });
