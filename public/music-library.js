@@ -467,7 +467,9 @@ export function openMusicLibrary(root, request, escape, options={}) {
   if(tags.length!==old.length||tags.some(tag=>!old.includes(tag))||validateClassification&&track.classificationReview)changes.tags=tags;
   const membership=Object.fromEntries([...root.querySelectorAll('[data-card-playlist]')].filter(e=>e.checked!==(e.dataset.member==='true')).map(e=>[e.value,e.checked]));
   if(Object.keys(membership).length)changes.playlistMembership=membership;
-  const screen=[...root.querySelectorAll('[data-music-edit-screen]:checked')].map(e=>e.value),oldScreen=track.playlists.filter(id=>screenTags.includes(id)),work=root.querySelector('[data-music-edit="work"]').value.trim();
+  const screenInputs=[...root.querySelectorAll('[data-music-edit-screen]')],visibleScreen=new Set(screenInputs.map(e=>e.value));
+  const oldScreen=track.playlists.filter(id=>screenTags.includes(id)),work=root.querySelector('[data-music-edit="work"]').value.trim();
+  const screen=[...oldScreen.filter(id=>!visibleScreen.has(id)),...screenInputs.filter(e=>e.checked).map(e=>e.value)];
   if(work!==(track.work||'')||screen.length!==oldScreen.length||screen.some(id=>!oldScreen.includes(id))){changes.screenTags=screen;changes.work=work;}
   return changes;
  }
