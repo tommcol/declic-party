@@ -41,9 +41,10 @@ try{
  await page.locator('#declic-music-preview-dock').waitFor({state:'visible'});
  assert.equal(await page.locator('[data-preview-title]').textContent(),'Test de préécoute');
  await page.locator('[data-preview-close]').click();
- await page.locator('[data-library="albums"]').first().click();
- await page.locator('[data-album-progress]').waitFor();
- await page.waitForFunction(()=>{const value=document.querySelector('[data-album-progress]')?.textContent||'';return value.includes('regroupements album-artiste')||value.includes('Impossible de charger');},null,{timeout:60000});
+ await page.locator('[data-library="browse-mode"][value="albums"]').click();
+ await page.getByRole('heading',{name:'Ma bibliothèque · Albums'}).waitFor();
+ await page.locator('.music-alpha [data-library="browse-letter"]').waitFor();
+ assert.equal(await page.locator('.music-alpha [data-library="browse-letter"]').count(),28);
  await page.locator('[data-library="playlist"][value="mix"]').first().click();
  // Automatic preview scan must be available directly in the main library.
  const previewScan=page.locator('[data-library="scan"]');
