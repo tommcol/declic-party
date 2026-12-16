@@ -28,7 +28,7 @@ try{
  await page.getByRole('heading',{name:'Mes jeux'}).waitFor();
  assert.equal(await page.locator('.music-game-card').count(),8);
  await page.locator('[data-action="music-workspace-back"]').click();
- await page.locator('[data-action="music-section"][data-value="automation"]').click();
+ await page.locator('#official-music-hub .music-hub-grid [data-action="music-section"][data-value="automation"]').click();
  await page.getByRole('heading',{name:'Automatisation'}).waitFor();
  await page.locator('[data-action="music-workspace-back"]').click();
  await page.locator('[data-action="music-section"][data-value="library"]').click();
@@ -115,7 +115,7 @@ try{
  await page.locator('[data-action="music-hub"]').waitFor({state:'visible'});
  assert.equal(await page.locator('[data-action="music-hub"]').count(),1);
  await page.locator('[data-action="music-hub"]').click();
- await page.locator('[data-action="music-section"][data-value="automation"]').click();
+ await page.locator('#official-music-hub .music-hub-grid [data-action="music-section"][data-value="automation"]').click();
  await page.locator('[data-action="music-section"][data-value="analysis"]').click();
  await page.locator('[data-music-studio="folders"]').click();
  await page.locator('[data-folder-chooser]').waitFor({state:'visible'});
@@ -135,7 +135,7 @@ try{
  await page.waitForFunction(value=>document.querySelector('[data-folder-current]')?.textContent.includes('Synchronisation : '+value),share);
  await page.reload();
  await page.locator('[data-action="music-hub"]').click();
- await page.locator('[data-action="music-section"][data-value="automation"]').click();
+ await page.locator('#official-music-hub .music-hub-grid [data-action="music-section"][data-value="automation"]').click();
  await page.locator('[data-action="music-section"][data-value="analysis"]').click();
  await page.locator('[data-music-studio="folders"]').click();
  await page.waitForFunction(value=>document.querySelector('[data-folder-current]')?.textContent.includes(value),share);
