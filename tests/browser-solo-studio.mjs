@@ -20,8 +20,18 @@ try{
  browser=await chromium.launch({args:['--disable-gpu']});
  const page=await browser.newPage({viewport:{width:1440,height:900}});
  await page.goto(origin);
- // The Music Studio shortcut opens the library directly.
+ // Music Studio opens its six-space dashboard before the library.
  await page.locator('[data-action="music-hub"]').click();
+ await page.locator('#official-music-hub').waitFor();
+ assert.equal(await page.locator('[data-action="music-section"]').count(),6);
+ await page.locator('[data-action="music-section"][data-value="games"]').click();
+ await page.getByRole('heading',{name:'Mes jeux'}).waitFor();
+ assert.equal(await page.locator('.music-game-card').count(),8);
+ await page.locator('[data-action="music-workspace-back"]').click();
+ await page.locator('[data-action="music-section"][data-value="automation"]').click();
+ await page.getByRole('heading',{name:'Automatisation'}).waitFor();
+ await page.locator('[data-action="music-workspace-back"]').click();
+ await page.locator('[data-action="music-section"][data-value="library"]').click();
  await page.locator('[data-library="search"]').waitFor();
  assert.equal(await page.locator('#official-music-hub').count(),0);
  // Automatic preview scan must be available directly in the main library.
@@ -93,7 +103,8 @@ try{
  await page.locator('[data-action="music-hub"]').waitFor({state:'visible'});
  assert.equal(await page.locator('[data-action="music-hub"]').count(),1);
  await page.locator('[data-action="music-hub"]').click();
- await page.locator('[data-library="analysis"]').click();
+ await page.locator('[data-action="music-section"][data-value="automation"]').click();
+ await page.locator('[data-action="music-section"][data-value="analysis"]').click();
  await page.locator('[data-music-studio="folders"]').click();
  await page.locator('[data-folder-chooser]').waitFor({state:'visible'});
  const path=page.locator('input[data-folder-path]');
@@ -112,7 +123,8 @@ try{
  await page.waitForFunction(value=>document.querySelector('[data-folder-current]')?.textContent.includes('Synchronisation : '+value),share);
  await page.reload();
  await page.locator('[data-action="music-hub"]').click();
- await page.locator('[data-library="analysis"]').click();
+ await page.locator('[data-action="music-section"][data-value="automation"]').click();
+ await page.locator('[data-action="music-section"][data-value="analysis"]').click();
  await page.locator('[data-music-studio="folders"]').click();
  await page.waitForFunction(value=>document.querySelector('[data-folder-current]')?.textContent.includes(value),share);
  await page.goto(origin);

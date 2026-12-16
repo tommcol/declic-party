@@ -3768,7 +3768,7 @@ addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(
  if(act==='retry-evening'){await loadEvening();return;}
  if(act==='resume-evening'){await resumeEvening();return;}
  if(act==='settings'){view='settings';render();return;}
- if(role==='host'&&act==='music-hub'){if(view==='music-library')return;libraryLaunch={playlist:'mix'};viewBeforeLibrary=view==='music-hub'?musicHubReturn:view;view='music-library';render();return;}
+ if(role==='host'&&act==='music-hub'){if(view==='music-library')return;musicHubReturn=view;view='music-hub';render();return;}
  if(role==='host'&&act==='music-hub-back'){view=musicHubReturn||'home';render();return;}
  if(role==='host'&&act==='music-workspace-back'){view='music-hub';render();return;}
  if(role==='host'&&act==='music-tool-back'){view=musicToolReturn||'settings';render();return;}
