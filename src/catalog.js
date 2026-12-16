@@ -124,16 +124,17 @@ async function deezerImportAlbum(id,batch){
  if(String(value.id)===id){if(playlistAlbumMemo.size>=500)playlistAlbumMemo.delete(playlistAlbumMemo.keys().next().value);playlistAlbumMemo.set(id,{value,until:Date.now()+3600000});}
  return value;
 }
-export async function deezerLibraryMetadata(input, albumCache, suppliedTrack){
+export async function deezerLibraryMetadata(input, albumCache, suppliedTrack, options={}){
  let providerId=input.deezerId;
  if(!providerId){
   const found=await deezer('/search',{q:(input.artist+' '+input.title).slice(0,180),limit:40});
+  if(!Array.isArray(found.data))throw Error('Réponse Deezer invalide.');
   const matches=[...new Map((found.data||[]).filter(t=>musicExact(t.title)===musicExact(input.title)&&musicExact(t.artist?.name)===musicExact(input.artist)&&/^\d{1,20}$/.test(String(t.id))).map(t=>[String(t.id),t])).values()];
   // Different track IDs can point to exactly the same cover. Only resolve
   // automatically if the album artwork is unambiguous, not by popularity.
   const keyOf=t=>{const url=libraryArtwork(t.album?.cover_medium||t.album?.cover_big);return url&&(url.match(/\/images\/cover\/([^/]+)\//i)?.[1]||url);};
   const coverKeys=matches.map(keyOf);
-  if(matches.length!==1&&(!matches.length||coverKeys.some(key=>!key)||new Set(coverKeys).size!==1))return {id:input.id,choices:matches.slice(0,8).map(t=>({providerId:String(t.id),album:String(t.album?.title||'').slice(0,120)}))};
+  if(matches.length!==1&&(options.strictEdition||!matches.length||coverKeys.some(key=>!key)||new Set(coverKeys).size!==1))return {id:input.id,choices:matches.slice(0,8).map(t=>({providerId:String(t.id),album:String(t.album?.title||'').slice(0,120)}))};
   providerId=String(matches[0].id);
  }
  if(!/^\d{1,20}$/.test(providerId))throw Error('Référence Deezer invalide.');
@@ -144,7 +145,7 @@ export async function deezerLibraryMetadata(input, albumCache, suppliedTrack){
  const year=Number(String(t.release_date||'').match(/^\d{4}/)?.[0]);
  let genreLabels=[],genreRetry=false,albumLabel='',albumArtist='',albumYear=0,releaseDate=null,releaseType=null;
  const albumId=String(t.album?.id||'');
- if(/^\d{1,20}$/.test(albumId))try{
+ if(options.albumDetails!==false&&/^\d{1,20}$/.test(albumId))try{
   const album=albumCache?await deezerImportAlbum(albumId,albumCache):await deezer('/album/'+albumId);
   if(String(album.id)!==albumId)genreRetry=true;
   else {genreLabels=(album.genres?.data||[]).map(g=>String(g.name||'').trim().slice(0,100)).filter(Boolean).slice(0,12);albumLabel=String(album.label||'').slice(0,180);albumArtist=String(album.artist?.name||'').slice(0,180);albumYear=Number(String(album.release_date||'').match(/^\d{4}/)?.[0])||0;releaseDate=/^\d{4}-\d{2}-\d{2}$/.test(album.release_date||'')?album.release_date:null;releaseType=['album','single','ep','compilation','live','soundtrack'].includes(album.record_type)?album.record_type:null;}
@@ -271,3 +272,4 @@ export async function musicRoute(req){const url=new URL(req.url),path=url.pathna
   return reply({error:'Route musicale inconnue'},404);
  }catch(e){console.warn(JSON.stringify({event:'catalog_unavailable',message:e.message}));return reply({error:'Le catalogue Deezer est momentanément indisponible. Vos questions et fichiers personnels restent disponibles.'},502);}
 }
+

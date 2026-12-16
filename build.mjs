@@ -36,6 +36,8 @@ const libraryMaster=(await readFile(new URL('src/library-master.js',import.meta.
 const libraryScreenWorks=(await readFile(new URL('src/library-screen-works.js',import.meta.url),'utf8')).replace(/^export /gm,'');
 const libraryCorrections=(await readFile(new URL('src/library-corrections.js',import.meta.url),'utf8')).replace(/^export /gm,'');
 const musicClassification=(await readFile(new URL('src/music-classification.js',import.meta.url),'utf8')).replace(/^export /gm,'');
+const verification=(await Promise.all(['src/music-verification.js','src/music-verification-runner.js'].map(path=>readFile(new URL(path,import.meta.url),'utf8')))).map(source=>source.replace(/^import .*;$/gm,'').replace(/^export /gm,'')).join('\n');
+worker=worker.replace(/^import .*from '\.\/music-verification(?:-runner)?\.js';$/gm,'').replace(/^import .*from '\.\.\/public\/screen-titles\.js';$/gm,'');
 const library=(await readFile(new URL('src/library.js',import.meta.url),'utf8'))
  .replace(/^import .*;$/gm,'');
 worker=worker.replace(/^import .*(roulette|teams|spectacle)\.js.*$/gm,'');
@@ -48,7 +50,7 @@ const enrichment=(await readFile(new URL('src/deezer-enrichment.js',import.meta.
 const catalog=(await readFile(new URL('src/catalog.js',import.meta.url),'utf8')).replace(/^import .*from '\.\/deezer-enrichment\.js';$/m,'').replaceAll('export ','');
 const engine=(await readFile(new URL('public/engine.js',import.meta.url),'utf8')).split('export const DEMO=')[0].replaceAll('export ','');
 await mkdir(new URL('dist/',import.meta.url),{recursive:true});
-const bundle='const ASSETS='+JSON.stringify(assets)+';\n'+engine+'\n'+enrichment+'\n'+catalog+'\n'+tyrolien+'\nconst LIBRARY_REVISION='+JSON.stringify(createHash('sha256').update(libraryMaster).update(libraryScreenWorks).update(libraryCorrections).digest('hex').slice(0,12))+';\n'+screenTitles+'\n'+libraryMaster+'\n'+libraryScreenWorks+'\n'+libraryCorrections+'\n'+musicClassification+'\n'+cardArtwork+'\n'+library+'\n'+worker;
+const bundle='const ASSETS='+JSON.stringify(assets)+';\n'+engine+'\n'+enrichment+'\n'+catalog+'\n'+tyrolien+'\nconst LIBRARY_REVISION='+JSON.stringify(createHash('sha256').update(libraryMaster).update(libraryScreenWorks).update(libraryCorrections).digest('hex').slice(0,12))+';\n'+screenTitles+'\n'+libraryMaster+'\n'+libraryScreenWorks+'\n'+libraryCorrections+'\n'+musicClassification+'\n'+cardArtwork+'\n'+verification+'\n'+library+'\n'+worker;
 export async function buildLocal(){
  const localBundle=bundle.replace("import { DurableObject } from 'cloudflare:workers';",
   "import { DurableObject, WebSocketRequestResponsePair } from '../local/runtime.mjs';");

@@ -1,3 +1,7 @@
+import {verificationFields} from './music-verification.js';
+import {inspectVerification} from './music-verification-runner.js';
+import {screenWorkKey} from '../public/screen-titles.js';
+const verificationBusy=new Set();
 import {enrichmentProposal} from './deezer-enrichment.js';
 import {cardArtworkUrl,uploadedCardArtwork} from './music-card-artwork.js';
 import {mountainSettings,startMountain,applyMountain,mountainView} from './tyrolien-game.js';
@@ -129,6 +133,64 @@ async function libraryRoute(req,env,url){
  if(!credential)return json({error:'Accès animateur refusé.'},403);
  const owner=await digest(credential);
  const library=env.MUSIC_LIBRARY.getByName(owner);
+ if(url.pathname==='/api/library/verifications'&&env.DECLIC_LOCAL==='true'){
+  try{
+   if(req.method==='GET'){
+    const id=url.searchParams.get('id');if(id){const card=await library.verificationCard(id);return card?json({records:card.records}):json({error:'Titre inconnu.'},404);}
+    return json({job:await library.verificationView()});
+   }
+   if(req.method!=='POST'||req.headers.get('Origin')!==url.origin)return json({error:'Origine ou méthode refusée.'},403);
+   const data=JSON.parse(await boundedText(req,4096));
+   if(['pause','stop','resume'].includes(data.action))return json(await library.verificationControl(data.action));
+   const evening=await env.ROOMS.getByName('host:'+owner).evening('GET',{});
+   if(evening.body?.active)return json({error:'Clôturez la soirée avant de vérifier la bibliothèque.'},409);
+   if(verificationBusy.has(owner))return json({error:'Une vérification est déjà en cours. Réessayez dans quelques secondes.'},409);
+   if(data.action==='mark'){const result=await library.verificationMark(data.id,data.field,data.status,data.source,data.signature);return json(result,result.error?409:200);}
+   if(data.action==='start'){
+    if(!['missing','retry','new','track','force'].includes(data.mode)||data.mode==='track'&&!data.id||data.mode==='force'&&data.confirm!==true||data.id&&typeof data.id!=='string')return json({error:'Commande invalide ou confirmation requise.'},400);
+    const result=await library.verificationStart(data.mode,data.id||null,data.fields||verificationFields);
+    return json(result,result.error?409:200);
+   }
+   if(data.action!=='step')return json({error:'Action inconnue.'},400);
+   verificationBusy.add(owner);
+   try{
+    const next=await library.verificationNext();
+    if(!next.entry)return json({job:next.job});
+    const t=next.track;
+    const results=t?await inspectVerification(next,{
+     mp3Configured:env.musicAssistant?.configured()?.mp3Configured,
+     classify:track=>library.verificationClassify(track),
+     metadata:(track,fields)=>deezerLibraryMetadata({...track,deezerId:track.creditCorrected?null:track.deezerId},new Map(),undefined,{albumDetails:fields.includes('genre'),strictEdition:true}),
+     year:(isrc,track)=>env.musicAssistant.musicBrainzYear(isrc,track.title,track.artist,{strict:true}),
+     audio:track=>libraryPreviewMatch({...track,deezerId:track.creditCorrected?null:track.deezerId,isrc:track.creditCorrected?null:track.isrc}),
+     checkArtwork:async image=>{
+      const target=new URL(image);if(target.protocol!=='https:'||!target.hostname.endsWith('.dzcdn.net'))throw Error('Adresse image non reconnue.');
+      const response=await fetch(target,{redirect:'error',headers:{Range:'bytes=0-4095'},signal:AbortSignal.timeout(8000)});
+      try{if(!response.ok||!response.headers.get('Content-Type')?.startsWith('image/'))throw Error('Image temporairement inaccessible.');}finally{await response.body?.cancel();}
+     },
+     checkAudio:async hit=>{
+      const response=await musicRoute(new Request(new URL(hit.preview,url.origin)));
+      if(!response.ok){await response.body?.cancel();throw Error('Extrait temporairement inaccessible (HTTP '+response.status+')');}
+      const reader=response.body?.getReader();
+      if(!reader)throw Error('Extrait vide');
+      try{const {value}=await reader.read();if(!value?.length)throw Error('Extrait vide');}finally{await reader.cancel();}
+     },
+     poster:async track=>{
+      const inventory=await library.screenPosterInventory();
+      const work=inventory.find(item=>item.key===screenWorkKey(track.work));
+      if(!work)return {status:'review',source:'Catalogue',detail:'Œuvre ou adaptation à confirmer'};
+      const response=await env.workPosters.refresh([work],0,'',['retry','track','force'].includes(next.job.mode));
+      const poster=response.posters[work.key],attempt=response.attempts[work.key];
+      return poster?{status:'verified',source:poster.source||'Affiches cinéma / TV',detail:'Affiche de l’œuvre trouvée',share:true}:{
+       status:attempt?.status==='temporary'?'temporary-error':'missing',source:'Affiches cinéma / TV',detail:attempt?.message||'Aucune affiche trouvée',share:true};
+     }
+    }):{};
+    const expected=Object.fromEntries(Object.entries(next.records||{}).map(([field,record])=>[field,record.signature]));
+    const result=await library.verificationFinish(next.job.id,next.job.cursor,expected,results);
+    return json(result,result.error?409:200);
+   }finally{verificationBusy.delete(owner);}
+  }catch(error){return json({error:error.message},400);}
+ }
  if(url.pathname==='/api/library/music-resources'&&env.musicResources){
   try{
    if(req.method==='GET'){
@@ -1524,3 +1586,4 @@ export class PartyRoom extends DurableObject {
  }
  webSocketError(ws){ws.close(1011,'Connexion interrompue');}
 }
+

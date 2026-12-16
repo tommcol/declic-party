@@ -1,3 +1,4 @@
+import {verificationFields,currentVerification,verificationIdentityKey,planVerification,shouldVerify,recordResult} from './music-verification.js';
 import {enrichmentProposal} from './deezer-enrichment.js';
 import {cardArtworkUrl} from './music-card-artwork.js';
 import { DurableObject } from "cloudflare:workers";
@@ -446,6 +447,172 @@ export class MusicLibrary extends DurableObject {
   this.musicAssistant=env.musicAssistant;
   this.musicResources=this.localAudio?env.musicResources:null;
   seedLibrary();
+ }
+
+ verificationClassify(track){return classifyMusicRecord(track,libraryArtistGenreIndex);}
+ verificationRows(){
+  if(!this.localAudio||!this.db.exec("SELECT 1 FROM sqlite_master WHERE type='table' AND name='library_verification'").toArray().length)return new Map();
+  return new Map(this.db.exec('SELECT id,data FROM library_verification').toArray().map(r=>[r.id,JSON.parse(r.data)]));
+ }
+ verificationRow(id){
+  if(!this.localAudio||!this.db.exec("SELECT 1 FROM sqlite_master WHERE type='table' AND name='library_verification'").toArray().length)return null;
+  const row=this.db.exec('SELECT data FROM library_verification WHERE id=?',id).toArray()[0];return row?JSON.parse(row.data):null;
+ }
+ verificationValues(){
+  if(!this.localAudio||!this.db.exec("SELECT 1 FROM sqlite_master WHERE type='table' AND name='library_verification_values'").toArray().length)return new Map();
+  return new Map(this.db.exec('SELECT id,data FROM library_verification_values').toArray().map(r=>[r.id,{values:JSON.parse(r.data)}]));
+ }
+ verificationArtworkAttempts(){
+  if(!this.db.exec("SELECT 1 FROM sqlite_master WHERE type='table' AND name='library_artwork_attempt'").toArray().length)return new Map();
+  return new Map(this.db.exec('SELECT key,retry_at FROM library_artwork_attempt').toArray().map(r=>[r.key,r.retry_at]));
+ }
+ verificationContext(track,corrections,resources,attempts){
+  const key=JSON.stringify(['remote',track.id,track.title,track.artist,track.preview?.provider==='Deezer'?track.preview.id:track.deezerId||'',track.albumResourceId||'']);
+  return {reviews:corrections.get(track.id)?.fieldReviews||{},album:resources.records[track.albumResourceId],work:resources.records[track.primaryWork],artworkAttempt:attempts?.get(key)};
+ }
+ verificationTrack(track,previews,retries){
+  return {...track,...this.previewInfo(previews,track),...this.previewRetryInfo(retries,track.id),localFile:Boolean(track.localId&&this.musicAssistant?.hasAudio(track.localId))};
+ }
+ verificationRecords(track,stored,ctx){
+  return Object.fromEntries(verificationFields.map(f=>[f,currentVerification(track,f,stored?.records?.[f],ctx)]));
+ }
+ verificationCard(id){
+  const t=this.allTracks().find(t=>t.id===id);if(!t)return null;
+  const track=this.verificationTrack(t,this.previews(),this.previewRetryRows());
+  const stored=this.verificationRow(id);
+  return {track,records:this.verificationRecords(track,stored,this.verificationContext(track,this.manualCorrections(),this.musicResourceState(),this.verificationArtworkAttempts()))};
+ }
+ verificationMark(id,field,status,source,signature){
+  if(!verificationFields.includes(field)||!['unverified','verified','manual','review','missing','temporary-error','not-applicable'].includes(status)||typeof source!=='string'||source.length>240||['verified','manual'].includes(status)&&!source.trim())return {error:'Sélection ou source invalide.'};
+  const card=this.verificationCard(id);if(!card||card.records[field].signature!==signature)return {error:'Fiche modifiée : rechargez-la.'};
+  const stored=this.verificationRow(id)||{records:{},values:{}};
+  const prior=card.records[field];
+  if(prior.status==='manual'&&stored.records[field]?.status!=='manual')return {error:'Déverrouillez d’abord la correction protégée.'};
+  this.db.exec('CREATE TABLE IF NOT EXISTS library_verification (id TEXT PRIMARY KEY,data TEXT NOT NULL)');
+  const record=recordResult(prior,{status,source:source.trim()||'Contrôle manuel',detail:'État renseigné par l’utilisateur'},signature);
+  stored.records[field]=record;
+  this.db.exec('INSERT INTO library_verification VALUES (?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data',id,JSON.stringify(stored));
+  return {records:this.verificationCard(id).records};
+ }
+ verificationJob(){
+  if(!this.db.exec("SELECT 1 FROM sqlite_master WHERE type='table' AND name='library_verification_job'").toArray().length)return null;
+  const row=this.db.exec('SELECT data FROM library_verification_job WHERE id=1').toArray()[0];return row?JSON.parse(row.data):null;
+ }
+ verificationSaveJob(job){
+  this.db.exec('CREATE TABLE IF NOT EXISTS library_verification_job (id INTEGER PRIMARY KEY,data TEXT NOT NULL)');
+  this.db.exec('INSERT INTO library_verification_job VALUES (1,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data',JSON.stringify(job));
+ }
+ verificationView(job=this.verificationJob()){
+  if(!job)return null;
+  return {...job,remaining:Math.max(0,job.total-job.processed),tracksRemaining:job.queueLength-job.cursor};
+ }
+ verificationStart(mode,id,fields){
+  if(!this.localAudio||!['missing','retry','new','track','force'].includes(mode)||!Array.isArray(fields)||!fields.length||fields.some(f=>!verificationFields.includes(f)))return {error:'Commande invalide.'};
+  const prior=this.verificationJob();if(prior&&prior.cursor<prior.queueLength&&!['done','stopped'].includes(prior.status))return {error:'Une recherche existe déjà. Reprenez-la ou arrêtez-la.'};
+  const corrections=this.manualCorrections(),resources=this.musicResourceState(),stored=this.verificationRows(),previews=this.previews(),retries=this.previewRetryRows(),excluded=this.exclusions(),imported=new Set(this.importState().tracks.map(t=>t.id));
+  const attempts=this.verificationArtworkAttempts();
+  const tracks=this.allTracks().filter(t=>id?t.id===id:!excluded.has(t.id));
+  if(id&&!tracks.length)return {error:'Titre inconnu.'};
+  const items=tracks.map(t=>{const track=this.verificationTrack(t,previews,retries);return {track,records:this.verificationRecords(track,stored.get(t.id),this.verificationContext(track,corrections,resources,attempts)),isNew:imported.has(t.id)&&!stored.has(t.id)};});
+  const plan=planVerification(items,mode,[...new Set(fields)]);
+  const shared={};
+  if(['missing','new'].includes(mode))for(const {track,records} of items)for(const f of ['artwork','poster']){
+   const record=records[f],key=f==='artwork'?track.albumResourceId:track.primaryWork;
+   if(key&&record.share&&['verified','missing'].includes(record.status))shared[f+':'+key]=Object.fromEntries(Object.entries(record).filter(([k])=>!['signature','at','attempts','nextAt'].includes(k)));
+  }
+  const job={id:crypto.randomUUID(),mode,scope:id||null,queueLength:plan.queue.length,total:plan.total,ignored:plan.ignored,cursor:0,processed:0,recovered:0,failed:0,review:0,skipped:0,status:plan.total?'running':'done',created:new Date().toISOString()};
+  this.db.exec('BEGIN IMMEDIATE');
+  try{
+   this.db.exec('CREATE TABLE IF NOT EXISTS library_verification_queue (position INTEGER PRIMARY KEY,data TEXT NOT NULL)');
+   this.db.exec('CREATE TABLE IF NOT EXISTS library_verification_shared (key TEXT PRIMARY KEY,data TEXT NOT NULL)');
+   this.db.exec('DELETE FROM library_verification_queue');this.db.exec('DELETE FROM library_verification_shared');
+   for(const [index,entry] of plan.queue.entries())this.db.exec('INSERT INTO library_verification_queue VALUES (?,?)',index,JSON.stringify(entry));
+   for(const [key,value] of Object.entries(shared))this.db.exec('INSERT INTO library_verification_shared VALUES (?,?)',key,JSON.stringify(value));
+   this.verificationSaveJob(job);this.db.exec('COMMIT');
+  }catch(error){this.db.exec('ROLLBACK');throw error;}
+  return {job:this.verificationView(job)};
+ }
+ verificationEntry(cursor){
+  const row=this.db.exec('SELECT data FROM library_verification_queue WHERE position=?',cursor).toArray()[0];return row?JSON.parse(row.data):null;
+ }
+ verificationControl(action){
+  const job=this.verificationJob();if(!job)return {job:null};
+  if(job.status!=='done'){
+   if(action==='pause')job.status='paused';
+   if(action==='stop')job.status='stopped';
+   if(action==='resume'){job.status=job.cursor<job.queueLength?'running':'done';job.consecutiveErrors=0;delete job.pauseReason;}
+   this.verificationSaveJob(job);
+  }
+  return {job:this.verificationView(job)};
+ }
+ verificationNext(){
+  const job=this.verificationJob();
+  if(!job||job.status!=='running'||job.cursor>=job.queueLength)return {job:this.verificationView(job)};
+  const entry=this.verificationEntry(job.cursor),card=this.exclusions().has(entry.id)&&!job.scope?null:this.verificationCard(entry.id);
+  if(!card)return {job:this.verificationView(job),entry,fields:[]};
+  const fields=entry.fields.filter(f=>shouldVerify(card.records[f],job.mode));
+  const shared={};for(const f of fields){
+   const key=f==='artwork'?card.track.albumResourceId:f==='poster'?card.track.primaryWork:null;
+   const row=key&&this.db.exec('SELECT data FROM library_verification_shared WHERE key=?',f+':'+key).toArray()[0];
+   const cached=row&&JSON.parse(row.data);if(cached&&(f!=='artwork'||!card.track.artwork||card.track.artwork===cached.fill?.artwork))shared[f]=cached;
+  }
+  return {job:this.verificationView(job),entry,fields,...card,shared};
+ }
+ verificationFinish(jobId,cursor,expected,outcomes){
+  const job=this.verificationJob();
+  if(!job||job.id!==jobId||job.cursor!==cursor)return {error:'Recherche modifiée.'};
+  const entry=this.verificationEntry(cursor),card=this.verificationCard(entry.id);
+  const old=this.verificationRow(entry.id)||{records:{},values:{}};
+  const next=structuredClone(old);
+  const values=next.values||={};
+  if(card){
+   this.db.exec('CREATE TABLE IF NOT EXISTS library_verification (id TEXT PRIMARY KEY,data TEXT NOT NULL)');
+   const save=()=>this.db.exec('INSERT INTO library_verification VALUES (?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data',entry.id,JSON.stringify(next));
+   this.db.exec('BEGIN IMMEDIATE');
+   try{
+    for(const f of entry.fields){
+     const result=outcomes[f],prior=card.records[f];
+     if(!result||prior.signature!==expected?.[f]||prior.status==='manual'){job.skipped++;continue;}
+     // Only fill empty values; never replace the catalogue or protected values.
+     if(result.status==='verified'&&result.fill&&['album','genre','identifiers','year','artwork'].includes(f)){
+      for(const [key,value] of Object.entries(result.fill))if(!card.track.protectedFields?.includes(key)&&(Array.isArray(card.track[key])?!card.track[key].length:!card.track[key]))values[key]={value,identity:verificationIdentityKey(card.track),provider:card.track.deezerId||null,edition:card.track.deezerAssociation?.albumId||card.track.deezerAlbumId||card.track.releaseMbid||null,albumResourceId:card.track.albumResourceId||null};
+     }
+     if(f==='audio'&&result.status==='verified'&&result.providerId&&!card.track.manualAudio)this.savePreview(entry.id,result.providerId,Boolean(result.explicit),'verified');
+     else if(f==='audio'&&['missing','review'].includes(result.status))this.clearPreviewFailure(entry.id);
+     next.records[f]=recordResult(prior,result,prior.signature);
+     if(result.status==='verified')job.recovered++;
+     else if(result.status==='review')job.review++;
+     else if(['temporary-error','missing'].includes(result.status))job.failed++;
+     const key=f==='artwork'?card.track.albumResourceId:f==='poster'?card.track.primaryWork:null;
+     if(key&&result.share===true)this.db.exec('INSERT INTO library_verification_shared VALUES (?,?) ON CONFLICT(key) DO UPDATE SET data=excluded.data',f+':'+key,JSON.stringify(result));
+    }
+    if(Object.keys(values).length){
+     this.db.exec('CREATE TABLE IF NOT EXISTS library_verification_values (id TEXT PRIMARY KEY,data TEXT NOT NULL)');
+     this.db.exec('INSERT INTO library_verification_values VALUES (?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data',entry.id,JSON.stringify(values));
+    }
+    save();
+    const after=this.verificationCard(entry.id);
+    for(const f of entry.fields)if(outcomes[f]&&next.records[f]&&card.records[f].signature===expected?.[f]&&card.records[f].status!=='manual')next.records[f].signature=after.records[f].signature;
+    save();
+    job.cursor++;job.processed+=entry.fields.length;
+    job.consecutiveErrors=Object.values(outcomes).some(r=>r.status==='temporary-error')?(job.consecutiveErrors||0)+1:0;
+    if(job.cursor>=job.queueLength)job.status='done';else if(job.consecutiveErrors>=3&&job.status==='running'){job.status='paused';job.pauseReason='Plusieurs erreurs temporaires : recherche suspendue pour protéger les fournisseurs.';}
+    this.verificationSaveJob(job);
+    this.db.exec('COMMIT');
+   }catch(error){this.db.exec('ROLLBACK');throw error;}
+  }else{
+   job.skipped+=entry.fields.length;job.cursor++;job.processed+=entry.fields.length;
+   if(job.cursor>=job.queueLength)job.status='done';this.verificationSaveJob(job);
+  }
+  return {job:this.verificationView(job)};
+ }
+ verificationOverlay(track,stored,resources){
+  if(!stored?.values)return track;
+  const identity=verificationIdentityKey(track),values={};
+  const link=resources?.links?.[track.id];let album=Object.hasOwn(link||{},'album')?link.album:this.musicResources?.albumIdentity(track);
+  while(album&&resources?.records?.[album]?.mergedInto)album=resources.records[album].mergedInto;
+  for(const [key,row] of Object.entries(stored.values))if(row.identity===identity&&(key!=='artwork'||(row.albumResourceId||null)===(album||null))&&(row.provider||null)===(track.deezerId||null)&&(row.edition||null)===(track.deezerAssociation?.albumId||track.deezerAlbumId||track.releaseMbid||null)&&!track.protectedFields?.includes(key)&&(Array.isArray(track[key])?!track[key].length:!track[key]))values[key]=row.value;
+  const year=values.year;return {...track,...values,...(year?{yearSource:'MusicBrainz · ISRC',playlists:[...new Set([...track.playlists,decadeId(year-year%10),'year-'+year])]}:{})};
  }
 
  exclusions() {
@@ -1000,7 +1167,7 @@ export class MusicLibrary extends DurableObject {
   return true;
  }
  allTracks(){
-  const corrections=this.manualCorrections(),confirmed=this.confirmedCoverRows();
+  const corrections=this.manualCorrections(),confirmed=this.confirmedCoverRows(),verification=this.verificationValues();
   const artwork=this.artworkRows();const withArtwork=item=>{
    const local=this.localAudio&&item.localId?this.musicAssistant?.localArtworkUrl?.(item.localId):null;
    const chosen=local||item.artwork||artwork.get(item.id);
@@ -1013,16 +1180,17 @@ export class MusicLibrary extends DurableObject {
   }
   const resources=this.musicResources?this.musicResourceState():null;
   const decorate=item=>resources?this.decorateMusicResource(item,resources):item;
+  const overlay=item=>this.verificationOverlay(item,verification.get(item.id),resources);
   if(!state.tracks.length&&!state.sources.length&&!corrections.size&&!confirmed.size){
-   if(!resources&&!artwork.size)return seedTracks;
-   return seedTracks.map(item=>decorate(withArtwork(item)));
+   if(!resources&&!artwork.size&&!verification.size)return seedTracks;
+   return seedTracks.map(item=>decorate(overlay(withArtwork(item))));
   }
   const combined=new Map(seedTracks.map(item=>[item.id,item]));
   for(const item of state.tracks){
    const existing=combined.get(item.id);
    combined.set(item.id,existing?{...existing,deezerId:item.deezerId,deezerAlbumId:item.deezerAlbumId,localId:item.localId,artwork:existing.artwork||item.artwork,explicit:item.explicit??existing.explicit,hasPreview:item.hasPreview??existing.hasPreview,album:existing.album||item.album,albumArtist:item.albumArtist||existing.albumArtist,releaseYear:item.releaseYear||existing.releaseYear,versionType:item.versionType||existing.versionType,releaseType:item.releaseType||existing.releaseType,releaseMbid:item.releaseMbid||existing.releaseMbid,isrc:item.isrc,genreLabels:item.genreLabels,...(!existing.work&&item.work?{work:item.work,workSource:item.workSource,workUnconfirmed:item.workUnconfirmed,playlists:[...new Set([...existing.playlists,...item.playlists])],search:normalizeLibraryText(existing.title+' '+existing.artist+' '+item.work)}:{})}:item);
   }
-  const corrected=new Map([...combined.values()].map(withArtwork).map(item=>this.applyManualCorrection(item,corrections.get(item.id))).map(item=>[item.id,item]));
+  const corrected=new Map([...combined.values()].map(withArtwork).map(item=>this.applyManualCorrection(item,corrections.get(item.id))).map(overlay).map(item=>[item.id,item]));
   const editionArtwork=new Map(),automaticArtwork=new Map(),deezerEnrichedArtwork=new Map();
   const remember=(index,key,url)=>{
    if(!index.has(key))index.set(key,url);

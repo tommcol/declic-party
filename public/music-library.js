@@ -64,7 +64,7 @@ export function openMusicLibrary(root, request, escape, options={}) {
  const navigation=()=>`<nav class="music-library-actions music-studio-nav" aria-label="Espaces Music Studio">
   <div class="music-workspace-tabs">
    <button type="button" class="btn ghost" data-action="library-back">← ${backLabel()}</button>
-   ${button('Ma bibliothèque','playlist','mix')}${button('Mes playlists','home')}${button('Découvrir','discover')}${button('À vérifier','review')}
+   ${button('Ma bibliothèque','playlist','mix')}${button('Mes playlists','home')}${button('Découvrir','discover')}${button('À vérifier','review')+(summary.localAudio?button('Mémoire des vérifications','verification-home'):'')}
    <button type="button" class="btn ghost" data-library="workspace-games">Mes jeux</button><button type="button" class="btn ghost" data-library="workspace-automation">Automatisation</button>
   </div>
   <div class="music-global-search" role="search"><label class="sr-only" for="music-global-query">Rechercher dans toute la bibliothèque</label><input id="music-global-query" data-global-library-query type="search" maxlength="120" placeholder="Rechercher un titre, artiste, album, playlist, œuvre, année ou genre" value="${escape(browseQuery||query)}"><button type="button" class="btn ghost" data-library="global-search">Rechercher</button></div>
@@ -88,6 +88,55 @@ export function openMusicLibrary(root, request, escape, options={}) {
   const art=root.querySelector('[data-artwork-progress]');if(art)art.innerHTML=artworkSummaryMarkup();
   const audio=root.querySelector('[data-audio-summary]');if(audio)audio.innerHTML=audioSummaryMarkup();
  }
+ const verificationEndpoint='/api/library/verifications';
+ const verificationNames={audio:'Extrait audio',mp3:'MP3 local',artwork:'Pochette',poster:'Affiche de film / série',identity:'Titre et artiste',album:'Album',year:'Année originale',genre:'Genre',identifiers:'Identifiants musicaux',classification:'Classification'};
+ const verificationStates={unverified:'Non vérifié',verified:'Vérifié et disponible',manual:'Validé manuellement',review:'À vérifier',missing:'Introuvable','temporary-error':'Erreur temporaire','not-applicable':'Non applicable'};
+ let verificationRunning=false,verificationGeneration=0;
+ function verificationPanel(job){
+  const panel=root.querySelector('[data-verification-job]');if(!panel)return;
+  if(!job){panel.innerHTML='<p>Aucun traitement enregistré.</p>';return;}
+  const states={running:'En cours ou à reprendre',paused:'En pause',stopped:'Arrêté',done:'Terminé'};
+  panel.innerHTML='<h3>'+escape(states[job.status]||job.status)+'</h3><progress max="'+Math.max(1,job.total)+'" value="'+job.processed+'" style="width:100%"></progress><p><strong>'+job.processed+' / '+job.total+' éléments traités</strong> · '+job.ignored+' ignorés dès le départ · '+job.skipped+' devenus inutiles · '+job.recovered+' informations confirmées ou récupérées · '+job.review+' à vérifier · '+job.failed+' échecs</p>'+(job.pauseReason?'<p>'+escape(job.pauseReason)+'</p>':'')+
+   (job.status!=='done'?'<div class="row">'+button('Mettre en pause','verification-control','pause',job.status==='running'?'':'disabled')+button('Arrêter','verification-control','stop',job.status!=='stopped'?'':'disabled')+button('Reprendre','verification-control','resume')+'</div>':'');
+ }
+ async function showVerification(){
+  generation++;clearTimeout(timer);verificationGeneration++;
+  root.innerHTML='<section class="music-library">'+navigation()+'<h1>Mémoire des vérifications</h1><p>Chaque information possède son propre état. Les validations manuelles sont protégées et les recherches infructueuses ne sont pas répétées automatiquement.</p><div class="music-editor-checks">'+Object.entries(verificationNames).map(([id,name])=>'<label><input type="checkbox" data-verification-kind value="'+id+'" checked> '+name+'</label>').join('')+'</div><div class="row">'+button('Vérifier les éléments manquants','verification-start','missing')+button('Réessayer les recherches infructueuses','verification-start','retry')+button('Vérifier les nouveaux titres','verification-start','new')+button('Forcer une vérification complète','verification-start','force')+'</div><div data-verification-job aria-live="polite"></div><p data-library-message role="status" aria-live="polite"></p></section>';
+  verificationPanel((await request(verificationEndpoint)).job);
+ }
+ async function runVerification(){
+  if(verificationRunning)return;
+  verificationRunning=true;const marker=verificationGeneration;
+  try{
+   while(marker===verificationGeneration&&root.isConnected&&root.querySelector('[data-verification-job]')){
+    const {job}=await request(verificationEndpoint,'POST',{action:'step'});
+    if(marker!==verificationGeneration||!root.querySelector('[data-verification-job]'))break;
+    verificationPanel(job);
+    if(!job||job.status!=='running')break;
+    await new Promise(resolve=>setTimeout(resolve,1200));
+   }
+   options.invalidate();invalidateBrowse();
+  }catch(error){message('Recherche interrompue : '+error.message+' · progression conservée.');}
+  finally{verificationRunning=false;}
+ }
+ async function verificationStart(mode,id=null,fields=null){
+  if(mode==='force'&&!confirm('Revérifier toutes les informations sélectionnées, y compris les résultats déjà confirmés automatiquement ? Les corrections manuelles restent protégées.'))return;
+  if(!root.querySelector('[data-verification-job]'))await showVerification();
+  const selected=fields||[...root.querySelectorAll('[data-verification-kind]:checked')].map(e=>e.value);
+  if(!selected.length){message('Sélectionnez au moins un type d’information.');return;}
+  const {job}=await request(verificationEndpoint,'POST',{action:'start',mode,id,fields:selected,confirm:mode==='force'});
+  verificationPanel(job);if(job?.status==='running')await runVerification();
+ }
+ async function loadVerificationCard(id,panel){
+  try{
+   const {records}=await request(verificationEndpoint+'?id='+encodeURIComponent(id));
+   if(!panel.isConnected)return;
+   panel.innerHTML='<h3>Mémoire permanente</h3><ul>'+Object.entries(verificationNames).map(([key,name])=>{
+    const row=records[key]||{};return '<li><strong>'+name+'</strong> · '+escape(verificationStates[row.status]||'Non vérifié')+(row.source?' · '+escape(row.source):'')+(row.at?' · '+escape(new Date(row.at).toLocaleString('fr-FR')):'')+' · '+(row.attempts||0)+' tentative(s)'+(row.detail?' · '+escape(row.detail):'')+(row.nextAt?' · nouvelle tentative après '+escape(new Date(row.nextAt).toLocaleString('fr-FR')):'')+'<details><summary>Renseigner l’état</summary><div class="row"><input type="hidden" data-verification-signature value="'+escape(row.signature||'')+'"><label>État <select data-verification-state>'+Object.entries(verificationStates).map(([v,n])=>'<option value="'+v+'" '+(v===row.status?'selected':'')+'>'+n+'</option>').join('')+'</select></label><label>Source ou note <input data-verification-source maxlength="240" value="'+escape(row.source||'')+'"></label>'+button('Enregistrer','verification-mark',key)+'</div></details></li>';
+   }).join('')+'</ul>'+button('Revérifier cette chanson','verification-track',id);
+  }catch(error){if(panel.isConnected)panel.textContent='Mémoire indisponible : '+error.message;}
+ }
+
  function artworkControls(){return `<div class="row">${button(scanning?'Mettre en pause':'Rechercher les extraits automatiquement','scan')}${button(scanningArtwork&&artworkMode==='remote'?'Mettre en pause la recherche':'Rechercher les adresses des pochettes (Deezer)','scan-artwork','',scanningArtwork&&artworkMode!=='remote'?'disabled':'')}${summary.assistant?.mp3Configured?button(scanningArtwork&&artworkMode==='local'?'Mettre en pause les MP3':'Extraire les pochettes des MP3','scan-local-artwork','',scanningArtwork&&artworkMode!=='local'?'disabled':''):''}</div><p data-artwork-progress>${artworkSummaryMarkup()}</p>`;}
  function showArtwork(){generation++;clearTimeout(timer);root.innerHTML='<section class="music-library">'+navigation()+'<h1>Pochettes et extraits musicaux</h1><p>Compléter les pochettes depuis Deezer, extraire celles des MP3 et vérifier les extraits. Les données existantes sont conservées.</p>'+artworkControls()+'<p data-audio-summary>'+audioSummaryMarkup()+'</p><p data-library-message role="status"></p></section>';}
  function showDisney(){
@@ -559,8 +608,9 @@ export function openMusicLibrary(root, request, escape, options={}) {
     'no-match':'Introuvable',unavailable:'Introuvable','credit-review':'À vérifier'})[data.track.audioStatus]||
     (data.track.audioRetryAt?'Erreur temporaire':data.track.localFile?'Vérifié':data.track.preview?'À vérifier':'Non traité');
    const history=(data.history||[]).map(h=>'<details class="control"><summary>'+escape(new Date(h.created).toLocaleString('fr-FR'))+' · '+escape(({manual:'Correction',unlock:'Déverrouillage',restore:'Restauration',reset:'Réinitialisation'})[h.action]||h.action)+'</summary>'+h.changes.map(c=>'<p>'+escape(cardFieldName(c.field))+' : '+cardValue(c.before)+' → '+cardValue(c.after)+' · '+(c.protectedAfter?'protégé':'non protégé')+'</p>').join('')+'<p>Source : '+escape(h.source)+'</p></details>').join('');
-   panel.innerHTML='<p>Source du catalogue : '+cardValue(track.source)+' · Année : '+cardValue(track.yearSource)+' · Classification : '+cardValue(track.classificationSource)+'</p><p>Audio : '+escape(trackStatus(track))+' · '+audioState+' '+button('Audio','card-jump','audio')+' · '+(track.artwork?'Pochette associée':'Pochette manquante')+' '+button('Pochette','card-jump','album')+'</p><details class="control"><summary>État des informations et protections</summary><ul>'+fields+'</ul></details><h3>Historique des nouvelles corrections</h3>'+(history||'<p>Aucune correction historisée.</p>')+(history?button('Restaurer la dernière modification','card-restore','',data.eveningActive?'disabled':''):'');
+   panel.innerHTML='<div data-card-verification></div><p>Source du catalogue : '+cardValue(track.source)+' · Année : '+cardValue(track.yearSource)+' · Classification : '+cardValue(track.classificationSource)+'</p><p>Audio : '+escape(trackStatus(track))+' · '+audioState+' '+button('Audio','card-jump','audio')+' · '+(track.artwork?'Pochette associée':'Pochette manquante')+' '+button('Pochette','card-jump','album')+'</p><details class="control"><summary>État des informations et protections</summary><ul>'+fields+'</ul></details><h3>Historique des nouvelles corrections</h3>'+(history||'<p>Aucune correction historisée.</p>')+(history?button('Restaurer la dernière modification','card-restore','',data.eveningActive?'disabled':''):'');
   }
+  const verificationPanelElement=root.querySelector('[data-card-verification]');if(verificationPanelElement)void loadVerificationCard(track.id,verificationPanelElement);
   const status=root.querySelector('[data-card-availability]');if(status)status.textContent=data.eveningActive?'Soirée active · corrections et préécoutes désactivées.':'Fiche locale · les recherches externes restent volontaires.';
   if(data.eveningActive)for(const el of root.querySelectorAll('[data-library="music-editor-save"],[data-library="music-editor-reset"],[data-library="listen"],[data-library="manual-preview-inspect"],[data-library="manual-preview-refresh"],[data-library="editor-verify"],[data-library="card-art-search"],[data-library="card-art-preview"]'))el.disabled=true;
  }
@@ -1362,8 +1412,13 @@ export function openMusicLibrary(root, request, escape, options={}) {
     renderDeezerJob(job);message('Vérifiez les titres avant de lancer l’import.');
     return;
    }
-   if(action==='scan'){await scanLibrary();return;}
-   if(action==='scan-artwork'||action==='scan-local-artwork'){await scanArtwork(action==='scan-local-artwork');return;}
+   if(action==='verification-home'){await showVerification();return;}
+   if(action==='verification-start'){await verificationStart(value);return;}
+   if(action==='verification-track'){await verificationStart('track',value,Object.keys(verificationNames));return;}
+   if(action==='verification-mark'){const row=target.closest('details');const id=editingTrack?.id;if(!id)return;target.disabled=true;await request(verificationEndpoint,'POST',{action:'mark',id,field:value,status:row.querySelector('[data-verification-state]').value,source:row.querySelector('[data-verification-source]').value,signature:row.querySelector('[data-verification-signature]').value});const panel=root.querySelector('[data-card-verification]');if(panel)await loadVerificationCard(id,panel);return;}
+   if(action==='verification-control'){const {job}=await request(verificationEndpoint,'POST',{action:value});verificationPanel(job);if(value==='resume')await runVerification();return;}
+   if(action==='scan'){if(summary.localAudio)await verificationStart('missing',null,['audio']);else await scanLibrary();return;}
+   if(action==='scan-artwork'||action==='scan-local-artwork'){if(action==='scan-artwork'&&summary.localAudio)await verificationStart('missing',null,['artwork']);else await scanArtwork(action==='scan-local-artwork');return;}
    if(action==='legacy'){root.dispatchEvent(new CustomEvent('legacy-music',{bubbles:true}));return;}
    if(['home','category','playlist','dynamic'].includes(action)){
     generation++;clearTimeout(timer);
