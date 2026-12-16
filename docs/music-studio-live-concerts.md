@@ -25,3 +25,8 @@ Tests unitaires et intégration SQLite : `node --test tests/music*.test.mjs`, y 
 
 ## Retour arrière
 Le moteur utilise les tables et corrections existantes. Aucune migration destructive. Revenir au commit précédent rétablit l'interface et les règles de sélection précédentes ; sauvegarder la base locale avant toute mise à jour ou retour arrière. Les nouveaux champs restent dans les corrections persistantes. Ne pas réinitialiser la bibliothèque.
+
+### Résultat de recette
+- Suite générale après correction de l'ancienne attente `other` vers `rerecorded` : **324 tests réussis, 0 échec**, Node 24, 107,7 s.
+- Dernier scénario d'import de playlist ajouté après le démarrage de cette suite : 5/5 tests spécifiques Live & Concerts réussis (il n'est pas compté dans les 324).
+- Chromium 158, viewport 1440 × 900 : import simulé via API, filtre Live A–Z, correction d'une fiche, catégories et dates, création d'une sous-playlist : réussite. La disponibilité réelle des extraits et l'installation Batocera restent à vérifier.
