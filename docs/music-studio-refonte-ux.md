@@ -56,6 +56,9 @@ Les autres outils techniques évoqués dans le cahier des charges existent en pa
 
 ### Vérifications du bloc
 
-- Tests unitaires locaux des fonctions d'alphabet, d'accentuation et de tri naturel : 3 réussis.
+- Tests unitaires locaux de l’alphabet, des accents, du tri naturel et de la tolérance aux fautes : 4 réussis.
 - Syntaxe JavaScript du module Music Studio : `node --check public/music-library.js` réussi après récupération de la version publiée.
 - Les tests complets de l'application, les parcours navigateur et la consultation sur Batocera restent à effectuer avant la clôture du chantier.
+
+
+Le mode Albums garde maintenant chaque référence séparée, faute d'identifiant d'édition fiable dans le modèle actuel. Le regroupement des pistes en album complet attend des identifiants de release vérifiés dans le chantier 04.
