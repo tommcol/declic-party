@@ -10,7 +10,7 @@ export function openMusicLibrary(root, request, escape, options={}) {
  let query='', sort='title', offset=0, excluded=false, filters={}, artistQuery='', letter='', categoryPage=0,review='',disneyWork='';
  const reviewLabels={genre:'Genres à vérifier',year:'Années inconnues',artwork:'Pochettes manquantes',audio:'Sans source audio associée',corrected:'Fiches corrigées',duplicates:'Doublons et éditions à vérifier'};
  let generation=0, timer,albumCache=null,albumRows=[],albumQuery='',albumOpenKey='';
-  let browseMode='titles',browseLetter='TOUS',browseQuery='',browseOffset=0,browseDetail=null,browseTracksCache=null,browseBusy=false,browseSort='title',browseReturnMode='';
+  let browseMode='titles',browseLetter='TOUS',browseQuery='',browseOffset=0,browseDetail=null,browseTracksCache=null,browseBusy=false,browseSort='title',browseReturnMode='',browseEditorReturn=null;
   const browsePageSize=40, browseSelection=new Set(), browseTextCache=new WeakMap();
   function invalidateBrowse(){browseTracksCache=null;albumCache=null;albumRows=[];}
  let deezerReport=null,deezerReportFilter='all',deezerReportPage=0;
@@ -678,6 +678,7 @@ export function openMusicLibrary(root, request, escape, options={}) {
    }
    if(action==='edit-music'){
     manualPreview=null;
+    browseEditorReturn=root.querySelector('[data-browse-content]')?{mode:browseMode,detail:browseDetail,offset:browseOffset}:null;
     const track=currentTracks.find(t=>t.id===value);if(track)showMusicEditor(track);return;
    }
    if(action==='confirm-cover'||action==='remove-cover'){
@@ -689,7 +690,7 @@ export function openMusicLibrary(root, request, escape, options={}) {
    }
    if(action==='music-versions'){if(editingTrack?.id!==value)return;target.disabled=true;await loadVersions(editingTrack,true);return;}
    if(action==='version-discover'){editingTrack=null;showDiscovery();const mode=root.querySelector('[data-discovery-mode]'),input=root.querySelector('[data-discovery-query]');mode.value='title';input.value=value;root.querySelector('[data-library="discover-search"]').click();return;}
-   if(action==='music-editor-back'){editingTrack=null;if(reviewBatch?.active){reviewBatch.active=false;saveReviewBatch();showReview();}else show();return;}
+   if(action==='music-editor-back'){editingTrack=null;if(reviewBatch?.active){reviewBatch.active=false;saveReviewBatch();showReview();}else if(browseEditorReturn){const saved=browseEditorReturn;browseEditorReturn=null;await showBrowser(saved.mode);if(saved.detail&&browseRows(saved.mode).some(row=>row.key===saved.detail))browseDetail=saved.detail;browseOffset=saved.offset;renderBrowser();}else show();return;}
    if(action==='batch-prev'||action==='batch-next'||action==='batch-exit'){
     if(!reviewBatch)return;
     if(action==='batch-exit'){reviewBatch.active=false;saveReviewBatch();editingTrack=null;showReview();return;}
@@ -751,7 +752,7 @@ export function openMusicLibrary(root, request, escape, options={}) {
     await request('/api/library/correction','PATCH',payload);
     options.invalidate();invalidateBrowse();albumCache=null;await loadSummary();
     if(reviewBatch?.active){reviewBatch.index++;editingTrack=null;if(reviewBatch.index<reviewBatch.rows.length){saveReviewBatch();showMusicEditor(reviewBatch.rows[reviewBatch.index]);message('Correction enregistrée · fiche '+(reviewBatch.index+1)+' sur '+reviewBatch.rows.length);return;}reviewBatch=null;saveReviewBatch();showReview();message('Correction en série terminée.');return;}
-    editingTrack=null;offset=0;show();message('Fiche musicale enregistrée.');return;
+    editingTrack=null;offset=0;if(browseEditorReturn){const saved=browseEditorReturn;browseEditorReturn=null;await showBrowser(saved.mode);if(saved.detail&&browseRows(saved.mode).some(row=>row.key===saved.detail))browseDetail=saved.detail;browseOffset=saved.offset;renderBrowser();}else show();message('Fiche musicale enregistrée.');return;
    }
    if(action==='disney'){await loadSummary();showDisney();return;}
    if(action==='disney-film'){if(!summary.disneyFilms?.some(f=>f.name===value))return;generation++;clearTimeout(timer);disneyWork=value;review='';playlist='disney';category='';dynamic=false;query='';offset=0;filters={};excluded=false;show();return;}
