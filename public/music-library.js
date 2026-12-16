@@ -147,7 +147,7 @@ export function openMusicLibrary(root, request, escape, options={}) {
  }
  function renderBrowser(){
   const target=root.querySelector('[data-browse-content]');if(!target)return;
-  let rows=browseFiltered(browseRows(browseMode));
+  const allRows=browseRows(browseMode);let rows=browseFiltered(allRows);
   if(browseMode==='titles'||browseMode==='search'){const fields={title:'title',artist:'artist',album:'album'};rows.sort((a,b)=>browseSort==='year'?(Number(a.year||9999)-Number(b.year||9999)||compareMusicLabels(a.title,b.title)):compareMusicLabels(a[fields[browseSort]]||'',b[fields[browseSort]]||''));}
   const page=rows.slice(browseOffset,browseOffset+browsePageSize);
   const modeName={titles:'Titres',artists:'Artistes',albums:'Albums',playlists:'Playlists',works:'Films, séries et œuvres',search:'Résultats de recherche'}[browseMode]||'Bibliothèque';
