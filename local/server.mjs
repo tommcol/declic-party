@@ -6,6 +6,7 @@ import {WebSocketServer} from 'ws';
 import {openStorage} from './storage.mjs';
 import {rehearsalPlayers} from './rehearsal.mjs';
 import {createMusicAssistant} from './music-assistant.mjs';
+import {createMusicResources} from './music-resources.mjs';
 import {createWorkPosterService} from './work-posters.mjs';
 import {readFileSync} from 'node:fs';
 
@@ -17,19 +18,20 @@ export function createLocalServer({worker, PartyRoom, MusicLibrary}, directory, 
   const storage=openStorage(directory,(name,deliver)=>runRoom(name,room=>deliver(()=>room.alarm())));
   const actors=rehearsal.active?rehearsalPlayers(storage.room('rehearsal-actors')):null;
   const musicAssistant=createMusicAssistant(directory);
+  const musicResources=createMusicResources(directory);
   let posterSeed={};try{posterSeed=JSON.parse(readFileSync(new URL('../public/work-posters-seed.json',import.meta.url),'utf8'));}catch{}
   const workPosters=createWorkPosterService(directory,{seed:posterSeed});
   const folderCode=process.env.DECLIC_FOLDER_CODE||randomBytes(8).toString('hex');
   console.log('Music Studio'+(rehearsal.active?' (solo / répétition)':'')+' — code de configuration distante : '+folderCode);
   const folderAuthorized=code=>typeof code==='string'&&Buffer.byteLength(code)===Buffer.byteLength(folderCode)&&timingSafeEqual(Buffer.from(code),Buffer.from(folderCode));
   const env={
-    musicAssistant,workPosters,
+    musicAssistant,workPosters,musicResources,
     DECLIC_LOCAL:'true',
     ROOMS:{getByName:name=>new Proxy({},{
       get:(_,method)=>(...args)=>runRoom(name,room=>room[method](...args))
     })},
     MUSIC_LIBRARY:{getByName:name=>new Proxy({},{
-      get:(_,method)=>(...args)=>storage.library(name,['setExcluded','confirmCoverRelation','removeCoverRelation','saveMusicRelations','saveMusicCorrection','resetMusicCorrection','changeCardProtection','classificationApply','classificationUndo','savePlaylist','savePreview','saveArtwork','importDeezer','importDiscoveredTracks','undoImport','attachLocalMusic','applyMusicClassification','confirmMusicYear','applyMusicMetadata','chooseMusicLink','saveCartoucheurAsset','deleteCartoucheurAsset'].includes(method),state=>
+      get:(_,method)=>(...args)=>storage.library(name,['setExcluded','confirmCoverRelation','removeCoverRelation','saveMusicRelations','saveMusicCorrection','resetMusicCorrection','changeCardProtection','classificationApply','classificationUndo','savePlaylist','savePreview','saveArtwork','rememberArtworkAttempts','changeMusicResource','importDeezer','importDiscoveredTracks','undoImport','attachLocalMusic','applyMusicClassification','confirmMusicYear','applyMusicMetadata','chooseMusicLink','saveCartoucheurAsset','deleteCartoucheurAsset'].includes(method),state=>
         new MusicLibrary({storage:state},env)[method](...args))
     })}
   };
@@ -126,6 +128,12 @@ export function createLocalServer({worker, PartyRoom, MusicLibrary}, directory, 
         }catch(error){
           res.writeHead(400,{'Content-Type':'application/json','Cache-Control':'no-store'}).end(JSON.stringify({error:error.message}));
         }
+        return;
+      }
+      if(req.method==='GET'&&/^\/api\/music\/resources\/[a-f0-9]{64}(?:-small)?\.jpg$/.test(req.url||'')){
+        const bytes=await musicResources.read(req.url).catch(()=>null);
+        if(!bytes){res.writeHead(404,{'Cache-Control':'no-store'}).end();return;}
+        res.writeHead(200,{'Content-Type':'image/jpeg','Content-Length':bytes.length,'Cache-Control':'private, max-age=31536000, immutable','X-Content-Type-Options':'nosniff'}).end(bytes);
         return;
       }
       const cardArtwork=req.method==='GET'&&req.url?.match(/^\/api\/music\/card-artwork\/([a-f0-9]{64})\/([a-f0-9]{64})\.jpg$/);

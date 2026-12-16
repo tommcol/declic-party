@@ -18,7 +18,16 @@ export function normalizeMusicProbe(data){
  const title=(tags.title||'').trim().slice(0,180),artist=(tags.artist||tags.album_artist||'').trim().slice(0,180);
  const year=Number((tags.originaldate||tags.originalyear||tags.date||tags.year||'').match(/^\d{4}/)?.[0]);
  if(!title||!artist||!data?.streams?.some(s=>s.codec_type==='audio')||!(Number(data.format.duration)>0))return null;
- return {title,artist,year:Number.isInteger(year)&&year>=1900&&year<=new Date().getFullYear()?year:0,playlists:musicTags(tags.genre)};
+ const album=(tags.album||'').trim().slice(0,180);
+ const albumArtist=(tags.album_artist||tags.albumartist||'').trim().slice(0,180);
+ const releaseYear=Number((tags.date||tags.year||'').match(/^\d{4}/)?.[0]);
+ const releaseMbid=tags.musicbrainz_albumid||'';
+ const rawType=(tags.releasetype||tags.musicbrainz_albumtype||'').toLowerCase().split(/[;\/]/).map(value=>value.trim());
+ const releaseType=['live','compilation','soundtrack','single','ep','album'].find(type=>rawType.includes(type));
+ return {title,artist,year:Number.isInteger(year)&&year>=1900&&year<=new Date().getFullYear()?year:0,playlists:musicTags(tags.genre),
+  ...(album?{album}:{}),...(albumArtist?{albumArtist}:{}),
+  ...(album&&releaseYear>=1800&&releaseYear<=2100?{releaseYear}:{}),
+  ...(/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(releaseMbid)?{releaseMbid}:{}),...(releaseType?{releaseType}:{})};
 }
 function readJson(path,fallback){try{return JSON.parse(readFileSync(path,'utf8'));}catch(error){if(error.code!=='ENOENT')throw error;return fallback;}}
 async function atomicJson(path,value){
@@ -225,7 +234,7 @@ export function createMusicAssistant(directory,options={}){
     try{
      const {actual,info}=await safePath(path);
      let row=byPath.get(actual);
-     if(!row||row.size!==info.size||row.mtime!==info.mtimeMs||!row.fingerprint){
+     if(!row||row.size!==info.size||row.mtime!==info.mtimeMs||!row.fingerprint||row.albumMetadataVersion!==1){
       const {stdout}=await run('ffprobe',['-v','error','-show_entries','format=duration:format_tags:stream=codec_type','-of','json',actual],{timeout:8000,maxBuffer:512000});
       const probe=JSON.parse(stdout);
       let metadata=normalizeMusicProbe(probe);
@@ -246,7 +255,7 @@ export function createMusicAssistant(directory,options={}){
       if(!metadata){issues.push({file:relative(root,path),reason:'Artiste, titre ou audio manquant'});continue;}
       const fingerprint=await fileFingerprint(actual);
       const verified=await stat(actual);if(verified.size!==info.size||verified.mtimeMs!==info.mtimeMs)throw Error('Fichier modifié pendant l’indexation.');
-      row={path:actual,size:info.size,mtime:info.mtimeMs,fingerprint,localId:row?.localId||randomBytes(16).toString('hex'),...metadata};
+      row={path:actual,size:info.size,mtime:info.mtimeMs,fingerprint,albumMetadataVersion:1,localId:row?.localId||randomBytes(16).toString('hex'),...metadata};
       byPath.set(actual,row);byId.set(row.localId,row);
      }
      const {path:ignored,size,mtime,fingerprint,...metadata}=row;

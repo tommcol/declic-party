@@ -42,7 +42,7 @@ export async function resolveManualDeezerTrack(value){
  if(!/^\d{1,20}$/.test(id))throw Error('Identifiant Deezer invalide.');
  const item=await deezer('/track/'+id);
  if(String(item?.id)!==id||!item.artist?.name)throw Error('Titre Deezer introuvable.');
- return {id,title:String(item.title||'').slice(0,180),artist:String(item.artist.name).slice(0,180),album:String(item.album?.title||'').slice(0,180),releaseYear:Number(String(item.release_date||'').match(/^\d{4}/)?.[0])||null,isrc:String(item.isrc||'').slice(0,24),artwork:libraryArtwork(item.album?.cover_medium||item.album?.cover_big),link:'https://www.deezer.com/track/'+id,explicit:Boolean(item.explicit_lyrics),preview:track(item)?.preview||null};
+ return {id,title:String(item.title||'').slice(0,180),artist:String(item.artist.name).slice(0,180),albumId:/^\d{1,20}$/.test(String(item.album?.id||''))?String(item.album.id):null,album:String(item.album?.title||'').slice(0,180),releaseYear:Number(String(item.release_date||'').match(/^\d{4}/)?.[0])||null,isrc:String(item.isrc||'').slice(0,24),artwork:libraryArtwork(item.album?.cover_medium||item.album?.cover_big),link:'https://www.deezer.com/track/'+id,explicit:Boolean(item.explicit_lyrics),preview:track(item)?.preview||null};
 }
 
 export async function libraryPreviews(queries){
@@ -135,14 +135,14 @@ export async function deezerLibraryMetadata(input){
   else {genreLabels=(album.genres?.data||[]).map(g=>String(g.name||'').trim().slice(0,100)).filter(Boolean).slice(0,12);albumLabel=String(album.label||'').slice(0,180);}
  }catch(error){genreRetry=error.providerCode!==800;}
 
- return {id:input.id,providerId,album:String(t.album?.title||'').slice(0,180),genreLabels,albumLabel,metadataRetry:genreRetry,artwork:libraryArtwork(t.album?.cover_medium||t.album?.cover_big),explicit:!!t.explicit_lyrics,
+ return {id:input.id,providerId,albumId:/^\d{1,20}$/.test(albumId)?albumId:null,album:String(t.album?.title||'').slice(0,180),genreLabels,albumLabel,metadataRetry:genreRetry,artwork:libraryArtwork(t.album?.cover_medium||t.album?.cover_big),explicit:!!t.explicit_lyrics,
   hasPreview:Boolean(track(t)),isrc:/^[A-Z]{2}[A-Z0-9]{3}\d{7}$/i.test(t.isrc||'')?String(t.isrc).toUpperCase():null,proposedYear:Number.isInteger(year)&&year>=1900&&year<=new Date().getFullYear()?year:0};
 }
 // Catalogue discovery includes records whose excerpts are unavailable.
 function deezerDiscoveryRow(item){
  const providerId=String(item?.id||''),title=String(item?.title||'').trim().slice(0,180),artist=String(item?.artist?.name||'').trim().slice(0,180);
  if(!/^\d{1,20}$/.test(providerId)||!title||!artist)return null;
- return {providerId,title,artist,album:String(item.album?.title||'').slice(0,180),explicit:!!item.explicit_lyrics,artwork:libraryArtwork(item.album?.cover_medium||item.album?.cover_big),hasPreview:Boolean(track(item))};
+ return {providerId,title,artist,albumId:/^\d{1,20}$/.test(String(item.album?.id||''))?String(item.album.id):null,album:String(item.album?.title||'').slice(0,180),explicit:!!item.explicit_lyrics,artwork:libraryArtwork(item.album?.cover_medium||item.album?.cover_big),hasPreview:Boolean(track(item))};
 }
 export async function deezerDiscovery(query,mode,offset){
  const phrase=query.replace(/["\\:]/g,' ').replace(/\s+/g,' ').trim();
@@ -185,7 +185,7 @@ export async function deezerLibraryPlaylist(id){
   for(const item of data.data){
    const providerId=String(item.id||''),title=String(item.title||'').trim().slice(0,180),artist=String(item.artist?.name||'').trim().slice(0,180);
    if(!/^\d{1,20}$/.test(providerId)||!title||!artist)throw Error('Référence Deezer incomplète.');
-   songs.set(providerId,{providerId,title,artist,isrc:/^[A-Z]{2}[A-Z0-9]{3}\d{7}$/i.test(item.isrc||'')?String(item.isrc).toUpperCase():null,explicit:!!item.explicit_lyrics,artwork:libraryArtwork(item.album?.cover_medium||item.album?.cover_big),hasPreview:Boolean(track(item))});
+   songs.set(providerId,{...deezerDiscoveryRow(item),providerId,title,artist,isrc:/^[A-Z]{2}[A-Z0-9]{3}\d{7}$/i.test(item.isrc||'')?String(item.isrc).toUpperCase():null,explicit:!!item.explicit_lyrics,artwork:libraryArtwork(item.album?.cover_medium||item.album?.cover_big),hasPreview:Boolean(track(item))});
   }
   offset+=data.data.length;
   if(!data.next&&(!Number.isFinite(Number(data.total))||offset>=Number(data.total))){

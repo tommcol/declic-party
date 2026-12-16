@@ -62,16 +62,16 @@ const withheldTV=new Set(['staracademy','bonnenuitlespetits']);
 const posterYears={aladdin:1992,leroilion:1994,labelleetlabete:1991,lapetitesirene:1989,lareinedesneiges:2013,lareinedesneiges2:2019,coco:2017,encanto:2021,vaiana:2016,raiponce:2010,cendrillon:1950,lelivredelajungle:1967,peterpan:1953,mulan:1998,tarzan:1999,pocahontas:1995,blancheneigeetlesseptnains:1937,lesaristochats:1970,les101dalmatiens:1961,lesindestructibles:2004,ratatouille:2007,toystory:1995,toystory2:1999,lahaut:2009,lebuslesbleusengreve:2026,titanic:1997,retourverslefutur:1985,pulpfiction:1994,dirtydancing:1987,flashdance:1983,footloose:1984,grease:1978,topgun:1986,topgunmaverick:2022,bodyguard:1992,sosfantomes:1984,shrek:2001,rocky:1976,rockyiii:1982,rocky3:1982,mammamia:2008,leschoristes:2004,ledinerdecons:1998,asterixetobelixmissioncleopatre:2002,lefabuleuxdestindameliepoulain:2001,laboum:1980,laboum2:1982,lesbronzésfontduski:1979,lesbronzesfontduski:1979};
 Object.assign(posterYears,{armageddon:1998,peaudane:1970,gladiator:2000,help:1965,hercule:1997,highlander:1986,labamba:1987,labelleauboisdormant:1959,lacitedelapeur:1994,leparrain:1972,marchealombre:1984,mourirdaimer:1971,pinocchio:1940,robindesbois:1973,supermariobroslefilm:2023,superman:1978,yellowsubmarine:1968,starwarslempirecontreattaque:1980,lempirecontreattaque:1980});
 Object.assign(posterYears,{astarisborn:2018,laffairethomascrown:1968,lebossudenotredame:1996,piratesdescaraibes:2003,taxi:1998});
-const expectedYear=w=>posterYears[posterKey(w.title)];
+const expectedYear=w=>w.year||posterYears[posterKey(w.title)];
 const sameYear=(w,value)=>!expectedYear(w)||Number(String(value||'').slice(0,4))===expectedYear(w);
 const tvYears={oliveettom:1983,jeanneetserge:1984,nickylarson:1987,leschevaliersduzodiaque:1986,albator78:1978,lesentrechats:1984,denverledernierdinosaure:1988,superbaloo:1990,mystermask:1991,labandeapicsou:1987,ticettaclesrangersdurisque:1989,lespierrafeu:1960,lesrazmoket:1991,sailormoon:1992,aladdinserieanimee:1994,lesaventuresdetintin:1991,lenferdudevoir:1987,lenferdudevoirtourofduty:1987};
 Object.assign(tvYears,{ '13reasonswhy':2017,candy:1976,cobra:1982,charmed:1998,dallas:1978,digimon:1999,inspecteurgadget:1983,undostres:2002,macgyver:1985,magnum:1980,lafamilleaddams:1964,nordetsud:1985,mayalabeille:1975,pawpatrollapatpatrouille:2013,ranma12:1989,scoobydoo:1969,tomsawyer:1980,tortuesninja:1987,embrassemoilucile:1983});
 Object.assign(tvYears,{heidi:1974,ungarsunefille:1999});
-const sameTVYear=(w,value)=>!tvYears[posterKey(w.title)]||Number(String(value||'').slice(0,4))===tvYears[posterKey(w.title)];
+const sameTVYear=(w,value)=>!(w.year||tvYears[posterKey(w.title)])||Number(String(value||'').slice(0,4))===(w.year||tvYears[posterKey(w.title)]);
 const aliasKeys=w=>new Set([posterKey(w.title),...(aliases[posterKey(w.title)]||[]).map(posterKey)]);
 const matches=(w,...values)=>values.some(s=>typeof s==='string'&&aliasKeys(w).has(posterKey(s)));
-const isTV=w=>Boolean(tvYears[posterKey(w.title)])||(!expectedYear(w)&&w.tags.some(t=>['series','shows','tv'].includes(t))&&!w.tags.includes('films'));
-const isMovie=w=>!isTV(w)&&(Boolean(expectedYear(w))||w.tags.includes('films')||w.tags.includes('disney'));
+const isTV=w=>['series','tv','theme'].includes(w.type)||Boolean(tvYears[posterKey(w.title)])||(!expectedYear(w)&&w.tags.some(t=>['series','shows','tv'].includes(t))&&!w.tags.includes('films'));
+const isMovie=w=>!isTV(w)&&(Boolean(expectedYear(w))||w.tags.includes('films')||w.tags.includes('disney')||['film','disney','musical','cartoon'].includes(w.type));
 function unique(items){return items.length===1?items[0]:null;}
 // Editorial identifiers checked against the actual original adaptations.
 const verifiedImdb=Object.freeze({
@@ -160,7 +160,7 @@ export function createWorkPosterService(directory,{fetcher=fetch,seed={}}={}){
    if(chosen?.poster_path)return normalizePoster({url:'https://image.tmdb.org/t/p/w500'+chosen.poster_path,source:'TMDB · '+(chosen.title||chosen.name),reference:'https://www.themoviedb.org/'+(chosen.title?'movie':'tv')+'/'+chosen.id,year:Number(String(chosen.release_date||chosen.first_air_date||'').slice(0,4))});
   }
   const type=isMovie(work)?'movie':'tv';
-  const found=new Map(),year=type==='movie'?expectedYear(work):tvYears[posterKey(work.title)];
+  const found=new Map(),year=type==='movie'?expectedYear(work):work.year||tvYears[posterKey(work.title)];
   for(const title of new Set([posterTitle(work.title),...(aliases[work.key]||[])])){
    const r=await get('search/'+type+'?language=fr-FR&include_adult=false&query='+encodeURIComponent(title)+(year?'&'+(type==='movie'?'year':'first_air_date_year')+'='+year:''));
    for(const row of r.results||[])found.set(row.id,row);
@@ -186,20 +186,20 @@ export function createWorkPosterService(directory,{fetcher=fetch,seed={}}={}){
   return normalizePoster({url:image.thumburl||image.url,source:('Wikimedia Commons · '+license+' · '+clean(meta.Artist?.value)).slice(0,150),reference:'https://commons.wikimedia.org/wiki/File:'+encodeURIComponent(filename.replace(/ /g,'_'))});
  }
  async function status(works){const s=await state();restoreEquivalents(s,works);return {works,posters:s.posters,attempts:s.attempts,busy};}
- async function refresh(works,offset,token=''){
+ async function refresh(works,offset,token='',force=false){
   if(busy)throw Error('Une recherche d’affiches est déjà en cours.');
   if(!Number.isSafeInteger(offset)||offset<0||offset>works.length||typeof token!=='string'||token.length>512||/[\r\n]/.test(token))throw Error('Paramètres invalides.');
   busy=true;
   try{
    const s=await state(),batch=works.slice(offset,offset+3);restoreEquivalents(s,works);
    for(const work of batch){
-    if(s.posters[work.key])continue;
+    if(s.posters[work.key]||(!force&&(s.attempts[work.key]?.status==='missing'||s.attempts[work.key]?.retryAt>Date.now())))continue;
     const errors=[];let poster=null;
     for(const [name,fn] of [['TVmaze',()=>tv(work)],['TMDB',()=>tmdb(work,token)],['Wikimedia',()=>commons(work)]]){
      try{poster=await fn();if(poster)break;}catch(e){errors.push(name+' : '+e.message);}
     }
     if(poster){s.posters[work.key]=poster;delete s.attempts[work.key];restoreEquivalents(s,works);}
-    else s.attempts[work.key]={message:errors.length?errors.join(' · ').slice(0,250):'Aucune correspondance unique avec affiche vérifiée.'};
+    else s.attempts[work.key]={status:errors.length?'temporary':'missing',retryAt:errors.length?Date.now()+3600000:0,message:errors.length?errors.join(' · ').slice(0,250):'Aucune correspondance unique avec affiche vérifiée.'};
    }
    await save(s);return {...await status(works),next:offset+batch.length,busy:false};
   }finally{busy=false;}

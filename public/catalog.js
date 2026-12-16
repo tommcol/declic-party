@@ -203,7 +203,7 @@ export function specialQuestions(mode,entries,config){
   out.push({id:randomUUID(),universe:soundtrack?'film':'music',kind:'audio',
    target:soundtrack?'soundtrack':mode,prompt,answer,options,timeline,title,artist,year:mode==='timeline'?value:(soundtrack||mode==='coversQuiz')&&Number.isInteger(track.year)&&track.year>=1900&&track.year<=2100?track.year:undefined,
    explanation:mode==='timeline'?title+' — '+artist+' ('+value+').':(soundtrack?screenTitle(title):title)+' — '+artist+'.',
-   trackId:track.id,genre:track.genre,audioUrl:track.preview,duration:config.duration,points:100,provider:track.provider||'Deezer',link:track.link,artwork:track.artwork,otherArtwork:otherTrack?.artwork,otherYear:otherTrack?.year,otherTitle:mode==='coversQuiz'?otherTitle:undefined,timelineWork:mode==='timeline'&&track.timelineWork===true,...(soundtrack?{workPoster:screenPoster(answer)?.url,workPosterSource:screenPoster(answer)?.source}: {})});
+   trackId:track.id,genre:track.genre,audioUrl:track.preview,duration:config.duration,points:100,provider:track.provider||'Deezer',link:track.link,artwork:track.artwork,otherArtwork:otherTrack?.artwork,otherYear:otherTrack?.year,otherTitle:mode==='coversQuiz'?otherTitle:undefined,timelineWork:mode==='timeline'&&track.timelineWork===true,...(soundtrack?{workPoster:track.workPoster||screenPoster(answer)?.url,workPosterSource:track.workPosterSource||screenPoster(answer)?.source}: {})});
  }
  return uniqueMusicQuestions(out).slice(0,config.count);
 }
@@ -265,7 +265,7 @@ export function musicQuestions(tracks,config){
     const works=pool.flatMap(v=>[v.work,...(v.screenOptions||[])]).map(frenchScreenTitle);
     const wrong=fairWrongChoices(works,answer,3,usage,recent);if(wrong.length<3)continue;recent=[...wrong,...recent].slice(0,6);
     const poster=screenPoster(t.work)||screenPoster(answer);
-    out.push({id:randomUUID(),trackId:t.id,genre:t.genre,year:t.year,universe:'music',kind:'audio',target:'screenWork',prompt:screenQuestionPrompt(t.screenPlaylists),title,artist,answer,aliases:[screenTitle(t.work)],options:shuffle([answer,...wrong]),duration:Math.min(30,Number(config.duration)||30),points:Number(config.settings?.titlePoints)||100,workPoster:poster?.url,workPosterSource:poster?.source,artwork:t.artwork,audioUrl:t.preview,provider:t.provider||'Deezer',link:t.link});
+    out.push({id:randomUUID(),trackId:t.id,genre:t.genre,year:t.year,universe:'music',kind:'audio',target:'screenWork',prompt:screenQuestionPrompt(t.screenPlaylists),title,artist,answer,aliases:[screenTitle(t.work)],options:shuffle([answer,...wrong]),duration:Math.min(30,Number(config.duration)||30),points:Number(config.settings?.titlePoints)||100,workPoster:t.workPoster||poster?.url,workPosterSource:t.workPosterSource||poster?.source,artwork:t.artwork,audioUrl:t.preview,provider:t.provider||'Deezer',link:t.link});
     continue;
    }
   if(target==='coverChoice'){

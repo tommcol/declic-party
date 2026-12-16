@@ -817,3 +817,10 @@
 .music-editor [data-card-artwork-preview]{margin-top:.75rem}
 .music-editor [data-card-artwork-preview] img{aspect-ratio:1;object-fit:contain}
 .music-editor [data-editor-pane="album"] label{min-width:0}
+
+.music-resource-heading { display: flex; align-items: flex-start; gap: 1.25rem; margin-block: 1rem; }
+.resource-image { display: block; width: min(220px, 42vw); aspect-ratio: 1; object-fit: contain; background: #141319; border-radius: .45rem; }
+.resource-image.resource-poster { aspect-ratio: 2 / 3; }
+.library-card .resource-image { width: min(135px, 100%); }
+[data-resource-drop] { margin-block: 1rem; }
+[data-resource-preview] .resource-image { margin-block: .75rem; }

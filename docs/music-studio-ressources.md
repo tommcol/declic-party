@@ -1,0 +1,20 @@
+# Music Studio · Albums, pochettes et affiches
+
+Ouvrir **Albums**, **Films et séries** ou **Ressources à vérifier** dans Music Studio. Les onglets **Album & pochette** et **Cinéma / TV** d’une fiche musicale donnent accès aux mêmes références. Une édition identifiée reçoit une pochette commune. Depuis une chanson, choisir une exception individuelle si nécessaire. Pour ajouter une image, sélectionner un fichier, le déposer ou coller son lien HTTPS, puis prévisualiser et valider.
+
+Une édition MusicBrainz, un identifiant d’album Deezer ou la combinaison documentée titre, artiste d’album, année d’édition, type de parution et version permet le regroupement. Avec des données incomplètes, la fiche reste à confirmer. L’année de l’œuvre et l’année de l’édition sont indépendantes de l’année musicale utilisée par la Frise. Les titres ne sont jamais ajoutés à partir de la seule présence d’un album.
+
+Les nouvelles corrections de références et d’associations sont historisées. Le panneau **Historique des ressources** permet de restaurer la dernière modification. L’historique d’une exception individuelle reste dans la fiche musicale. Les affiches déjà référencées dans l’ancien registre restent utilisables. TMDB demeure facultatif et son jeton peut être saisi dans l’outil d’affiches existant.
+
+## Stockage et retour arrière
+
+L’import d’image utilise FFmpeg dans Debian, déjà utilisé par Music Studio pour les MP3. Formats d’entrée JPEG, PNG et WebP, limite 8 Mio et 24 mégapixels. Les images validées sont servies en JPEG avec une version allant jusqu’à 1 600 px et une miniature de 320 px. La même image importée plusieurs fois partage la même adresse. L’application crée les fichiers d’image dans `music-resources/` sous `DECLIC_DATA_DIR`. Les associations et leur historique sont dans la SQLite animateur existante. Les fichiers MP3 sont ouverts en lecture par les outils d’analyse.
+
+Pour sauvegarder ou transférer la bibliothèque, arrêter proprement l’application puis sauvegarder le répertoire `DECLIC_DATA_DIR` en entier. Restaurer ce répertoire application arrêtée. Un retour au code précédent laisse les fichiers et tables ajoutés sur disque. Réinstaller cette version pour retrouver l’interface des nouvelles ressources. Aucun script de suppression n’est nécessaire.
+
+## Recherche et sources
+
+- Une recherche est déclenchée par l’animateur. Les échecs définitifs sont mémorisés. Les erreurs temporaires sont différées d’une heure. Une recherche forcée reste disponible depuis une fiche de ressource.
+- Les pochettes exploitent les références locales, les images incorporées, Deezer et la référence d’édition de Cover Art Archive. MusicBrainz Picard distingue les images d’édition de celles du groupe de parutions. [Cover Art Archive](https://musicbrainz.org/doc/Cover_Art_Archive/API)
+- La recherche d’affiches réutilise TVmaze, Wikidata, Wikimedia Commons et, avec un jeton facultatif, TMDB. La recherche TMDB utilise le français. Ce produit utilise l’API TMDB sans être approuvé ni certifié par TMDB. Les conditions d’attribution et la licence de l’image s’appliquent aux visuels conservés localement. [TMDB](https://developer.themoviedb.org/docs/faq) · [Wikimedia Commons](https://commons.wikimedia.org/wiki/Commons:Reuse)
+- La recherche par ressource reprend l’approche du mode ciblé de Beets. Discogs ne constitue pas une dépendance d’exécution. [Beets FetchArt](https://beets.readthedocs.io/en/latest/plugins/fetchart.html)

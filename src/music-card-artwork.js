@@ -2,7 +2,7 @@ const localArtwork = /^\/api\/music\/card-artwork\/[a-f0-9]{64}\/[a-f0-9]{64}\.j
 
 export function cardArtworkUrl(value) {
  if (typeof value !== 'string' || value.length > 2000) return null;
- if (localArtwork.test(value)) return value;
+ if (/^\/api\/music\/resources\/[a-f0-9]{64}\.jpg$/.test(value) || localArtwork.test(value)) return value;
  try {
   const url = new URL(value);
   if (url.protocol === 'https:' && !url.username && !url.password && !url.port) return url.href;

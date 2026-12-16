@@ -1,3 +1,4 @@
+import {musicResourceIssues} from './music-resources.js';
 import {uniqueMusicQuestions,returnToLobby,canCancelRound,canRestartRound,canSkipRound,bingoQuestionId,inChronologicalOrder,isOutOfCompetition,rehearsalAnswerKey} from './engine.js';
 import {qcmVerdictForGame} from './qcm-verdict.js';
 import {ruleDemoSteps,gameRuleSummary,gameExample,recordingCredit} from './rule-demo.js';
@@ -572,7 +573,15 @@ function render(){
    const values={references:summary.references,local:summary.audioCounts?.local,verified:summary.audioCounts?.verified,missingArtwork:summary.artworkCounts?.missing,years:summary.reviewCounts?.year,duplicates:summary.reviewCounts?.duplicates};
    for(const [key,value]of Object.entries(values)){const stat=region.querySelector('[data-music-stat="'+key+'"]');if(stat)stat.textContent=count(value);}
    const node=region.querySelector('[data-music-hub-summary]');
-   node.textContent='Inventaire chargé depuis la bibliothèque locale. Les compteurs reflètent les données disponibles; les MP3 locaux sont comptés comme fichiers associés.';
+   node.textContent='Inventaire chargé depuis la bibliothèque locale.';
+   if(summary.resourcesEnabled)void hostRequest('/api/library/music-resources').then(({issues})=>{
+    if(!region.isConnected)return;
+    const dashboard=region.querySelector('[data-music-dashboard]');
+    dashboard.insertAdjacentHTML('beforeend',Object.entries(musicResourceIssues).map(([key,label])=>{
+     const list=issues[key],affected=list.reduce((sum,row)=>sum+(row.affected||0),0);
+     return '<button type="button" class="music-dashboard-stat" data-action="music-section" data-value="resources:'+key+'"><strong>'+count(list.length)+'</strong><span>'+esc(label)+(affected?' · '+count(affected)+' chansons concernées':'')+'</span></button>';
+    }).join(''));
+   },error=>{if(region.isConnected)node.textContent=error.message;});
   },error=>{if(region.isConnected)region.querySelector('[data-music-hub-summary]').textContent=error.message;});
   return;
  }
@@ -2749,7 +2758,7 @@ async function hostRequest(path,method='GET',data){
  const credential=read('declic.hostKey',null)??(navigator.locks?await navigator.locks.request('declic.hostKey',hostCredential):hostCredential());
  const response=await fetch(path,{
   method,headers:{Authorization:'Bearer '+credential,'Content-Type':'application/json'},
-  body:data===undefined?undefined:JSON.stringify(data),cache:'no-store',signal:AbortSignal.timeout(path.startsWith('/api/library/deezer-import')||path.startsWith('/api/library/assistant')||path.startsWith('/api/library/music-studio')||path.startsWith('/api/library/work-posters')||path.startsWith('/api/library/artwork')?180000:path.startsWith('/api/library/previews?')?25000:12000)
+  body:data===undefined?undefined:JSON.stringify(data),cache:'no-store',signal:AbortSignal.timeout(path.startsWith('/api/library/deezer-import')||path.startsWith('/api/library/assistant')||path.startsWith('/api/library/music-studio')||path.startsWith('/api/library/work-posters')||path.startsWith('/api/library/artwork')||path.startsWith('/api/library/music-resources')?180000:path.startsWith('/api/library/previews?')?25000:12000)
  });
  const result=await response.json();
  if(!response.ok)throw Object.assign(Error(result.error),{status:response.status});
@@ -3798,6 +3807,7 @@ addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(
   else if(v==='automation'){view='music-automation';}
   else if(v==='analysis'||v==='posters'){musicToolReturn=view;view=v==='analysis'?'music-studio':'work-posters';}
   else if(v==='selection'){catalogReturn=view;view='catalog';}
+  else if(v.startsWith('resources:')){libraryLaunch={initialSection:'resource-issues',resourceIssue:v.slice(10)};viewBeforeLibrary='music-hub';view='music-library';}
   else if(['library','playlists','discover','import','artwork','review','disney','classification'].includes(v)){libraryLaunch={initialSection:v,...(v==='library'?{playlist:'mix'}:{})};viewBeforeLibrary=view==='music-hub'?view:'music-hub';view='music-library';}
   render();return;
  }
@@ -4215,8 +4225,8 @@ async function resolvePlaylistSelection(selection,{allowPartial=false}={}){
    const hit=known.get(candidate.id)||matches.get(candidate.id);
    if(!hit||!config.explicit&&hit.explicit)return null;
    if(settings.musicGame==='coversQuiz'&&!matchSpecialTrack([hit],candidate.title,candidate.artist,coverPair(candidate.title,candidate.artist)?.[4],{exactArtist:true}))return null;
-   let artwork=(candidate.manualArtwork||candidate.artwork?.startsWith('/api/music/artwork/'))?candidate.artwork:hit.artwork||candidate.artwork;
-   if(settings.musicGame==='covers'&&!candidate.manualArtwork&&/^\/api\/music\/preview\/\d{1,20}$/.test(hit.preview)){
+   let artwork=(candidate.manualArtwork||candidate.sharedArtwork||candidate.artwork?.startsWith('/api/music/artwork/'))?candidate.artwork:hit.artwork||candidate.artwork;
+   if(settings.musicGame==='covers'&&!candidate.manualArtwork&&!candidate.sharedArtwork&&/^\/api\/music\/preview\/\d{1,20}$/.test(hit.preview)){
     // Cached library artwork can refer to a different edition. Use the actual
     // Deezer track played, not a title search or a possibly stale cover URL.
     artwork=await exactVinylArtwork(hit);
@@ -4224,7 +4234,7 @@ async function resolvePlaylistSelection(selection,{allowPartial=false}={}){
    if(settings.musicGame==='covers')await checkVinylImage(artwork);
    if(artwork&&!candidate.artwork&&candidate.id)try{await hostRequest('/api/library/artwork','POST',{action:'remember',rows:[{id:candidate.id,url:artwork}]});}catch{}
    await checkPreview(hit.preview);
-   return {...hit,artwork,manualArtwork:candidate.manualArtwork,referenceId:candidate.id,aliasAudioIds:candidate.aliasAudioIds,year:candidate.year,genre:candidate.genre,genres:candidate.genres,origins:candidate.origins,timelineWork:settings.musicGame==='timeline'&&screenSelected,work:candidate.work,workUnconfirmed:candidate.workUnconfirmed,screenSelection:screenMode,screenPlaylists:screenMode?screenPlaylists:undefined,screenOptions:screenMode?screenOptions:undefined,choiceTitles,choiceArtists,entry:specialEntry(candidate),confirmedCover:candidate.confirmedCover};
+   return {...hit,artwork,workPoster:candidate.gameWorkPoster,workPosterSource:candidate.gameWorkPosterSource,manualArtwork:candidate.manualArtwork,referenceId:candidate.id,aliasAudioIds:candidate.aliasAudioIds,year:candidate.year,genre:candidate.genre,genres:candidate.genres,origins:candidate.origins,timelineWork:settings.musicGame==='timeline'&&screenSelected,work:candidate.work,workUnconfirmed:candidate.workUnconfirmed,screenSelection:screenMode,screenPlaylists:screenMode?screenPlaylists:undefined,screenOptions:screenMode?screenOptions:undefined,choiceTitles,choiceArtists,entry:specialEntry(candidate),confirmedCover:candidate.confirmedCover};
   }));
   for(const result of checked){
    const track=result.status==='fulfilled'&&result.value;
