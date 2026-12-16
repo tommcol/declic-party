@@ -1,40 +1,45 @@
 # Music Studio — refonte ergonomique (chantier 01)
 
-## État de cette livraison
+## État de la livraison
 
-Première intégration de la nouvelle organisation dans `show-experience`. Le raccourci Music Studio de l’accueil ouvre désormais le tableau de bord; les six espaces y sont réellement accessibles. Les écrans et opérations existants restent réutilisés, avec les raccourcis techniques conservés dans un groupe secondaire.
+La structure ergonomique est intégrée à `show-experience`. L’accueil Music Studio est accessible depuis l’accueil animateur et présente les six espaces. Les opérations existantes sont conservées et reliées à cette nouvelle navigation.
 
 ## Changements livrés
 
-- Accueil Music Studio organisé autour de **Ma bibliothèque**, **Mes playlists**, **Découvrir**, **À vérifier**, **Mes jeux** et **Automatisation**.
-- Tableau d’inventaire alimenté par `/api/library` : références actives, MP3 locaux, extraits vérifiés auparavant, pochettes manquantes, années à examiner et doublons à examiner.
-- Page **Mes jeux** présentant les huit jeux actifs du dépôt. Les états détaillés et les taux de préparation ne sont pas inventés : les relations entre chaque jeu et ses ressources ne sont pas encore calculées.
-- Page **Automatisation** donnant accès aux outils déjà présents : analyse des MP3, import Deezer, pochettes et extraits, affiches, classification par transfert et sélection Deezer pour jouer.
-- Navigation cohérente dans la bibliothèque. Les raccourcis techniques historiques restent disponibles dans un groupe secondaire, afin de préserver les parcours existants.
-- Note de continuité ajoutée dans ce document.
+- Tableau de bord avec six compteurs provenant de `/api/library`; chaque compteur ouvre son espace de traitement.
+- Espaces **Ma bibliothèque**, **Mes playlists**, **Découvrir**, **À vérifier**, **Mes jeux** et **Automatisation**.
+- Recherche globale sur les titres actifs, accès direct aux listes par titres, artistes, albums et œuvres.
+- Index et fiche d’album construits à la demande à partir des références actives. Le regroupement utilise le nom d’album et l’artiste seulement; le code indique que l’édition n’est pas identifiée. Il ne fusionne aucune version et ne mutualise aucune pochette.
+- Préécoute fixe qui reste visible entre les espaces Music Studio.
+- Centre **À vérifier** avec les listes existantes et compteurs réels; correction en série avec précédent, passer, rechercher, écouter, enregistrer et reprendre après fermeture/rechargement.
+- Espace **Mes jeux** montrant les huit jeux actifs. Les indicateurs de préparation détaillés restent absents tant que les données ne relient pas chaque jeu à ses exigences réelles.
+- Espace **Automatisation** qui regroupe les outils déjà disponibles et conserve des raccourcis historiques dans le menu secondaire.
+- Navigation responsive pour les longues listes d’albums, avec filtrage textuel.
 
-## Préservation
+## Données et fonctions préservées
 
-Cette livraison ne touche ni aux fichiers musicaux, ni aux corrections/catalogues, ni aux MP3, ni aux règles des jeux, ni aux services distants. Aucun nouveau service payant ou dépendance n’est ajouté. Les changements de code sont isolés sur `show-experience` et peuvent être annulés en revertant les commits dédiés.
+Aucune modification n’a été faite aux fichiers musicaux, aux catalogues/corrections, aux MP3, aux règles de jeu ou aux services de Cloudflare. Aucun nouvel abonnement ni nouvelle dépendance n’est ajouté. Les changements de code sont isolés sur `show-experience`; les commits peuvent être annulés avec GitHub.
 
 ## Vérifications réellement effectuées
 
-Workflow GitHub Actions du commit `cc847a4d741764e50bdd450851e4544690214429` : **succès** pour les deux jobs (`check` et `tv-browser`).
+Commit de code testé : `e1cdbe7444cb6320e22ed17d1211bbd2e21c9f5e`. Les deux tâches GitHub Actions `check` et `tv-browser` sont **réussies**.
 
 - `npm test`
 - Compilation du serveur local via `buildLocal()`
-- Parcours navigateur du tableau de bord, des six espaces, du retour vers l’accueil, de la bibliothèque, du choix et de la mémorisation des dossiers, de l’import, des pochettes, des affiches, de l’analyse MP3 et de l’éditeur de fiche
-- Tests navigateur des huit jeux, reconnexion, lecture audio, animations TV, GPU/secours 2D, roulettes, commandes de manche, Bingo et bilan après élimination
+- Parcours navigateur du tableau de bord, des six espaces, du retour vers l’accueil, de la recherche globale, du lecteur persistant et de l’index des albums
+- Parcours existants d’import, de pochettes, d’affiches, d’analyse MP3, de mémorisation des dossiers et de correction d’une fiche
+- Non-régression des huit jeux, reconnexion, lecture audio, animations TV, GPU/secours 2D, roulettes, commandes de manche, Bingo et bilan après élimination
 
-Le premier parcours a détecté la disparition de raccourcis techniques; ils ont été restaurés dans le groupe secondaire. Le test de navigation a ensuite été adapté aux nouveaux retours entre bibliothèque, tableau de bord et accueil. Les deux jobs du dernier commit ont réussi. Ces tests GitHub ne remplacent pas l’essai sur l’installation Batocera du créateur.
+Les tests ont été exécutés dans GitHub Actions. L’installation personnelle Batocera, la tablette et la bibliothèque réelle de plusieurs milliers de titres restent à essayer.
 
-## Suite nécessaire pour achever le chantier
+## Limites métier qui restent à traiter
 
-- Étendre l’interface détaillée des titres, artistes, albums, œuvres, playlists et fiches sans casser les écrans actuels.
-- Développer une recherche globale et un lecteur persistant à travers les espaces.
-- Construire le centre de vérification et les parcours de correction individuelle/en série avec tous les statuts attendus.
-- Relier les préparations des jeux à des critères vérifiables et afficher leurs ressources manquantes.
-- Ajouter les écrans avancés prévus pour la mutualisation, l’import complet des playlists, les paramètres, l’historique, l’interruption/reprise et les prochaines expériences musicales.
-- Effectuer la validation sur Batocera et tablette.
+Ces éléments exigent des données et décisions de modèle absentes du catalogue actuel. Aucune valeur n’est inventée pour les faire apparaître comme opérationnels.
 
-Les éléments de cette liste sont des travaux à venir, pas des fonctions déjà livrées.
+- Critères et relations explicites entre jeux, playlists, chansons et ressources requises pour calculer la préparation par jeu.
+- Détails d’enregistrement qui ne sont pas structurés aujourd’hui : collaborateurs séparés, année originale et année de la version, langue, durée, type de version et informations de paroles/karaoké.
+- Provenance et mutualisation réversible des pochettes par édition d’album et des affiches par œuvre, avec priorité aux corrections propres à une piste.
+- Ajout des médias par import local ou URL directe avec prévisualisation, puis synchronisation des ressources.
+- Validation ergonomique sur l’installation Batocera et mesure de l’index des albums sur la collection réelle.
+
+Les autres outils techniques évoqués dans le cahier des charges existent en partie dans l’application; cette livraison les regroupe sans prétendre compléter leurs fonctions métier futures.
