@@ -63,3 +63,22 @@ test('MusicBrainz : relation live isolée des reprises ; une date de captation n
  const outcomes=await inspectVerification({track:{id:'test',title:'Titre (Live)',artist:'Interprète',versionType:'live',isrc:'FRABC2500002'},fields:['year']},{metadata:async()=>({providerId:'1',isrc:'FRABC2500002',releaseYear:2025,versionType:'live'}),year:async()=>{throw Error('Ne doit pas être appelée')}});
  assert.equal(outcomes.year.status,'review');
 });
+test('Playlist Deezer choisie : studio et deux captations distinctes, ordre et dates conservés',()=>{
+ const folder=mkdtempSync(join(tmpdir(),'declic-live-playlist-'));const store=openStorage(folder,()=>{});
+ const run=(method,...args)=>store.library('c'.repeat(64),true,state=>new MusicLibrary({storage:state},{DECLIC_LOCAL:'true'})[method](...args));
+ const common={title:'Chanson playlist live test',artist:'Interprète test playlist',hasPreview:true};
+ const songs=[
+  {...common,providerId:'990000000011',isrc:'FRABC2500011',versionType:'studio',verifiedYear:1987,releaseYear:1987},
+  {...common,providerId:'990000000012',isrc:'FRABC2500012',versionType:'live',releaseType:'live',verifiedYear:2000,releaseYear:2000,distinctVersions:true},
+  {...common,providerId:'990000000013',isrc:'FRABC2500013',versionType:'live',releaseType:'live',verifiedYear:2020,releaseYear:2020,distinctVersions:true}
+ ];
+ try{
+  const report=run('importDeezer',{id:'9912345',name:'Concerts sélectionnés',songs});
+  assert.equal(report.added,3); assert.equal(report.conflicts,0);
+  const items=run('candidates',{playlists:[report.playlistId],filters:{}});
+  assert.deepEqual(run('importState').sources.find(s=>s.sourceId==='9912345').ids.map(id=>items.find(t=>t.id===id).deezerId),songs.map(s=>s.providerId));
+  assert.equal(items.length,3);assert.equal(items.filter(t=>t.versionType==='live').length,2);
+  assert.ok(items.filter(t=>t.versionType==='live').every(t=>t.year===null&&[2000,2020].includes(t.releaseYear)));
+  assert.equal(items.find(t=>t.versionType==='studio').year,1987);
+ }finally{store.close();rmSync(folder,{recursive:true,force:true});}
+});
