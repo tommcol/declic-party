@@ -1,0 +1,53 @@
+import assert from 'node:assert/strict';
+import {createServer} from 'node:http';
+import {readFile} from 'node:fs/promises';
+import {join} from 'node:path';
+import {chromium} from 'playwright';
+
+const root=process.cwd();
+const tracks=[
+ {id:'browse-1',title:'A Star Is Born (Shallow)',artist:'Lady Gaga',album:'A Star Is Born',year:2018,genres:['pop'],genreLabels:['Pop'],origins:['intl'],originLabels:['International'],playlists:['mix'],localFile:'/music/shallow.mp3',preview:{preview:'/preview/shallow.mp3'},artwork:'/artwork/shallow.jpg',audioReviewed:true,popularity:90,difficulty:2,addedAt:'2026-01-03'},
+ {id:'browse-2',title:'123 — Démo',artist:'Björk',album:'Debut',year:1993,genres:['jazz'],genreLabels:['Jazz'],origins:['intl'],originLabels:['International'],playlists:['mix'],popularity:40,difficulty:4,addedAt:'2025-01-03'}
+];
+const summary={
+ categories:[{id:'main',name:'Bibliothèque',icon:'♫',playlists:[{id:'mix',name:'Toutes les chansons',references:2,icon:'♫'}]}],
+ playlists:[],total:2,references:2,import:{version:'test'},localAudio:false
+};
+const escape=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+const page=`<!doctype html><meta charset="utf-8"><div id="root"></div><script type="module">
+import {openMusicLibrary} from '/music-library.js';
+const summary=${JSON.stringify(summary)}, tracks=${JSON.stringify(tracks)};
+const request=async path=>path==='/api/library'?summary:path.startsWith('/api/library/tracks')?{tracks,total:tracks.length,next:null}:{};
+openMusicLibrary(document.querySelector('#root'),request,value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char])),{playlist:'mix',favorites:()=>[],isSelected:()=>false,select:()=>{},favorite:()=>{}});
+</script>`;
+const server=createServer(async(req,res)=>{
+ const path=new URL(req.url,'http://localhost').pathname;
+ if(path==='/') {res.writeHead(200,{'content-type':'text/html; charset=utf-8'});res.end(page);return;}
+ if(path==='/music-library.js'||path==='/music-library-browser.js'){
+  res.writeHead(200,{'content-type':'text/javascript; charset=utf-8'});res.end(await readFile(join(root,'public',path.slice(1))));return;
+ }
+ if(path==='/catalog.js') {res.writeHead(200,{'content-type':'text/javascript; charset=utf-8'});res.end('export const knownCoverRelations = new Map();');return;}
+ res.writeHead(404);res.end('not found');
+});
+await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+let browser;
+try{
+ browser=await chromium.launch({args:['--disable-gpu']});
+ const tab=await browser.newPage({viewport:{width:1440,height:900}});
+ await tab.goto(`http://127.0.0.1:${server.address().port}/`);
+ await tab.locator('[data-library="browse-mode"][value="titles"]').click();
+ await tab.locator('[data-library="browse-filter"][data-filter="genre"]').waitFor();
+ await tab.locator('[data-library="browse-filter"][data-filter="genre"]').selectOption('pop');
+ await tab.locator('[data-library="browse-filter"][data-filter="decade"]').selectOption('2010');
+ await tab.locator('[data-library="browse-filter"][data-filter="mp3"]').selectOption('available');
+ assert.equal(await tab.locator('.music-library-tracks li').count(),1);
+ assert.equal(await tab.locator('.music-library-tracks li strong').first().textContent(),'A Star Is Born (Shallow)');
+ await tab.locator('[data-library="browse-filter"][data-filter="mp3"]').selectOption('missing');
+ assert.equal(await tab.locator('.music-library-tracks li').count(),0);
+ await tab.locator('[data-library="browse-filter"][data-filter="mp3"]').selectOption('');
+ const sort=tab.locator('[data-library="browse-sort"]');
+ assert.equal(await sort.locator('option[value="popularity"]').count(),1);
+ await sort.selectOption('difficulty');
+ assert.equal(await tab.locator('.music-library-tracks li strong').first().textContent(),'A Star Is Born (Shallow)');
+ console.log('Music Studio : filtres combinés, retrait de critères et tris avancés vérifiés dans Chromium.');
+}finally{await browser?.close();await new Promise(resolve=>server.close(resolve));}
