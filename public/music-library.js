@@ -1,5 +1,5 @@
 import {knownCoverRelations} from './catalog.js';
-import {MUSIC_ALPHABET, alphabetCounts, compareMusicLabels, filterMusicAlphabet, musicSearchMatches, normalizeMusicLabel} from './music-library-browser.js';
+import {MUSIC_ALPHABET, alphabetCounts, compareMusicLabels, filterMusicAlphabet, musicSearchMatches, musicSearchText, normalizeMusicLabel} from './music-library-browser.js';
 const normalizeSearch=value=>value.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
 const screenTags=['films','series','cartoons','tv','shows','disney','ads'];
 const format=new Intl.NumberFormat('fr-FR');
@@ -136,7 +136,7 @@ export function openMusicLibrary(root, request, escape, options={}) {
   return selected.filter(row=>{
    if(typeof row==='string')return normalizeMusicLabel(row).includes(needle);
    const textForTrack=track=>{if(!browseTextCache.has(track))browseTextCache.set(track,[track.title,track.artist,track.album,track.year,track.work,...(track.genres||[]).map(label),...(track.origins||[]).map(label),...(track.playlists||[]).map(label)].join(' '));return browseTextCache.get(track);};
-   const searchable=[row.name,row.artist,row.year,row.kind,row.group,...(row.tracks||[]).map(textForTrack)].join(' ');
+   const searchable=typeof row.title==='string'?textForTrack(row):[row.name,row.artist,row.year,row.kind,row.group,...(row.tracks||[]).map(textForTrack)].join(' ');
    return musicSearchMatches(searchable,browseQuery);
   });
  }
