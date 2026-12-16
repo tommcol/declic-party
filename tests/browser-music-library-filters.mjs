@@ -7,12 +7,13 @@ import {chromium} from 'playwright';
 const root=process.cwd();
 const tracks=[
  {id:'browse-1',title:'A Star Is Born (Shallow)',artist:'Lady Gaga',album:'A Star Is Born',year:2018,genres:['pop'],genreLabels:['Pop'],origins:['intl'],originLabels:['International'],playlists:['mix','pop'],localFile:'/music/shallow.mp3',preview:{preview:'/preview/shallow.mp3'},artwork:'/artwork/shallow.jpg',audioReviewed:true,popularity:90,difficulty:2,addedAt:'2026-01-03'},
- {id:'browse-2',title:'123 — Démo',artist:'Björk',album:'Debut',year:1993,genres:['jazz'],genreLabels:['Jazz'],origins:['intl'],originLabels:['International'],playlists:['mix','custom'],popularity:40,difficulty:4,addedAt:'2025-01-03'}
+ {id:'browse-2',title:'123 — Démo',artist:'Björk',album:'Debut',year:1993,genres:['jazz'],genreLabels:['Jazz'],origins:['intl'],originLabels:['International'],playlists:['mix','custom'],popularity:40,difficulty:4,addedAt:'2025-01-03'},
+ {id:'browse-3',title:'Unique Film Song',artist:'Test Artist',album:'Unique',year:2020,genres:['pop'],genreLabels:['Pop'],origins:['intl'],originLabels:['International'],playlists:['mix'],localFile:'/music/unique.mp3'}
 ];
 const summary={
- categories:[{id:'main',name:'Bibliothèque',icon:'♫',playlists:[{id:'mix',name:'Toutes les chansons',references:2,icon:'♫'},{id:'fr',name:'Français',references:1,icon:'🇫🇷'},{id:'pop',name:'Pop',references:1,icon:'🎸'}]}],
+ categories:[{id:'main',name:'Bibliothèque',icon:'♫',playlists:[{id:'mix',name:'Toutes les chansons',references:3,icon:'♫'},{id:'fr',name:'Français',references:1,icon:'🇫🇷'},{id:'pop',name:'Pop',references:1,icon:'🎸'}]}],
  filterFamilies:{origin:[],period:[],genres:[],artists:[],themes:[]},
- manualMusicTags:['fr','pop'],playlists:[{id:'custom',name:'Mes classiques',references:1,imported:true,source:'Deezer'}],total:2,references:2,import:{version:'test'},localAudio:false
+ manualMusicTags:['fr','pop'],playlists:[{id:'custom',name:'Mes classiques',references:1,imported:true,source:'Deezer'}],total:3,references:3,import:{version:'test'},localAudio:false
 };
 const escape=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const page=`<!doctype html><meta charset="utf-8"><div id="root"></div><script type="module">
@@ -100,12 +101,12 @@ try{
   {id:'browse-1',action:'save',changes:{tags:['pop']}},
   {id:'browse-2',action:'save',changes:{tags:[]}}
  ]);
- assert.equal(await tab.locator('.music-library-tracks li').count(),2);
+ assert.equal(await tab.locator('.music-library-tracks li').count(),3);
  await tab.locator('[data-library="browse-mode"][value="playlists"]').click();
  const custom=tab.locator('.library-card').filter({hasText:'Mes classiques'});
  const playlistText=await custom.textContent();
  assert.match(playlistText,/1 chanson/);assert.match(playlistText,/0 exploitables/);assert.match(playlistText,/0 extraits/);assert.match(playlistText,/0 MP3/);assert.match(playlistText,/1 ressources audio manquantes/);assert.match(playlistText,/Deezer/);
- await tab.evaluate(()=>{window.fixtureTracks[0].work='The Test Film';window.fixtureTracks[0].playlists.push('films');window.fixtureTracks[1].work='The Test Film';window.fixtureTracks[1].playlists.push('series');window.fixtureTracks.push({...window.fixtureTracks[0],id:'browse-3',title:'Unique Film Song',artist:'Test Artist',work:'A Unique Film',playlists:['mix','films']});});
+ await tab.evaluate(()=>{window.fixtureTracks[0].work='The Test Film';window.fixtureTracks[0].playlists.push('films');window.fixtureTracks[1].work='The Test Film';window.fixtureTracks[1].playlists.push('series');window.fixtureTracks[2].work='A Unique Film';window.fixtureTracks[2].playlists.push('films');});
  await tab.locator('[data-library="browse-mode"][value="works"]').click();
  assert.equal(await tab.locator('.library-card button[data-library="browse-open"]').count(),3);
  assert.equal(await tab.locator('.library-card').filter({hasText:'The Test Film'}).count(),2);
