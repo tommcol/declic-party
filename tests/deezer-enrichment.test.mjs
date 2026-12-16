@@ -16,7 +16,7 @@ test('La comparaison ne coche ni données existantes ni changements de version',
  assert.ok(p.fields.every(f=>!f.selected));
  assert.equal(p.fields.find(f=>f.field==='deezerAssociation').selectable,false);
  assert.equal(p.fields.find(f=>f.field==='originalYear').current,1990);
- assert.equal(versionFromDeezer('Chanson','Re-recorded','album'),'other');
+ assert.equal(versionFromDeezer('Chanson','Re-recorded','album'),'rerecorded');
  assert.equal(versionFromDeezer('Chanson (Remix)','',null),'remix');
 });
 

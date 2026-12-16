@@ -81,7 +81,7 @@ export function linkedPerformances(work,recording,sourceRelation){
   const id=relationKey(name)+'|'+relationKey(r.title);
   if(!out.has(id))out.set(id,{title:r.title,artist:name,recordingId:r.id,kind});
  }
- return {status:out.size?'found':'none',source:'MusicBrainz',recordingId:recording.id,liveVersions:[...live.values()].slice(0,30),workId:work.id,workTitle:String(work.title||'').slice(0,180),sourceIsCover:sourceRelation.attributes?.includes('cover')===true,versions:[...out.values()].sort((a,b)=>Number(b.kind==='cover')-Number(a.kind==='cover')).slice(0,20)};
+ return {status:out.size||live.size?'found':'none',source:'MusicBrainz',recordingId:recording.id,liveVersions:[...live.values()].slice(0,30),workId:work.id,workTitle:String(work.title||'').slice(0,180),sourceIsCover:sourceRelation.attributes?.includes('cover')===true,versions:[...out.values()].sort((a,b)=>Number(b.kind==='cover')-Number(a.kind==='cover')).slice(0,20)};
 }
 export async function musicBrainzVersions(track){
  const exact=(r)=>relationKey(r.title)===relationKey(track.title)&&relationKey(relationArtist(r))===relationKey(track.artist);

@@ -9,7 +9,7 @@ export const livePlaylists=[
 ];
 export const versionLabels={studio:'Studio',live:'Live / concert',acoustic:'Acoustique',unplugged:'Unplugged',cover:'Reprise',remix:'Remix',rerecorded:'Réenregistrée',duet:'Duo / collaboration',remaster:'Remaster',instrumental:'Instrumental',radio:'Radio edit',other:'Autre'};
 export const versionKey=value=>String(value??'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
-const markers=[['unplugged',/\bunplugged\b/i],['acoustic',/acoustic|acoustique/i],['live',/\blive\b|en concert|captation/i],['remix',/\bremix\b/i],['remaster',/remaster/i],['rerecorded',/re.record|réenregistr/i],['instrumental',/instrumental/i],['cover',/\bcover\b|reprise/i],['duet',/\bduet\b|\bduo\b|\bfeat\.?\b/i],['studio',/studio version|version studio/i],['radio',/radio edit/i]];
+const markers=[['unplugged',/\bunplugged\b/i],['acoustic',/acoustic|acoustique/i],['live',/\blive\b|en concert|captation/i],['remix',/\bremix\b/i],['remaster',/remaster/i],['rerecorded',/re.record|réenregistr/i],['instrumental',/instrumental|karaoke|karaoké/i],['cover',/\bcover\b|reprise/i],['duet',/\bduet\b|\bduo\b|\bfeat\.?\b/i],['studio',/studio version|version studio/i],['radio',/radio edit/i]];
 function suffix(title){return String(title??'').match(/(?:\(|\[|\s-\s)([^()\[\]]+)/g)?.join(' ')||'';}
 export function inferVersion(track){
  if(track.protectedFields?.includes('versionType'))return track.versionType||null;
@@ -23,7 +23,9 @@ export function inferVersion(track){
  return track.versionType||null;
 }
 export function baseVersionTitle(title){
- return String(title??'').replace(/\s*(?:\(([^()]*)\)|\[([^\[\]]*)\]|\s-\s([^]+))\s*$/g,(full,...args)=>markers.some(([,re])=>re.test(args.slice(0,3).find(Boolean)||''))||/\bversion\b|edition|édition/i.test(full)?'':full).trim();
+ let result=String(title??'').trim(),previous;
+ do{previous=result;result=result.replace(/\s*(?:\(([^()]*)\)|\[([^\[\]]*)\]|\s-\s([^]+))\s*$/g,(full,...args)=>markers.some(([,re])=>re.test(args.slice(0,3).find(Boolean)||''))||/\bversion\b|edition|édition/i.test(full)?'':full).trim();}while(result!==previous);
+ return result;
 }
 export const compositionCandidate=track=>versionKey(track.artist)+'|'+versionKey(baseVersionTitle(track.title));
 export const liveRecording=track=>{const type=inferVersion(track);return ['live','unplugged'].includes(type)|| (type==='acoustic'||type==='duet')&&(track.releaseType==='live'||!!track.concertName||/\blive\b|en concert/i.test(suffix(track.title))||track.playlists?.includes('live'));};
