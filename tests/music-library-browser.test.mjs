@@ -28,6 +28,7 @@ test('sorting handles numbers naturally and keeps French accents together', () =
 
 test('local search tolerates short typing errors without external lookups', () => {
   assert.equal(musicSearchMatches('Jean-Jacques Goldman', 'Goldmna'), true);
+  assert.equal(musicSearchMatches('A Star Is Born (Shallow)', 'A Star Is Born Shallow'), true);
   assert.equal(musicSearchMatches('Jean-Jacques Goldman', 'Goldx'), false);
   assert.equal(musicSearchMatches('Été', 'ete'), true);
 });
