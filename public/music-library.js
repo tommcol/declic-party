@@ -446,7 +446,7 @@ export function openMusicLibrary(root, request, escape, options={}) {
  function versionMarkup(track,result,confirmedCover=track.confirmedCover){
   const known=knownCoverRelations(track.title,track.artist),seen=new Set(known.map(v=>normalizeSearch(v.artist+'|'+v.title)));
   const related=(result?.versions||[]).filter(v=>!(track.rejectedVersions||[]).includes(v.recordingId)&&!seen.has(normalizeSearch(v.artist+'|'+v.title)));
-  const line=v=>'<div class="row"><span>'+escape(v.artist+' — '+v.title)+' · '+escape(v.kind==='original'?'Version originale connue':v.kind==='cover'?'Reprise':'Interprétation liée · original à vérifier')+'</span>'+button('Rechercher sur Deezer','version-discover',v.title)+(v.recordingId&&(result?.sourceIsCover?v.kind==='related':v.kind==='cover')?button('Valider la paire pour le jeu','confirm-cover',v.recordingId):'')+(v.recordingId?button('Refuser cette suggestion','card-reject-version',v.recordingId):'')+'</div>';
+  const line=v=>'<div data-version-suggestion><div class="row"><span>'+escape(v.artist+' — '+v.title)+' · '+escape(v.kind==='original'?'Version originale connue':v.kind==='cover'?'Reprise':'Interprétation liée · original à vérifier')+'</span>'+button('Chercher des extraits','card-version-search',JSON.stringify({title:v.title,artist:v.artist}))+(v.recordingId&&(result?.sourceIsCover?v.kind==='related':v.kind==='cover')?button('Valider la paire pour le jeu','confirm-cover',v.recordingId):'')+(v.recordingId?button('Refuser cette suggestion','card-reject-version',v.recordingId):'')+'</div><div data-version-candidates role="status"></div></div>';
   return (confirmedCover?'<p>Original validé : '+escape(confirmedCover.artist+' — '+confirmedCover.title)+' '+button('Retirer la validation','remove-cover',track.id)+'</p>':'')+(known.length?'<h3>Correspondances du catalogue Reprises</h3>'+known.map(line).join(''):'')+(result?'<h3>MusicBrainz</h3><p>'+escape(result.status==='ambiguous'?'Plusieurs enregistrements possibles : aucune relation déduite.':result.status==='none'?'Aucune autre interprétation trouvée dans cette recherche.':result.sourceIsCover?'Cet enregistrement est signalé comme une reprise. La première version n’est pas nécessairement identifiée.':'Autres interprétations de la même composition. L’absence de marqueur reprise ne prouve pas une version originale.')+'</p>'+related.map(line).join(''):'<p>Recherche complémentaire non effectuée.</p>');
  }
  async function loadVersions(track,lookup=false){
@@ -937,6 +937,29 @@ export function openMusicLibrary(root, request, escape, options={}) {
      changes:{rejectedVersions:[...new Set([...(editingTrack.rejectedVersions||[]),value])]}});
     await reloadEditedCard(id,'versions','Suggestion refusée.');return;
    }
+   if(action==='card-version-search'){
+    if(!cardDetails||cardDetails.eveningActive)return;
+    const panel=target.closest('[data-version-suggestion]').querySelector('[data-version-candidates]');
+    const match=JSON.parse(value);
+    target.disabled=true;panel.textContent='Recherche des extraits sur Deezer…';
+    try{
+     const {matches}=await request('/api/library/version-previews?'+new URLSearchParams(match));
+     if(!panel.isConnected)return;
+     panel.innerHTML=matches.length?'<p>Correspondances Deezer à écouter pour identifier la bonne édition.</p><ul>'+
+      matches.map(row=>'<li>'+escape(row.title)+' — '+escape(row.artist)+' · '+escape(row.album||'Album non renseigné')+' '+
+       (row.hasPreview?button('Écouter l’extrait','card-version-candidate',JSON.stringify({id:row.providerId,title:row.title,artist:row.artist})):
+        '<span>Extrait indisponible</span>')+'</li>').join('')+'</ul>':'<p>Aucune correspondance exacte trouvée sur Deezer.</p>';
+    }catch(error){if(panel.isConnected)panel.textContent=error.message;}
+    return;
+   }
+   if(action==='card-version-candidate'){
+    if(!cardDetails||cardDetails.eveningActive)return;
+    const {id,title,artist}=JSON.parse(value);
+    if(/^\d{1,20}$/.test(id))document.dispatchEvent(new CustomEvent('declic-music-preview',{
+     detail:{url:'/api/music/preview/'+id,title,artist},bubbles:true
+    }));
+    return;
+   }
    if(action==='card-version-listen'){
     if(!cardDetails||cardDetails.eveningActive)return;
     const version=cardDetails.versionTracks.find(row=>row.id===value);
@@ -1044,7 +1067,6 @@ export function openMusicLibrary(root, request, escape, options={}) {
     await reloadEditedCard(editingTrack.id,'versions','Validation enregistrée.');return;
    }
    if(action==='music-versions'){if(editingTrack?.id!==value)return;target.disabled=true;await loadVersions(editingTrack,true);return;}
-   if(action==='version-discover'){editingTrack=null;showDiscovery();const mode=root.querySelector('[data-discovery-mode]'),input=root.querySelector('[data-discovery-query]');mode.value='title';input.value=value;root.querySelector('[data-library="discover-search"]').click();return;}
    if(action==='music-editor-back'){if(!discardCardDraft())return;editingTrack=null;if(reviewBatch?.active){reviewBatch.active=false;saveReviewBatch();showReview();}else if(browseEditorReturn){const saved=browseEditorReturn;browseEditorReturn=null;await showBrowser(saved.mode);if(saved.detail&&browseRows(saved.mode).some(row=>row.key===saved.detail))browseDetail=saved.detail;browseReturnMode=saved.returnMode||'';browseOffset=saved.offset;renderBrowser();}else show();return;}
    if(action==='batch-prev'||action==='batch-next'||action==='batch-exit'){
     if(!reviewBatch||!discardCardDraft())return;

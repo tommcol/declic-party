@@ -260,6 +260,10 @@ test('Le catalogue local croise les filtres, conserve les références et retrou
   throw Error('Unexpected provider request');
  };
  try{
+  const suggestions=await request('/version-previews?title=How+Deep+Is+Your+Love&artist=Bee+Gees');
+  assert.deepEqual(suggestions.matches.map(({providerId,hasPreview})=>({providerId,hasPreview})),
+   [{providerId:'12345',hasPreview:false}]);
+  await request('/version-previews?title=How+Deep+Is+Your+Love',undefined,'GET',400);
   const manualId=(await request('/tracks?playlist=disney&q=Liberee+delivree')).tracks[0].id;
   const manual=await request('/manual-preview',{id:manualId,action:'inspect',link:'https://www.deezer.com/fr/track/98765'},'POST',200);
   assert.equal(manual.hit.id,'98765');

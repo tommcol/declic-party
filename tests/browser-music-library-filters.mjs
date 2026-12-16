@@ -20,7 +20,9 @@ const page=`<!doctype html><meta charset="utf-8"><div id="root"></div><script ty
 import {openMusicLibrary} from '/music-library.js';
 const summary=${JSON.stringify(summary)}, tracks=${JSON.stringify(tracks)};
 window.bulkUpdates=[];window.fixtureTracks=tracks;window.posterRequests=0;
-const request=async(path,method,body)=>{if(path==='/api/library/correction'){window.bulkUpdates.push(body);const track=tracks.find(item=>item.id===body.id);if(track)track.playlists=[...track.playlists.filter(id=>!summary.manualMusicTags.includes(id)),...body.changes.tags];return {};}if(path.startsWith('/api/library/track-card?')){const id=new URLSearchParams(path.split('?')[1]).get('id');return {track:tracks.find(item=>item.id===id),history:[],reviews:{},revision:'null',eveningActive:false,savedPlaylists:[]};}if(path==='/api/library/work-posters'){window.posterRequests++;return {posters:{auniquefilm:{url:'https://static.tvmaze.com/uploads/images/original_untouched/41/104565.jpg',source:'TVmaze · test',year:2018}}};}return path==='/api/library'?summary:path.startsWith('/api/library/tracks')?{tracks,total:tracks.length,next:null}:{};};
+document.addEventListener('declic-music-preview',event=>{window.lastCardPreview=event.detail;});
+const request=async(path,method,body)=>{if(path==='/api/library/correction'){window.bulkUpdates.push(body);const track=tracks.find(item=>item.id===body.id);if(track)track.playlists=[...track.playlists.filter(id=>!summary.manualMusicTags.includes(id)),...body.changes.tags];return {};}if(path.startsWith('/api/library/relations?'))return {result:{versions:[{title:'Version de test',artist:'Autre interprète',kind:'related'}]}};
+if(path.startsWith('/api/library/version-previews?')){const params=new URLSearchParams(path.split('?')[1]);if(params.get('title')!=='Version de test'||params.get('artist')!=='Autre interprète')throw Error('Recherche incomplète');return {matches:[{providerId:'321',title:'Version de test',artist:'Autre interprète',album:'Album comparaison',hasPreview:true}]};}if(path.startsWith('/api/library/track-card?')){const id=new URLSearchParams(path.split('?')[1]).get('id');return {track:tracks.find(item=>item.id===id),history:[],reviews:{},revision:'null',eveningActive:false,savedPlaylists:[]};}if(path==='/api/library/work-posters'){window.posterRequests++;return {posters:{auniquefilm:{url:'https://static.tvmaze.com/uploads/images/original_untouched/41/104565.jpg',source:'TVmaze · test',year:2018}}};}return path==='/api/library'?summary:path.startsWith('/api/library/tracks')?{tracks,total:tracks.length,next:null}:{};};
 openMusicLibrary(document.querySelector('#root'),request,value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char])),{playlist:'mix',favorites:()=>[],isSelected:()=>false,select:()=>{},favorite:()=>{},invalidate:()=>{}});
 </script>`;
 const scaleTracks=Array.from({length:6000},(_,index)=>({id:'scale-'+index,title:`Titre ${index}`,artist:index%2?'Björk':'Édith Piaf',album:`Album ${Math.floor(index/10)}`,year:1960+index%67,genres:['pop'],genreLabels:['Pop'],origins:['intl'],originLabels:['International'],playlists:['mix'],localFile:index%4===0?'/music/'+index+'.mp3':null}));
@@ -126,6 +128,11 @@ try{
  await tab.waitForFunction(()=>document.querySelector('[data-card-availability]')?.textContent.includes('Fiche locale'));
  await tab.locator('[data-library="editor-tab"][value="album"]').click();
  assert.equal(await tab.locator('[data-music-edit="album"]').inputValue(),'A Star Is Born');
+ await tab.locator('[data-library="editor-tab"][value="versions"]').click();
+ await tab.locator('[data-library="card-version-search"]').click();
+ await tab.getByText('Album comparaison',{exact:false}).waitFor();
+ await tab.locator('[data-library="card-version-candidate"]').click();
+ assert.deepEqual(await tab.evaluate(()=>window.lastCardPreview),{url:'/api/music/preview/321',title:'Version de test',artist:'Autre interprète'});
  await tab.locator('[data-library="editor-tab"][value="history"]').click();
  await tab.getByText('État des informations et protections',{exact:true}).click();
  assert.ok(await tab.getByText('Renseigner la vérification',{exact:true}).count()>10);

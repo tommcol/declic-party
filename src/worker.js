@@ -8,7 +8,7 @@ import { DurableObject } from 'cloudflare:workers';
 import {preparePlayerDashboard,playerEveningDashboard,uniqueMusicQuestions,returnToLobby,hostPlayerControl,bingoQuestionId,createGame,applyAction,publicGame,publicRoundAnswer,normalizeQuizCredit,roundStatistics,BINGO_CARD_SIZE,BINGO_DRAW_SIZE,competitionRanking,eveningTotals,eveningGameResult,saveGameSnapshot,playedTrackIds,eveningDistinctions,musicPerformance} from '../public/engine.js';
 import {MusicLibrary,libraryRouteParams} from './library.js';
 export {MusicLibrary};
-import {musicRoute,libraryPreviews,deezerLibraryPlaylist,deezerLibraryMetadata,deezerDiscovery,deezerDiscoveryTrack,libraryPreviewMatch,resolveManualDeezerTrack} from './catalog.js';
+import {musicRoute,libraryPreviews,deezerLibraryPlaylist,deezerLibraryMetadata,deezerDiscovery,deezerDiscoveryTrack,libraryPreviewMatch,resolveManualDeezerTrack,deezerVersionPreviews} from './catalog.js';
 import {ASSETS} from './assets.generated.js';
 async function boundedText(req,max){const reader=req.body?.getReader();if(!reader)return '';const chunks=[];let size=0;try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>max){await reader.cancel();throw Error('Partie trop volumineuse');}chunks.push(value);}}finally{reader.releaseLock();}const bytes=new Uint8Array(size);let at=0;for(const c of chunks){bytes.set(c,at);at+=c.byteLength;}return new TextDecoder().decode(bytes);}
 async function boundedBytes(req,max){
@@ -233,6 +233,14 @@ async function libraryRoute(req,env,url){
    const id=url.searchParams.get('id');if(!id||id.length>360)return json({error:'Titre invalide.'},400);
    const item=await library.musicRelationTrack(id);
    return item?json({result:item.result,confirmedCover:item.confirmedCover}):json({error:'Titre introuvable.'},404);
+  }
+  if(url.pathname==='/api/library/version-previews'&&env.DECLIC_LOCAL==='true'){
+   const title=url.searchParams.get('title')?.trim(),artist=url.searchParams.get('artist')?.trim();
+   if(!title||!artist||title.length>180||artist.length>180)return json({error:'Titre ou interprète invalide.'},400);
+   const evening=await env.ROOMS.getByName('host:'+owner).evening('GET',{});
+   if(evening.body?.active)return json({error:'Préécoute désactivée pendant une soirée active.'},409);
+   try{return json({matches:await deezerVersionPreviews(title,artist)});}
+   catch{return json({error:'Deezer est momentanément indisponible.'},502);}
   }
   if(url.pathname==='/api/library/discovery'&&env.DECLIC_LOCAL==='true'){
    const query=(url.searchParams.get('q')||'').trim(),mode=url.searchParams.get('mode'),offset=Number(url.searchParams.get('offset')||0);

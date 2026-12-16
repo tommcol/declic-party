@@ -11,6 +11,8 @@ Depuis une liste de titres, ouvrir **Fiche musicale**. Les commandes **Précéde
 
 - Un contrôle peut être enregistré pour un champ précis, avec son état, sa date et sa source. Un contrôle seul ne change pas la donnée et figure dans l’historique de la fiche.
 
+Dans **Versions & reprises**, **Chercher des extraits** affiche les éditions Deezer dont le titre et l’interprète correspondent à la suggestion. Chaque extrait s’ouvre dans le lecteur de préécoute. L’écoute ne confirme ni la relation ni le choix d’une édition.
+
 ## Conservation des données et retour arrière
 
 L’identifiant de la chanson et le MP3 d’origine sont conservés. Les modifications utilisent les tables locales de corrections et d’historique. Une pochette importée et sa référence sont enregistrées dans la même transaction SQLite. Les anciennes pochettes restent disponibles pour restaurer une correction. Le verrou de révision protège l’enregistrement d’une fiche ouverte depuis une autre session.

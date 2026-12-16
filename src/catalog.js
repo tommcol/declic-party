@@ -153,6 +153,19 @@ export async function deezerDiscovery(query,mode,offset){
  const next=offset+data.data.length;
  return {songs:rows,next:data.data.length&&next<10000&&(data.next||next<Number(data.total))?next:null,total:Number.isFinite(Number(data.total))?Number(data.total):null};
 }
+export async function deezerVersionPreviews(title,artist){
+ const term=value=>value.replace(/["\\:]/g,' ').replace(/\s+/g,' ').trim();
+ const data=await deezer('/search',{q:'track:"'+term(title)+'" artist:"'+term(artist)+'"',limit:40});
+ if(!Array.isArray(data.data))throw Error('Recherche Deezer indisponible.');
+ const matches=new Map();
+ for(const item of data.data){
+  if(musicExact(item?.artist?.name)!==musicExact(artist)||
+     ![item.title,item.title_short].some(value=>musicExact(value)===musicExact(title)))continue;
+  const row=deezerDiscoveryRow(item);
+  if(row)matches.set(row.providerId,row);
+ }
+ return [...matches.values()];
+}
 export async function deezerDiscoveryTrack(id){
  if(!/^\d{1,20}$/.test(id))throw Error('Identifiant Deezer invalide.');
  const t=await deezer('/track/'+id),row=deezerDiscoveryRow(t);
