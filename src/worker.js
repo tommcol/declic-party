@@ -1,3 +1,4 @@
+import {enrichmentProposal} from './deezer-enrichment.js';
 import {cardArtworkUrl,uploadedCardArtwork} from './music-card-artwork.js';
 import {mountainSettings,startMountain,applyMountain,mountainView} from './tyrolien-game.js';
 import {MAX_PARTICIPANTS,TYROLIEN_TEAMS,teamIdentity,teamCapacity,changeTeamPlan,fillTeams,startTeamPlan} from '../public/teams.js';
@@ -469,6 +470,41 @@ async function libraryRoute(req,env,url){
     const result=await library.saveMusicCorrection(data.id,{artwork:url},data.revision,asset,asset?'Import depuis l’ordinateur':'Lien image validé');
     return json(result,result.ok?200:409);
    }catch(error){return json({error:error.message},400);}
+  }
+  if(req.method==='POST'&&url.pathname==='/api/library/deezer-enrichment'&&env.DECLIC_LOCAL==='true'){
+   let data;try{data=JSON.parse(await boundedText(req,8192));}catch{return json({error:'Demande invalide.'},400);}
+   if(typeof data?.id!=='string'||data.id.length>360||!['inspect','apply'].includes(data.action)||typeof data.link!=='string'||!data.link.trim()||data.link.length>500)return json({error:'Lien ou fiche invalide.'},400);
+   const evening=await env.ROOMS.getByName('host:'+owner).evening('GET',{});
+   if(evening.body?.active)return json({error:'Clôturez la soirée avant de corriger les fiches.'},409);
+   const card=await library.cardTrack(data.id);if(!card)return json({error:'Titre introuvable.'},404);
+   const raw=data.link.trim();
+   let key=raw;
+   try{const u=new URL(raw);if(u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&['www.deezer.com','deezer.com','m.deezer.com'].includes(u.hostname))key=u.pathname.match(/^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?track\/(\d{1,20})\/?$/i)?.[1]||raw;}catch{}
+   if(data.action==='apply'){
+    const result=await library.applyDeezerEnrichment(data.id,key,data.token,data.revision,data.selected,data.confirmed===true);
+    return json(result,result.ok?200:409);
+   }
+   let record=data.force===true?null:await library.deezerEnrichmentCache(key);
+   const cached=Boolean(record);
+   if(!record){
+    let result;
+    try{
+     const hit=await resolveManualDeezerTrack(raw,{enrich:true});
+     if(hit.isrc&&env.musicAssistant){
+      try{hit.firstRecordingReleaseYear=await env.musicAssistant.musicBrainzYear(hit.isrc,hit.title,hit.artist,{strict:true})||null;hit.originalYear=hit.versionType?null:hit.firstRecordingReleaseYear;hit.statuses.originalYear=hit.originalYear?'found':'missing';}
+      catch{hit.statuses.originalYear='temporary';}
+     }else hit.statuses.originalYear='missing';
+     for(const row of enrichmentProposal({},hit).fields)hit.statuses[row.field]=row.status;
+     hit.statuses.audio=hit.preview?'found':'missing';
+     result={hit,status:'found'};
+    }catch(error){
+     const status=error.invalidLink?'invalid':error.providerCode===800?'missing':'temporary';
+     result={status,error:status==='temporary'?'Service Deezer momentanément indisponible. Réessayez explicitement.':error.message};
+    }
+    record=await library.rememberDeezerEnrichment(key,result);
+   }
+   if(!record.hit)return json({...record,cached},200);
+   return json({...record,cached,revision:card.revision,...enrichmentProposal(card.track,record.hit)});
   }
   if(req.method==='POST'&&url.pathname==='/api/library/manual-preview'&&env.DECLIC_LOCAL==='true'){
    let data;try{data=JSON.parse(await boundedText(req,2048));}catch{return json({error:'Demande invalide.'},400);}

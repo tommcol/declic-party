@@ -58,9 +58,9 @@ function musicBrainzRequest(path,params){
  musicBrainzTail=task.catch(()=>null);
  return task;
 }
-export function musicBrainzYear(isrc,title,artist){
+export function musicBrainzYear(isrc,title,artist,{strict=false}={}){
  if(!isrc)return Promise.resolve(0);
- return musicBrainzRequest('recording',{query:'isrc:'+isrc,limit:'25'}).then(data=>musicBrainzMatch(data,isrc,title,artist)).catch(()=>0);
+ return musicBrainzRequest('recording',{query:'isrc:'+isrc,limit:'25'}).then(data=>musicBrainzMatch(data,isrc,title,artist)).catch(error=>{if(strict)throw error;return 0;});
 }
 const relationKey=value=>String(value||'').normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
 const relationUUID=value=>typeof value==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value);

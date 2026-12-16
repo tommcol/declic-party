@@ -43,10 +43,12 @@ worker=worker.replace(/^import .*from '\.\/tyrolien-(room|game).js';$/gm,'');
 const tyrolien=(await Promise.all(['public/roulette.js','public/teams.js','public/music-source.js','public/spectacle.js','src/tyrolien.js','src/tyrolien-room.js','src/tyrolien-game.js'].map(
  path=>readFile(new URL(path,import.meta.url),'utf8')
 ))).map(source=>source.replace(/^import .*;$/gm,'').replace(/^export /gm,'')).join('\n');
-const catalog=(await readFile(new URL('src/catalog.js',import.meta.url),'utf8')).replaceAll('export ','');
+worker=worker.replace(/^import .*from '\.\/deezer-enrichment\.js';$/m,'');
+const enrichment=(await readFile(new URL('src/deezer-enrichment.js',import.meta.url),'utf8')).replace(/^export /gm,'');
+const catalog=(await readFile(new URL('src/catalog.js',import.meta.url),'utf8')).replace(/^import .*from '\.\/deezer-enrichment\.js';$/m,'').replaceAll('export ','');
 const engine=(await readFile(new URL('public/engine.js',import.meta.url),'utf8')).split('export const DEMO=')[0].replaceAll('export ','');
 await mkdir(new URL('dist/',import.meta.url),{recursive:true});
-const bundle='const ASSETS='+JSON.stringify(assets)+';\n'+engine+'\n'+catalog+'\n'+tyrolien+'\nconst LIBRARY_REVISION='+JSON.stringify(createHash('sha256').update(libraryMaster).update(libraryScreenWorks).update(libraryCorrections).digest('hex').slice(0,12))+';\n'+screenTitles+'\n'+libraryMaster+'\n'+libraryScreenWorks+'\n'+libraryCorrections+'\n'+musicClassification+'\n'+cardArtwork+'\n'+library+'\n'+worker;
+const bundle='const ASSETS='+JSON.stringify(assets)+';\n'+engine+'\n'+enrichment+'\n'+catalog+'\n'+tyrolien+'\nconst LIBRARY_REVISION='+JSON.stringify(createHash('sha256').update(libraryMaster).update(libraryScreenWorks).update(libraryCorrections).digest('hex').slice(0,12))+';\n'+screenTitles+'\n'+libraryMaster+'\n'+libraryScreenWorks+'\n'+libraryCorrections+'\n'+musicClassification+'\n'+cardArtwork+'\n'+library+'\n'+worker;
 export async function buildLocal(){
  const localBundle=bundle.replace("import { DurableObject } from 'cloudflare:workers';",
   "import { DurableObject, WebSocketRequestResponsePair } from '../local/runtime.mjs';");
