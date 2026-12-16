@@ -11,7 +11,7 @@ const familyNames={origin:'Origine',period:'Période',genres:'Genres',artists:'A
 export function openMusicLibrary(root, request, escape, options={}) {
  let summary, entries, category='', playlist=options.playlist||'', dynamic=Boolean(options.dynamic);
  let query='', sort='title', offset=0, excluded=false, filters={}, artistQuery='', letter='', categoryPage=0,review='',disneyWork='';
- const reviewLabels={genre:'Genres à vérifier',year:'Années inconnues',artwork:'Pochettes manquantes',audio:'Sans source audio associée',corrected:'Fiches corrigées',duplicates:'Doublons et éditions à vérifier'};
+ const reviewLabels={metadata:'Métadonnées Deezer incomplètes',genre:'Genres à vérifier',year:'Années inconnues',artwork:'Pochettes manquantes',audio:'Sans source audio associée',corrected:'Fiches corrigées',duplicates:'Doublons et éditions à vérifier'};
  let generation=0, timer,albumCache=null,albumRows=[],albumQuery='',albumOpenKey='';
   let browseMode='titles',browseLetter='TOUS',browseQuery='',browseOffset=0,browseDetail=null,browseTracksCache=null,browseBusy=false,browseSort='title',browseFilters={},browseCompareOpen=false,browseReviewOpen=false,browseReturnMode='',browseEditorReturn=null,browsePostersLoaded=false,browsePostersBusy=null;
   const browsePageSize=40, browseSelection=new Set(), browseTextCache=new WeakMap();
@@ -28,7 +28,7 @@ export function openMusicLibrary(root, request, escape, options={}) {
   })();
   return browsePostersBusy;
  }
- let deezerReport=null,deezerReportFilter='all',deezerReportPage=0;
+ let deezerReport=null,deezerReportFilter='all',deezerReportPage=0,deezerJob=null,deezerSkipped=new Set(),deezerRunning=false;
  let discoveryQuery='',discoveryMode='artist',discoveryPage=0,discoveryNext=null,discoveryHistory=[],discoveryRows=[],discoveryBusy=false;
  const discoverySelected=new Map();
  const previews=new Map();
@@ -263,7 +263,7 @@ export function openMusicLibrary(root, request, escape, options={}) {
   }else if(browseMode==='titles'||browseMode==='search'){
    body='<p><strong>'+format.format(rows.length)+' titre(s)</strong> · '+format.format(browseSelection.size)+' sélectionné(s)</p><div class="row">'+button('Tout désélectionner','browse-clear')+button('Comparer ('+browseSelection.size+')','browse-compare',String(browseSelection.size),browseSelection.size>=2&&browseSelection.size<=4?'':'disabled')+button('Préparer les vérifications','browse-review','',browseSelection.size?'':'disabled')+button('Exporter la sélection','browse-export',String(browseSelection.size),browseSelection.size?'':'disabled')+'</div>'+browseBulkPlaylistControls()+browseCompareMarkup()+browseVerificationMarkup()+browseTrackList(page)+pageControls(browseOffset?Math.max(0,browseOffset-browsePageSize):null,browseOffset+browsePageSize<rows.length?browseOffset+browsePageSize:null,'browse-page');
   }else if(browseMode==='playlists'){
-   body='<p>'+format.format(rows.length)+' playlists · intégrées, personnalisées et importées conservées séparément.</p><div class="library-grid">'+page.map(row=>'<div class="library-card"><strong>'+escape(row.name)+'</strong><span>'+escape(row.group||row.kind)+' · '+format.format(row.songCount||0)+' chanson(s)</span>'+ (row.readinessKnown?'<span>'+format.format(row.playable||0)+' exploitables · '+format.format(row.excerpts||0)+' extraits · '+format.format(row.localMp3||0)+' MP3 · '+format.format(row.missing||0)+' ressources audio manquantes</span>':'<span>Ressources détaillées non calculées pour cette playlist.</span>')+'<span>Type · '+escape(row.kind||'Non renseigné')+'</span>'+button('Ouvrir la playlist','playlist',row.id)+'</div>').join('')+'</div>'+pageControls(browseOffset?Math.max(0,browseOffset-browsePageSize):null,browseOffset+browsePageSize<rows.length?browseOffset+browsePageSize:null,'browse-page');
+   body='<p>'+format.format(rows.length)+' playlists · intégrées, personnalisées et importées conservées séparément.</p><div class="library-grid">'+page.map(row=>'<div class="library-card">'+(row.image?'<img src="'+escape(row.image)+'" alt="" loading="lazy" width="64" height="64" style="object-fit:cover">':'')+'<strong>'+escape(row.name)+'</strong><span>'+escape(row.group||row.kind)+' · '+format.format(row.songCount||0)+' chanson(s)</span>'+ (row.readinessKnown?'<span>'+format.format(row.playable||0)+' exploitables · '+format.format(row.excerpts||0)+' extraits · '+format.format(row.localMp3||0)+' MP3 · '+format.format(row.missing||0)+' ressources audio manquantes</span>':'<span>Ressources détaillées non calculées pour cette playlist.</span>')+'<span>Type · '+escape(row.kind||'Non renseigné')+'</span>'+button('Ouvrir la playlist','playlist',row.id)+'</div>').join('')+'</div>'+pageControls(browseOffset?Math.max(0,browseOffset-browsePageSize):null,browseOffset+browsePageSize<rows.length?browseOffset+browsePageSize:null,'browse-page');
   }else{
    body='<p>'+format.format(rows.length)+' '+modeName.toLocaleLowerCase('fr-FR')+'</p><div class="library-grid">'+page.map(row=>'<div class="library-card">'+(browseMode==='works'&&row.poster?'<img data-work-poster src="'+escape(row.poster.url)+'" alt="Affiche de '+escape(row.name)+'" loading="lazy" width="64" height="92" style="object-fit:cover">':'')+'<strong>'+escape(row.name)+'</strong>'+(browseMode==='albums'?'<small>'+escape(row.tracks[0]?.title||'Référence musicale')+'</small>':'')+'<span>'+format.format(row.tracks.length)+' chanson(s) · '+(browseMode==='artists'?format.format(row.albums)+' albums · ':'')+format.format(row.previews)+' extraits · '+format.format(row.mp3)+' MP3 locaux</span>'+ (browseMode==='artists'?'<small>Live / reprises : information non structurée</small>':browseMode==='works'?'<small>'+((row.releaseYear?'Année '+row.releaseYear+' · ':'Année inconnue · ')+(row.poster?'Affiche disponible':'Affiche manquante'))+' · '+escape(row.types.map(label).join(' · ')||'catégories non renseignées')+' · '+format.format(row.missingAudio)+' chanson(s) sans source audio</small>':'')+button('Consulter','browse-open',row.key)+'</div>').join('')+'</div>'+pageControls(browseOffset?Math.max(0,browseOffset-browsePageSize):null,browseOffset+browsePageSize<rows.length?browseOffset+browsePageSize:null,'browse-page');
   }
@@ -343,7 +343,7 @@ export function openMusicLibrary(root, request, escape, options={}) {
     ${filterMarkup()}
     <div class="music-library-actions">
      <input data-library="search" type="search" maxlength="100" aria-label="Titre ou artiste" placeholder="Titre ou artiste" value="${escape(query)}">
-     <select data-library="sort" aria-label="Trier">${[['title','Titre A–Z'],['artist','Artiste A–Z'],['year','Année croissante'],['year-desc','Année décroissante']].map(([id,name])=>`<option value="${id}" ${sort===id?'selected':''}>${name}</option>`).join('')}</select>
+     <select data-library="sort" aria-label="Trier">${[...(summary.playlists||[]).some(p=>p.id===playlist&&p.imported)?[['source','Ordre Deezer']]:[],['title','Titre A–Z'],['artist','Artiste A–Z'],['year','Année croissante'],['year-desc','Année décroissante']].map(([id,name])=>`<option value="${id}" ${sort===id?'selected':''}>${name}</option>`).join('')}</select>
      <label><input type="checkbox" data-library="excluded" ${excluded?'checked':''}> Titres exclus</label>
     </div>
     <div data-library-results aria-live="polite"></div>
@@ -644,8 +644,41 @@ export function openMusicLibrary(root, request, escape, options={}) {
     const membership=[...groups].map(([category,names])=>'<div class="mini"><strong>'+escape(category)+' :</strong> '+escape(names.join(' · '))+'</div>').join('');
     const explanation=row.status==='conflict'?'Correspondance non confirmée : playlists de la fiche proche, si identifiée.':row.status==='excluded'?'Référence exclue de la bibliothèque active.':row.status==='duplicate'?'Déjà rencontré dans ce lot ; aucun nouvel enregistrement.':row.existingInLibrary?'Déjà dans la bibliothèque avant cet import.':'Absent de la bibliothèque avant cet import.';
     const original=row.sourceTitle&&((row.sourceTitle!==row.title)||(row.sourceArtist!==row.artist))?'<div class="mini">Dans Deezer : '+escape(row.sourceArtist+' — '+row.sourceTitle)+'</div>':'';
-    return '<li><div><strong>'+escape(row.artist+' — '+row.title)+'</strong><div>'+escape(labels[row.status]||row.status)+'</div>'+original+'<div class="mini">'+escape(explanation)+'</div>'+ (membership||'<div class="mini">'+(row.existingInLibrary?'Aucune playlist spécifique (hors Toutes les musiques).':'Aucune appartenance confirmée avant import.')+'</div>')+'</div></li>';
+    return '<li><div>'+(deezerJob?.stage==='preview'?'<label><input type="checkbox" data-library="deezer-include" value="'+escape(row.providerId)+'" '+(deezerSkipped.has(row.providerId)?'':'checked')+'> Inclure</label> ':'')+'<strong>'+escape(row.artist+' — '+row.title)+'</strong><div>'+escape(labels[row.status]||row.status)+'</div>'+original+'<div class="mini">'+escape([row.album,row.proposedYear?'Édition '+row.proposedYear:'',row.hasPreview?'Extrait annoncé':'',row.isrc].filter(Boolean).join(' · '))+'</div><div class="mini">'+escape(explanation)+'</div>'+ (membership||'<div class="mini">'+(row.existingInLibrary?'Aucune playlist spécifique (hors Toutes les musiques).':'Aucune appartenance confirmée avant import.')+'</div>')+'</div></li>';
    }).join('')+'</ul>':'<p>Aucun titre pour ce statut.</p>')+navigation;
+ }
+ function renderDeezerJob(job){
+  deezerJob=job;
+  const panel=root.querySelector('[data-deezer-report]');if(!panel||!job)return;
+  deezerReport=job.report;
+  const r=job.report,preview=job.stage==='preview',done=job.stage==='done';
+  const picture=r.image?'<img src="'+escape(r.image)+'" alt="" width="90" height="90" style="object-fit:cover;border-radius:8px">':'';
+  panel.innerHTML='<section class="control"><div class="row">'+picture+'<div><h2>'+escape(r.name)+'</h2><a href="'+escape(r.link)+'" target="_blank" rel="noopener noreferrer">Playlist Deezer d’origine</a></div></div><p>'+r.existing+' titres '+(done?'réutilisés':'déjà présents')+' · '+r.added+' '+(done?'ajoutés':'nouveaux')+' · '+r.conflicts+' versions à vérifier · '+r.duplicates+' doublons · '+r.excluded+' exclus de la bibliothèque.</p>'+
+   (preview?'<p>Décochez les titres à écarter. Les corrections et les MP3 locaux sont conservés.</p><div class="row">'+button('Tout sélectionner','deezer-select-all')+button('Tout désélectionner','deezer-select-none')+button('Lancer l’import','deezer-start')+'</div><p data-deezer-selection></p>':
+    done?'<p>'+r.previews+' sources audio annoncées ou locales · '+r.artworks+' pochettes annoncées · '+r.pending+' enrichissements à reprendre · '+(r.missingMetadata||0)+' fiches incomplètes · '+(r.userSkipped||0)+' titres écartés. Les anciens titres restent disponibles.</p>'+button('Ouvrir la playlist','playlist',r.playlistId):
+    '<progress max="'+Math.max(1,job.total)+'" value="'+job.cursor+'" style="width:100%"></progress><p>'+job.cursor+' / '+job.total+' titres examinés. La bibliothèque sera mise à jour à la fin.</p>'+button(deezerRunning?'Mettre en pause':'Reprendre l’import',deezerRunning?'deezer-pause':'deezer-resume'))+
+   '<h3>'+ (done?'Bilan des titres':'Prévisualisation')+'</h3><div data-deezer-report-rows></div></section>';
+  renderDeezerReportRows();renderDeezerSelection();
+ }
+ function renderDeezerSelection(){
+  const target=root.querySelector('[data-deezer-selection]');
+  if(target)target.textContent=new Set(deezerReport.rows.filter(r=>!deezerSkipped.has(r.providerId)).map(r=>r.providerId)).size+' titres sélectionnés.';
+  const start=root.querySelector('[data-library="deezer-start"]');if(start)start.disabled=!deezerReport.rows.some(r=>!deezerSkipped.has(r.providerId));
+ }
+ async function runDeezerJob(){
+  if(deezerRunning||deezerJob?.stage!=='enrich')return;
+  deezerRunning=true;renderDeezerJob(deezerJob);
+  try{
+   while(deezerRunning&&root.isConnected&&root.querySelector('[data-deezer-report]')&&deezerJob.stage==='enrich'){
+    const prior=deezerJob.id;
+    const job=await request('/api/library/deezer-import','POST',{action:'step',jobId:prior});
+    if(!root.querySelector('[data-deezer-report]')||deezerJob?.id!==prior)break;
+    deezerJob={...job,report:job.report||deezerJob.report};renderDeezerJob(deezerJob);
+    if(job.providerPause){message('Deezer a signalé une erreur temporaire. Lot sauvegardé ; reprenez plus tard. Les données manquantes resteront à vérifier.');break;}
+    if(job.stage==='done'){options.invalidate();invalidateBrowse();await loadSummary();message('Import enregistré. Les données manquantes restent dans À vérifier.');break;}
+    await new Promise(resolve=>setTimeout(resolve,300));
+   }
+  }finally{deezerRunning=false;if(root.isConnected&&root.querySelector('[data-deezer-report]'))renderDeezerJob(deezerJob);}
  }
  async function loadSummary() {
   summary=await request('/api/library');
@@ -1234,9 +1267,11 @@ export function openMusicLibrary(root, request, escape, options={}) {
     return;
    }
    if(action==='assistant'){
-    deezerReport=null;deezerReportFilter='all';deezerReportPage=0;
+    deezerReport=null;deezerJob=null;deezerReportFilter='all';deezerReportPage=0;
     generation++;clearTimeout(timer);
-    root.innerHTML='<section class="music-library">'+navigation()+'<h1>Assistant musical</h1><p>Importer une playlist Deezer publique, comparer les références et actualiser les playlists locales.</p><div class="row"><input data-deezer-link placeholder="Lien Deezer complet ou identifiant" maxlength="250" aria-label="Playlist Deezer">'+button('Analyser','deezer-inspect')+button('Annuler la dernière modification','deezer-undo')+'</div><h2>MP3 et classement</h2><p>'+ (summary.assistant?.mp3Configured?'Dossier MP3 configuré.':'Dossier MP3 à configurer sur le serveur.')+' · '+'Classement automatique sans IA générative.'+'</p><div class="row">'+button('Analyser les MP3','mp3-scan','',summary.assistant?.mp3Configured?'':'disabled')+button('Enrichir et classer les nouveaux titres','ai-classify')+'</div><p>'+summary.metadataPending+' titres à enrichir · '+summary.musicPending+' à classer · '+(summary.musicClassificationReview||0)+' genres à vérifier.</p><h3>Versions Deezer à confirmer</h3><div>'+((summary.linkProposals||[]).map(row=>'<div class="row">'+escape(row.artist+' — '+row.title)+' <select aria-label="Version Deezer">'+row.choices.map(choice=>'<option value="'+escape(choice.providerId)+'">'+escape(choice.album||choice.providerId)+'</option>').join('')+'</select>'+button('Associer','choose-link',row.id)+'</div>').join(''))+'</div><p>Années de sortie à confirmer : '+(summary.yearProposals||[]).length+'</p><div>'+((summary.yearProposals||[]).map(row=>'<div class="row">'+escape(row.artist+' — '+row.title)+' <input type="number" min="1900" max="'+new Date().getFullYear()+'" value="'+row.year+'" aria-label="Année de sortie">'+button('Valider l’année','confirm-year',row.id)+'</div>').join(''))+'</div><h2>Playlists synchronisées</h2>'+((summary.deezerSources||[]).map(source=>'<div class="row">'+escape(source.name)+' · '+source.count+' titres '+button('Actualiser','deezer-sync',source.sourceId)+'</div>').join('')||'<p>Aucun import enregistré.</p>')+'<div data-deezer-report></div><p data-library-message role="status"></p></section>';
+    root.innerHTML='<section class="music-library">'+navigation()+'<h1>Assistant musical</h1><p>Importer une playlist Deezer publique, comparer les références et actualiser les playlists locales.</p><div class="row"><input data-deezer-link placeholder="Lien Deezer complet ou identifiant" maxlength="250" aria-label="Playlist Deezer">'+button('Analyser','deezer-inspect')+button('Annuler la dernière modification','deezer-undo')+'</div><h2>MP3 et classement</h2><p>'+ (summary.assistant?.mp3Configured?'Dossier MP3 configuré.':'Dossier MP3 à configurer sur le serveur.')+' · '+'Classement automatique sans IA générative.'+'</p><div class="row">'+button('Analyser les MP3','mp3-scan','',summary.assistant?.mp3Configured?'':'disabled')+button('Enrichir et classer les nouveaux titres','ai-classify')+'</div><p>'+summary.metadataPending+' titres à enrichir · '+summary.musicPending+' à classer · '+(summary.musicClassificationReview||0)+' genres à vérifier.</p><h3>Versions Deezer à confirmer</h3><div>'+((summary.linkProposals||[]).map(row=>'<div class="row">'+escape(row.artist+' — '+row.title)+' <select aria-label="Version Deezer">'+row.choices.map(choice=>'<option value="'+escape(choice.providerId)+'">'+escape(choice.album||choice.providerId)+'</option>').join('')+'</select>'+button('Associer','choose-link',row.id)+'</div>').join(''))+'</div><p>Années de sortie à confirmer : '+(summary.yearProposals||[]).length+'</p><div>'+((summary.yearProposals||[]).map(row=>'<div class="row">'+escape(row.artist+' — '+row.title)+' <input type="number" min="1900" max="'+new Date().getFullYear()+'" value="'+row.year+'" aria-label="Année de sortie">'+button('Valider l’année','confirm-year',row.id)+'</div>').join(''))+'</div><h2>Playlists synchronisées</h2>'+((summary.deezerSources||[]).map(source=>'<div class="row">'+escape(source.name)+' · '+source.count+' titres '+button('Actualiser','deezer-sync',source.sourceId)+button('Renommer','deezer-rename',source.sourceId)+(source.link?' <a href="'+escape(source.link)+'" target="_blank" rel="noopener noreferrer">Source Deezer</a>':'')+(source.issues?.length?'<details><summary>'+source.issues.length+' anomalies à vérifier</summary>'+source.issues.map(row=>'<p>'+escape(row.artist+' — '+row.title)+' · '+(row.status==='conflict'?'Version incertaine':'Métadonnées à compléter')+' <a href="https://www.deezer.com/track/'+escape(row.providerId)+'" target="_blank" rel="noopener noreferrer">Deezer</a></p>').join('')+'</details>':'')+'</div>').join('')||'<p>Aucun import enregistré.</p>')+'<div data-deezer-report></div><p data-library-message role="status"></p></section>';
+    const saved=await request('/api/library/deezer-import','POST',{action:'status'});
+    if(saved.job&&root.querySelector('[data-deezer-report]')){deezerSkipped=new Set(saved.job.report.previouslySkipped||[]);renderDeezerJob(saved.job);}
     return;
    }
    if(['mp3-scan','ai-classify','confirm-year','choose-link'].includes(action)){
@@ -1270,30 +1305,36 @@ export function openMusicLibrary(root, request, escape, options={}) {
     if(deezerReport&&Number.isInteger(Number(value))){deezerReportPage=Number(value);renderDeezerReportRows();}
     return;
    }
-   if(['deezer-inspect','deezer-sync','deezer-apply','deezer-undo'].includes(action)){
+   if(['deezer-select-all','deezer-select-none'].includes(action)){
+    if(deezerJob?.stage!=='preview')return;
+    deezerSkipped=new Set(action==='deezer-select-none'?deezerReport.rows.map(r=>r.providerId):[]);
+    renderDeezerReportRows();renderDeezerSelection();return;
+   }
+   if(action==='deezer-pause'){deezerRunning=false;message('Pause demandée. Le lot en cours se termine avant l’arrêt.');return;}
+   if(action==='deezer-resume'){await runDeezerJob();return;}
+   if(action==='deezer-start'){
     target.disabled=true;
+    const job=await request('/api/library/deezer-import','POST',{action:'start',jobId:deezerJob.id,skipped:[...deezerSkipped]});
+    renderDeezerJob(job);await runDeezerJob();return;
+   }
+   if(action==='deezer-rename'){const source=summary.deezerSources.find(s=>s.sourceId===value);const name=prompt('Nom de la playlist',source?.name||'');if(name===null)return;await request('/api/library/deezer-import','POST',{action:'rename',id:value,name});options.invalidate();invalidateBrowse();await loadSummary();root.querySelector('[data-library="assistant"]')?.click();return;}
+   if(['deezer-inspect','deezer-sync','deezer-undo'].includes(action)){
+    target.disabled=true;
+    if(deezerRunning)throw Error('Mettez d’abord l’import en pause.');
     if(action==='deezer-undo'){
      if(!confirm('Annuler la dernière modification ?'))return;
      await request('/api/library/deezer-import','POST',{action:'undo'});
      options.invalidate();invalidateBrowse();await loadSummary();root.querySelector('[data-library="home"]').click();return;
     }
-    const input=root.querySelector('[data-deezer-link]');
-    const raw=(action==='deezer-inspect'?input.value:value).trim();
-    const id=raw.match(/^\d{1,20}$/)?.[0]||raw.match(/^https:\/\/(?:www\.)?deezer\.com\/(?:[a-z]{2}\/)?playlist\/(\d{1,20})(?:[/?#].*)?$/i)?.[1];
-    if(!id)throw Error('Collez le lien complet d’une playlist publique Deezer (pas le lien de partage raccourci).');
-    message('Analyse Deezer en cours…');
-    const panelBefore=root.querySelector('[data-deezer-report]');
-    const report=await request('/api/library/deezer-import','POST',{id,action:action==='deezer-apply'?'apply':'inspect'});
-    if(!panelBefore?.isConnected)return;
-    if(action==='deezer-apply'){options.invalidate();invalidateBrowse();await loadSummary();}
+    if(deezerJob?.stage==='enrich'&&!confirm('Remplacer l’import en pause ? La bibliothèque n’a pas encore été modifiée.'))return;
+    const raw=(action==='deezer-inspect'?root.querySelector('[data-deezer-link]').value:value).trim();
+    if(!raw)throw Error('Collez un lien de playlist publique Deezer.');
+    message('Lecture de la playlist Deezer…');
     const panel=root.querySelector('[data-deezer-report]');
-    if(!panel)return;
-    const missing=report.rows.filter(row=>!row.mp3Present);
-    deezerReport=report;deezerReportFilter='all';deezerReportPage=0;
-    panel.innerHTML='<h2>'+escape(report.name)+'</h2><p>'+report.existing+' déjà référencés · '+report.added+' nouveaux · '+report.conflicts+' versions à vérifier · '+(report.duplicates||0)+' doublons internes · '+(report.excluded||0)+' titres exclus.</p><p>'+ (report.mp3Configured?report.mp3Present+' MP3 associés · '+report.mp3Missing+' MP3 à ajouter ou à identifier (après analyse du dossier).':'Dossier MP3 non configuré : présence des fichiers non vérifiée.')+'</p>'+ (action==='deezer-apply'?'<p>Import enregistré. Les anciens titres et fichiers ne sont pas supprimés.</p>':button('Confirmer l’import','deezer-apply',id))+'<h3>Appartenance aux playlists avant import</h3><p class="mini">Les playlists automatiques, personnalisées et déjà importées sont prises en compte. Toutes les musiques n’est pas répétée pour chaque fiche.</p><div data-deezer-report-rows></div><h3>Liste des MP3 à ajouter ou à identifier</h3><textarea readonly rows="8" aria-label="Liste à copier">'+escape(missing.map(row=>row.artist+' - '+row.title+' | https://www.deezer.com/track/'+row.providerId+(row.status==='conflict'?' (version à vérifier)':'')).join('\n'))+'</textarea>';
-    renderDeezerReportRows();
-    if(action==='deezer-apply'){const notice=await enrichAssistant();options.invalidate();invalidateBrowse();await loadSummary();message(notice||'Import enregistré. Les vérifications restantes sont dans l’assistant.');}
-    else message('Vérifiez le résultat avant de confirmer.');
+    const job=await request('/api/library/deezer-import','POST',{id:raw,action:'prepare'});
+    if(!panel?.isConnected)return;
+    deezerReportPage=0;deezerReportFilter='all';deezerSkipped=new Set(job.report.previouslySkipped||[]);
+    renderDeezerJob(job);message('Vérifiez les titres avant de lancer l’import.');
     return;
    }
    if(action==='scan'){await scanLibrary();return;}
@@ -1303,6 +1344,7 @@ export function openMusicLibrary(root, request, escape, options={}) {
     generation++;clearTimeout(timer);
     category=action==='category'?value:'';
     playlist=action==='playlist'?value:'';
+    sort=(summary.playlists||[]).some(p=>p.id===playlist&&p.imported)?'source':'title';
     dynamic=action==='dynamic';review='';disneyWork='';query='';offset=0;categoryPage=0;artistQuery='';letter='';excluded=false;filters={};
     show();return;
    }
@@ -1386,6 +1428,7 @@ export function openMusicLibrary(root, request, escape, options={}) {
  });
  root.addEventListener('change',event=>{
   const {dataset,value,checked}=event.target;
+  if(dataset.library==='deezer-include'){if(event.target.checked)deezerSkipped.delete(value);else deezerSkipped.add(value);renderDeezerReportRows();renderDeezerSelection();return;}
   if(dataset.library==='deezer-report-filter'){
    deezerReportFilter=value;deezerReportPage=0;renderDeezerReportRows();return;
   }

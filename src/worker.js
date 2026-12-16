@@ -8,7 +8,7 @@ import { DurableObject } from 'cloudflare:workers';
 import {preparePlayerDashboard,playerEveningDashboard,uniqueMusicQuestions,returnToLobby,hostPlayerControl,bingoQuestionId,createGame,applyAction,publicGame,publicRoundAnswer,normalizeQuizCredit,roundStatistics,BINGO_CARD_SIZE,BINGO_DRAW_SIZE,competitionRanking,eveningTotals,eveningGameResult,saveGameSnapshot,playedTrackIds,eveningDistinctions,musicPerformance} from '../public/engine.js';
 import {MusicLibrary,libraryRouteParams} from './library.js';
 export {MusicLibrary};
-import {musicRoute,libraryPreviews,deezerLibraryPlaylist,deezerLibraryMetadata,deezerDiscovery,deezerDiscoveryTrack,libraryPreviewMatch,resolveManualDeezerTrack,deezerVersionPreviews} from './catalog.js';
+import {musicRoute,libraryPreviews,deezerLibraryPlaylist,deezerLibraryMetadata,deezerDiscovery,deezerDiscoveryTrack,libraryPreviewMatch,resolveManualDeezerTrack,deezerVersionPreviews,resolveDeezerPlaylist} from './catalog.js';
 import {ASSETS} from './assets.generated.js';
 async function boundedText(req,max){const reader=req.body?.getReader();if(!reader)return '';const chunks=[];let size=0;try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>max){await reader.cancel();throw Error('Partie trop volumineuse');}chunks.push(value);}}finally{reader.releaseLock();}const bytes=new Uint8Array(size);let at=0;for(const c of chunks){bytes.set(c,at);at+=c.byteLength;}return new TextDecoder().decode(bytes);}
 async function boundedBytes(req,max){
@@ -416,13 +416,39 @@ async function libraryRoute(req,env,url){
   }
   if(req.method==='POST'&&url.pathname==='/api/library/deezer-import'&&env.DECLIC_LOCAL==='true'){
    let data;
-   try{data=JSON.parse(await boundedText(req,2048));}catch{return json({error:'Demande invalide.'},400);}
-   if(data?.action==='undo')return await library.undoImport()?json({ok:true}):json({error:'Aucun import à annuler.'},409);
-   const id=data?.id;
-   if(typeof id!=='string'||!/^\d{1,20}$/.test(id)||!['inspect','apply'].includes(data.action))return json({error:'Lien Deezer invalide.'},400);
-   let source;
-   try{source=await deezerLibraryPlaylist(id);}catch(error){return json({error:'Import Deezer impossible : '+error.message},502);}
-   const result=data.action==='inspect'?await library.inspectImport(source):await library.importDeezer(source);
+   try{data=JSON.parse(await boundedText(req,60000));}catch{return json({error:'Demande invalide.'},400);}
+   const action=data?.action;
+   if(action==='status')return json({job:await library.deezerJobView()});
+   if(action==='undo')return await library.undoImport()?json({ok:true}):json({error:'Aucun import à annuler.'},409);
+   if(['prepare','start','step','apply'].includes(action)){
+    const evening=await env.ROOMS.getByName('host:'+owner).evening('GET',{});
+    if(evening.body?.active)return json({error:'Clôturez la soirée avant d’importer des chansons.'},409);
+   }
+   if(action==='rename'){const result=await library.renameDeezerPlaylist(data.id,data.name);return json(result,result.error?400:200);}
+   if(action==='start'){
+    const result=await library.startDeezerJob(data.jobId,data.skipped);
+    return json(result,result.error?409:200);
+   }
+   if(action==='step'){
+    const batch=await library.deezerJobBatch(data.jobId);
+    if(!batch)return json({error:'Import introuvable ou terminé. Rechargez la progression.'},409);
+    const albumCache=new Map(),metadata=[];
+    for(const song of batch.songs){
+     try{
+      const row=await deezerLibraryMetadata({id:song.providerId,title:song.title,artist:song.artist,deezerId:song.providerId},albumCache);
+      if(!row.providerId){metadata.push({providerId:song.providerId,metadataRetry:true});continue;}
+      if(row.isrc&&!row.metadataRetry&&env.musicAssistant)try{row.verifiedYear=await env.musicAssistant.musicBrainzYear(row.isrc,song.title,song.artist);}catch{}
+      metadata.push(row);
+     }catch{metadata.push({providerId:song.providerId,metadataRetry:true});}
+    }
+    const result=await library.finishDeezerBatch(data.jobId,batch.revision,metadata);
+    return json(result,result.error?409:200);
+   }
+   if(!['prepare','inspect','apply'].includes(action))return json({error:'Action inconnue.'},400);
+   let id,source;
+   try{id=await resolveDeezerPlaylist(data.id);source=await deezerLibraryPlaylist(id);}
+   catch(error){return json({error:'Import Deezer impossible : '+error.message},502);}
+   const result=action==='prepare'?await library.prepareDeezerJob(source):action==='inspect'?await library.inspectImport(source):await library.importDeezer(source);
    return result?json(result):json({error:'Limite de la bibliothèque atteinte.'},409);
   }
   if(req.method==='POST'&&url.pathname==='/api/library/card-artwork'&&env.DECLIC_LOCAL==='true'){
