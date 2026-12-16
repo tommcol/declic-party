@@ -43,9 +43,12 @@ export function openMusicLibrary(root, request, escape, options={}) {
 
  const backLabel=()=>options.returnView==='setup'?'Configuration':options.returnView==='settings'?'Paramètres et outils':'Accueil animateur';
  const navigation=()=>`<nav class="music-library-actions music-studio-nav" aria-label="Espaces Music Studio">
-  <button type="button" class="btn ghost" data-action="library-back">← ${backLabel()}</button>
-  ${button('Ma bibliothèque','playlist','mix')}${button('Mes playlists','home')}${button('Découvrir','discover')}${button('À vérifier','review')}
-  <button type="button" class="btn ghost" data-library="workspace-games">Mes jeux</button><button type="button" class="btn ghost" data-library="workspace-automation">Automatisation</button>
+  <div class="music-workspace-tabs">
+   <button type="button" class="btn ghost" data-action="library-back">← ${backLabel()}</button>
+   ${button('Ma bibliothèque','playlist','mix')}${button('Mes playlists','home')}${button('Découvrir','discover')}${button('À vérifier','review')}
+   <button type="button" class="btn ghost" data-library="workspace-games">Mes jeux</button><button type="button" class="btn ghost" data-library="workspace-automation">Automatisation</button>
+  </div>
+  ${summary.localAudio?'<details class="music-studio-tools" open><summary>Outils techniques</summary><div class="music-studio-tools-links">'+button('Importer une playlist Deezer','assistant')+button('Classification','classification-transfer')+button('Disney & Pixar','disney')+button('Analyse MP3','analysis')+button('Pochettes & extraits','artwork')+button('Affiches cinéma / TV','posters')+button('Sélection rapide Deezer','legacy')+'</div></details>':''}
  </nav>`;
  function audioSummaryMarkup(){
   const c=summary.audioCounts;
