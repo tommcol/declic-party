@@ -36,7 +36,7 @@ const server=createServer(async(req,res)=>{
  const path=new URL(req.url,'http://localhost').pathname;
  if(path==='/') {res.writeHead(200,{'content-type':'text/html; charset=utf-8'});res.end(page);return;}
  if(path==='/scale') {res.writeHead(200,{'content-type':'text/html; charset=utf-8'});res.end(scalePage);return;}
- if(path==='/music-library.js'||path==='/music-library-browser.js'){
+ if(path==='/music-library.js'||path==='/music-library-browser.js'||path==='/music-card-artwork.js'){
   res.writeHead(200,{'content-type':'text/javascript; charset=utf-8'});res.end(await readFile(join(root,'public',path.slice(1))));return;
  }
  if(path==='/catalog.js') {res.writeHead(200,{'content-type':'text/javascript; charset=utf-8'});res.end('export const knownCoverRelations = new Map();');return;}

@@ -813,4 +813,7 @@
  #app.music-preview-active{padding-bottom:145px}
  .music-album-grid{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}
 }
-.music-dashboard-stat{font:inherit;text-align:left;cursor:pointer}.music-dashboard-stat:hover,.music-dashboard-stat:focus-visible{border-color:#e8c995;background:#302c27;outline-offset:3px}.music-library-shortcuts{display:flex;flex-wrap:wrap;gap:.35rem;margin:.25rem 0 .65rem}.music-library-shortcuts .btn{min-height:34px;padding:.45rem .7rem;font-size:.82rem}
+.music-dashboard-stat{font:inherit;text-align:left;cursor:pointer}.music-dashboard-stat:hover,.music-dashboard-stat:focus-visible{border-color:#e8c995;background:#302c27;outline-offset:3px}.music-library-shortcuts{display:flex;flex-wrap:wrap;gap:.35rem;margin:.25rem 0 .65rem}.music-library-shortcuts .btn{min-height:34px;padding:.45rem .7rem;font-size:.82rem}.music-card-poster{width:112px;max-height:168px;object-fit:contain;border-radius:8px}
+.music-editor [data-card-artwork-preview]{margin-top:.75rem}
+.music-editor [data-card-artwork-preview] img{aspect-ratio:1;object-fit:contain}
+.music-editor [data-editor-pane="album"] label{min-width:0}

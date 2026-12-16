@@ -269,6 +269,17 @@ test('Le catalogue local croise les filtres, conserve les références et retrou
   const locked=(await request('/tracks?playlist=disney&q=Liberee+delivree')).tracks.find(t=>t.id===manualId);
   assert.equal(locked.manualAudio,true);assert.equal(locked.preview.id,'98765');
   await request('/manual-preview',{id:manualId,action:'confirm',link:'12345'},'POST',409);
+  const manualCardPath='/track-card?id='+encodeURIComponent(manualId);
+  let manualCard=await request(manualCardPath);
+  await request('/manual-preview',{id:manualId,action:'confirm',link:'98766',revision:manualCard.revision},'POST',200);
+  manualCard=await request(manualCardPath);
+  assert.equal(manualCard.track.deezerId,'98766');
+  assert.equal(manualCard.track.preview,null);
+  assert.equal(manualCard.track.manualAudio,true);
+  assert.equal(manualCard.history[0].source,'Deezer, association confirmée');
+  await request('/correction',{id:manualId,action:'restore',revision:manualCard.revision},'PATCH',200);
+  assert.equal((await request(manualCardPath)).track.preview.id,'98765');
+
   const {playlist:cinemaReport}=await request('/playlists',{name:'Cinéma — rapport import',filters:{base:['films']}});
   const {playlist:nestedReport}=await request('/playlists',{name:'Cinéma années 70 — rapport import',filters:{base:[cinemaReport.id],period:['1970']}});
   const inspected=await request('/deezer-import',{id:'123',action:'inspect'},'POST',200);
@@ -402,6 +413,26 @@ test('Le catalogue local croise les filtres, conserve les références et retrou
   const persisted=await request(cardPath);assert.equal(persisted.track.releaseYear,2000);assert.equal(persisted.history[0].action,'unlock');
   await request('/correction',{id:seed.id,action:'restore',revision:persisted.revision},'PATCH',200);
   assert.equal((await request(cardPath)).track.album,'Édition test');
+  let artworkCard=await request(cardPath);
+  await request('/card-artwork',{id:seed.id,revision:artworkCard.revision,image:'data:image/jpeg;base64,AA=='},'POST',400);
+  assert.equal((await request(cardPath)).revision,artworkCard.revision);
+  const bytes=Buffer.from([255,216,255,224,255,217]);
+  await request('/card-artwork',{id:seed.id,revision:artworkCard.revision,image:'data:image/jpeg;base64,'+bytes.toString('base64')},'POST',200);
+  artworkCard=await request(cardPath);
+  assert.ok(artworkCard.track.protectedFields.includes('artwork'));
+  const picture=artworkCard.track.artwork;
+  assert.match(picture,/^\/api\/music\/card-artwork\//);
+  await app.close();app=null;await boot();
+  const image=await fetch(origin+picture);
+  assert.equal(image.headers.get('content-type'),'image/jpeg');
+  assert.deepEqual(Buffer.from(await image.arrayBuffer()),bytes);
+  await request('/correction',{id:seed.id,action:'save',revision:artworkCard.revision,changes:{playlistMembership:{[cinemaReport.id]:false}}},'PATCH',200);
+  assert.ok(!(await request('/tracks?playlist='+cinemaReport.id+'&q=How+Deep+Is+Your+Love')).tracks.some(t=>t.id===seed.id));
+  const cardWithOverrides=await request(cardPath);
+  assert.equal(cardWithOverrides.savedPlaylists.find(p=>p.id===cinemaReport.id).member,false);
+  await request('/correction',{id:seed.id,action:'restore',revision:cardWithOverrides.revision},'PATCH',200);
+  assert.equal((await request(cardPath)).savedPlaylists.find(p=>p.id===cinemaReport.id).member,true);
+
   await request('/correction',{id:seed.id,action:'reset'},'PATCH',200);
   const restoredSeed=(await request('/tracks?playlist=films&q=How+Deep+Is+Your+Love')).tracks.find(row=>row.id===seed.id);
   assert.equal(restoredSeed.title,seed.title);assert.equal(restoredSeed.year,seed.year);assert.equal(restoredSeed.manualCorrection,false);

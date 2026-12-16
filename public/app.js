@@ -2981,7 +2981,7 @@ function vinylSelectionKey(){
  return JSON.stringify([selectedPlaylists,imported,config.count,config.duration,config.difficulty,config.themes,explicitPreference,wheelPrefs.avoidSongs]);
 }
 function checkVinylImage(url){
- if(typeof url!=='string'||!(/^https:\/\/[a-z0-9.-]+\.dzcdn\.net\//i.test(url)||/^\/api\/music\/artwork\/[a-f0-9]{64}\.jpg$/.test(url)))return Promise.reject(Error('Pochette indisponible.'));
+ if(typeof url!=='string'||!(/^https:\/\//i.test(url)||/^\/api\/music\/(?:card-artwork\/[a-f0-9]{64}\/|artwork\/)[a-f0-9]{64}\.jpg$/.test(url)))return Promise.reject(Error('Pochette indisponible.'));
  if(vinylImages.has(url))return vinylImages.get(url);
  const pending=new Promise((resolve,reject)=>{
   const image=new Image();
@@ -2999,6 +2999,7 @@ function checkVinylImage(url){
  return pending;
 }
 async function exactVinylArtwork(track){
+ if(track.manualArtwork&&track.artwork)return track.artwork;
  if(/^\/api\/music\/preview\/\d{1,20}$/.test(track.preview||'')){
   const id=track.preview.split('/').at(-1);
   const resolved=await apiJSON('/api/music/artwork/deezer/'+id);
@@ -4178,14 +4179,14 @@ async function resolvePlaylistSelection(selection,{allowPartial=false}={}){
  const screenMode=screenSelected&&!['covers','timeline','coversQuiz'].includes(settings.musicGame);
  const screenPlaylists=selection.map(([id])=>id);
  const screenOptions=screenChoiceWorks(references,selection.map(([id])=>id));
- const candidates=references.filter(candidate=>Boolean(specialEntry(candidate))&&(!screenMode||candidate.work&&!candidate.workUnconfirmed));
+ const candidates=references.filter(candidate=>(!candidate.manualAudio||candidate.preview)&&Boolean(specialEntry(candidate))&&(!screenMode||candidate.work&&!candidate.workUnconfirmed));
  const choiceTitles=shuffle([...new Set(references.map(t=>t.title).filter(Boolean))]).slice(0,300);
  const choiceArtists=shuffle([...new Set(references.map(t=>t.artist).filter(Boolean))]).slice(0,300);
  if(screenMode&&screenOptions.length<4)throw Error('Cette sélection contient moins de quatre œuvres cinéma/TV identifiées. Choisissez une playlist plus large.');
  if(!allowPartial&&candidates.length<required)throw Error(`Cette sélection contient ${candidates.length} titre(s) compatible(s) pour ${required} nécessaires.`);
  const known=new Map(Object.values(verifiedPlaylists).flatMap(playlist=>playlist.tracks)
   .filter(track=>track.referenceId).map(track=>[track.referenceId,track]));
- for(const candidate of candidates)if(candidate.preview)known.set(candidate.id,candidate.preview);
+ for(const candidate of candidates)if(candidate.preview)known.set(candidate.id,candidate.preview);else if(candidate.manualAudio)known.delete(candidate.id);
  const played=new Set(eveningUsage.songs.map(String));
  const alreadyHeard=(candidate,hit)=>Boolean(hit?.id&&played.has(String(hit.id))||candidate?.aliasAudioIds?.some(id=>played.has(String(id))));
  const fresh=[], heard=[];
@@ -4214,8 +4215,8 @@ async function resolvePlaylistSelection(selection,{allowPartial=false}={}){
    const hit=known.get(candidate.id)||matches.get(candidate.id);
    if(!hit||!config.explicit&&hit.explicit)return null;
    if(settings.musicGame==='coversQuiz'&&!matchSpecialTrack([hit],candidate.title,candidate.artist,coverPair(candidate.title,candidate.artist)?.[4],{exactArtist:true}))return null;
-   let artwork=candidate.artwork?.startsWith('/api/music/artwork/')?candidate.artwork:hit.artwork||candidate.artwork;
-   if(settings.musicGame==='covers'&&/^\/api\/music\/preview\/\d{1,20}$/.test(hit.preview)){
+   let artwork=(candidate.manualArtwork||candidate.artwork?.startsWith('/api/music/artwork/'))?candidate.artwork:hit.artwork||candidate.artwork;
+   if(settings.musicGame==='covers'&&!candidate.manualArtwork&&/^\/api\/music\/preview\/\d{1,20}$/.test(hit.preview)){
     // Cached library artwork can refer to a different edition. Use the actual
     // Deezer track played, not a title search or a possibly stale cover URL.
     artwork=await exactVinylArtwork(hit);
@@ -4223,7 +4224,7 @@ async function resolvePlaylistSelection(selection,{allowPartial=false}={}){
    if(settings.musicGame==='covers')await checkVinylImage(artwork);
    if(artwork&&!candidate.artwork&&candidate.id)try{await hostRequest('/api/library/artwork','POST',{action:'remember',rows:[{id:candidate.id,url:artwork}]});}catch{}
    await checkPreview(hit.preview);
-   return {...hit,artwork,referenceId:candidate.id,aliasAudioIds:candidate.aliasAudioIds,year:candidate.year,genre:candidate.genre,genres:candidate.genres,origins:candidate.origins,timelineWork:settings.musicGame==='timeline'&&screenSelected,work:candidate.work,workUnconfirmed:candidate.workUnconfirmed,screenSelection:screenMode,screenPlaylists:screenMode?screenPlaylists:undefined,screenOptions:screenMode?screenOptions:undefined,choiceTitles,choiceArtists,entry:specialEntry(candidate),confirmedCover:candidate.confirmedCover};
+   return {...hit,artwork,manualArtwork:candidate.manualArtwork,referenceId:candidate.id,aliasAudioIds:candidate.aliasAudioIds,year:candidate.year,genre:candidate.genre,genres:candidate.genres,origins:candidate.origins,timelineWork:settings.musicGame==='timeline'&&screenSelected,work:candidate.work,workUnconfirmed:candidate.workUnconfirmed,screenSelection:screenMode,screenPlaylists:screenMode?screenPlaylists:undefined,screenOptions:screenMode?screenOptions:undefined,choiceTitles,choiceArtists,entry:specialEntry(candidate),confirmedCover:candidate.confirmedCover};
   }));
   for(const result of checked){
    const track=result.status==='fulfilled'&&result.value;

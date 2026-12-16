@@ -42,7 +42,7 @@ export async function resolveManualDeezerTrack(value){
  if(!/^\d{1,20}$/.test(id))throw Error('Identifiant Deezer invalide.');
  const item=await deezer('/track/'+id);
  if(String(item?.id)!==id||!item.artist?.name)throw Error('Titre Deezer introuvable.');
- return {id,title:String(item.title||'').slice(0,180),artist:String(item.artist.name).slice(0,180),album:String(item.album?.title||'').slice(0,180),artwork:libraryArtwork(item.album?.cover_medium||item.album?.cover_big),link:'https://www.deezer.com/track/'+id,explicit:Boolean(item.explicit_lyrics),preview:track(item)?.preview||null};
+ return {id,title:String(item.title||'').slice(0,180),artist:String(item.artist.name).slice(0,180),album:String(item.album?.title||'').slice(0,180),releaseYear:Number(String(item.release_date||'').match(/^\d{4}/)?.[0])||null,isrc:String(item.isrc||'').slice(0,24),artwork:libraryArtwork(item.album?.cover_medium||item.album?.cover_big),link:'https://www.deezer.com/track/'+id,explicit:Boolean(item.explicit_lyrics),preview:track(item)?.preview||null};
 }
 
 export async function libraryPreviews(queries){

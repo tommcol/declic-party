@@ -337,7 +337,7 @@ export function createMusicAssistant(directory,options={}){
    const row=byId.get(data.localId);
    if(!row||!row.fingerprint||!hasAudio(row.localId))return null;
    const analysis=store.get(row.fingerprint)||null, observations=recent(row.fingerprint);
-   return {localId:row.localId,analysis,identitySource:row.identitySource||null,heard:observations.length,observations:(analysis?.candidates||[]).flatMap(c=>['title','artist','both'].flatMap(target=>['text','qcm'].flatMap(input=>{const observed=observedDifficulty(observations,c.start,{target,input});return observed?[{start:c.start,target,input,...observed}]:[];})))};
+   return {localId:row.localId,analysis,identitySource:row.identitySource||null,heard:observations.length,lastHeard:observations.at(-1)?.at||null,observations:(analysis?.candidates||[]).flatMap(c=>['title','artist','both'].flatMap(target=>['text','qcm'].flatMap(input=>{const observed=observedDifficulty(observations,c.start,{target,input});return observed?[{start:c.start,target,input,...observed}]:[];})))};
   }
   if(action==='sync-publish'||action==='sync-receive'){
    if(!shareFile)throw Error('Dossier partagé non configuré (DECLIC_ANALYSIS_SHARE).');

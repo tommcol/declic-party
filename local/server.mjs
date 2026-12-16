@@ -128,6 +128,13 @@ export function createLocalServer({worker, PartyRoom, MusicLibrary}, directory, 
         }
         return;
       }
+      const cardArtwork=req.method==='GET'&&req.url?.match(/^\/api\/music\/card-artwork\/([a-f0-9]{64})\/([a-f0-9]{64})\.jpg$/);
+      if(cardArtwork){
+        const bytes=await env.MUSIC_LIBRARY.getByName(cardArtwork[1]).cardArtwork(cardArtwork[2]);
+        if(!bytes){res.writeHead(404,{'Cache-Control':'no-store'}).end();return;}
+        res.writeHead(200,{'Content-Type':'image/jpeg','Cache-Control':'private, max-age=86400','X-Content-Type-Options':'nosniff'}).end(Buffer.from(bytes));
+        return;
+      }
       const localArtwork=req.method==='GET'&&req.url?.match(/^\/api\/music\/artwork\/([a-f0-9]{64})\.jpg$/);
       if(localArtwork){
         try{

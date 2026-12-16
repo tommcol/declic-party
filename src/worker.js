@@ -1,3 +1,4 @@
+import {cardArtworkUrl,uploadedCardArtwork} from './music-card-artwork.js';
 import {mountainSettings,startMountain,applyMountain,mountainView} from './tyrolien-game.js';
 import {MAX_PARTICIPANTS,TYROLIEN_TEAMS,teamIdentity,teamCapacity,changeTeamPlan,fillTeams,startTeamPlan} from '../public/teams.js';
 import {changeRoulette,rouletteView,rouletteIndex,rouletteAdvanceAt} from '../public/roulette.js';
@@ -125,7 +126,8 @@ async function cartoucheurRoute(req,env,url){
 async function libraryRoute(req,env,url){
  const credential=req.headers.get('Authorization')?.match(/^Bearer ([0-9a-f]{64})$/)?.[1];
  if(!credential)return json({error:'Accès animateur refusé.'},403);
- const library=env.MUSIC_LIBRARY.getByName(await digest(credential));
+ const owner=await digest(credential);
+ const library=env.MUSIC_LIBRARY.getByName(owner);
  if(url.pathname==='/api/library/artwork'){
   if(env.DECLIC_LOCAL!=='true')return json({error:'La récupération de pochettes nécessite le serveur local.'},404);
   if(req.method==='GET'){const {total,covered,localCovered}=await library.artworkInventory(0);return json({total,covered,localCovered});}
@@ -322,6 +324,25 @@ async function libraryRoute(req,env,url){
    const result=data.action==='inspect'?await library.inspectImport(source):await library.importDeezer(source);
    return result?json(result):json({error:'Limite de la bibliothèque atteinte.'},409);
   }
+  if(req.method==='POST'&&url.pathname==='/api/library/card-artwork'&&env.DECLIC_LOCAL==='true'){
+   try{
+    const data=JSON.parse(await boundedText(req,360000));
+    if(typeof data.id!=='string'||data.id.length>360||typeof data.revision!=='string')return json({error:'Fiche invalide.'},400);
+    const evening=await env.ROOMS.getByName('host:'+owner).evening('GET',{});
+    if(evening.body?.active)return json({error:'Clôturez la soirée avant de corriger les pochettes.'},409);
+    if(data.action==='search'){
+     const item=await library.previewReference(data.id);
+     if(!item)return json({error:'Titre introuvable.'},404);
+     const result=await libraryPreviewMatch(item);
+     return json(result);
+    }
+    const asset=data.image?await uploadedCardArtwork(data.image):null;
+    const url=asset?'/api/music/card-artwork/'+owner+'/'+asset.id+'.jpg':cardArtworkUrl(data.url);
+    if(!url||(!asset&&!url.startsWith('https://')))return json({error:'Adresse HTTPS ou image locale requise.'},400);
+    const result=await library.saveMusicCorrection(data.id,{artwork:url},data.revision,asset,asset?'Import depuis l’ordinateur':'Lien image validé');
+    return json(result,result.ok?200:409);
+   }catch(error){return json({error:error.message},400);}
+  }
   if(req.method==='POST'&&url.pathname==='/api/library/manual-preview'&&env.DECLIC_LOCAL==='true'){
    let data;try{data=JSON.parse(await boundedText(req,2048));}catch{return json({error:'Demande invalide.'},400);}
    if(typeof data?.id!=='string'||data.id.length>360||!['inspect','confirm'].includes(data.action)||typeof data.link!=='string'||data.link.length>500)return json({error:'Lien ou fiche invalide.'},400);
@@ -330,10 +351,11 @@ async function libraryRoute(req,env,url){
    try{
     const hit=await resolveManualDeezerTrack(data.link);
     if(data.action==='inspect')return json({hit});
-    if(!hit.preview)return json({error:'Cette chanson ne fournit pas d’extrait Deezer accessible.'},409);
-    if(!await library.savePreview(data.id,hit.id,hit.explicit,'manual'))return json({error:'Association impossible.'},409);
-    if(hit.artwork)await library.saveArtwork([{id:data.id,url:hit.artwork}]);
-    return json({hit,ok:true});
+    if(!hit.preview&&typeof data.revision!=='string')return json({error:'Ouvrez la fiche pour confirmer une version sans extrait.'},409);
+    const evening=await env.ROOMS.getByName('host:'+owner).evening('GET',{});
+    if(evening.body?.active)return json({error:'Clôturez la soirée avant de confirmer l’association.'},409);
+    const result=await library.saveMusicCorrection(data.id,{deezerAssociation:{id:hit.id,hasPreview:Boolean(hit.preview),explicit:hit.explicit,album:hit.album,isrc:hit.isrc,releaseYear:hit.releaseYear,artwork:hit.artwork}},data.revision,null,'Deezer, association confirmée');
+    return result.ok?json({hit,ok:true}):json(result,409);
    }catch(error){return json({error:error.message},400);}
   }
   if(req.method==='GET'&&url.pathname==='/api/library/preview-match'&&env.DECLIC_LOCAL==='true'){
@@ -396,7 +418,7 @@ async function libraryRoute(req,env,url){
     if(!card||card.revision!==data.revision)return json({error:'Fiche modifiée depuis son ouverture. Rechargez-la.'},409);
    }
    if(data.action==='reset')return await library.resetMusicCorrection(data.id)?json({ok:true}):json({error:'Titre introuvable.'},404);
-   const result=await library.saveMusicCorrection(data.id,data.changes);
+   const result=await library.saveMusicCorrection(data.id,data.changes,data.revision,null,undefined,typeof data.revision==='string'&&data.sameRecording===true);
    return result.ok?json(result):json(result,400);
   }
   if(req.method==='PATCH'&&url.pathname==='/api/library/tracks'){
@@ -442,7 +464,8 @@ export default {
     if(data.questions.some(q=>q?.universe!=='music'&&!(q?.universe==='film'&&q.target==='soundtrack')))return json({error:'Choisissez un jeu musical.'},400);
     for(const q of data.questions){if(typeof q.answer!=='string'||!q.answer.trim()||q.answer.length>180||typeof q.prompt!=='string'||q.prompt.length>300||!Array.isArray(q.options)||q.options.length>(q.target==='soundtrack'?5:4)||q.options.some(o=>typeof o!=='string'||o.length>180)||!q.options.includes(q.answer)||!Number.isFinite(q.duration)||q.duration<5||q.duration>90||!Number.isFinite(q.points)||q.points<1||q.points>1000)return json({error:'Question invalide : vérifiez les réponses, les points et la durée.'},400);}
     if(data.questions.some(q=>q.kind==='lyrics'&&(!Number.isFinite(q.cutAt)||q.cutAt<.1||q.cutAt>30||q.cutAt>=q.duration)))return json({error:'Choisissez une coupure entre 0,1 et 30 secondes, avant la fin de la manche.'},400);
-    const isCoverUrl=url=>typeof url==='string'&&url.length<=500&&(/^https:\/\/[a-z0-9.-]+\.dzcdn\.net\//i.test(url)||(env.DECLIC_LOCAL==='true'&&/^\/api\/music\/artwork\/[a-f0-9]{64}\.jpg$/.test(url)&&env.musicAssistant?.hasArtwork?.(url.slice(-68,-4))));
+    const isCardCover=url=>env.DECLIC_LOCAL==='true'&&Boolean(cardArtworkUrl(url));
+    const isCoverUrl=url=>typeof url==='string'&&url.length<=500&&(isCardCover(url)||/^https:\/\/[a-z0-9.-]+\.dzcdn\.net\//i.test(url)||(env.DECLIC_LOCAL==='true'&&/^\/api\/music\/artwork\/[a-f0-9]{64}\.jpg$/.test(url)&&env.musicAssistant?.hasArtwork?.(url.slice(-68,-4))));
     if(data.questions.some(q=>q.target==='coverChoice'&&(data.input!=='qcm'||!Array.isArray(q.optionArtwork)||q.optionArtwork.length!==4||q.options.join(',')!=='A,B,C,D'||new Set(q.optionArtwork).size!==4||!q.optionArtwork.every(isCoverUrl)||q.optionArtwork[q.options.indexOf(q.answer)]!==q.artwork)))return json({error:'Ce jeu nécessite quatre pochettes distinctes.'},400);
     if(data.settings?.chain&&(data.input!=='qcm'||data.settings.bingo===true||data.settings.survival===true||data.questions.length<4))return json({error:'Ce jeu nécessite au moins quatre questions en QCM.'},400);
     if(data.settings?.bingo&&(data.input!=='qcm'||data.settings.survival===true||![BINGO_CARD_SIZE,BINGO_DRAW_SIZE].includes(data.questions.length)||data.questions.some(q=>q.kind!=='audio'||typeof q.title!=='string'||!q.title.trim()||typeof q.artist!=='string'||!q.artist.trim())||new Set(data.questions.map(q=>String(q.id).slice(0,80))).size!==data.questions.length))return json({error:'Le bingo nécessite 40 extraits distincts (16 pour une ancienne partie) et un salon sur téléphone.'},400);
@@ -466,7 +489,7 @@ export default {
     }
     const allowedTargets=['both','title','artist','cover','artistTitle','coverChoice','timeline','coversQuiz','soundtrack','screenWork'];
     const knownPoster=url=>typeof url==='string'&&url.length<=500&&/^https:\/\/(?:(?:www\.originalfilmart\.com|printedoriginals\.com)\/cdn\/shop\/|static\.tvmaze\.com\/uploads\/images\/(?:original_untouched|medium_portrait)\/\d+\/\d+\.jpg$|image\.tmdb\.org\/t\/p\/w(?:342|500)\/[A-Za-z0-9_-]+\.(?:jpg|png|webp)$|upload\.wikimedia\.org\/wikipedia\/commons\/)/i.test(url);
-    data.questions=data.questions.map(q=>({id:String(q.id).slice(0,80),universe:q.target==='soundtrack'?q.universe:'music',cutAt:q.kind==='lyrics'?q.cutAt:undefined,kind:['audio','image','question','lyrics'].includes(q.kind)?q.kind:'question',prompt:q.prompt,answer:q.answer,explanation:typeof q.explanation==='string'?q.explanation.slice(0,1500):undefined,theme:typeof q.theme==='string'?q.theme.slice(0,80):undefined,credit:normalizeQuizCredit(q.credit),aliases:(Array.isArray(q.aliases)?q.aliases:[]).filter(v=>typeof v==='string').slice(0,15).map(v=>v.slice(0,180)),options:q.options,trackId:typeof q.trackId==='string'||Number.isSafeInteger(q.trackId)?String(q.trackId).slice(0,100):undefined,clipStart:env.DECLIC_LOCAL==='true'&&typeof q.trackId==='string'&&/^local-[a-f0-9]{32}$/.test(q.trackId)&&Number.isInteger(q.clipStart)&&q.clipStart>=0&&q.clipStart<=899?q.clipStart:undefined,genre:typeof q.genre==='string'?q.genre.slice(0,80):undefined,year:Number.isInteger(q.year)&&q.year>=1900&&q.year<=2100?q.year:undefined,otherYear:Number.isInteger(q.otherYear)&&q.otherYear>=1900&&q.otherYear<=2100?q.otherYear:undefined,otherArtwork:isCoverUrl(q.otherArtwork)?q.otherArtwork:undefined,otherTitle:typeof q.otherTitle==='string'?q.otherTitle.slice(0,180):undefined,timelineWork:q.target==='timeline'&&q.timelineWork===true,timeline:q.target==='timeline'&&Array.isArray(q.timeline)?q.timeline.filter(v=>typeof v==='string').slice(0,3).map(v=>v.slice(0,180)):undefined,optionArtwork:q.target==='coverChoice'?q.optionArtwork:undefined,duration:q.duration,points:q.points,title:typeof q.title==='string'?q.title.slice(0,180):undefined,artist:typeof q.artist==='string'?q.artist.slice(0,180):undefined,titleAliases:(Array.isArray(q.titleAliases)?q.titleAliases:[]).filter(v=>typeof v==='string').slice(0,10).map(v=>v.slice(0,180)),artistAliases:(Array.isArray(q.artistAliases)?q.artistAliases:[]).filter(v=>typeof v==='string').slice(0,10).map(v=>v.slice(0,180)),target:allowedTargets.includes(q.target)?q.target:'title',workPoster:['screenWork','soundtrack'].includes(q.target)&&knownPoster(q.workPoster)?q.workPoster:undefined,workPosterSource:typeof q.workPosterSource==='string'?q.workPosterSource.slice(0,150):undefined,emoji:typeof q.emoji==='string'?q.emoji.slice(0,80):undefined,artwork:typeof q.artwork==='string'&&/^https:\/\/[^/]+\.dzcdn\.net\//.test(q.artwork)?q.artwork:undefined,link:typeof q.link==='string'&&/^https:\/\/www\.deezer\.com\//.test(q.link)?q.link:undefined,provider:q.provider==='Deezer'?'Deezer':q.provider==='MP3 local'&&env.DECLIC_LOCAL==='true'?'MP3 local':undefined}));
+    data.questions=data.questions.map(q=>({id:String(q.id).slice(0,80),universe:q.target==='soundtrack'?q.universe:'music',cutAt:q.kind==='lyrics'?q.cutAt:undefined,kind:['audio','image','question','lyrics'].includes(q.kind)?q.kind:'question',prompt:q.prompt,answer:q.answer,explanation:typeof q.explanation==='string'?q.explanation.slice(0,1500):undefined,theme:typeof q.theme==='string'?q.theme.slice(0,80):undefined,credit:normalizeQuizCredit(q.credit),aliases:(Array.isArray(q.aliases)?q.aliases:[]).filter(v=>typeof v==='string').slice(0,15).map(v=>v.slice(0,180)),options:q.options,trackId:typeof q.trackId==='string'||Number.isSafeInteger(q.trackId)?String(q.trackId).slice(0,100):undefined,clipStart:env.DECLIC_LOCAL==='true'&&typeof q.trackId==='string'&&/^local-[a-f0-9]{32}$/.test(q.trackId)&&Number.isInteger(q.clipStart)&&q.clipStart>=0&&q.clipStart<=899?q.clipStart:undefined,genre:typeof q.genre==='string'?q.genre.slice(0,80):undefined,year:Number.isInteger(q.year)&&q.year>=1900&&q.year<=2100?q.year:undefined,otherYear:Number.isInteger(q.otherYear)&&q.otherYear>=1900&&q.otherYear<=2100?q.otherYear:undefined,otherArtwork:isCoverUrl(q.otherArtwork)?q.otherArtwork:undefined,otherTitle:typeof q.otherTitle==='string'?q.otherTitle.slice(0,180):undefined,timelineWork:q.target==='timeline'&&q.timelineWork===true,timeline:q.target==='timeline'&&Array.isArray(q.timeline)?q.timeline.filter(v=>typeof v==='string').slice(0,3).map(v=>v.slice(0,180)):undefined,optionArtwork:q.target==='coverChoice'?q.optionArtwork:undefined,duration:q.duration,points:q.points,title:typeof q.title==='string'?q.title.slice(0,180):undefined,artist:typeof q.artist==='string'?q.artist.slice(0,180):undefined,titleAliases:(Array.isArray(q.titleAliases)?q.titleAliases:[]).filter(v=>typeof v==='string').slice(0,10).map(v=>v.slice(0,180)),artistAliases:(Array.isArray(q.artistAliases)?q.artistAliases:[]).filter(v=>typeof v==='string').slice(0,10).map(v=>v.slice(0,180)),target:allowedTargets.includes(q.target)?q.target:'title',workPoster:['screenWork','soundtrack'].includes(q.target)&&knownPoster(q.workPoster)?q.workPoster:undefined,workPosterSource:typeof q.workPosterSource==='string'?q.workPosterSource.slice(0,150):undefined,emoji:typeof q.emoji==='string'?q.emoji.slice(0,80):undefined,artwork:isCoverUrl(q.artwork)?q.artwork:undefined,link:typeof q.link==='string'&&/^https:\/\/www\.deezer\.com\//.test(q.link)?q.link:undefined,provider:q.provider==='Deezer'?'Deezer':q.provider==='MP3 local'&&env.DECLIC_LOCAL==='true'?'MP3 local':undefined}));
     if(uniqueMusicQuestions(data.questions).length!==data.questions.length)return json({error:'La sélection contient des chansons en double. Relancez la préparation avec des titres distincts.'},400);
     const randomTeamCount=Number.isInteger(data.randomTeamCount)&&data.randomTeamCount>=2&&data.randomTeamCount<=MAX_PARTICIPANTS&&
      !data.settings?.bingo&&!data.settings?.survival&&!data.settings?.timelineMode&&!data.settings?.chain&&data.input!=='buzzer'?data.randomTeamCount:0;
@@ -491,7 +514,7 @@ export default {
    const path=['/','/join','/tv','/cartoucheur'].includes(url.pathname)?'/index.html':url.pathname;
    const asset=ASSETS[path];if(!asset)return new Response('Introuvable',{status:404});
    const body=req.method==='HEAD'?null:asset.base64?Uint8Array.from(atob(asset.body), char=>char.charCodeAt(0)):asset.body;
-   return new Response(body,{headers:{'Content-Type':asset.type,'Cache-Control':env.DECLIC_LOCAL==='true'?'no-store':'no-cache','X-Content-Type-Options':'nosniff','Referrer-Policy':'same-origin','Permissions-Policy':'camera=(), microphone=(), geolocation=()','Content-Security-Policy':"default-src 'self'; script-src 'self'"+(asset.scriptHashes?.length?' '+asset.scriptHashes.join(' '):'')+"; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https://*.dzcdn.net https://*.deezer.com https://www.originalfilmart.com https://printedoriginals.com https://static.tvmaze.com https://image.tmdb.org https://upload.wikimedia.org; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'self'; base-uri 'self'; form-action 'self'"}});
+   return new Response(body,{headers:{'Content-Type':asset.type,'Cache-Control':env.DECLIC_LOCAL==='true'?'no-store':'no-cache','X-Content-Type-Options':'nosniff','Referrer-Policy':'same-origin','Permissions-Policy':'camera=(), microphone=(), geolocation=()','Content-Security-Policy':"default-src 'self'; script-src 'self'"+(asset.scriptHashes?.length?' '+asset.scriptHashes.join(' '):'')+"; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https://*.dzcdn.net https://*.deezer.com https://www.originalfilmart.com https://printedoriginals.com https://static.tvmaze.com https://image.tmdb.org https://upload.wikimedia.org"+(env.DECLIC_LOCAL==='true'?' https:':'')+"; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'self'; base-uri 'self'; form-action 'self'"}});
   }catch(e){console.error(JSON.stringify({event:'request_error',message:e.message}));return json({error:'Impossible de traiter cette demande.'},500);}
  }
 };
