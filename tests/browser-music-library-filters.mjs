@@ -72,7 +72,7 @@ try{
   {id:'browse-1',action:'save',changes:{tags:['pop','fr']}},
   {id:'browse-2',action:'save',changes:{tags:['fr']}}
  ]);
- assert.match(await tab.locator('[data-library-message]').textContent(),/2 titre\(s\) mis à jour/);
+ assert.match(await tab.locator('[data-library-message]').textContent(),/2 titre\(s\) modifié\(s\)/);
  await tab.evaluate(()=>{window.bulkUpdates=[];});
  await tab.locator('[data-library="browse-select"][value="browse-1"]').check();
  await tab.locator('[data-library="browse-select"][value="browse-2"]').check();

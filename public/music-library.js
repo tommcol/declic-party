@@ -802,16 +802,16 @@ export function openMusicLibrary(root, request, escape, options={}) {
     if(!selected.length)return;
     const adding=action==='browse-bulk-add',verb=adding?'ajouter':'retirer';
     if(!confirm('Confirmer : '+verb+' '+selected.length+' titre(s) '+(adding?'à':'de')+' « '+label(playlistId)+' » ? Les chansons et fichiers resteront conservés.'))return;
-    let completed=0,failure=null;
+    let updated=0,unchanged=0,failure=null;
     for(const track of selected){
      const old=(track.playlists||[]).filter(id=>editable.has(id)),tags=new Set(old);
      if(adding)tags.add(playlistId);else tags.delete(playlistId);
-     if((adding&&old.includes(playlistId))||(!adding&&!old.includes(playlistId))){completed++;continue;}
-     try{await request('/api/library/correction','PATCH',{id:track.id,action:'save',changes:{tags:[...tags]}});completed++;}
+     if((adding&&old.includes(playlistId))||(!adding&&!old.includes(playlistId))){unchanged++;continue;}
+     try{await request('/api/library/correction','PATCH',{id:track.id,action:'save',changes:{tags:[...tags]}});updated++;}
      catch(error){failure=error;break;}
     }
     options.invalidate();invalidateBrowse();await loadSummary();browseSelection.clear();browseCompareOpen=false;await showBrowser(browseMode);
-    const status=root.querySelector('[data-library-message]');if(status)status.textContent=failure?completed+' / '+selected.length+' titres mis à jour avant erreur : '+failure.message:completed+' titre(s) mis à jour. Les autres informations des fiches sont conservées.';
+    const status=root.querySelector('[data-library-message]');if(status)status.textContent=failure?updated+' modifié(s), '+unchanged+' déjà dans cet état avant erreur : '+failure.message:updated+' titre(s) modifié(s) · '+unchanged+' déjà dans cet état. Les autres informations des fiches sont conservées.';
     return;
    }
    if(action==='browse-filter-clear'){browseFilters={};browseOffset=0;renderBrowser();return;}

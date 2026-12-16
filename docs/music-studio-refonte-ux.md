@@ -60,8 +60,7 @@ Les autres outils techniques évoqués dans le cahier des charges existent en pa
 
 - Tests unitaires locaux de l’alphabet, des accents, du tri naturel, de la tolérance aux fautes et des filtres combinés : 5 réussis.
 - Syntaxe JavaScript du module Music Studio : `node --check public/music-library.js` réussi après récupération de la version publiée.
-- Sur le commit `f63f396`, la suite GitHub Actions complète a réussi, y compris les contrôles de compilation/règles et les parcours navigateur globaux.
-- Sur le commit `d4ff118`, les vérifications de règles/compilation et les parcours Chromium de la bibliothèque (filtres, tris, colonnes, comparaison et ajout/retrait groupés) ainsi que Music Studio en mode solo ont réussi. Les autres scénarios globaux de cette exécution sont encore en cours.
+- Sur le commit `73b4321`, la suite GitHub Actions complète a réussi : tests de compilation et règles, parcours Chromium de la bibliothèque (filtres, tris, colonnes, comparaison, ajout/retrait groupés et compteurs d’une playlist importée), mode solo, TV, audio et jeux.
 - Les 5 tests unitaires locaux passent; `node --check` passe pour le code de bibliothèque et les tests navigateur.
 - La suite navigateur ne contient pas de grand catalogue réel pour valider chaque lettre et ses comptages sur tes données. La consultation sur Batocera reste à effectuer.
 
@@ -71,4 +70,4 @@ Le mode Albums garde maintenant chaque référence séparée, faute d'identifian
 
 ### Avancement et limites du chantier 02
 
-La navigation, la recherche, les filtres, les tris, les colonnes, la comparaison et les actions groupées sur playlists manuelles sont publiés sur `show-experience`. Estimation actuelle du chantier 02 : **85 %** du travail logiciel prévu. Restent les informations non structurées dans le modèle (éditions d’albums, photos d’artistes, années et affiches d’œuvres, versions live/reprises), les statistiques exactes de certaines playlists personnalisées/importées, et les fonctions groupées de préparation aux vérifications. Aucune valeur discographique incertaine n’est inventée. La validation sur la bibliothèque réelle et Batocera reste à faire; elle n’est pas comprise dans le pourcentage.
+La navigation, la recherche, les filtres, les tris, les colonnes, la comparaison et les actions groupées sur playlists manuelles sont publiés sur `show-experience`. Estimation actuelle du chantier 02 : **85 %** du travail logiciel prévu. Restent les informations non structurées dans le modèle (éditions d’albums, photos d’artistes, années et affiches d’œuvres, versions live/reprises), les statistiques des playlists dont les associations sont incomplètes, et les fonctions groupées de préparation aux vérifications. Aucune valeur discographique incertaine n’est inventée. La validation sur la bibliothèque réelle et Batocera reste à faire; elle n’est pas comprise dans le pourcentage.
