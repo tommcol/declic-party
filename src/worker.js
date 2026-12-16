@@ -219,6 +219,14 @@ async function libraryRoute(req,env,url){
    if(!response)return json({error:'Playlist inconnue.'},404);
    return json(url.pathname.endsWith('/tracks')?response:{tracks:response});
   }
+  if(url.pathname==='/api/library/track-card'&&env.DECLIC_LOCAL==='true'){
+   const id=url.searchParams.get('id');if(!id||id.length>360)return json({error:'Titre invalide.'},400);
+   const card=await library.cardTrack(id);if(!card)return json({error:'Titre introuvable.'},404);
+   const evening=await env.ROOMS.getByName('host:'+await digest(credential)).evening('GET',{});
+   let analysis=null,analysisError=null;
+   if(card.localId&&env.musicAssistant){try{analysis=await env.musicAssistant.studio('card',{localId:card.localId});}catch(error){analysisError=error.message;}}
+   return json({...card,analysis,analysisError,eveningActive:Boolean(evening.body?.active)});
+  }
   if(url.pathname==='/api/library/relations'&&env.DECLIC_LOCAL==='true'){
    const id=url.searchParams.get('id');if(!id||id.length>360)return json({error:'Titre invalide.'},400);
    const item=await library.musicRelationTrack(id);
@@ -376,9 +384,17 @@ async function libraryRoute(req,env,url){
   if(req.method==='PATCH'&&url.pathname==='/api/library/correction'&&env.DECLIC_LOCAL==='true'){
    let data;
    try{data=JSON.parse(await boundedText(req,8192));}catch{return json({error:'Demande invalide.'},400);}
-   if(typeof data?.id!=='string'||data.id.length>360||!['save','reset'].includes(data.action))return json({error:'Correction invalide.'},400);
+   if(typeof data?.id!=='string'||data.id.length>360||!['save','reset','restore','unlock'].includes(data.action))return json({error:'Correction invalide.'},400);
    const evening=await env.ROOMS.getByName('host:'+await digest(credential)).evening('GET',{});
    if(evening.body?.active)return json({error:'Clôturez la soirée avant de corriger les fiches musicales.'},409);
+   if(['restore','unlock'].includes(data.action)){
+    const result=await library.changeCardProtection(data.id,data.action,data.field,data.revision);
+    return json(result,result.ok?200:409);
+   }
+   if(data.revision!==undefined){
+    const card=await library.cardTrack(data.id);
+    if(!card||card.revision!==data.revision)return json({error:'Fiche modifiée depuis son ouverture. Rechargez-la.'},409);
+   }
    if(data.action==='reset')return await library.resetMusicCorrection(data.id)?json({ok:true}):json({error:'Titre introuvable.'},404);
    const result=await library.saveMusicCorrection(data.id,data.changes);
    return result.ok?json(result):json(result,400);

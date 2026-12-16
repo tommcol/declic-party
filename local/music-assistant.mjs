@@ -332,6 +332,13 @@ export function createMusicAssistant(directory,options={}){
   if(action==='detect')return detectChanges();
   const store=await analysisStore();
   if(action==='export')return store.export();
+  if(action==='card'){
+   if(!validLocal(data.localId))throw Error('Morceau invalide.');
+   const row=byId.get(data.localId);
+   if(!row||!row.fingerprint||!hasAudio(row.localId))return null;
+   const analysis=store.get(row.fingerprint)||null, observations=recent(row.fingerprint);
+   return {localId:row.localId,analysis,identitySource:row.identitySource||null,heard:observations.length,observations:(analysis?.candidates||[]).flatMap(c=>['title','artist','both'].flatMap(target=>['text','qcm'].flatMap(input=>{const observed=observedDifficulty(observations,c.start,{target,input});return observed?[{start:c.start,target,input,...observed}]:[];})))};
+  }
   if(action==='sync-publish'||action==='sync-receive'){
    if(!shareFile)throw Error('Dossier partagé non configuré (DECLIC_ANALYSIS_SHARE).');
    if(busy())throw Error('Un traitement est déjà en cours.');
