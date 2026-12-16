@@ -52,7 +52,7 @@ export function openMusicLibrary(root, request, escape, options={}) {
    ${button('Ma bibliothèque','playlist','mix')}${button('Mes playlists','home')}${button('Découvrir','discover')}${button('À vérifier','review')}
    <button type="button" class="btn ghost" data-library="workspace-games">Mes jeux</button><button type="button" class="btn ghost" data-library="workspace-automation">Automatisation</button>
   </div>
-  <div class="music-global-search" role="search"><label class="sr-only" for="music-global-query">Rechercher dans toute la bibliothèque</label><input id="music-global-query" data-global-library-query type="search" maxlength="120" placeholder="Rechercher un titre, artiste, album, playlist, œuvre, année ou genre" value="${escape(browseQuery)}"><button type="button" class="btn ghost" data-library="global-search">Rechercher</button></div>
+  <div class="music-global-search" role="search"><label class="sr-only" for="music-global-query">Rechercher dans toute la bibliothèque</label><input id="music-global-query" data-global-library-query type="search" maxlength="120" placeholder="Rechercher un titre, artiste, album, playlist, œuvre, année ou genre" value="${escape(browseMode==='search'?browseQuery:query)}"><button type="button" class="btn ghost" data-library="global-search">Rechercher</button></div>
   <div class="music-library-shortcuts" aria-label="Parcourir la bibliothèque">${[['Titres','titles'],['Artistes','artists'],['Albums','albums'],['Playlists','playlists'],['Films et séries','works']].map(([name,mode])=>button(name,'browse-mode',mode,`aria-pressed="${browseMode===mode}"`)).join('')}${button('Toutes les catégories','library-home')}</div>
   ${summary.localAudio?'<details class="music-studio-tools" open><summary>Outils techniques</summary><div class="music-studio-tools-links">'+button('Importer une playlist Deezer','assistant')+button('Classification','classification-transfer')+button('Disney & Pixar','disney')+button('Analyse MP3','analysis')+button('Pochettes & extraits','artwork')+button('Affiches cinéma / TV','posters')+button('Sélection rapide Deezer','legacy')+'</div></details>':''}
  </nav>`;
@@ -703,7 +703,7 @@ export function openMusicLibrary(root, request, escape, options={}) {
    if(action==='global-search'){
     browseQuery=root.querySelector('[data-global-library-query]')?.value.trim()||'';browseLetter='TOUS';browseSelection.clear();void showBrowser('search');return;
    }
-   if(action==='browse-mode'){browseQuery='';browseLetter='TOUS';browseSelection.clear();void showBrowser(value);return;}
+   if(action==='browse-mode'){browseSelection.clear();void showBrowser(value);return;}
    if(action==='artist-deezer'){const artist=browseRows('artists').find(row=>row.key===value);if(artist)window.open('https://www.deezer.com/search/'+encodeURIComponent(artist.name),'_blank','noopener');return;}
    if(action==='library-home'){browseMode='titles';browseQuery='';browseLetter='TOUS';browseSelection.clear();show();return;}
    if(action==='browse-letter'){browseLetter=value; browseOffset=0; renderBrowser();return;}
