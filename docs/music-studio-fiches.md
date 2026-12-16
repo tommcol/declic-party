@@ -9,6 +9,8 @@ Depuis une liste de titres, ouvrir **Fiche musicale**. Les commandes **Précéde
 - Les suggestions de versions MusicBrainz peuvent être refusées. La validation d’une paire pour le jeu Reprises utilise le parcours existant. La fiche affiche les titres de la même édition ou associés à une œuvre confirmée et les affiches disponibles dans le registre existant.
 - L’analyse et les relevés locaux présentent uniquement les mesures disponibles. La consultation ne relance pas l’analyse. Les temps moyens et les statistiques des morceaux dépourvus de relevés restent indisponibles.
 
+- Un contrôle peut être enregistré pour un champ précis, avec son état, sa date et sa source. Un contrôle seul ne change pas la donnée et figure dans l’historique de la fiche.
+
 ## Conservation des données et retour arrière
 
 L’identifiant de la chanson et le MP3 d’origine sont conservés. Les modifications utilisent les tables locales de corrections et d’historique. Une pochette importée et sa référence sont enregistrées dans la même transaction SQLite. Les anciennes pochettes restent disponibles pour restaurer une correction. Le verrou de révision protège l’enregistrement d’une fiche ouverte depuis une autre session.

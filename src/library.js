@@ -397,15 +397,17 @@ function libraryAudioCounts(tracks,previewFor){
 }
 
 // Metadata remains in the persistent local correction overlay, never in the MP3.
-const cardMetadataFields=["alternateTitle","collaborators","album","albumArtist","originalYear","recordingYear","releaseYear","releaseType","releaseMbid","recordingMbid","isrc","language","origin","subgenres","versionType","durationSeconds","mood","themes","recordingLocation","introSeconds","vocalStartSeconds","karaokeStatus","workUse","estimatedDifficulty"];
+const cardMetadataFields=["alternateTitle","collaborators","album","albumArtist","originalYear","recordingYear","releaseYear","releaseType","releaseMbid","recordingMbid","isrc","language","origin","subgenres","versionType","durationSeconds","mood","themes","recordingLocation","introSeconds","vocalStartSeconds","karaokeStatus","workUse","estimatedDifficulty","audioStartSeconds","introHighlight"];
 const cardVersions=new Set(['studio','live','acoustic','cover','remix','remaster','instrumental','radio','other']);
+const cardReviewStates=new Set(['unprocessed','verified','review','missing','temporary-error','not-applicable']);
+const cardReviewFields=new Set(['title','artist','year','tags','screenTags','work','artwork','audio','deezerAssociation',...cardMetadataFields]);
 const cardReleaseTypes=new Set(['single','album','compilation','reissue','ep','other']);
 function validateCardValue(key,value){
  if(value===null)return {value:null};
  if(['originalYear','recordingYear','releaseYear'].includes(key)){
   return Number.isInteger(value)&&value>=1800&&value<=new Date().getFullYear()?{value}:{error:'Année invalide : '+key};
  }
- if(['durationSeconds','introSeconds','vocalStartSeconds'].includes(key)){
+ if(['durationSeconds','introSeconds','vocalStartSeconds','audioStartSeconds'].includes(key)){
   return typeof value==='number'&&Number.isFinite(value)&&value>=0&&value<=86400?{value}:{error:'Durée invalide : '+key};
  }
  if(typeof value!=='string'||value.trim().length>240||!value.trim())return {error:'Valeur invalide : '+key};
@@ -414,6 +416,7 @@ function validateCardValue(key,value){
  if(['releaseMbid','recordingMbid'].includes(key)&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value))return {error:'Identifiant MusicBrainz invalide.'};
  if(key==='versionType'&&!cardVersions.has(value))return {error:'Version inconnue.'};
  if(key==='releaseType'&&!cardReleaseTypes.has(value))return {error:'Type de parution inconnu.'};
+ if(key==='introHighlight'&&!['candidate','validated','rejected'].includes(value))return {error:'Statut d’introduction invalide.'};
  if(key==='estimatedDifficulty'&&!['easy','medium','hard'].includes(value))return {error:'Difficulté invalide.'};
  if(key==='karaokeStatus'&&!['unknown','instrumental','lyrics','synchronized'].includes(value))return {error:'État karaoké invalide.'};
  return {value};
@@ -474,7 +477,8 @@ export class MusicLibrary extends DurableObject {
  }
  applyManualCorrection(track,correction){
   if(!correction)return track;
-  const item={...track,manualCorrection:true,protectedFields:Object.keys(correction)};
+  const protectedFields=Object.keys(correction).filter(key=>key!=='fieldReviews');
+  const item={...track,manualCorrection:protectedFields.length>0,protectedFields};
   for(const key of cardMetadataFields)if(Object.hasOwn(correction,key))item[key]=correction[key];
   if(correction.artwork){item.artwork=correction.artwork;item.manualArtwork=true;}
   if(correction.playlistMembership) item.playlistMembership=correction.playlistMembership;
@@ -530,7 +534,7 @@ export class MusicLibrary extends DurableObject {
   const playlists=this.savedPlaylists();
   const matcher=this.playlistMatcher(new Map(playlists.map(p=>[p.id,p])));
   const saved=playlists.map(p=>({id:p.id,name:p.name,imported:Boolean(p.imported),member:matcher(p.id)(track)}));
-  return {track:{...Object.fromEntries(cardMetadataFields.map(key=>[key,null])),...this.describe(track),...this.previewInfo(this.previews(),track),...this.previewRetryInfo(this.previewRetryRows(),id)},localId:track.localId||null,revision:JSON.stringify(prior),history:this.cardHistory(id),albumTracks,workTracks,savedPlaylists:saved,deezerMetadata:track.deezerAssociation||null};
+  return {track:{...Object.fromEntries(cardMetadataFields.map(key=>[key,null])),...this.describe(track),...this.previewInfo(this.previews(),track),...this.previewRetryInfo(this.previewRetryRows(),id)},localId:track.localId||null,revision:JSON.stringify(prior),history:this.cardHistory(id),albumTracks,workTracks,savedPlaylists:saved,reviews:prior?.fieldReviews||{},deezerMetadata:track.deezerAssociation||null};
  }
  writeCardCorrection(id,next,action,asset,source='Correction manuelle'){
   const track=this.allTracks().find(t=>t.id===id);
@@ -552,7 +556,16 @@ export class MusicLibrary extends DurableObject {
    if(!after)throw Error('Titre introuvable après correction.');
    const keys=[...new Set([...Object.keys(prior||{}),...Object.keys(next||{})])];
    const effective=(item,key)=>key==='playlistMembership'?Object.entries(item.playlistMembership||{}).map(([id,included])=>id+(included?' (+)':' (−)')):key==='tags'?item.playlists.filter(x=>manualMusicTags.has(x)):key==='screenTags'?item.playlists.filter(x=>screenPlaylistTags.has(x)):key==='deezerAssociation'?item.deezerId??null:item[key]??null;
-   const changes=keys.filter(key=>Object.hasOwn(prior||{},key)!==Object.hasOwn(next||{},key)||JSON.stringify(prior?.[key])!==JSON.stringify(next?.[key])).map(key=>({field:key,before:effective(track,key),after:effective(after,key),protectedBefore:Object.hasOwn(prior||{},key),protectedAfter:Object.hasOwn(next||{},key)}));
+   const changes=keys.filter(key=>key!=='fieldReviews').filter(key=>Object.hasOwn(prior||{},key)!==Object.hasOwn(next||{},key)||JSON.stringify(prior?.[key])!==JSON.stringify(next?.[key])).map(key=>({field:key,before:effective(track,key),after:effective(after,key),protectedBefore:Object.hasOwn(prior||{},key),protectedAfter:Object.hasOwn(next||{},key)}));
+   if(JSON.stringify(prior?.fieldReviews)!==JSON.stringify(next?.fieldReviews)){
+    const before=prior?.fieldReviews||{},after=next?.fieldReviews||{};
+    for(const field of new Set([...Object.keys(before),...Object.keys(after)])){
+     if(JSON.stringify(before[field])!==JSON.stringify(after[field]))changes.push({
+      field:'review:'+field,before:before[field]?.status??null,after:after[field]?.status??null,
+      protectedBefore:false,protectedAfter:false
+     });
+    }
+   }
    this.db.exec('INSERT INTO library_card_history (track_id,created,action,data) VALUES (?,?,?,?)',id,new Date().toISOString(),action,JSON.stringify({prior,next,changes,source}));
    this.db.exec('COMMIT');return {ok:true};
   }catch(error){this.db.exec('ROLLBACK');throw error;}
@@ -572,8 +585,17 @@ export class MusicLibrary extends DurableObject {
   return this.writeCardCorrection(id,Object.keys(next).length?next:null,'unlock');
  }
  validateMusicCorrection(track,changes,previous,sameRecording=false){
-  if(!changes||typeof changes!=='object'||Array.isArray(changes)||Object.keys(changes).some(key=>!['title','artist','year','tags','screenTags','work','artwork','deezerAssociation','playlistMembership','rejectedVersions',...cardMetadataFields].includes(key)))return {error:'Correction invalide.'};
+  if(!changes||typeof changes!=='object'||Array.isArray(changes)||Object.keys(changes).some(key=>!['title','artist','year','tags','screenTags','work','artwork','deezerAssociation','playlistMembership','rejectedVersions','fieldReview',...cardMetadataFields].includes(key)))return {error:'Correction invalide.'};
   const next={...previous};
+  if(Object.hasOwn(changes,'fieldReview')){
+   const {field,status,source}=changes.fieldReview||{};
+   if(!cardReviewFields.has(field)||!cardReviewStates.has(status)||typeof source!=='string'||source.trim().length>240){
+    return {error:'Vérification de champ invalide.'};
+   }
+   if(status==='verified'&&!source.trim())return {error:'Indiquez la source qui confirme l’information.'};
+   if(previous&&Object.hasOwn(previous,field))return {error:'Cette information est déjà validée manuellement.'};
+   next.fieldReviews={...previous?.fieldReviews,[field]:{status,source:source.trim(),at:new Date().toISOString()}};
+  }
   if(Object.hasOwn(changes,'playlistMembership')){
    const entries=Object.entries(changes.playlistMembership||{});
    const known=new Set(this.savedPlaylists().map(p=>p.id));

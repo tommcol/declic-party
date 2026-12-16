@@ -432,6 +432,20 @@ test('Le catalogue local croise les filtres, conserve les références et retrou
   assert.equal(cardWithOverrides.savedPlaylists.find(p=>p.id===cinemaReport.id).member,false);
   await request('/correction',{id:seed.id,action:'restore',revision:cardWithOverrides.revision},'PATCH',200);
   assert.equal((await request(cardPath)).savedPlaylists.find(p=>p.id===cinemaReport.id).member,true);
+  const beforeReview=await request(cardPath);
+  await request('/correction',{id:seed.id,action:'save',revision:beforeReview.revision,changes:{
+   fieldReview:{field:'recordingMbid',status:'verified',source:''}
+  }},'PATCH',400);
+  await request('/correction',{id:seed.id,action:'save',revision:beforeReview.revision,changes:{
+   fieldReview:{field:'recordingMbid',status:'missing',source:'Catalogue MusicBrainz'}
+  }},'PATCH',200);
+  const reviewed=await request(cardPath);
+  assert.equal(reviewed.reviews.recordingMbid.status,'missing');
+  assert.equal(reviewed.track.recordingMbid,null);
+  assert.ok(reviewed.history[0].changes.some(c=>c.field==='review:recordingMbid'&&c.after==='missing'));
+  await request('/correction',{id:seed.id,action:'restore',revision:reviewed.revision},'PATCH',200);
+  assert.equal((await request(cardPath)).reviews.recordingMbid,undefined);
+
 
   await request('/correction',{id:seed.id,action:'reset'},'PATCH',200);
   const restoredSeed=(await request('/tracks?playlist=films&q=How+Deep+Is+Your+Love')).tracks.find(row=>row.id===seed.id);
