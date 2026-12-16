@@ -58,7 +58,14 @@ Les autres outils techniques évoqués dans le cahier des charges existent en pa
 
 - Tests unitaires locaux de l’alphabet, des accents, du tri naturel et de la tolérance aux fautes : 4 réussis.
 - Syntaxe JavaScript du module Music Studio : `node --check public/music-library.js` réussi après récupération de la version publiée.
-- Les tests complets de l'application, les parcours navigateur et la consultation sur Batocera restent à effectuer avant la clôture du chantier.
+- Sur le commit `08ebb55`, la suite GitHub Actions complète a réussi : vérification des règles et compilation, puis parcours Playwright couvrant l'ouverture de Music Studio, la recherche locale de « A Star Is Born (Shallow) », le lecteur persistant et la vue Albums avec ses 28 commandes alphabétiques, ainsi que les parcours TV, régie, jeux, audio et mode solo.
+- Les 4 tests unitaires ciblés de l’alphabet, des accents, du tri naturel et de la tolérance aux fautes passent également en local; `node --check` passe pour le module de bibliothèque, son index de recherche et le script de compilation.
+- La suite navigateur ne contient pas encore de catalogue rempli pour vérifier les résultats alphabétiques lettre par lettre ou les comptes de données réelles. La consultation sur Batocera et l’essai sur la bibliothèque musicale réelle restent à faire.
 
 
 Le mode Albums garde maintenant chaque référence séparée, faute d'identifiant d'édition fiable dans le modèle actuel. Le regroupement des pistes en album complet attend des identifiants de release vérifiés dans le chantier 04.
+
+
+### Avancement et limites du chantier 02
+
+Le bloc de navigation et de recherche est publié sur `show-experience`. Estimation actuelle du chantier 02 : **65 %** du travail logiciel prévu. Restent notamment les filtres détaillés combinables, le réglage des colonnes et des tris avancés, des actions groupées de modification/playlist, ainsi que des vues de versions live/reprises et de médias audiovisuels fondées sur des champs structurés. Ces champs manquent ou ne sont pas suffisamment fiables dans le modèle actuel; aucune valeur n’est inventée. Les associations existantes, corrections manuelles et fichiers MP3 n’ont pas été modifiés par ce bloc. Les tests Batocera sont exclus du pourcentage et attendent l’essai local de l’utilisateur.
