@@ -42,11 +42,10 @@ export function openMusicLibrary(root, request, escape, options={}) {
  </div>`;
 
  const backLabel=()=>options.returnView==='setup'?'Configuration':options.returnView==='settings'?'Paramètres et outils':'Accueil animateur';
- const navigation=()=>`<nav class="music-library-actions music-studio-nav" aria-label="Music Studio">
+ const navigation=()=>`<nav class="music-library-actions music-studio-nav" aria-label="Espaces Music Studio">
   <button type="button" class="btn ghost" data-action="library-back">← ${backLabel()}</button>
-  ${button('Bibliothèque','playlist','mix')}${button('Catégories','home')}${button('Créer par filtres','dynamic')}
-  ${summary.localAudio?button('Ajouter des titres','discover')+button('Importer & enrichir','assistant')+button('Classification IA','classification-transfer')+button('Disney & Pixar','disney')+button('Vérifications','review')+button('Analyse MP3','analysis')+button('Pochettes & extraits','artwork')+button('Affiches cinéma / TV','posters'):''}
-  ${button('Sélection rapide Deezer','legacy')}
+  ${button('Ma bibliothèque','playlist','mix')}${button('Mes playlists','home')}${button('Découvrir','discover')}${button('À vérifier','review')}
+  <button type="button" class="btn ghost" data-library="workspace-games">Mes jeux</button><button type="button" class="btn ghost" data-library="workspace-automation">Automatisation</button>
  </nav>`;
  function audioSummaryMarkup(){
   const c=summary.audioCounts;
@@ -82,7 +81,7 @@ export function openMusicLibrary(root, request, escape, options={}) {
   const browser=dynamic||list;
   root.innerHTML=`<section class="music-library">
    ${navigation()}
-   <h1>${escape(disneyWork|| (review?reviewLabels[review]:list?.name||(dynamic?'Playlist personnalisée':'Bibliothèque musicale')))}</h1>
+   <h1>${escape(disneyWork|| (options.initialSection==='playlists'&&!review?'Mes playlists':review?reviewLabels[review]:list?.name||(dynamic?'Playlist personnalisée':'Bibliothèque musicale')))}</h1>
    ${disneyWork?'<p>'+button('Retour aux films Disney','disney')+' · Liste du film ; la playlist Disney complète reste disponible pour jouer.</p>':''}
    ${review?'<p>Liste de vérification · modifier les fiches individuellement. '+button('Retour aux vérifications','review')+'</p>':''}
    ${catalogSummaryMarkup()}
@@ -446,6 +445,7 @@ export function openMusicLibrary(root, request, escape, options={}) {
   if(!target||target.disabled)return;
   const {value,dataset:{library:action}}=target;
   try{
+   if(action==='workspace-games'||action==='workspace-automation'){root.dispatchEvent(new CustomEvent('music-workspace',{detail:{workspace:action==='workspace-games'?'games':'automation'},bubbles:true}));return;}
    if(action==='classification-transfer'){await loadSummary();showAiTransfer();return;}
    if(action==='ai-export'){
     target.disabled=true;
@@ -789,5 +789,5 @@ export function openMusicLibrary(root, request, escape, options={}) {
   }
  });
  root.textContent='Chargement de la bibliothèque…';
- void loadSummary().then(()=>{if(!root.isConnected)return;show();if(!summary.localAudio)return;const initial=options.initialSection;if(initial==='discover'||initial==='artwork'||initial==='import'||initial==='review'||initial==='disney'){const action=initial==='import'?'assistant':initial;root.querySelector('[data-library="'+action+'"]')?.click();}},error=>{root.textContent=error.message;});
+ void loadSummary().then(()=>{if(!root.isConnected)return;show();if(!summary.localAudio)return;const initial=options.initialSection;if(initial==='discover'||initial==='artwork'||initial==='import'||initial==='review'||initial==='disney'||initial==='classification'){const action=initial==='import'?'assistant':initial==='classification'?'classification-transfer':initial;root.querySelector('[data-library="'+action+'"]')?.click();}},error=>{root.textContent=error.message;});
 }

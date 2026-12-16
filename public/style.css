@@ -764,3 +764,16 @@
 .personal-next h2{font-size:1.35rem;margin:5px 0;}
 .personal-spectator{background:#19283b;border-left:3px solid #d5ad68;border-radius:7px;padding:10px;margin-top:10px;}
 .personal-spectator p{font-size:.82rem;margin:6px 0;}
+
+
+/* Music Studio: six workspaces and live library inventory. */
+.music-dashboard-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr));gap:.7rem;margin:1.15rem 0 1.4rem}
+.music-dashboard-stat{display:grid;gap:.35rem;align-content:center;min-height:86px;padding:.9rem 1rem;border:1px solid #625746;border-radius:12px;background:linear-gradient(145deg,#292a30,#1e2026)}
+.music-dashboard-stat strong{font-size:clamp(1.35rem,2.4vw,2rem);line-height:1;color:#f0d39d;font-variant-numeric:tabular-nums}
+.music-dashboard-stat span{font-size:.82rem;color:#ded8ce;line-height:1.25}
+.music-game-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));gap:.8rem;margin:1.2rem 0}
+.music-game-card{display:flex;flex-direction:column;gap:.45rem;min-height:150px;padding:1rem;border:1px solid #625746;border-radius:12px;background:#24242b;color:#f5eee3}
+.music-game-card strong{font-size:1.05rem;color:#f0d39d}
+.music-game-card p{margin:.1rem 0;line-height:1.4}
+.music-game-card small{margin-top:auto;color:#d9d4cd;line-height:1.35}
+@media(max-width:600px){.music-dashboard-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.music-dashboard-stat{min-height:76px;padding:.7rem}}

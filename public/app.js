@@ -551,10 +551,17 @@ function render(){
   const region=$('#official-music-hub');
   void hostRequest('/api/library').then(summary=>{
    if(!region.isConnected)return;
+   const number=new Intl.NumberFormat('fr-FR'),count=value=>number.format(Number(value)||0);
+   const values={references:summary.references,local:summary.audioCounts?.local,verified:summary.audioCounts?.verified,missingArtwork:summary.artworkCounts?.missing,years:summary.reviewCounts?.year,duplicates:summary.reviewCounts?.duplicates};
+   for(const [key,value]of Object.entries(values)){const stat=region.querySelector('[data-music-stat="'+key+'"]');if(stat)stat.textContent=count(value);}
    const node=region.querySelector('[data-music-hub-summary]');
-   const number=new Intl.NumberFormat('fr-FR');
-   node.textContent=number.format(summary.references)+' titres actifs · '+number.format(summary.artworkCovered||0)+' pochettes référencées · '+number.format(summary.musicClassificationReview||0)+' genres à vérifier';
+   node.textContent='Inventaire chargé depuis la bibliothèque locale. Les compteurs reflètent les données disponibles; les MP3 locaux sont comptés comme fichiers associés.';
   },error=>{if(region.isConnected)region.querySelector('[data-music-hub-summary]').textContent=error.message;});
+  return;
+ }
+ if(role==='host'&&['music-games','music-automation'].includes(view)){
+  if($('#official-music-workspace'))return;
+  a.innerHTML='<div class="shell"><main id="official-music-workspace" class="music-library music-hub">'+musicWorkspaceMarkup(view==='music-games'?'games':'automation')+'</main></div>';
   return;
  }
  if(role==='host'&&view==='work-posters'){
@@ -575,6 +582,7 @@ function render(){
   region.addEventListener('legacy-music',()=>{catalogReturn='music-library';libraryLaunch={playlist:'mix'};view='catalog';render();});
   region.addEventListener('music-analysis',()=>{musicToolReturn='music-library';libraryLaunch={playlist:'mix'};view='music-studio';render();});
   region.addEventListener('music-posters',()=>{musicToolReturn='music-library';libraryLaunch={playlist:'mix'};view='work-posters';render();});
+  region.addEventListener('music-workspace',event=>{view=event.detail?.workspace==='games'?'music-games':'music-automation';render();});
   region.addEventListener('play-library-selection',event=>void prepareLibrarySelection(event.detail));
   openMusicLibrary(region,hostRequest,esc,{
    ...libraryLaunch,returnView:viewBeforeLibrary,favorites:()=>favoritePlaylists,
@@ -3762,13 +3770,16 @@ addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(
  if(act==='settings'){view='settings';render();return;}
  if(role==='host'&&act==='music-hub'){if(view==='music-library')return;libraryLaunch={playlist:'mix'};viewBeforeLibrary=view==='music-hub'?musicHubReturn:view;view='music-library';render();return;}
  if(role==='host'&&act==='music-hub-back'){view=musicHubReturn||'home';render();return;}
+ if(role==='host'&&act==='music-workspace-back'){view='music-hub';render();return;}
  if(role==='host'&&act==='music-tool-back'){view=musicToolReturn||'settings';render();return;}
  if(role==='host'&&act==='music-catalog-back'){view=catalogReturn||'music-hub';catalogReturn='';render();return;}
  if(role==='host'&&act==='music-section'){
-  if(view!=='music-hub')return;
-  if(v==='analysis'||v==='posters'){musicToolReturn='music-hub';view=v==='analysis'?'music-studio':'work-posters';}
-  else if(v==='selection'){catalogReturn='music-hub';view='catalog';}
-  else if(['library','discover','import','artwork','review','disney'].includes(v)){libraryLaunch={initialSection:v,...(v==='library'?{playlist:'mix'}:{})};viewBeforeLibrary='music-hub';view='music-library';}
+  if(!['music-hub','music-automation','music-games'].includes(view))return;
+  if(v==='games'){view='music-games';}
+  else if(v==='automation'){view='music-automation';}
+  else if(v==='analysis'||v==='posters'){musicToolReturn=view;view=v==='analysis'?'music-studio':'work-posters';}
+  else if(v==='selection'){catalogReturn=view;view='catalog';}
+  else if(['library','playlists','discover','import','artwork','review','disney','classification'].includes(v)){libraryLaunch={initialSection:v,...(v==='library'?{playlist:'mix'}:{})};viewBeforeLibrary=view==='music-hub'?view:'music-hub';view='music-library';}
   render();return;
  }
  if(role==='host'&&act==='work-posters'){musicToolReturn=view==='music-hub'?'music-hub':'settings';view='work-posters';render();return;}
@@ -4791,8 +4802,17 @@ function home(){
  </div>`;
 }
 function musicHubMarkup(){
- const cards=[['library','Bibliothèque & playlists','Consulter, rechercher et corriger les titres.'],['disney','Disney & Pixar','Toutes les chansons Disney et navigation par film.'],['discover','Ajouter des titres','Rechercher un artiste ou une chanson sur Deezer.'],['import','Importer une playlist Deezer','Importer, synchroniser et classer les nouveautés.'],['review','Vérifications & classement','Compléter les fiches et confirmer les informations.'],['artwork','Pochettes & extraits','Récupérer les pochettes et vérifier les extraits.'],['analysis','Analyse MP3','Indexer, identifier, analyser et transférer les résultats.'],['posters','Affiches cinéma & TV','Compléter les visuels des œuvres.'],['selection','Sélection rapide pour jouer','Utiliser les extraits Deezer sans les importer.']];
- return '<button class="btn ghost" data-action="music-hub-back">← Retour</button><span class="eyebrow">DÉCLIC PARTY</span><h1>Music Studio</h1><p>Un seul centre musical pour préparer vos soirées.</p><p data-music-hub-summary role="status">Inventaire de la bibliothèque…</p><div class="music-hub-grid">'+cards.map(([id,title,detail])=>'<button type="button" class="music-hub-card" data-action="music-section" data-value="'+id+'"><strong>'+title+'</strong><span>'+detail+'</span><span aria-hidden="true">Ouvrir →</span></button>').join('')+'</div>';
+ const spaces=[['library','Ma bibliothèque','Titres, artistes, albums, œuvres et fiches musicales.'],['playlists','Mes playlists','Parcourir les sélections et préparer celles des jeux.'],['discover','Découvrir','Rechercher des titres précis pour enrichir la bibliothèque.'],['review','À vérifier','Ouvrir les listes réelles de corrections et de ressources manquantes.'],['games','Mes jeux','Consulter les huit jeux musicaux et leur préparation.'],['automation','Automatisation','Accéder aux traitements, imports, analyses et outils avancés.']];
+ const stats=[['references','Références actives'],['local','MP3 locaux'],['verified','Extraits vérifiés auparavant'],['missingArtwork','Pochettes manquantes'],['years','Années à examiner'],['duplicates','Doublons à examiner']];
+ return '<button class="btn ghost" data-action="music-hub-back">← Retour</button><span class="eyebrow">DÉCLIC PARTY · PRÉPARATION MUSICALE</span><h1>Music Studio</h1><p>Votre bibliothèque, vos playlists et les outils de préparation réunis au même endroit.</p><div class="music-dashboard-grid" data-music-dashboard role="group" aria-label="État réel de la bibliothèque">'+stats.map(([id,label])=>'<div class="music-dashboard-stat"><strong data-music-stat="'+id+'">—</strong><span>'+label+'</span></div>').join('')+'</div><div class="music-hub-grid">'+spaces.map(([id,title,detail])=>'<button type="button" class="music-hub-card" data-action="music-section" data-value="'+id+'"><strong>'+title+'</strong><span>'+detail+'</span><span aria-hidden="true">Ouvrir →</span></button>').join('')+'</div><p class="mini" data-music-hub-summary role="status">Lecture de l’inventaire réel…</p>';
+}
+function musicWorkspaceMarkup(workspace){
+ const back='<button class="btn ghost" data-action="music-workspace-back">← Retour à Music Studio</button>';
+ if(workspace==='games'){
+  return back+'<span class="eyebrow">ESPACE DE PRÉPARATION</span><h1>Mes jeux</h1><p>Les jeux actifs de Déclic Party partagent la bibliothèque musicale. Aucun score de préparation n’est affiché : les liens précis entre chaque jeu, ses ressources et ses anomalies ne sont pas encore calculés par les données disponibles.</p><div class="music-game-grid">'+MUSIC_GAMES.map(([id,name,description])=>'<article class="music-game-card"><strong>'+esc(name)+'</strong><p>'+esc(description)+'</p><small>État détaillé des ressources : à établir depuis des critères réels.</small></article>').join('')+'</div><button class="btn primary" data-action="music-section" data-value="playlists">Parcourir les playlists</button>';
+ }
+ const tools=[['analysis','Analyse des MP3','Indexation, analyse et transfert de résultats depuis un ordinateur déporté.'],['import','Importer une playlist Deezer','Examiner puis confirmer l’import et la synchronisation d’une playlist.'],['artwork','Pochettes et extraits','Rechercher ou vérifier les ressources déjà prises en charge.'],['posters','Affiches des œuvres','Ouvrir l’outil existant de gestion des affiches.'],['classification','Classification musicale','Utiliser le transfert de classification existant.'],['selection','Sélection Deezer pour jouer','Préparer une sélection sans l’importer dans la bibliothèque.']];
+ return back+'<span class="eyebrow">OUTILS TECHNIQUES</span><h1>Automatisation</h1><p>Les traitements existants sont regroupés ici pour garder les espaces musicaux simples.</p><div class="music-hub-grid">'+tools.map(([id,title,detail])=>'<button type="button" class="music-hub-card" data-action="music-section" data-value="'+id+'"><strong>'+title+'</strong><span>'+detail+'</span><span aria-hidden="true">Ouvrir →</span></button>').join('')+'</div>';
 }
 function settingsScreen(){
  return `<main class="library"><h1>Paramètres et outils</h1>
