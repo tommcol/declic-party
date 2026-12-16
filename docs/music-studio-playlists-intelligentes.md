@@ -26,3 +26,10 @@ Les archives de soirées alimentent un cache local par propriétaire, invalidé 
 ## Stockage, validation et retour arrière
 La table SQLite existante library_playlist reçoit des règles ou un instantané d'identifiants ; library_smart_discovery mémorise les recherches et refus. Pas de modification des MP3 ni des règles des jeux. Sauvegarder DECLIC_DATA_DIR avant mise à jour et conserver les fichiers lors des redémarrages. Un retour à l'ancien code ne sait pas lire les nouvelles structures de règles : sauvegarder la base puis restaurer la sauvegarde pré-chantier si retour nécessaire. Aucun changement de configuration Cloudflare.
 Tests automatisés : smart engine, SQLite réel (5 475 titres actifs), API HTTP locale avec réponses Deezer/Wikidata simulées, et parcours Chromium des nouveaux écrans avec réponses simulées. Build complet et suite de régression existante. Les accès fournisseurs vivants, le rendu et les performances sur l'installation Batocera réelle restent à valider. Les grands succès français exhaustifs, la mesure des temps sur le matériel réel et la qualité des suggestions dépendent de la disponibilité de données documentées.
+
+### Vérifications d'intégration
+- Build complet : 200 ressources intégrées, contrôle syntaxique du bundle.
+- Suite générale : 319 tests passés lors de l'intégration, suivis de 16 tests ciblés sur la version finale du code (smart, API, assistant et préparation des jeux).
+- Chromium : tests/browser-music-library-filters.mjs et tests/browser-music-smart.mjs réussis.
+- Chromium + vrai serveur Node + vraie base SQLite : tests/browser-music-smart-live.mjs ; création d'une liste Années 80 (955 correspondances dans le catalogue de test), sauvegarde, édition et exclusion persistante.
+- Réseau externe : simulations pour les tests Deezer et Wikidata ; pas de garantie de disponibilité de ces fournisseurs en direct.
