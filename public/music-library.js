@@ -11,7 +11,8 @@ export function openMusicLibrary(root, request, escape, options={}) {
  const reviewLabels={genre:'Genres à vérifier',year:'Années inconnues',artwork:'Pochettes manquantes',audio:'Sans source audio associée',corrected:'Fiches corrigées',duplicates:'Doublons et éditions à vérifier'};
  let generation=0, timer,albumCache=null,albumRows=[],albumQuery='',albumOpenKey='';
   let browseMode='titles',browseLetter='TOUS',browseQuery='',browseOffset=0,browseDetail=null,browseTracksCache=null,browseBusy=false,browseSort='title';
-  const browsePageSize=40, browseSelection=new Set();
+  const browsePageSize=40, browseSelection=new Set(), browseTextCache=new WeakMap();
+  function invalidateBrowse(){browseTracksCache=null;albumCache=null;albumRows=[];}
  let deezerReport=null,deezerReportFilter='all',deezerReportPage=0;
  let discoveryQuery='',discoveryMode='artist',discoveryPage=0,discoveryNext=null,discoveryHistory=[],discoveryRows=[],discoveryBusy=false;
  const discoverySelected=new Map();
@@ -132,8 +133,8 @@ export function openMusicLibrary(root, request, escape, options={}) {
   if(!needle)return selected;
   return selected.filter(row=>{
    if(typeof row==='string')return normalizeMusicLabel(row).includes(needle);
-   const searchable=[row.name,row.artist,row.year,row.kind,row.group,
-    ...(row.tracks||[]).flatMap(track=>[track.title,track.artist,track.album,track.year,track.work,...(track.genres||[]).map(label),...(track.origins||[]).map(label)])].join(' ');
+   const textForTrack=track=>{if(!browseTextCache.has(track))browseTextCache.set(track,[track.title,track.artist,track.album,track.year,track.work,...(track.genres||[]).map(label),...(track.origins||[]).map(label),...(track.playlists||[]).map(label)].join(' '));return browseTextCache.get(track);};
+   const searchable=[row.name,row.artist,row.year,row.kind,row.group,...(row.tracks||[]).map(textForTrack)].join(' ');
    return musicSearchMatches(searchable,browseQuery);
   });
  }
@@ -150,7 +151,7 @@ export function openMusicLibrary(root, request, escape, options={}) {
   if(browseMode==='titles'||browseMode==='search'){const fields={title:'title',artist:'artist',album:'album'};rows.sort((a,b)=>browseSort==='year'?(Number(a.year||9999)-Number(b.year||9999)||compareMusicLabels(a.title,b.title)):compareMusicLabels(a[fields[browseSort]]||'',b[fields[browseSort]]||''));}
   const page=rows.slice(browseOffset,browseOffset+browsePageSize);
   const modeName={titles:'Titres',artists:'Artistes',albums:'Albums',playlists:'Playlists',works:'Films, séries et œuvres',search:'Résultats de recherche'}[browseMode]||'Bibliothèque';
-  const header=browseAlpha(browseRows(browseMode));
+  const header=browseAlpha(allRows);
   const search='<div class="music-library-actions"><input type="search" data-library="browse-query" maxlength="120" value="'+escape(browseQuery)+'" placeholder="Filtrer cette liste" aria-label="Filtrer cette liste">'+(['titles','search'].includes(browseMode)?'<label>Trier <select data-library="browse-sort" aria-label="Trier les chansons"><option value="title" '+(browseSort==='title'?'selected':'')+'>Titre</option><option value="artist" '+(browseSort==='artist'?'selected':'')+'>Artiste</option><option value="album" '+(browseSort==='album'?'selected':'')+'>Album</option><option value="year" '+(browseSort==='year'?'selected':'')+'>Année</option></select></label>':'')+button('Effacer la lettre','browse-letter','TOUS',browseLetter==='TOUS'?'disabled':'')+'</div>';
   let body='';
   if(browseDetail&&['artists','works','albums'].includes(browseMode)){
@@ -617,7 +618,7 @@ export function openMusicLibrary(root, request, escape, options={}) {
    if(action==='ai-apply'){
     if(!aiBundle||!aiSelected.size||!confirm('Appliquer '+aiSelected.size+' corrections sélectionnées ? Une sauvegarde de ces fiches sera conservée.'))return;
     target.disabled=true;const data=await request(aiEndpoint,'POST',{action:'apply',bundle:aiBundle,selected:[...aiSelected],allowManual:aiAllowManual});
-    options.invalidate();await loadSummary();showAiTransfer();message(data.applied+' corrections appliquées.');return;
+    options.invalidate();invalidateBrowse();invalidateBrowse();await loadSummary();showAiTransfer();message(data.applied+' corrections appliquées.');return;
    }
    if(action==='ai-undo'){
     if(!confirm('Annuler le dernier import de classification IA ?'))return;
