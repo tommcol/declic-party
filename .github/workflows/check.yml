@@ -41,6 +41,8 @@ jobs:
         run: |
           npm install --no-save --package-lock=false playwright@1.58.2
           npx playwright install --with-deps chromium
+      - name: Vérifier les filtres combinés et les tris de la bibliothèque
+        run: node tests/browser-music-library-filters.mjs
       - name: Vérifier le choix de dossiers, les modes solo et la bibliothèque
         run: node tests/browser-solo-studio.mjs
       - name: Vérifier la régie, le cartoucheur et le mode répétition
