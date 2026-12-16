@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {MUSIC_ALPHABET, alphabetCounts, compareMusicLabels, filterMusicAlphabet, musicInitial, normalizeMusicLabel} from '../public/music-library-browser.js';
+import {MUSIC_ALPHABET, alphabetCounts, compareMusicLabels, filterMusicAlphabet, musicInitial, musicSearchMatches, normalizeMusicLabel} from '../public/music-library-browser.js';
 
 test('alphabet is complete and counts accents, symbols, and numbers safely', () => {
   const rows = ['Édith Piaf', 'À cause', '123 chansons', '#Music', 'Björk', 'Жанна', ''].map(name => ({name}));
@@ -23,4 +23,11 @@ test('search normalization ignores case, accents, and repeated whitespace', () =
 test('sorting handles numbers naturally and keeps French accents together', () => {
   assert.ok(compareMusicLabels('2e album', '10e album') < 0);
   assert.equal(compareMusicLabels('Été', 'ete'), 0);
+});
+
+
+test('local search tolerates short typing errors without external lookups', () => {
+  assert.equal(musicSearchMatches('Jean-Jacques Goldman', 'Goldmna'), true);
+  assert.equal(musicSearchMatches('Jean-Jacques Goldman', 'Goldx'), false);
+  assert.equal(musicSearchMatches('Été', 'ete'), true);
 });
