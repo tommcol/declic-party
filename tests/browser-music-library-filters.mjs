@@ -6,20 +6,21 @@ import {chromium} from 'playwright';
 
 const root=process.cwd();
 const tracks=[
- {id:'browse-1',title:'A Star Is Born (Shallow)',artist:'Lady Gaga',album:'A Star Is Born',year:2018,genres:['pop'],genreLabels:['Pop'],origins:['intl'],originLabels:['International'],playlists:['mix'],localFile:'/music/shallow.mp3',preview:{preview:'/preview/shallow.mp3'},artwork:'/artwork/shallow.jpg',audioReviewed:true,popularity:90,difficulty:2,addedAt:'2026-01-03'},
+ {id:'browse-1',title:'A Star Is Born (Shallow)',artist:'Lady Gaga',album:'A Star Is Born',year:2018,genres:['pop'],genreLabels:['Pop'],origins:['intl'],originLabels:['International'],playlists:['mix','pop'],localFile:'/music/shallow.mp3',preview:{preview:'/preview/shallow.mp3'},artwork:'/artwork/shallow.jpg',audioReviewed:true,popularity:90,difficulty:2,addedAt:'2026-01-03'},
  {id:'browse-2',title:'123 — Démo',artist:'Björk',album:'Debut',year:1993,genres:['jazz'],genreLabels:['Jazz'],origins:['intl'],originLabels:['International'],playlists:['mix'],popularity:40,difficulty:4,addedAt:'2025-01-03'}
 ];
 const summary={
- categories:[{id:'main',name:'Bibliothèque',icon:'♫',playlists:[{id:'mix',name:'Toutes les chansons',references:2,icon:'♫'}]}],
+ categories:[{id:'main',name:'Bibliothèque',icon:'♫',playlists:[{id:'mix',name:'Toutes les chansons',references:2,icon:'♫'},{id:'fr',name:'Français',references:1,icon:'🇫🇷'},{id:'pop',name:'Pop',references:1,icon:'🎸'}]}],
  filterFamilies:{origin:[],period:[],genres:[],artists:[],themes:[]},
- playlists:[],total:2,references:2,import:{version:'test'},localAudio:false
+ manualMusicTags:['fr','pop'],playlists:[],total:2,references:2,import:{version:'test'},localAudio:false
 };
 const escape=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const page=`<!doctype html><meta charset="utf-8"><div id="root"></div><script type="module">
 import {openMusicLibrary} from '/music-library.js';
 const summary=${JSON.stringify(summary)}, tracks=${JSON.stringify(tracks)};
-const request=async path=>path==='/api/library'?summary:path.startsWith('/api/library/tracks')?{tracks,total:tracks.length,next:null}:{};
-openMusicLibrary(document.querySelector('#root'),request,value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char])),{playlist:'mix',favorites:()=>[],isSelected:()=>false,select:()=>{},favorite:()=>{}});
+window.bulkUpdates=[];
+const request=async(path,method,body)=>{if(path==='/api/library/correction'){window.bulkUpdates.push(body);return {};}return path==='/api/library'?summary:path.startsWith('/api/library/tracks')?{tracks,total:tracks.length,next:null}:{};};
+openMusicLibrary(document.querySelector('#root'),request,value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char])),{playlist:'mix',favorites:()=>[],isSelected:()=>false,select:()=>{},favorite:()=>{},invalidate:()=>{}});
 </script>`;
 const server=createServer(async(req,res)=>{
  const path=new URL(req.url,'http://localhost').pathname;
@@ -63,5 +64,14 @@ try{
  await tab.locator('[data-library="browse-compare"]').click();
  assert.equal(await tab.locator('[aria-label="Comparaison des références"] tbody tr').count(),10);
  await tab.locator('[data-library="browse-compare-close"]').click();
- console.log('Music Studio : filtres combinés, retrait de critères et tris avancés vérifiés dans Chromium.');
+ await tab.locator('[data-library="browse-bulk-playlist"]').selectOption('fr');
+ tab.once('dialog',dialog=>dialog.accept());
+ await tab.locator('[data-library="browse-bulk-add"]').click();
+ await tab.waitForFunction(()=>window.bulkUpdates.length===2);
+ assert.deepEqual(await tab.evaluate(()=>window.bulkUpdates),[
+  {id:'browse-1',action:'save',changes:{tags:['pop','fr']}},
+  {id:'browse-2',action:'save',changes:{tags:['fr']}}
+ ]);
+ assert.match(await tab.locator('[data-library-message]').textContent(),/2 titre\(s\) mis à jour/);
+ console.log('Music Studio : filtres, tris, colonnes, comparaison et ajout groupé vérifiés dans Chromium.');
 }finally{await browser?.close();await new Promise(resolve=>server.close(resolve));}
