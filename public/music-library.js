@@ -1,3 +1,4 @@
+import {createMusicSeries} from './music-series.js';
 import {createQualityDashboard} from './music-quality.js';
 import {showMusicResources} from './music-resources.js';
 import {prepareCardArtwork,previewCardArtwork} from './music-card-artwork.js';
@@ -94,7 +95,9 @@ export function openMusicLibrary(root, request, escape, options={}) {
  const verificationStates={unverified:'Non vérifié',verified:'Vérifié et disponible',manual:'Validé manuellement',review:'À vérifier',missing:'Introuvable','temporary-error':'Erreur temporaire','not-applicable':'Non applicable'};
  let verificationRunning=false,verificationGeneration=0;
  let qualityReturn=false;
+ const series=createMusicSeries({root,request,escape,back:async()=>{await loadSummary();await showQuality(true);},invalidate:()=>{options.invalidate();invalidateBrowse();browsePostersLoaded=false;}});
  const quality=createQualityDashboard({root,request,escape,button,navigation,renderJob:job=>verificationPanel(job),
+  onSeries:(rows,kind)=>series.open(rows,kind),
   onCorrect:async(row,kind)=>{
    const data=await request('/api/library/track-card?id='+encodeURIComponent(row.id));
    qualityReturn=true;editorContext=[];editorLegacyParams=null;reviewBatch&&(reviewBatch.active=false);

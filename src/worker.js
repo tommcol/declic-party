@@ -133,6 +133,16 @@ async function libraryRoute(req,env,url){
  if(!credential)return json({error:'Accès animateur refusé.'},403);
  const owner=await digest(credential);
  const library=env.MUSIC_LIBRARY.getByName(owner);
+ if(url.pathname==='/api/library/series'&&env.DECLIC_LOCAL==='true'){
+  if(req.method==='GET')return json({session:await library.seriesView()});
+  if(req.method!=='POST'||req.headers.get('Origin')!==url.origin)return json({error:'Origine ou méthode refusée.'},403);
+  try{
+   const data=JSON.parse(await boundedText(req,4*1024*1024));
+   const evening=await env.ROOMS.getByName('host:'+owner).evening('GET',{});
+   if(evening.body?.active)return json({error:'Clôturez la soirée avant de corriger les chansons.'},409);
+   const result=await library.seriesCommand(data);return json(result,result.error?409:200);
+  }catch(error){return json({error:error.message},400);}
+ }
  if(url.pathname==='/api/library/quality'&&env.DECLIC_LOCAL==='true'){
   if(req.method!=='GET')return json({error:'Méthode non autorisée.'},405);
   try{

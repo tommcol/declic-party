@@ -506,6 +506,110 @@ export class MusicLibrary extends DurableObject {
   if(!job)return null;
   return {...job,remaining:Math.max(0,job.total-job.processed),tracksRemaining:job.queueLength-job.cursor};
  }
+ seriesState(){
+  if(!this.db.exec("SELECT 1 FROM sqlite_master WHERE type='table' AND name='library_series'").toArray().length)return null;
+  const row=this.db.exec('SELECT data FROM library_series WHERE id=1').toArray()[0];return row?JSON.parse(row.data):null;
+ }
+ seriesView(state=this.seriesState()){
+  if(!state)return null;
+  const {log,...view}=state;
+  return {...view,undoAvailable:log.some(x=>!x.undone),changes:log.filter(x=>!x.undone).flatMap(x=>x.cards.map(c=>({id:c.id,fields:c.fields})).concat(x.verification?[{id:x.verification.id,fields:[x.verification.field]}]:[]).concat(x.resource?[{id:x.resource.id,fields:[x.resource.kind]}]:[]))};
+ }
+ seriesCommand(data){
+  const fail=error=>({error});
+  const state=this.seriesState(), action=data.action;
+  if(action==='start'){
+   if(state&&state.index<state.queue.length&&data.replace!==true)return fail('Une session existe déjà. Reprenez-la ou confirmez son remplacement.');
+   if(!Array.isArray(data.queue)||!data.queue.length||data.queue.length>10000||data.queue.some(x=>!x||typeof x.id!=='string'||x.id.length>360||!Array.isArray(x.issues)||x.issues.some(f=>typeof f!=='string'||f.length>40)||x.issues.length>30))return fail('Sélection invalide.');
+   const excluded=this.exclusions(),known=new Set(this.catalogView().filter(t=>!excluded.has(t.id)).map(t=>t.id)),seen=new Set();
+   const queue=data.queue.filter(x=>known.has(x.id)&&!seen.has(x.id)&&seen.add(x.id)).map(x=>({id:x.id,issues:[...new Set(x.issues)]}));
+   if(!queue.length)return fail('Aucun titre actif dans cette sélection.');
+   const next={id:crypto.randomUUID(),revision:crypto.randomUUID(),kind:String(data.kind||'issues').slice(0,40),queue,index:0,outcomes:{},log:[]};
+   this.seriesPersist(next);return {session:this.seriesView(next)};
+  }
+  if(!state||data.sessionId!==state.id||data.sessionRevision!==state.revision)return fail('Session modifiée. Rechargez la session.');
+  const id=state.queue[state.index]?.id;
+  if(action==='move'){
+   if(!['prev','next','skip','later'].includes(data.direction))return fail('Commande invalide.');
+   if(id&&['skip','later'].includes(data.direction))state.outcomes[id]=data.direction==='skip'?'ignored':'later';
+   state.index=Math.min(state.queue.length,Math.max(0,state.index+(data.direction==='prev'?-1:1)));
+   this.seriesPersist(state);return {session:this.seriesView(state)};
+  }
+  if(!['save','enrich','image','verify','undo'].includes(action))return fail('Action inconnue.');
+  const log={index:state.index,outcomes:{},cards:[]};
+  const remember=(trackId,before,after,fields)=>{
+   if(JSON.stringify(before)===JSON.stringify(after))return;
+   log.cards.push({id:trackId,before,after,fields});log.outcomes[trackId]=state.outcomes[trackId]||null;state.outcomes[trackId]='corrected';
+  };
+  this.db.exec('BEGIN IMMEDIATE');
+  try{
+   this.seriesTransaction=true;
+   if(action==='undo'){
+    const last=state.log.findLast(x=>!x.undone);
+    if(!last)throw Error('Aucune correction à annuler.');
+    const current=this.manualCorrections();
+    if(last.cards.some(c=>JSON.stringify(current.get(c.id)||null)!==JSON.stringify(c.after)))throw Error('Une fiche a changé depuis cette correction. Annulation refusée.');
+    if(last.verification&&JSON.stringify(this.verificationRow(last.verification.id))!==JSON.stringify(last.verification.after))throw Error('La vérification a changé depuis cette session.');
+    if(last.resource&&this.musicResourceState().revision!==last.resource.afterRevision)throw Error('Les ressources ont changé. Annulation refusée.');
+    for(const c of last.cards){const result=this.writeCardCorrection(c.id,c.before,'restore',null,'Annulation correction en série');if(!result.ok)throw Error(result.error);}
+    if(last.verification){const v=last.verification;if(v.before)this.db.exec('INSERT INTO library_verification VALUES (?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data',v.id,JSON.stringify(v.before));else this.db.exec('DELETE FROM library_verification WHERE id=?',v.id);}
+    if(last.resource){const result=this.changeMusicResource({action:'restore',revision:last.resource.afterRevision});if(!result.ok)throw Error(result.error);}
+    for(const [key,value] of Object.entries(last.outcomes)){if(value)state.outcomes[key]=value;else delete state.outcomes[key];}
+    last.undone=true;state.index=last.index;
+   }else{
+    if(!id||data.id!==id)throw Error('Chanson courante modifiée. Rechargez la session.');
+    const before=this.manualCorrections();
+    if(action==='save'){
+     const group=Array.isArray(data.targets);
+     const targets=group?data.targets:[{id,revision:data.revision}];
+     if(!targets.length||targets.length>30||new Set(targets.map(x=>x.id)).size!==targets.length)throw Error('Lot invalide (30 chansons maximum).');
+     const all=new Map(this.catalogView().map(t=>[t.id,t])),queueIds=new Set(state.queue.map(x=>x.id));
+     const changes=data.changes;
+     if(!changes||!Object.keys(changes).length)throw Error('Aucune modification.');
+     if(group&&(data.confirm!==true||Object.keys(changes).length!==1||!['album','artist','artwork','genreLabels','playlistMembership'].includes(Object.keys(changes)[0])))throw Error('Correction groupée non autorisée ; les années sont individuelles.');
+     const plans=[];
+     for(const target of targets){
+      const track=all.get(target.id),prior=before.get(target.id)||null;
+      if(!track||!queueIds.has(target.id)||this.exclusions().has(target.id)||target.revision!==JSON.stringify(prior))throw Error('Une fiche a changé ou n’appartient pas à la session.');
+      if(Object.keys(changes).some(k=>Object.hasOwn(prior||{},k)||k==='artwork'&&track.manualArtwork)&&(group||data.confirm!==true))throw Error('Une donnée validée manuellement est protégée.');
+      const result=this.validateMusicCorrection(track,changes,prior,data.confirm===true);
+      if(result.error)throw Error(result.error);
+      plans.push({target,prior,next:result.next});
+     }
+     for(const p of plans){const result=this.writeCardCorrection(p.target.id,p.next,'manual',null,'Correction en série');if(!result.ok)throw Error(result.error);remember(p.target.id,p.prior,p.next,Object.keys(changes));}
+    }else if(action==='verify'){
+     const previous=this.verificationRow(id);
+     const result=this.verificationMark(id,data.field,'verified',data.source,data.signature);
+     if(result.error)throw Error(result.error);
+     log.verification={id,field:data.field,before:previous,after:this.verificationRow(id)};log.outcomes[id]=state.outcomes[id]||null;state.outcomes[id]='corrected';
+    }else if(action==='enrich'){
+     const result=this.applyDeezerEnrichment(id,data.key,data.token,data.revision,data.selected,data.confirm===true);
+     if(!result.ok)throw Error(result.error);
+     remember(id,before.get(id)||null,this.manualCorrections().get(id)||null,data.selected);
+    }else{
+     const card=this.cardTrack(id);
+     if(!card||card.revision!==data.revision)throw Error('Fiche modifiée.');
+     const view=this.musicResourceView(),row=view.records.find(r=>r.id===data.resourceId);
+     if(!row||!row.tracks.some(t=>t.id===id)||row.status==='manual'||data.confirm!==true)throw Error('Ressource protégée ou non associée.');
+     if(view.revision!==data.resourceRevision||JSON.stringify(row.tracks.map(t=>t.id).sort())!==JSON.stringify((data.affected||[]).slice().sort()))throw Error('Périmètre modifié. Rechargez les chansons concernées.');
+     const result=this.changeMusicResource({action:'image',id:row.id,revision:view.revision,image:data.image,source:data.source});
+     if(!result.ok)throw Error(result.error);
+     log.resource={id:row.id,kind:row.kind==='work'?'poster':'artwork',afterRevision:result.revision};
+     const queued=new Set(state.queue.map(q=>q.id));for(const t of row.tracks){if(queued.has(t.id)){log.outcomes[t.id]=state.outcomes[t.id]||null;state.outcomes[t.id]='corrected';}}
+    }
+    if(!log.cards.length&&!log.resource&&!log.verification)throw Error('Aucune modification enregistrée.');
+    state.log.push(log);
+    if(data.advance!==false)state.index=Math.min(state.queue.length,state.index+1);
+   }
+   this.seriesPersist(state);this.db.exec('COMMIT');return {session:this.seriesView(state)};
+  }catch(error){this.db.exec('ROLLBACK');return fail(error.message);}
+  finally{this.seriesTransaction=false;}
+ }
+ seriesPersist(state){
+  state.revision=crypto.randomUUID();
+  this.db.exec('CREATE TABLE IF NOT EXISTS library_series (id INTEGER PRIMARY KEY, data TEXT NOT NULL)');
+  this.db.exec('INSERT INTO library_series (id,data) VALUES (1,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data',JSON.stringify(state));
+ }
  qualitySnapshot(){
   const raw=this.allTracks(), excluded=this.exclusions(), stored=this.verificationRows(), corrections=this.manualCorrections(), resources=this.musicResourceState(), attempts=this.verificationArtworkAttempts(), previews=this.previews(), retries=this.previewRetryRows();
   const saved=this.savedPlaylists(), byId=this.playlistMatcher(new Map(saved.map(p=>[p.id,p])));
@@ -517,7 +621,7 @@ export class MusicLibrary extends DurableObject {
    const remote=this.previewInfo(previews,{...t,localId:null});
    return {id:t.id,title:t.title,artist:t.artist,album:t.album||null,year:t.year||null,artwork:t.artwork||null,work:t.work||null,workUnconfirmed:!!t.workUnconfirmed,workPoster:t.workPoster||t.gameWorkPoster||null,
     playlists:[...new Set(['mix',...t.playlists.filter(id=>validPlaylists.has(id)&&!savedIds.has(id)),...saved.filter(p=>byId(p.id)(t)).map(p=>p.id)])],confirmedCover:t.confirmedCover||null,localFile:track.localFile,excerpt:!!remote.preview?.preview,remoteStatus:remote.audioStatus||null,
-    genre:!!t.genreLabels?.length,identifiers:!!(t.isrc||t.deezerId||t.recordingMbid),classificationReview:!!t.classificationReview,duplicate:duplicateIds.has(t.id),
+    isrc:t.isrc||null,deezerId:t.deezerId||null,versionType:t.versionType||null,genre:!!t.genreLabels?.length,identifiers:!!(t.isrc||t.deezerId||t.recordingMbid),classificationReview:!!t.classificationReview,duplicate:duplicateIds.has(t.id),
     records:Object.fromEntries(Object.entries(records).map(([f,r])=>[f,{status:r.status,at:r.at,detail:f==='audio'?r.detail:undefined}]))};
   });
   return {rows,playlists,job:this.verificationView()};
@@ -968,7 +1072,7 @@ export class MusicLibrary extends DurableObject {
   if(!track)return {error:'Titre introuvable.'};
   const prior=this.manualCorrections().get(id)||null;
   if(JSON.stringify(prior)===JSON.stringify(next))return {ok:true,unchanged:true};
-  this.db.exec('BEGIN IMMEDIATE');
+  if(!this.seriesTransaction)this.db.exec('BEGIN IMMEDIATE');
   try{
    if(asset){
     this.db.exec('CREATE TABLE IF NOT EXISTS library_card_artwork (id TEXT PRIMARY KEY, data BLOB NOT NULL)');
@@ -994,8 +1098,8 @@ export class MusicLibrary extends DurableObject {
     }
    }
    this.db.exec('INSERT INTO library_card_history (track_id,created,action,data) VALUES (?,?,?,?)',id,new Date().toISOString(),action,JSON.stringify({prior,next,changes,source}));
-   this.db.exec('COMMIT');return {ok:true};
-  }catch(error){this.db.exec('ROLLBACK');throw error;}
+   if(!this.seriesTransaction)this.db.exec('COMMIT');return {ok:true};
+  }catch(error){if(!this.seriesTransaction)this.db.exec('ROLLBACK');throw error;}
  }
  changeCardProtection(id,action,field,revision){
   if(!this.localAudio)return {error:'Serveur local requis.'};

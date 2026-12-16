@@ -847,3 +847,18 @@
 .quality-priority[data-priority=important]{color:#f3c87a}
 .quality-priority[data-priority=secondary]{color:#b6c8dd}
 .quality-games{display:flex;flex-wrap:wrap;gap:.45rem 1rem;margin:.5rem 0}
+
+/* Music Studio : une seule surface pour les corrections manuelles en série. */
+.music-series .music-batch-toolbar{position:sticky;top:0;z-index:3;background:var(--panel,#182236);padding:12px;border-radius:12px}
+.music-series progress{width:100%;height:8px;accent-color:#e4b85e}
+.series-overview{padding:12px 0}
+.series-overview h1,.series-overview h2{margin:4px 0}
+.series-image{width:108px;height:108px;object-fit:contain;border-radius:8px;background:#111b2b}
+.series-empty{display:grid;place-items:center;text-align:center;padding:8px;font-size:12px}
+.series-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
+.series-columns label{display:block;margin:7px 0}
+.series-columns input:not([type=checkbox]),.series-columns select{width:100%;min-width:0}
+.series-selection{max-height:180px;overflow:auto;padding:8px;border:1px solid #53627a;border-radius:6px}
+.series-candidate{padding:8px 0;border-bottom:1px solid #53627a}
+.music-series audio{max-width:100%;height:36px}
+@media(max-width:720px){.series-columns{grid-template-columns:1fr}}

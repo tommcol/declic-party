@@ -1,0 +1,80 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtemp,rm} from 'node:fs/promises';
+import {join} from 'node:path';
+import {tmpdir} from 'node:os';
+import {buildLocal} from '../build.mjs';
+import {albumIdentity} from '../local/music-resources.mjs';
+import {openStorage} from '../local/storage.mjs';
+import {qualityRow} from '../public/music-quality.js';
+import {seriesBalance,seriesConfidence} from '../public/music-series.js';
+
+test('Bilan sur 6000 chansons et confiance sans fusion des versions',()=>{
+ const rows=Array.from({length:6000},(_,i)=>({id:String(i),issue:i%2?['year']:[]}));
+ const session={queue:rows.map(r=>({id:r.id,issues:['year']})),outcomes:{'0':'corrected','1':'later'}};
+ const b=seriesBalance(session,rows);assert.equal(b.resolved,3000);assert.equal(b.remaining,3000);assert.equal(b.treated,2);
+ assert.match(seriesConfidence({title:'Titre',artist:'Artiste',isrc:'FR1234567890'},{title:'Titre',artist:'Artiste',isrc:'FR1234567890'}),/Très fiable/);
+ assert.equal(seriesConfidence({title:'Titre',artist:'Artiste',isrc:'FR1234567890'},{title:'Titre',artist:'Artiste',isrc:'FR1234567891'}),'Incertaine');
+});
+test('API SQLite : reprise exacte, correction, lot atomique, protection, annulation et compteurs', {timeout:120000},async t=>{
+ await buildLocal();
+ const {default:worker,MusicLibrary}=await import('../dist/local-worker.mjs');
+ const dir=await mkdtemp(join(tmpdir(),'declic-series-'));const storage=openStorage(dir,()=>{});
+ t.after(async()=>{storage.close();await rm(dir,{recursive:true,force:true});});
+ const credentials='c'.repeat(64),origin='http://localhost:3000';
+ const owner=Buffer.from(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(credentials))).toString('hex');
+ const image='/api/music/resources/'+'a'.repeat(64)+'.jpg';
+ const env={DECLIC_LOCAL:'true',musicResources:{albumIdentity,has:url=>url===image},ROOMS:{getByName:()=>({evening:async()=>({body:{active:false}})})}};
+ env.MUSIC_LIBRARY={getByName:name=>new Proxy({},{get:(_,method)=>(...args)=>storage.library(name,true,state=>new MusicLibrary({storage:state},env)[method](...args))})};
+ const library=env.MUSIC_LIBRARY.getByName(owner);
+ library.importDeezer({id:'975001',name:'Série recette',songs:[1,2,3].map(n=>({providerId:String(975010+n),title:'Série recette '+n,artist:'Artiste série recette',albumId:'975020',album:'Album initial',hasPreview:true}))});
+ const call=async(path,data,expected=200,authorization='Bearer '+credentials,source=origin)=>{
+  const response=await worker.fetch(new Request(origin+'/api/library/'+path,{method:data?'POST':'GET',headers:{authorization,origin:source,'content-type':'application/json'},body:data?JSON.stringify(data):undefined}),env);
+  assert.equal(response.status,expected,await response.clone().text());return response.json();
+ };
+ const rows=(await call('quality')).rows.filter(r=>r.artist==='Artiste série recette'),[a,b,c]=rows;
+ assert.equal(rows.length,3);
+ await call('series',null,403,'');
+ await call('series',{action:'start',queue:[]},403,'Bearer '+credentials,'http://other');
+ let session=(await call('series',{action:'start',queue:rows.map(r=>({id:r.id,issues:qualityRow(r).issue})),kind:'album'})).session;
+ const cmd=async(data,status=200)=>{const res=await call('series',{sessionId:session.id,sessionRevision:session.revision,...data},status);if(res.session)session=res.session;return res;};
+ const card=id=>library.cardTrack(id);
+ const original=card(a.id).track;
+ await cmd({action:'save',id:a.id,revision:card(a.id).revision,changes:{album:'Album corrigé'}});
+ assert.equal(card(a.id).track.album,'Album corrigé');assert.equal(session.index,1);
+ assert.equal((await call('series')).session.index,1);
+ const fresh=await call('quality');assert.equal(qualityRow(fresh.rows.find(x=>x.id===a.id)).issue.includes('album'),false);
+ await cmd({action:'move',direction:'later'});assert.equal(session.outcomes[b.id],'later');assert.equal(session.index,2);
+ await cmd({action:'move',direction:'prev'});assert.equal(session.index,1);
+ const targets=[b,c].map(r=>({id:r.id,revision:card(r.id).revision}));
+ await cmd({action:'save',id:b.id,targets,changes:{year:2001},confirm:true},409);
+ await cmd({action:'save',id:b.id,targets:[targets[0],{...targets[1],revision:'stale'}],changes:{album:'Lot'},confirm:true},409);
+ assert.notEqual(card(b.id).track.album,'Lot');
+ await cmd({action:'save',id:b.id,targets,changes:{album:'Lot'},confirm:true,advance:false});
+ assert.equal(card(b.id).track.album,'Lot');assert.equal(card(c.id).track.album,'Lot');
+ await cmd({action:'save',id:b.id,targets:[{id:a.id,revision:card(a.id).revision}],changes:{album:'Écrasement'},confirm:true},409);
+ await cmd({action:'undo'});
+ assert.notEqual(card(b.id).track.album,'Lot');assert.notEqual(card(c.id).track.album,'Lot');assert.equal(session.outcomes[b.id],'later');
+ await cmd({action:'undo'});
+ assert.equal(card(a.id).track.album,original.album);assert.deepEqual(card(a.id).track.playlists,original.playlists);assert.equal(card(a.id).track.deezerId,original.deezerId);assert.equal(session.index,0);
+ await cmd({action:'move',direction:'skip'});assert.equal(session.outcomes[a.id],'ignored');
+ await cmd({action:'move',direction:'next'});assert.equal((await call('series')).session.queue[2].id,c.id);
+ // Shared art, including protected individual exception, then atomic undo.
+ library.saveMusicCorrection(a.id,{artwork:'https://example.org/manual.jpg'},card(a.id).revision);
+ const resource=library.musicResourceView(),row=resource.records.find(r=>r.id==='dz:975020');
+ assert.equal(row.tracks.length,3);
+ await cmd({action:'image',id:c.id,revision:card(c.id).revision,resourceId:row.id,resourceRevision:resource.revision,affected:row.tracks.map(t=>t.id),image,confirm:true});
+ assert.equal(card(c.id).track.artwork,image);assert.equal(card(a.id).track.artwork,'https://example.org/manual.jpg');
+ await cmd({action:'undo'});assert.notEqual(card(c.id).track.artwork,image);assert.equal(card(a.id).track.artwork,'https://example.org/manual.jpg');
+ const verification=library.verificationCard(c.id).records.identity;
+ await cmd({action:'verify',id:c.id,field:'identity',signature:verification.signature,source:'Catalogue fictif',advance:false});
+ assert.equal(library.verificationCard(c.id).records.identity.status,'verified');
+ await cmd({action:'undo'});assert.equal(library.verificationCard(c.id).records.identity.status,verification.status);
+ // Deezer enrichment uses the same server-side cached proposal and protects versions.
+ const hit={id:'975099',title:c.title,artist:c.artist,album:'Édition vérifiée',versionType:null,preview:'https://cdns-preview-a.dzcdn.net/sample.mp3',link:'https://www.deezer.com/track/975099',statuses:{},explicit:false};
+ const cached=library.rememberDeezerEnrichment(hit.id,{hit,status:'found'});
+ await cmd({action:'enrich',id:c.id,key:hit.id,token:cached.token,revision:card(c.id).revision,selected:['album'],confirm:true});
+ assert.equal(card(c.id).track.album,'Édition vérifiée');
+ await cmd({action:'undo'});assert.notEqual(card(c.id).track.album,'Édition vérifiée');
+
+});
