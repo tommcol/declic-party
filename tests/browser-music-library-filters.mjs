@@ -11,6 +11,7 @@ const tracks=[
 ];
 const summary={
  categories:[{id:'main',name:'Bibliothèque',icon:'♫',playlists:[{id:'mix',name:'Toutes les chansons',references:2,icon:'♫'}]}],
+ filterFamilies:{origin:[],period:[],genres:[],artists:[],themes:[]},
  playlists:[],total:2,references:2,import:{version:'test'},localAudio:false
 };
 const escape=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
