@@ -39,23 +39,18 @@ export function musicSearchMatches(text, query) {
   return needle.split(/\s+/).filter(Boolean).every(term => words.some(word => {
     const limit = term.length >= 8 ? 2 : term.length >= 5 ? 1 : 0;
     if (!limit || Math.abs(word.length - term.length) > limit) return false;
-    let previous = Array.from({length: word.length + 1}, (_, i) => i);
+    const matrix = Array.from({length: term.length + 1}, () => Array(word.length + 1).fill(0));
+    for (let i = 0; i <= term.length; i++) matrix[i][0] = i;
+    for (let j = 0; j <= word.length; j++) matrix[0][j] = j;
     for (let i = 1; i <= term.length; i++) {
-      const current = [i];
       for (let j = 1; j <= word.length; j++) {
-        current[j] = Math.min(current[j - 1] + 1, previous[j] + 1, previous[j - 1] + (term[i - 1] === word[j - 1] ? 0 : 1));
+        matrix[i][j] = Math.min(matrix[i - 1][j] + 1, matrix[i][j - 1] + 1, matrix[i - 1][j - 1] + (term[i - 1] === word[j - 1] ? 0 : 1));
+        if (i > 1 && j > 1 && term[i - 1] === word[j - 2] && term[i - 2] === word[j - 1]) matrix[i][j] = Math.min(matrix[i][j], matrix[i - 2][j - 2] + 1);
       }
-      if (i > 1) {
-        for (let j = 1; j < word.length; j++) {
-          if (term[i - 1] === word[j - 1] && term[i - 2] === word[j]) current[j + 1] = Math.min(current[j + 1], previous[j - 1] + 1);
-        }
-      }
-      previous = current;
     }
-    return previous[word.length] <= limit;
+    return matrix[term.length][word.length] <= limit;
   }));
 }
-
 export function compareMusicLabels(a, b, locale = 'fr') {
   return String(a ?? '').localeCompare(String(b ?? ''), locale, {sensitivity: 'base', numeric: true, ignorePunctuation: true});
 }
