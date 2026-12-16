@@ -20,6 +20,22 @@ import {worldCue} from './show-sound.js';
 import {playFinale,clearFinale} from './show-finale.js';
 import {rewardPlan,showBroadcastReward,clearBroadcastReward} from './show-broadcast.js';
 const $=s=>document.querySelector(s), esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function persistentMusicPreview(){
+ let dock=document.querySelector('#declic-music-preview-dock');if(dock)return dock;
+ dock=document.createElement('aside');dock.id='declic-music-preview-dock';dock.className='music-preview-dock';dock.hidden=true;dock.setAttribute('aria-label','Lecteur musical permanent');
+ dock.innerHTML='<div class="music-preview-now"><span class="music-preview-icon" aria-hidden="true">♫</span><div class="music-preview-label"><strong data-preview-title>Préécoute</strong><small data-preview-artist></small></div><audio data-preview-audio controls preload="none" aria-label="Préécoute du morceau"></audio><button type="button" class="btn ghost" data-preview-stop>Arrêter</button><button type="button" class="btn ghost" data-preview-close>Fermer</button><p data-preview-status role="status" class="sr-only"></p></div>';
+ document.body.append(dock);
+ dock.querySelector('[data-preview-stop]').addEventListener('click',()=>{const audio=dock.querySelector('[data-preview-audio]');audio.pause();audio.currentTime=0;});
+ dock.querySelector('[data-preview-close]').addEventListener('click',()=>{const audio=dock.querySelector('[data-preview-audio]');audio.pause();audio.removeAttribute('src');audio.load();dock.hidden=true;document.querySelector('#app')?.classList.remove('music-preview-active');});
+ return dock;
+}
+document.addEventListener('declic-music-preview',async event=>{
+ const item=event.detail||{},dock=persistentMusicPreview(),audio=dock.querySelector('[data-preview-audio]');
+ try{const source=new URL(item.url,location.href);if(!['http:','https:'].includes(source.protocol)||source.origin!==location.origin&&source.protocol!=='https:')throw Error('Adresse audio non prise en charge.');
+ dock.querySelector('[data-preview-title]').textContent=item.title||'Préécoute';dock.querySelector('[data-preview-artist]').textContent=item.artist||'';dock.querySelector('[data-preview-status]').textContent='Préécoute de '+(item.title||'ce morceau')+' en cours.';
+ audio.src=source.href;dock.hidden=false;document.querySelector('#app')?.classList.add('music-preview-active');await audio.play();}
+ catch(error){dock.querySelector('[data-preview-status]').textContent='Lecture impossible : '+error.message;}
+});
 const publicMonitor=location.pathname==='/tv'&&new URLSearchParams(location.search).has('monitor');
 if(publicMonitor)document.documentElement.classList.add('public-monitor');
 const read=(k,f)=>{try{return JSON.parse(localStorage.getItem(k))??f;}catch{return f;}};
@@ -4803,8 +4819,8 @@ function home(){
 }
 function musicHubMarkup(){
  const spaces=[['library','Ma bibliothèque','Titres, artistes, albums, œuvres et fiches musicales.'],['playlists','Mes playlists','Parcourir les sélections et préparer celles des jeux.'],['discover','Découvrir','Rechercher des titres précis pour enrichir la bibliothèque.'],['review','À vérifier','Ouvrir les listes réelles de corrections et de ressources manquantes.'],['games','Mes jeux','Consulter les huit jeux musicaux et leur préparation.'],['automation','Automatisation','Accéder aux traitements, imports, analyses et outils avancés.']];
- const stats=[['references','Références actives'],['local','MP3 locaux'],['verified','Extraits vérifiés auparavant'],['missingArtwork','Pochettes manquantes'],['years','Années à examiner'],['duplicates','Doublons à examiner']];
- return '<button class="btn ghost" data-action="music-hub-back">← Retour</button><span class="eyebrow">DÉCLIC PARTY · PRÉPARATION MUSICALE</span><h1>Music Studio</h1><p>Votre bibliothèque, vos playlists et les outils de préparation réunis au même endroit.</p><div class="music-dashboard-grid" data-music-dashboard role="group" aria-label="État réel de la bibliothèque">'+stats.map(([id,label])=>'<div class="music-dashboard-stat"><strong data-music-stat="'+id+'">—</strong><span>'+label+'</span></div>').join('')+'</div><div class="music-hub-grid">'+spaces.map(([id,title,detail])=>'<button type="button" class="music-hub-card" data-action="music-section" data-value="'+id+'"><strong>'+title+'</strong><span>'+detail+'</span><span aria-hidden="true">Ouvrir →</span></button>').join('')+'</div><p class="mini" data-music-hub-summary role="status">Lecture de l’inventaire réel…</p>';
+ const stats=[['references','Références actives','library'],['local','MP3 locaux','automation'],['verified','Extraits vérifiés auparavant','artwork'],['missingArtwork','Pochettes manquantes','review'],['years','Années à examiner','review'],['duplicates','Doublons à examiner','review']];
+ return '<button class="btn ghost" data-action="music-hub-back">← Retour</button><span class="eyebrow">DÉCLIC PARTY · PRÉPARATION MUSICALE</span><h1>Music Studio</h1><p>Votre bibliothèque, vos playlists et les outils de préparation réunis au même endroit.</p><div class="music-dashboard-grid" data-music-dashboard role="group" aria-label="État réel de la bibliothèque">'+stats.map(([id,label,target])=>'<button type="button" class="music-dashboard-stat" data-action="music-section" data-value="'+target+'"><strong data-music-stat="'+id+'">—</strong><span>'+label+' · ouvrir</span></button>').join('')+'</div><div class="music-hub-grid">'+spaces.map(([id,title,detail])=>'<button type="button" class="music-hub-card" data-action="music-section" data-value="'+id+'"><strong>'+title+'</strong><span>'+detail+'</span><span aria-hidden="true">Ouvrir →</span></button>').join('')+'</div><p class="mini" data-music-hub-summary role="status">Lecture de l’inventaire réel…</p>';
 }
 function musicWorkspaceMarkup(workspace){
  const back='<button class="btn ghost" data-action="music-workspace-back">← Retour à Music Studio</button>';

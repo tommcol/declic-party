@@ -34,6 +34,17 @@ try{
  await page.locator('[data-action="music-section"][data-value="library"]').click();
  await page.locator('[data-library="search"]').waitFor();
  assert.equal(await page.locator('#official-music-hub').count(),0);
+ const globalSearch=page.locator('[data-global-library-query]');
+ await globalSearch.fill('A Star Is Born Shallow');await globalSearch.press('Enter');
+ await page.locator('.music-library-tracks li').filter({hasText:'A Star Is Born (Shallow)'}).waitFor();
+ await page.evaluate(()=>document.dispatchEvent(new CustomEvent('declic-music-preview',{detail:{url:'/api/music/preview/123456',title:'Test de préécoute',artist:'Déclic'}})));
+ await page.locator('#declic-music-preview-dock').waitFor({state:'visible'});
+ assert.equal(await page.locator('[data-preview-title]').textContent(),'Test de préécoute');
+ await page.locator('[data-preview-close]').click();
+ await page.locator('[data-library="albums"]').first().click();
+ await page.locator('[data-album-progress]').waitFor();
+ await page.waitForFunction(()=>{const value=document.querySelector('[data-album-progress]')?.textContent||'';return value.includes('regroupements album-artiste')||value.includes('Impossible de charger');},null,{timeout:60000});
+ await page.locator('[data-library="playlist"][value="mix"]').first().click();
  // Automatic preview scan must be available directly in the main library.
  const previewScan=page.locator('[data-library="scan"]');
  assert.equal(await previewScan.count(),1);
