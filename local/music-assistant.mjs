@@ -1,3 +1,4 @@
+import {inferVersion} from '../public/music-versions.js';
 import {readdir,realpath,stat,readFile,writeFile,rename,mkdir} from 'node:fs/promises';
 import {statSync,readFileSync,realpathSync,existsSync,constants} from 'node:fs';
 import {access} from 'node:fs/promises';
@@ -24,7 +25,8 @@ export function normalizeMusicProbe(data){
  const releaseMbid=tags.musicbrainz_albumid||'';
  const rawType=(tags.releasetype||tags.musicbrainz_albumtype||'').toLowerCase().split(/[;\/]/).map(value=>value.trim());
  const releaseType=['live','compilation','soundtrack','single','ep','album'].find(type=>rawType.includes(type));
- return {title,artist,year:Number.isInteger(year)&&year>=1900&&year<=new Date().getFullYear()?year:0,playlists:musicTags(tags.genre),
+ const versionType=inferVersion({title,releaseType});
+ return {title,artist,...(versionType?{versionType}:{}),year:Number.isInteger(year)&&year>=1900&&year<=new Date().getFullYear()?year:0,playlists:musicTags(tags.genre),
   ...(album?{album}:{}),...(albumArtist?{albumArtist}:{}),
   ...(album&&releaseYear>=1800&&releaseYear<=2100?{releaseYear}:{}),
   ...(/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(releaseMbid)?{releaseMbid}:{}),...(releaseType?{releaseType}:{})};
@@ -67,17 +69,19 @@ const relationUUID=value=>typeof value==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4})
 const relationArtist=r=>(r?.['artist-credit']||[]).map(a=>(a.name||a.artist?.name||'')+(a.joinphrase||'')).join('');
 const usablePerformance=r=>r?.type==='performance'&&!r.attributes?.some(a=>['live','medley','partial','karaoke','demo','instrumental'].includes(a));
 export function linkedPerformances(work,recording,sourceRelation){
- const artist=relationArtist(recording),out=new Map();
+ const artist=relationArtist(recording),out=new Map(),live=new Map();
  for(const rel of work?.relations||[]){
-  if(!usablePerformance(rel))continue;
   const r=rel.recording,name=relationArtist(r);
+  if(rel.type==='performance'&&rel.attributes?.includes('live')&&!rel.attributes.some(a=>['medley','partial','karaoke','demo','instrumental'].includes(a))&&relationUUID(r?.id)&&r.id!==recording.id&&r.title&&name&&r.title.length<=180&&name.length<=180)live.set(r.id,{title:r.title,artist:name,recordingId:r.id,kind:'live'});
+  if(!usablePerformance(rel))continue;
+  if(sourceRelation.attributes?.some(a=>['live','medley','partial','karaoke','demo','instrumental'].includes(a))){if(relationUUID(r?.id)&&r.id!==recording.id&&r.title&&name&&r.title.length<=180&&name.length<=180)live.set(r.id,{title:r.title,artist:name,recordingId:r.id,kind:'related'});continue;}
   if(!relationUUID(r?.id)||r.id===recording.id||!r.title||!name||r.title.length>180||name.length>180||relationKey(name)===relationKey(artist))continue;
   const cover=rel.attributes?.includes('cover')===true;
   const kind=cover?'cover':'related';
   const id=relationKey(name)+'|'+relationKey(r.title);
   if(!out.has(id))out.set(id,{title:r.title,artist:name,recordingId:r.id,kind});
  }
- return {status:out.size?'found':'none',source:'MusicBrainz',workId:work.id,workTitle:String(work.title||'').slice(0,180),sourceIsCover:sourceRelation.attributes?.includes('cover')===true,versions:[...out.values()].sort((a,b)=>Number(b.kind==='cover')-Number(a.kind==='cover')).slice(0,20)};
+ return {status:out.size?'found':'none',source:'MusicBrainz',recordingId:recording.id,liveVersions:[...live.values()].slice(0,30),workId:work.id,workTitle:String(work.title||'').slice(0,180),sourceIsCover:sourceRelation.attributes?.includes('cover')===true,versions:[...out.values()].sort((a,b)=>Number(b.kind==='cover')-Number(a.kind==='cover')).slice(0,20)};
 }
 export async function musicBrainzVersions(track){
  const exact=(r)=>relationKey(r.title)===relationKey(track.title)&&relationKey(relationArtist(r))===relationKey(track.artist);
@@ -95,7 +99,7 @@ export async function musicBrainzVersions(track){
  if(ids.length!==1)return empty('ambiguous');
  const recording=await musicBrainzRequest('recording/'+ids[0],{inc:'work-rels+artist-credits'});
  if(recording.id!==ids[0]||!exact(recording))return empty('ambiguous');
- const works=(recording.relations||[]).filter(r=>usablePerformance(r)&&relationUUID(r.work?.id));
+ const works=(recording.relations||[]).filter(r=>r.type==='performance'&&!r.attributes?.some(a=>['medley','partial','karaoke','demo','instrumental'].includes(a))&&relationUUID(r.work?.id));
  if(works.length!==1)return empty(works.length?'ambiguous':'none');
  const work=await musicBrainzRequest('work/'+works[0].work.id,{inc:'recording-rels+artist-credits'});
  if(work.id!==works[0].work.id)throw Error('Œuvre MusicBrainz incohérente.');
@@ -515,3 +519,4 @@ export function validateMusicClassification(rows,tracks){
  if(out.length!==tracks.length)throw Error('Réponse Gemini incomplète : aucun classement enregistré.');
  return out;
 }
+

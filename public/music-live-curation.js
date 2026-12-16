@@ -1,0 +1,20 @@
+// Editorial leads, not imported tracks or claims of available audio.
+export const liveDiscoveries=[
+ {artist:'Eric Clapton',title:'Layla',event:'MTV Unplugged 1992',match:'unplugged',categories:['live-famous','live-acoustic','live-tv'],query:'Eric Clapton Layla Unplugged',source:'https://store.ericclapton.com/products/unplugged-live-cd'},
+ {artist:'Téléphone',title:'Ça (c’est vraiment toi)',event:'Le Live · captation 1984',query:'Téléphone Ça c est vraiment toi Le Live',source:'https://musicbrainz.org/release/dfae67d9-06aa-3356-a698-6dd5ab790449'},
+ {artist:'Mylène Farmer',title:'Désenchantée',event:'Live à Bercy 1996',match:'live a bercy',categories:['live-famous','live-essential'],query:'Mylène Farmer Désenchantée Live à Bercy',source:'https://musicbrainz.org/release/83583439-689f-4d99-9d15-7c131596946e'},
+ {artist:'Bruce Springsteen & The E Street Band',title:'Born to Run',event:'Live/1975–85',query:'Bruce Springsteen Born to Run Live 1975 85',source:'https://musicbrainz.org/release/efc45b0e-6d6d-4c3b-999c-3115b36cb7dd'},
+ {artist:'Jean-Jacques Goldman',title:'Au bout de mes rêves',event:'Tournée 98 · En passant',match:'en passant',categories:['live-famous'],query:'Jean-Jacques Goldman Au bout de mes rêves Tournée 98',source:'https://jjgoldman.net/jean-jacques-goldman/discographie/tournee-98-en-passant/'},
+
+ {artist:'Michael Jackson',title:'Billie Jean',event:'Bad Tour · Wembley 1988',match:'wembley',categories:['live-famous'],query:'Michael Jackson Billie Jean Live Wembley 1988',source:'https://musicbrainz.org/release/55c5d7ae-edff-431f-a149-8b76389c5327'},
+ {artist:'Miles Davis',title:'Summertime',event:'Montreux Jazz Festival 1991',match:'montreux 1991',categories:['live-festival','live-historic'],query:'Miles Davis Summertime Montreux 1991',source:'https://www.milesdavis.com/film/live-at-montreux-1991/'},
+ {artist:'Queen',title:'Radio Ga Ga',event:'Live Aid, Wembley',match:'live aid',categories:['live-mythic','live-historic','live-essential','live-tv'],query:'Queen Radio Ga Ga Live Aid',source:'https://www.queenonline.com/news/live-aid-the-perfomance-most-brits-wished-they-had-seen'},
+ {artist:'Nirvana',title:'About a Girl',event:'MTV Unplugged in New York',match:'mtv unplugged',categories:['live-mythic','live-famous','live-tv','live-acoustic'],query:'Nirvana About a Girl MTV Unplugged',source:'https://shop.nirvana.com/products/mtv-unplugged'},
+ {artist:'Johnny Hallyday',title:'Allumer le feu',event:'Stade de France 1998',match:'stade de france 1998',categories:['live-mythic','live-essential'],query:'Johnny Hallyday Allumer le feu Stade de France',source:'https://hallyday.com/Son/Concert/concer98.html'},
+ {artist:'Johnny Hallyday',title:'Requiem pour un fou',event:'Stade de France 1998 · Lara Fabian',query:'Johnny Hallyday Lara Fabian Requiem pour un fou live',source:'https://hallyday.com/Son/Concert/concer98.html'},
+ {artist:'Daft Punk',title:'Around the World / Harder, Better, Faster, Stronger',event:'Alive 2007 · medley à vérifier avant jeu',query:'Daft Punk Around the World Harder Better Faster Stronger Alive 2007',source:'https://www.daftpunk.com/alive2007/'},
+ {artist:'AC/DC',title:'Back In Black',event:'Live at River Plate',match:'river plate',categories:['live-famous','live-essential'],query:'AC DC Back In Black River Plate',source:'https://www.acdc.com/music/live-at-river-plate/'},
+ {artist:'AC/DC',title:'Thunderstruck',event:'Live at River Plate',match:'river plate',categories:['live-famous','live-essential'],query:'AC DC Thunderstruck River Plate',source:'https://shop.acdc.com/products/ac-slash-dc-live-at-river-plate-dvd'},
+ {artist:'Céline Dion',title:'Pour que tu m’aimes encore',event:'Live à Paris',query:'Céline Dion Pour que tu m aimes encore Live à Paris',source:'https://fr.wikipedia.org/wiki/Live_%C3%A0_Paris_%28album_de_C%C3%A9line_Dion%29'},
+ {artist:'Les Enfoirés',title:'La Chanson des Restos',event:'Tournée d’Enfoirés 1989 · édition à vérifier',query:'Les Enfoirés La Chanson des Restos live',source:'https://www.enfoires.fr/enfoiretheque/spectacles/tournee-denfoires/'}
+];

@@ -1,3 +1,4 @@
+import {baseVersionTitle} from './music-versions.js';
 // randomUUID is unavailable on plain HTTP LAN origins, but getRandomValues is available.
 export function randomUUID(){
  if(typeof crypto.randomUUID==='function')return crypto.randomUUID();
@@ -484,9 +485,9 @@ function applyJoker(state,question,team){
 export function gameSettings(input={}){return {chain:input.chain===true,chainCycle:input.chainCycle===6?6:3,jokers:input.jokers===true,bingo:input.bingo===true,bingoQcm:input.bingoQcm===true,survival:input.survival===true,survivalSuddenDeath:input.survivalSuddenDeath===true,timelineMode:timelineMode(input.timelineMode),timelineAnchor:timelineMode(input.timelineMode)?input.timelineAnchor:undefined,survivalLives:Math.max(1,Math.min(5,Math.trunc(Number(input.survivalLives)||3))),listening:input.listening==='progressive'?'progressive':'continuous',duration:Math.max(5,Math.min(90,Number(input.duration)||30)),titlePoints:Math.max(1,Math.min(1000,Number(input.titlePoints)||50)),artistPoints:Math.max(1,Math.min(1000,Number(input.artistPoints)||50)),speed:input.speed!==false,streak:input.streak!==false,rebuzz:['round','none','3','5','10'].includes(String(input.rebuzz))?String(input.rebuzz):'round',resume:input.resume==='manual'?'manual':'auto',autoHost:input.autoHost===true,autoNext:input.autoNext===true,autoNextSeconds:Math.max(3,Math.min(60,Math.trunc(Number(input.autoNextSeconds)||8)))};}
 // A musical identity is independent of the random round ID and the edition.
 export function musicIdentityKeys(question){
- const title=normalize(String(question?.title||'').replace(/\s*\([^)]*(?:remaster|version|edition|édition|radio edit|live)[^)]*\)\s*/gi,' ').replace(/\s*-\s*(?:remaster|radio edit|live|version|edition|édition).*$/i,''));
+ const title=normalize(baseVersionTitle(question?.title));
  const artist=normalize(question?.artist);
- return [...(question?.trackId!=null&&String(question.trackId).trim()?['track:'+String(question.trackId)]:[]),...(title&&artist?['song:'+artist+'|'+title]:[])];
+ return [...(question?.compositionMbid?['work:'+question.compositionMbid]:[]),...(question?.versionGroup?['group:'+question.versionGroup]:[]),...(question?.referenceId?['group:'+question.referenceId]:[]),...(question?.trackId!=null&&String(question.trackId).trim()?['track:'+String(question.trackId)]:[]),...(title&&artist?['song:'+artist+'|'+title]:[])];
 }
 export function uniqueMusicQuestions(questions){
  const seen=new Set();

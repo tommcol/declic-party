@@ -1,10 +1,9 @@
+import {inferVersion} from '../public/music-versions.js';
 // Proposals are computed from server-fetched data, never from client metadata.
 const enrichmentNorm=v=>String(v||'').normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
 const enrichmentPresent=v=>v!==null&&v!==undefined&&v!==''&&v!==0&&(!Array.isArray(v)||v.length>0);
 export function versionFromDeezer(title,version,releaseType){
- const text=String(version||'')+' '+String(title||'').match(/(?:\(|\[| - )([^()\[\]]+)/g)?.join(' ');
- for(const [kind,re] of [['live',/\blive\b|en concert/i],['remix',/\bremix\b/i],['remaster',/remaster/i],['acoustic',/acoustic|acoustique/i],['instrumental',/instrumental|karaoke/i],['cover',/\bcover\b|reprise/i],['radio',/radio edit/i],['other',/re.record|réenregistr/i]])if(re.test(text))return kind;
- return releaseType==='live'?'live':null;
+ return inferVersion({title:String(title||'')+(version?' ('+version+')':''),releaseType});
 }
 export function enrichmentProposal(track,hit){
  const warnings=[];

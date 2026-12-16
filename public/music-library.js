@@ -1,3 +1,5 @@
+import {livePlaylists,versionLabels} from './music-versions.js';
+import {liveDiscoveries} from './music-live-curation.js';
 import {openSmartMusic} from './music-smart.js';
 import {openMusicAutomation} from './music-automation.js';
 import {createMusicSeries} from './music-series.js';
@@ -68,7 +70,7 @@ export function openMusicLibrary(root, request, escape, options={}) {
  const navigation=()=>`<nav class="music-library-actions music-studio-nav" aria-label="Espaces Music Studio">
   <div class="music-workspace-tabs">
    <button type="button" class="btn ghost" data-action="library-back">← ${backLabel()}</button>
-   ${button('Ma bibliothèque','playlist','mix')}${button('Mes playlists','home')}${summary.localAudio?button('Playlists intelligentes','smart-home'):''}${button('Découvrir','discover')}${button('À vérifier','review')+(summary.localAudio?button('Mémoire des vérifications','verification-home'):'')}
+   ${button('Ma bibliothèque','playlist','mix')}${button('Mes playlists','home')}${summary.localAudio?button('Playlists intelligentes','smart-home'):''}${button('Live & Concerts','live-home')}${button('Découvrir','discover')}${button('À vérifier','review')+(summary.localAudio?button('Mémoire des vérifications','verification-home'):'')}
    <button type="button" class="btn ghost" data-library="workspace-games">Mes jeux</button><button type="button" class="btn ghost" data-library="workspace-automation">Automatisation</button>
   </div>
   <div class="music-global-search" role="search"><label class="sr-only" for="music-global-query">Rechercher dans toute la bibliothèque</label><input id="music-global-query" data-global-library-query type="search" maxlength="120" placeholder="Rechercher un titre, artiste, album, playlist, œuvre, année ou genre" value="${escape(browseQuery||query)}"><button type="button" class="btn ghost" data-library="global-search">Rechercher</button></div>
@@ -119,6 +121,10 @@ export function openMusicLibrary(root, request, escape, options={}) {
   const states={running:'En cours ou à reprendre',paused:'En pause',stopped:'Arrêté',done:'Terminé'};
   panel.innerHTML='<h3>'+escape(states[job.status]||job.status)+'</h3><progress max="'+Math.max(1,job.total)+'" value="'+job.processed+'" style="width:100%"></progress><p><strong>'+job.processed+' / '+job.total+' éléments traités</strong> · '+job.ignored+' ignorés dès le départ · '+job.skipped+' devenus inutiles · '+job.recovered+' informations confirmées ou récupérées · '+job.review+' à vérifier · '+job.failed+' échecs</p>'+(job.pauseReason?'<p>'+escape(job.pauseReason)+'</p>':'')+
    (job.status!=='done'?'<div class="row">'+button('Mettre en pause','verification-control','pause',job.status==='running'?'':'disabled')+button('Arrêter','verification-control','stop',job.status!=='stopped'?'':'disabled')+button('Reprendre','verification-control','resume')+'</div>':'');
+ }
+ function showLive(){
+  generation++;clearTimeout(timer);verificationGeneration++;
+  root.innerHTML='<section class="music-library">'+navigation()+'<h1>Live & Concerts</h1><div class="library-grid">'+livePlaylists.map(([id,name,icon])=>entries.has(id)?card(entries.get(id)):'').join('')+'</div><div class="row">'+button('Parcourir les lives A–Z','live-browse','live')+button('Créer une sous-playlist intelligente','live-smart')+button('Toutes les versions','playlist','mix')+'</div><h2>Performances à découvrir</h2><p>Suggestions documentées : vérifiez la captation et l’extrait avant de les ajouter. Aucun album importé automatiquement.</p><ul class="music-library-tracks">'+liveDiscoveries.map((r,i)=>'<li><div><strong>'+escape(r.artist+' — '+r.title)+'</strong><span>'+escape(r.event)+'</span><a href="'+escape(r.source)+'" target="_blank" rel="noopener noreferrer">Source</a></div>'+button('Chercher sur Deezer','live-discover',i)+'</li>').join('')+'</ul></section>';
  }
  function showSmart(initial){
   generation++;clearTimeout(timer);verificationGeneration++;
@@ -261,9 +267,9 @@ export function openMusicLibrary(root, request, escape, options={}) {
   options('decade','Décennie',decades.map(value=>[value,value+'–'+(Number(value)+9)]));
   const playlistNames=new Map((summary.categories||[]).flatMap(group=>group.playlists.map(item=>[item.id,item.name])));
   for(const item of summary.playlists||[])playlistNames.set(item.id,item.name);
-  const playlistIds=[...new Set(tracks.flatMap(track=>track.playlists||[]))].filter(id=>playlistNames.has(id));
+  const playlistIds=[...new Set([...tracks.flatMap(track=>track.playlists||[]),browseFilters.playlist].filter(Boolean))].filter(id=>playlistNames.has(id));
   options('playlist','Playlist',playlistIds.map(id=>[id,playlistNames.get(id)]));
-  if(tracks.some(track=>Object.hasOwn(track,'versionType')))options('version','Version',names(tracks.map(track=>track.versionType)).map(value=>[value,label(value)]));
+  if(tracks.some(track=>Object.hasOwn(track,'versionType')))options('version','Version',names(tracks.map(track=>track.versionType)).map(value=>[value,versionLabels[value]||label(value)]));
   if(tracks.some(track=>Object.hasOwn(track,'language')))options('language','Langue',names(tracks.map(track=>track.language)).map(value=>[value,label(value)]));
   const gameValues=names(tracks.flatMap(track=>track.games||track.compatibleGames||[]));
   options('game','Jeu compatible',gameValues.map(value=>[value,label(value)]));
@@ -305,7 +311,7 @@ export function openMusicLibrary(root, request, escape, options={}) {
  }
  function browseTrackList(tracks){
   return '<ul class="music-library-tracks">'+tracks.map(track=>'<li>'+(browseColumns.has('cover')?(track.artwork?'<img class="browse-column-cover" src="'+escape(track.artwork)+'" alt="" width="44" height="44" loading="lazy">':'<span class="browse-column-cover" aria-hidden="true">♫</span>'):'')+
-   '<div><strong>'+escape(track.title)+'</strong>'+(browseColumns.has('artist')?'<span class="browse-column-artist">'+escape(track.artist)+'</span>':'')+(browseColumns.has('album')?'<span class="browse-column-album">'+escape(track.album||'Album non renseigné')+'</span>':'')+(browseColumns.has('year')?'<span class="browse-column-year">'+(track.year||'Année inconnue')+'</span>':'')+(browseColumns.has('genre')?'<small class="browse-column-genre">'+escape((track.genreLabels||track.genres||[]).map(label).join(', ')||'Genre non renseigné')+'</small>':'')+(browseColumns.has('version')?'<small class="browse-column-version">'+escape(track.versionType||'Version non renseignée')+'</small>':'')+(browseColumns.has('resources')?'<small class="browse-column-resources">'+(track.localFile?'MP3 local disponible':'MP3 local absent')+' · '+(previewFor(track)?.url?'Extrait disponible':'Extrait absent')+' · '+escape(track.audioReviewed?'Audio vérifié':track.audioStatus||'Audio à vérifier')+'</small>':'')+'</div><div class="row">'+
+   '<div><strong>'+escape(track.title)+'</strong>'+(track.versionType?'<small> · '+escape(versionLabels[track.versionType]||track.versionType)+'</small>':'')+(browseColumns.has('artist')?'<span class="browse-column-artist">'+escape(track.artist)+'</span>':'')+(browseColumns.has('album')?'<span class="browse-column-album">'+escape(track.album||'Album non renseigné')+'</span>':'')+(browseColumns.has('year')?'<span class="browse-column-year">'+(track.year||'Année inconnue')+'</span>':'')+(browseColumns.has('genre')?'<small class="browse-column-genre">'+escape((track.genreLabels||track.genres||[]).map(label).join(', ')||'Genre non renseigné')+'</small>':'')+(browseColumns.has('version')?'<small class="browse-column-version">'+escape(track.versionType||'Version non renseignée')+'</small>':'')+(browseColumns.has('resources')?'<small class="browse-column-resources">'+(track.localFile?'MP3 local disponible':'MP3 local absent')+' · '+(previewFor(track)?.url?'Extrait disponible':'Extrait absent')+' · '+escape(track.audioReviewed?'Audio vérifié':track.audioStatus||'Audio à vérifier')+'</small>':'')+'</div><div class="row">'+
    '<label><input type="checkbox" data-library="browse-select" value="'+escape(track.id)+'" '+(browseSelection.has(track.id)?'checked':'')+'> Sélectionner</label>'+
    (previewFor(track)?.url?button('Écouter','listen',track.id):button('Vérifier l’extrait','verify',track.id))+
    (summary.localAudio?button('Fiche musicale','edit-music',track.id):'')+'</div></li>').join('')+'</ul>';
@@ -508,10 +514,11 @@ export function openMusicLibrary(root, request, escape, options={}) {
   }catch(error){if(current===generation&&results())results().textContent=error.message;}
  }
  let editorContext=[],editorBrowseRows=[],editorLegacyParams=null,editorLegacyNext=null,editorLegacyOffset=0,cardDetails=null;
- const cardFieldLabels={cataloguePopularity:'Popularité dans la sélection',audioStartSeconds:'Début réel de l’audio (s)',introHighlight:'Introduction remarquable',estimatedDifficulty:'Difficulté estimée',workUse:'Nature de l’association audiovisuelle',alternateTitle:'Titre alternatif',collaborators:'Collaborateurs',album:'Album',albumArtist:'Artiste de l’album',originalYear:'Année originale de la chanson',recordingYear:'Année de cet enregistrement',releaseYear:'Année de cette édition',releaseDate:'Date de sortie de cette édition',releaseType:'Type de parution',releaseMbid:'MusicBrainz · édition',recordingMbid:'MusicBrainz · enregistrement',isrc:'ISRC',language:'Langue chantée',origin:'Origine documentée',subgenres:'Sous-genres',versionType:'Type de version',durationSeconds:'Durée (secondes)',mood:'Ambiance',themes:'Thèmes',recordingLocation:'Lieu d’enregistrement',introSeconds:'Durée de l’introduction (s)',vocalStartSeconds:'Arrivée du chant (s)',karaokeStatus:'Ressources karaoké'};
- const cardChoices={cataloguePopularity:{niche:'Public de connaisseurs',known:'Titre connu',hit:'Grand succès'},introHighlight:{candidate:'À écouter',validated:'Validée',rejected:'Écartée'},estimatedDifficulty:{easy:'Facile',medium:'Intermédiaire',hard:'Difficile'},versionType:{studio:'Studio',live:'Live / concert',acoustic:'Acoustique',cover:'Reprise',remix:'Remix',remaster:'Remaster',instrumental:'Instrumental',radio:'Radio edit',other:'Autre'},releaseType:{single:'Single',album:'Album studio',live:'Album live',compilation:'Compilation',soundtrack:'Bande originale',reissue:'Réédition',remaster:'Remaster',deluxe:'Deluxe',ep:'EP',other:'Autre'},karaokeStatus:{unknown:'À vérifier',instrumental:'Version instrumentale',lyrics:'Paroles disponibles',synchronized:'Paroles synchronisées'}};
+ const cardFieldLabels={concertName:'Concert',tourName:'Tournée',performanceDate:'Date de la performance (AAAA-MM-JJ)',festival:'Festival',liveCategories:'Catégories live (séparées par des virgules)',compositionMbid:'MusicBrainz · œuvre musicale',cataloguePopularity:'Popularité dans la sélection',audioStartSeconds:'Début réel de l’audio (s)',introHighlight:'Introduction remarquable',estimatedDifficulty:'Difficulté estimée',workUse:'Nature de l’association audiovisuelle',alternateTitle:'Titre alternatif',collaborators:'Collaborateurs',album:'Album',albumArtist:'Artiste de l’album',originalYear:'Année originale de la chanson',recordingYear:'Année de cet enregistrement',releaseYear:'Année de cette édition',releaseDate:'Date de sortie de cette édition',releaseType:'Type de parution',releaseMbid:'MusicBrainz · édition',recordingMbid:'MusicBrainz · enregistrement',isrc:'ISRC',language:'Langue chantée',origin:'Origine documentée',subgenres:'Sous-genres',versionType:'Type de version',durationSeconds:'Durée (secondes)',mood:'Ambiance',themes:'Thèmes',recordingLocation:'Lieu d’enregistrement',introSeconds:'Durée de l’introduction (s)',vocalStartSeconds:'Arrivée du chant (s)',karaokeStatus:'Ressources karaoké'};
+ const cardChoices={cataloguePopularity:{niche:'Public de connaisseurs',known:'Titre connu',hit:'Grand succès'},introHighlight:{candidate:'À écouter',validated:'Validée',rejected:'Écartée'},estimatedDifficulty:{easy:'Facile',medium:'Intermédiaire',hard:'Difficile'},versionType:versionLabels,releaseType:{single:'Single',album:'Album studio',live:'Album live',compilation:'Compilation',soundtrack:'Bande originale',reissue:'Réédition',remaster:'Remaster',deluxe:'Deluxe',ep:'EP',other:'Autre'},karaokeStatus:{unknown:'À vérifier',instrumental:'Version instrumentale',lyrics:'Paroles disponibles',synchronized:'Paroles synchronisées'}};
  const cardNumeric=new Set(['originalYear','recordingYear','releaseYear','durationSeconds','introSeconds','vocalStartSeconds','audioStartSeconds']);
  const cardField=(track,key)=>{
+  if(key==='liveCategories'){const selected=new Set(String(track[key]||'').split(',').map(v=>v.trim()));return '<fieldset><legend>Catégories de cette performance</legend>'+livePlaylists.filter(([id])=>['live-mythic','live-essential','live-famous','live-historic','live-tv','live-duet','live-festival','live-acoustic'].includes(id)).map(([id,name])=>'<label><input type="checkbox" data-live-category value="'+id+'" '+(selected.has(id)?'checked':'')+'> '+escape(name)+'</label>').join('')+'</fieldset>';}
   const choices=cardChoices[key],value=track[key]??'',attr=' data-music-edit="'+key+'"';
   const field=choices?'<select'+attr+'><option value="">Non renseigné</option>'+Object.entries(choices).map(([v,n])=>'<option value="'+v+'" '+(value===v?'selected':'')+'>'+n+'</option>').join('')+'</select>':'<input'+attr+(cardNumeric.has(key)?' type="number" min="0" step="any"':' maxlength="240"')+' value="'+escape(String(value))+'" placeholder="Non renseigné">';
   return '<label>'+cardFieldLabels[key]+field+(track.protectedFields?.includes(key)?'<small>Protégé</small>':'')+'</label>';
@@ -528,8 +535,10 @@ export function openMusicLibrary(root, request, escape, options={}) {
  function versionMarkup(track,result,confirmedCover=track.confirmedCover){
   const known=knownCoverRelations(track.title,track.artist),seen=new Set(known.map(v=>normalizeSearch(v.artist+'|'+v.title)));
   const related=(result?.versions||[]).filter(v=>!(track.rejectedVersions||[]).includes(v.recordingId)&&!seen.has(normalizeSearch(v.artist+'|'+v.title)));
+  const liveRelated=(result?.liveVersions||[]).filter(v=>!(track.rejectedVersions||[]).includes(v.recordingId));
+  const liveLine=v=>'<div class="row"><span>'+escape(v.artist+' — '+v.title)+' · '+escape(v.kind==='live'?'Live documenté':'Interprétation associée')+'</span>'+button('Chercher des extraits','card-version-search',JSON.stringify({title:v.title,artist:v.artist}))+'</div>';
   const line=v=>'<div data-version-suggestion><div class="row"><span>'+escape(v.artist+' — '+v.title)+' · '+escape(v.kind==='original'?'Version originale connue':v.kind==='cover'?'Reprise':'Interprétation liée · original à vérifier')+'</span>'+button('Chercher des extraits','card-version-search',JSON.stringify({title:v.title,artist:v.artist}))+(v.recordingId&&(result?.sourceIsCover?v.kind==='related':v.kind==='cover')?button('Valider la paire pour le jeu','confirm-cover',v.recordingId):'')+(v.recordingId?button('Refuser cette suggestion','card-reject-version',v.recordingId):'')+'</div><div data-version-candidates role="status"></div></div>';
-  return (confirmedCover?'<p>Original validé : '+escape(confirmedCover.artist+' — '+confirmedCover.title)+' '+button('Retirer la validation','remove-cover',track.id)+'</p>':'')+(known.length?'<h3>Correspondances du catalogue Reprises</h3>'+known.map(line).join(''):'')+(result?'<h3>MusicBrainz</h3><p>'+escape(result.status==='ambiguous'?'Plusieurs enregistrements possibles : aucune relation déduite.':result.status==='none'?'Aucune autre interprétation trouvée dans cette recherche.':result.sourceIsCover?'Cet enregistrement est signalé comme une reprise. La première version n’est pas nécessairement identifiée.':'Autres interprétations de la même composition. L’absence de marqueur reprise ne prouve pas une version originale.')+'</p>'+related.map(line).join(''):'<p>Recherche complémentaire non effectuée.</p>');
+  return (confirmedCover?'<p>Original validé : '+escape(confirmedCover.artist+' — '+confirmedCover.title)+' '+button('Retirer la validation','remove-cover',track.id)+'</p>':'')+(known.length?'<h3>Correspondances du catalogue Reprises</h3>'+known.map(line).join(''):'')+(result?'<h3>MusicBrainz</h3><p>'+escape(result.status==='ambiguous'?'Plusieurs enregistrements possibles : aucune relation déduite.':result.status==='none'?'Aucune autre interprétation trouvée dans cette recherche.':result.sourceIsCover?'Cet enregistrement est signalé comme une reprise. La première version n’est pas nécessairement identifiée.':'Autres interprétations de la même composition. L’absence de marqueur reprise ne prouve pas une version originale.')+'</p>'+related.map(line).join('')+(liveRelated.length?'<h3>Autres captations liées</h3>'+liveRelated.map(liveLine).join(''):''):'<p>Recherche complémentaire non effectuée.</p>');
  }
  async function loadVersions(track,lookup=false){
   const panel=root.querySelector('[data-music-versions]');if(!panel)return;
@@ -544,6 +553,7 @@ export function openMusicLibrary(root, request, escape, options={}) {
    const raw=input.value.trim(),value=key==='title'||key==='artist'?raw:raw===''?null:cardNumeric.has(key)?Number(raw):raw;
    if(value!==(track[key]??null))changes[key]=value;
   }
+  const chosenLive=[...root.querySelectorAll('[data-live-category]:checked')].map(e=>e.value).join(',')||null;if(chosenLive!==(track.liveCategories||null))changes.liveCategories=chosenLive;
   const year=Number(root.querySelector('[data-music-edit="year"]').value||0);if(year!==(track.year||0))changes.year=year;
   const tags=[...root.querySelectorAll('[data-music-edit-tag]:checked')].map(e=>e.value),editable=new Set(summary.manualMusicTags||[]),old=track.playlists.filter(id=>editable.has(id));
   if(tags.length!==old.length||tags.some(tag=>!old.includes(tag))||validateClassification&&track.classificationReview)changes.tags=tags;
@@ -579,15 +589,15 @@ export function openMusicLibrary(root, request, escape, options={}) {
    track.releaseMbid?'Aucun autre titre pour cette édition.':'Renseignez l’identifiant MusicBrainz de l’édition pour relier ses titres.');
   const versionPanel=root.querySelector('[data-card-version-related]');
   if(versionPanel){
-   versionPanel.hidden=!data.versionTracks?.length;
+   versionPanel.hidden=false;
   }
-  if(versionPanel&&data.versionTracks?.length){
-   versionPanel.innerHTML='<h3>Comparer les enregistrements validés</h3><div class="row">'+
+  if(versionPanel){
+   versionPanel.innerHTML='<h3>Comparer les enregistrements et les suggestions</h3><div class="row">'+
     button('Écouter cette fiche','listen',track.id,data.eveningActive||!previewFor(track)?.url?'disabled':'')+'</div><ul>'+
     data.versionTracks.map(v=>'<li><strong>'+escape(v.artist+' — '+v.title)+'</strong> · '+escape(v.relation)+
      ' · '+cardValue(v.year)+' · '+cardValue(cardChoices.versionType[v.versionType])+ ' '+
      button('Écouter cette version','card-version-listen',v.id,!v.audio||data.eveningActive?'disabled':'')+' '+
-     button('Ouvrir la fiche','card-related',v.id)+'</li>').join('')+'</ul>';
+     button('Ouvrir la fiche','card-related',v.id)+(v.relation==='Correspondance à confirmer'&&!data.eveningActive?button('Associer','live-associate',v.id):'')+'</li>').join('')+'</ul>'+button('Ajouter une autre version','live-add-version',track.id)+(track.versionGroup?button('Retirer mon association','live-unassociate',track.id):'');
   }
   const workPanel=root.querySelector('[data-card-work-related]');
   if(workPanel&&track.work){
@@ -683,8 +693,8 @@ export function openMusicLibrary(root, request, escape, options={}) {
    pane('audio','<div class="control"><h3>Source musicale</h3><p data-editor-audio-detail>'+escape(trackStatus(track))+'</p>'+(track.deezerLink?'<p><a href="'+escape(track.deezerLink)+'" target="_blank" rel="noopener noreferrer">Version Deezer associée</a></p>':'')+'<div class="row">'+button('Rechercher / vérifier l’extrait','editor-verify',track.id)+button('Écouter','listen',track.id,previewFor(track)?.url?'':'disabled')+'</div><audio data-library-audio controls hidden></audio><p class="mini">La recherche contrôle le titre et les crédits. Une version incertaine n’est pas automatiquement associée.</p>'+button('Compléter avec un lien Deezer','card-jump','identity')+'</div>')+
    pane('playlists',categories.map(group=>'<fieldset class="control"><legend>'+escape(group.name)+'</legend><div class="music-editor-checks">'+group.playlists.filter(p=>editable.has(p.id)).map(p=>checkbox(p,'data-music-edit-tag')).join('')+'</div></fieldset>').join('')+cardFields(track,['mood','themes','cataloguePopularity','estimatedDifficulty'])+'<div class="control" data-card-playlists></div><h3>Autres playlists associées</h3><p class="mini">'+escape(track.playlists.filter(id=>!editable.has(id)&&!screenTags.includes(id)).map(label).join(' · ')||'Aucune')+'</p>')+
    pane('screen',(summary.resourcesEnabled?button('Gérer les œuvres et leurs affiches','resource-card','work'):'')+'<div class="control"><h3>Œuvre associée</h3><label>Film, série ou émission <input data-music-edit="work" maxlength="180" value="'+escape(track.work||'')+'" placeholder="Nom de l’œuvre"></label><p class="mini">'+escape(track.workUnconfirmed?'Lien à confirmer':track.work?'Œuvre déjà associée':'Aucune œuvre associée')+'</p><div class="music-editor-checks">'+screen.map(p=>checkbox(p,'data-music-edit-screen')).join('')+'</div></div>'+cardFields(track,['workUse'])+'<div data-card-work-related></div>')+
-   pane('versions','<div class="control"><h3>Original et reprises</h3><p>Les suggestions MusicBrainz ne deviennent pas automatiquement des réponses de jeu.</p>'+button('Rechercher les versions liées','music-versions',track.id)+'<div data-music-versions aria-live="polite">'+versionMarkup(track,null)+'</div></div><div class="control" data-card-version-related></div>')+
-   pane('analysis','<div class="control" data-card-analysis>Lecture des analyses enregistrées…</div><h3>Préparation des ressources futures</h3>'+cardFields(track,['recordingLocation','audioStartSeconds','introSeconds','vocalStartSeconds','introHighlight','karaokeStatus'])+'<p class="mini">Ces métadonnées ne déclenchent aucun nouveau jeu.</p>')+
+   pane('versions',cardFields(track,['concertName','tourName','performanceDate','festival','compositionMbid','liveCategories'])+'<div class="control"><p>La date du concert, l’année de la chanson originale et la date de publication sont indépendantes.</p><h3>Original et reprises</h3><p>Les suggestions MusicBrainz ne deviennent pas automatiquement des réponses de jeu.</p>'+button('Rechercher les versions liées','music-versions',track.id)+'<div data-music-versions aria-live="polite">'+versionMarkup(track,null)+'</div></div><div class="control" data-card-version-related></div>')+
+   pane('analysis','<div class="control" data-card-analysis>Lecture des analyses enregistrées…</div><h3>Préparation des ressources futures</h3>'+cardFields(track,['recordingLocation','audioStartSeconds','introSeconds','vocalStartSeconds','introHighlight','karaokeStatus'])+'<p class="mini">Les repères manuels restent distincts des analyses. Les applaudissements, interventions parlées, solos et refrains ne sont pas déduits du titre ; leur détection détaillée relève du chantier 13.</p>')+
    pane('history','<div class="control" data-card-history>Chargement de l’historique…</div>')+
    '<div class="row music-editor-save">'+button('Enregistrer les corrections','music-editor-save',track.id)+button('Annuler les modifications','card-cancel',track.id)+(track.manualCorrection?button('Rétablir les données automatiques','music-editor-reset',track.id):'')+'</div><p data-library-message role="status"></p></section>';
   void loadVersions(track);
@@ -994,6 +1004,25 @@ export function openMusicLibrary(root, request, escape, options={}) {
   if(!target||target.disabled)return;
   const {value,dataset:{library:action}}=target;
   try{
+   if(action==='live-home'){showLive();return;}
+   if(action==='live-browse'){browseFilters={playlist:value};browseQuery='';browseLetter='TOUS';browseSelection.clear();void showBrowser('titles');return;}
+   if(action==='live-smart'){showSmart({name:'Live & Concerts — sélection',groups:[[{field:'tag',op:'eq',value:'live'}]]});return;}
+   if(action==='live-discover'||action==='live-add-version'){
+    const q=action==='live-discover'?liveDiscoveries[Number(value)]?.query:editingTrack?.artist+' '+editingTrack?.title+' live';
+    if(!q||action==='live-add-version'&&!discardCardDraft())return;
+    showDiscovery();root.querySelector('[data-discovery-mode]').value='keyword';root.querySelector('[data-discovery-query]').value=q;root.querySelector('[data-library="discover-search"]').click();return;
+   }
+   if(action==='live-associate'||action==='live-unassociate'){
+    if(!cardDetails||cardDetails.eveningActive||!discardCardDraft())return;
+    let group=null;
+    if(action==='live-associate'){
+     const related=await request('/api/library/track-card?id='+encodeURIComponent(value));
+     group=related.track.versionGroup||related.track.id;
+     if(!confirm('Confirmer que ces deux enregistrements correspondent à la même chanson ?'))return;
+    }
+    await request('/api/library/correction','PATCH',{id:editingTrack.id,action:'save',revision:cardDetails.revision,changes:{versionGroup:group}});
+    await reloadEditedCard(editingTrack.id,'versions','Association mise à jour.');return;
+   }
    if(action==='smart-home'){showSmart();return;}
    if(action==='smart-save-browser'){
     const rules=browseQuery?[{field:'query',op:'contains',value:browseQuery}]:[];

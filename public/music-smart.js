@@ -1,8 +1,12 @@
+import {versionLabels} from './music-versions.js';
 const smartLabels={year:'Année',decade:'Décennie',genre:'Genre',subgenres:'Sous-genre',artist:'Artiste',language:'Langue',origin:'Origine',popularity:'Popularité renseignée',mood:'Ambiance',themes:'Thème',difficulty:'Difficulté estimée',observedDifficulty:'Difficulté observée',version:'Version',mp3:'MP3 local',excerpt:'Extrait Deezer associé',artwork:'Pochette',game:'Jeu · prérequis',recognition:'Reconnaissance réelle (%)',responseTime:'Temps moyen réel (s)',plays:'Nombre de passages archivés',daysSincePlayed:'Jours depuis dernier passage',query:'Titre / artiste / album / œuvre',tag:'Catégorie (identifiant)',work:'Film, série ou œuvre',album:'Album'};
 const smartNumeric=new Set(['year','decade','recognition','responseTime','plays','daysSincePlayed']);
 const smartBoolean=new Set(['mp3','excerpt','artwork']);
-const smartOptions={popularity:{hit:'Grand succès',known:'Connu',niche:'Connaisseurs'},difficulty:{easy:'Facile',medium:'Intermédiaire',hard:'Difficile'},observedDifficulty:{easy:'Facile',medium:'Intermédiaire',hard:'Difficile'},version:{studio:'Studio',live:'Live',cover:'Reprise',acoustic:'Acoustique',remix:'Remix',remaster:'Remaster',instrumental:'Instrumental'},origin:{fr:'FR / francophone',intl:'International'},game:{blind:'Blind test',bingo:'Bingo',timeline:'Frise',covers:'La bonne pochette',coversQuiz:'Reprises',chain:'Maillon faible',survival:'Dernier survivant',tyrolien:'Tyrolien',soundtrack:'Cinéma (archivé)'}};
+const smartOptions={popularity:{hit:'Grand succès',known:'Connu',niche:'Connaisseurs'},difficulty:{easy:'Facile',medium:'Intermédiaire',hard:'Difficile'},observedDifficulty:{easy:'Facile',medium:'Intermédiaire',hard:'Difficile'},version:versionLabels,origin:{fr:'FR / francophone',intl:'International'},game:{blind:'Blind test',bingo:'Bingo',timeline:'Frise',covers:'La bonne pochette',coversQuiz:'Reprises',chain:'Maillon faible',survival:'Dernier survivant',tyrolien:'Tyrolien',soundtrack:'Cinéma (archivé)'}};
 const presets={
+ 'Live & Concerts':[{field:'tag',op:'eq',value:'live'}],
+ 'Acoustique / unplugged':[{field:'tag',op:'eq',value:'version-acoustic'}],
+ 'Studio confirmé':[{field:'version',op:'eq',value:'studio'}],
  'Années 80':[{field:'decade',op:'eq',value:1980}],
  'Années 90':[{field:'decade',op:'eq',value:1990}],
  'Années 2000':[{field:'decade',op:'eq',value:2000}],
@@ -118,3 +122,4 @@ export function openSmartMusic(target,{request,escape,onOpen,onChange,onDiscover
  });
  if(initial){name=initial.name||'';groups=initial.groups;mode='edit';render();}else list().catch(error=>{target.textContent=error.message;});
 }
+

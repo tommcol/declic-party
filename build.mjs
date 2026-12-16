@@ -3,7 +3,7 @@ import {pathToFileURL} from 'node:url';
 import {readFile,writeFile,mkdir,rename} from 'node:fs/promises';
 import {CARTOUCHEUR_SAMPLES,cartoucheurSampleUrl} from './public/spectacle.js';
 import {STAGE_ACCENT_FILES} from './public/show-sound.js';
-const files=['index.html','style.css','screen.js','app.js','host-navigation.js','selection-plan.js','qcm-verdict.js','rule-demo.js','engine.js','audio.js','catalog.js','qrcode.js','music-library.js','music-card-artwork.js','music-resources.js','music-library-browser.js','music-quality.js','music-series.js','music-automation.js','music-smart.js','music-studio.js','work-posters.js','screen-titles.js','tyrolien-ui.js','roulette.js','teams.js','team-ui.js','show.js','show-motion.js','show-cinema.js','show-events.js','show-props.js','show-sound.js','show-finale.js','show-broadcast.js','spectacle.js','show.css','host-home.css','tyrolien-3d.html','tyrolien-3d.css','tyrolien-3d.js','tyrolien-3d-motion.js','tyrolien-3d-rig.js','tyrolien-tv-shot.js','tyrolien-tv-renderer.js','vendor/three.module.min.js'];
+const files=['index.html','style.css','screen.js','app.js','host-navigation.js','selection-plan.js','qcm-verdict.js','rule-demo.js','engine.js','audio.js','catalog.js','qrcode.js','music-library.js','music-card-artwork.js','music-resources.js','music-library-browser.js','music-quality.js','music-series.js','music-automation.js','music-smart.js','music-versions.js','music-live-curation.js','music-studio.js','work-posters.js','screen-titles.js','tyrolien-ui.js','roulette.js','teams.js','team-ui.js','show.js','show-motion.js','show-cinema.js','show-events.js','show-props.js','show-sound.js','show-finale.js','show-broadcast.js','spectacle.js','show.css','host-home.css','tyrolien-3d.html','tyrolien-3d.css','tyrolien-3d.js','tyrolien-3d-motion.js','tyrolien-3d-rig.js','tyrolien-tv-shot.js','tyrolien-tv-renderer.js','vendor/three.module.min.js'];
 const types={html:'text/html; charset=utf-8',css:'text/css; charset=utf-8',js:'text/javascript; charset=utf-8'};
 const assets={};for(const f of files)assets['/'+f]={body:await readFile(new URL('public/'+f,import.meta.url),'utf8'),type:types[f.split('.').pop()]};
 for(const file of ['tyrolien-plateau.webp','jeux-plateaux.webp','grand-soir.webp','grand-soir-salon.webp','grand-soir-univers.webp','une-seconde-plateau.webp','studio-tv.webp','fonts/barlow.woff','fonts/dm.woff'])assets['/'+file]={
@@ -47,11 +47,12 @@ const tyrolien=(await Promise.all(['public/roulette.js','public/teams.js','publi
  path=>readFile(new URL(path,import.meta.url),'utf8')
 ))).map(source=>source.replace(/^import .*;$/gm,'').replace(/^export /gm,'')).join('\n');
 worker=worker.replace(/^import .*from '\.\/deezer-enrichment\.js';$/m,'');
-const enrichment=(await readFile(new URL('src/deezer-enrichment.js',import.meta.url),'utf8')).replace(/^export /gm,'');
+const enrichment=(await readFile(new URL('src/deezer-enrichment.js',import.meta.url),'utf8')).replace(/^import .*;$/gm,'').replace(/^export /gm,'');
 const catalog=(await readFile(new URL('src/catalog.js',import.meta.url),'utf8')).replace(/^import .*from '\.\/deezer-enrichment\.js';$/m,'').replaceAll('export ','');
-const engine=(await readFile(new URL('public/engine.js',import.meta.url),'utf8')).split('export const DEMO=')[0].replaceAll('export ','');
+const versions=(await readFile(new URL('public/music-live-curation.js',import.meta.url),'utf8')).replace(/^export /gm,'')+'\n'+(await readFile(new URL('public/music-versions.js',import.meta.url),'utf8')).replace(/^import .*;$/gm,'').replace(/^export /gm,'');
+const engine=(await readFile(new URL('public/engine.js',import.meta.url),'utf8')).split('export const DEMO=')[0].replace(/^import .*;$/gm,'').replaceAll('export ','');
 await mkdir(new URL('dist/',import.meta.url),{recursive:true});
-const bundle='const ASSETS='+JSON.stringify(assets)+';\n'+engine+'\n'+enrichment+'\n'+catalog+'\n'+tyrolien+'\nconst LIBRARY_REVISION='+JSON.stringify(createHash('sha256').update(libraryMaster).update(libraryScreenWorks).update(libraryCorrections).digest('hex').slice(0,12))+';\n'+screenTitles+'\n'+libraryMaster+'\n'+libraryScreenWorks+'\n'+libraryCorrections+'\n'+musicClassification+'\n'+cardArtwork+'\n'+verification+'\n'+smart+'\n'+library+'\n'+worker;
+const bundle='const ASSETS='+JSON.stringify(assets)+';\n'+versions+'\n'+engine+'\n'+enrichment+'\n'+catalog+'\n'+tyrolien+'\nconst LIBRARY_REVISION='+JSON.stringify(createHash('sha256').update(libraryMaster).update(libraryScreenWorks).update(libraryCorrections).digest('hex').slice(0,12))+';\n'+screenTitles+'\n'+libraryMaster+'\n'+libraryScreenWorks+'\n'+libraryCorrections+'\n'+musicClassification+'\n'+cardArtwork+'\n'+verification+'\n'+smart+'\n'+library+'\n'+worker;
 export async function buildLocal(){
  const localBundle=bundle.replace("import { DurableObject } from 'cloudflare:workers';",
   "import { DurableObject, WebSocketRequestResponsePair } from '../local/runtime.mjs';");
@@ -64,4 +65,5 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  await writeFile(new URL('dist/worker.mjs',import.meta.url),bundle);
  console.log('Built Déclic ! — '+Object.keys(assets).length+' assets, standalone Worker bundle.');
 }
+
 

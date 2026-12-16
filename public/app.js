@@ -4212,7 +4212,7 @@ async function resolvePlaylistSelection(selection,{allowPartial=false}={}){
  const sufficientlyPrepared=tracks=>enough(tracks)&&(desired===required||musicQuestions(tracks,{...settings,count:desired}).length>=desired);
  for(let offset=0;offset<limit&&!sufficientlyPrepared(fresh);offset+=8){
   const batch=ordered.slice(offset,offset+8);
-  const missing=batch.filter(candidate=>!known.has(candidate.id));
+  const missing=batch.filter(candidate=>!known.has(candidate.id)&&(!candidate.versionType||candidate.versionType==='studio'));
   const queries=new URLSearchParams(missing.map(({title,artist})=>['q',((settings.musicGame==='coversQuiz'?coverPair(title,artist)?.[4]||title:title)+' '+artist).slice(0,180)]));
   const preview=missing.length?await hostRequest('/api/library/previews?'+queries):null;
   if(preview){
@@ -4234,7 +4234,7 @@ async function resolvePlaylistSelection(selection,{allowPartial=false}={}){
    if(settings.musicGame==='covers')await checkVinylImage(artwork);
    if(artwork&&!candidate.artwork&&candidate.id)try{await hostRequest('/api/library/artwork','POST',{action:'remember',rows:[{id:candidate.id,url:artwork}]});}catch{}
    await checkPreview(hit.preview);
-   return {...hit,artwork,workPoster:candidate.gameWorkPoster,workPosterSource:candidate.gameWorkPosterSource,manualArtwork:candidate.manualArtwork,referenceId:candidate.id,aliasAudioIds:candidate.aliasAudioIds,year:candidate.year,genre:candidate.genre,genres:candidate.genres,origins:candidate.origins,timelineWork:settings.musicGame==='timeline'&&screenSelected,work:candidate.work,workUnconfirmed:candidate.workUnconfirmed,screenSelection:screenMode,screenPlaylists:screenMode?screenPlaylists:undefined,screenOptions:screenMode?screenOptions:undefined,choiceTitles,choiceArtists,entry:specialEntry(candidate),confirmedCover:candidate.confirmedCover};
+   return {...hit,artwork,workPoster:candidate.gameWorkPoster,workPosterSource:candidate.gameWorkPosterSource,manualArtwork:candidate.manualArtwork,referenceId:candidate.id,versionGroup:candidate.versionGroup,compositionMbid:candidate.compositionMbid,aliasAudioIds:candidate.aliasAudioIds,year:candidate.year,genre:candidate.genre,genres:candidate.genres,origins:candidate.origins,timelineWork:settings.musicGame==='timeline'&&screenSelected,work:candidate.work,workUnconfirmed:candidate.workUnconfirmed,screenSelection:screenMode,screenPlaylists:screenMode?screenPlaylists:undefined,screenOptions:screenMode?screenOptions:undefined,choiceTitles,choiceArtists,entry:specialEntry(candidate),confirmedCover:candidate.confirmedCover};
   }));
   for(const result of checked){
    const track=result.status==='fulfilled'&&result.value;

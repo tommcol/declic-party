@@ -40,16 +40,17 @@ export async function inspectVerification({track:t,fields,shared={}},services){
    const m=await services.metadata(t,need);
    if(!m.providerId){
     for(const f of need)put(f,verificationOutcome(m.choices?.length?'review':'missing','Deezer',m.choices?.length?'Plusieurs éditions possibles':'Aucune correspondance exacte'));
-   }else if(t.isrc&&m.isrc&&t.isrc.toUpperCase()!==m.isrc.toUpperCase()){
+   }else if(t.isrc&&m.isrc&&t.isrc.toUpperCase()!==m.isrc.toUpperCase()||t.versionType&&m.versionType&&t.versionType!==m.versionType){
     for(const f of need)put(f,verificationOutcome('review','Deezer','ISRC différent : version à confirmer'));
    }else{
     const confidence=services.policy?automationConfidence(t,m,services.policy):null;
     put('identity',verificationOutcome('verified','Deezer','Crédits identiques'));
     if(has('album'))put('album',{...verificationCompareValue(t.album,m.album),fill:{album:m.album}});
-    if(has('identifiers'))put('identifiers',{...verificationCompareValue(t.isrc,m.isrc),fill:{isrc:m.isrc}});
+    if(has('identifiers'))put('identifiers',{...verificationCompareValue(t.isrc,m.isrc),fill:{isrc:m.isrc,...(m.versionType&&(t.deezerId===m.providerId||t.isrc&&m.isrc&&t.isrc===m.isrc)?{versionType:m.versionType}:{})}});
     if(has('genre'))put('genre',m.metadataRetry?verificationTemporary('Deezer','Informations album temporairement indisponibles'):{...verificationCompareValue(t.genreLabels,m.genreLabels),fill:{genreLabels:m.genreLabels}});
     if(has('year')){
-     if(m.isrc){
+     if((t.versionType&&t.versionType!=='studio')||(m.versionType&&m.versionType!=='studio'))put('year',verificationOutcome('review','MusicBrainz','Version distincte : année originale à confirmer, date d’enregistrement séparée'));
+     else if(m.isrc){
       try{const year=await services.year(m.isrc,t);put('year',{...verificationCompareValue(t.year,year,'MusicBrainz · ISRC'),fill:{year}});}
       catch(e){put('year',verificationTemporary('MusicBrainz',e));}
      }else put('year',verificationOutcome('review','Deezer','Année de l’édition seulement ; année originale non confirmée'));
