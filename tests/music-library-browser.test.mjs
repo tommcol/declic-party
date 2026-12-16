@@ -34,8 +34,8 @@ test('local search tolerates short typing errors without external lookups', () =
 });
 
 test('combined library filters use only the selected reference data', () => {
-  const track = {year: 1984, genres: ['pop'], origins: ['fr'], playlists: ['mix'], localFile: '/music/song.mp3', artwork: '/covers/song.jpg', audioReviewed: true};
-  assert.equal(musicTrackMatchesFilters(track, {decade:'1980',genre:'pop',origin:'fr',playlist:'mix',mp3:'available',preview:'available',cover:'available',verified:'verified'}, true), true);
+  const track = {artist:'Édith Piaf',album:'Hymne à l’amour',year: 1984, genres: ['pop'], origins: ['fr'], playlists: ['mix'], localFile: '/music/song.mp3', artwork: '/covers/song.jpg', audioReviewed: true,popularity:90,difficulty:2};
+  assert.equal(musicTrackMatchesFilters(track, {artist:'Edith Piaf',album:'Hymne à l’amour',year:'1984',decade:'1980',genre:'pop',origin:'fr',playlist:'mix',mp3:'available',preview:'available',cover:'available',verified:'verified',popularity:'90',difficulty:'2'}, true), true);
   assert.equal(musicTrackMatchesFilters(track, {decade:'1990',genre:'pop'}, true), false);
   assert.equal(musicTrackMatchesFilters(track, {mp3:'missing'}, true), false);
   assert.equal(musicTrackMatchesFilters({year:0,genres:[],playlists:[]}, {decade:'1980'}, false), false);

@@ -149,15 +149,28 @@ export function openMusicLibrary(root, request, escape, options={}) {
   const names=(values)=>[...new Map(values.filter(Boolean).map(value=>[normalizeMusicLabel(value),value])).values()].sort((a,b)=>compareMusicLabels(label(a),label(b)));
   const genres=names(tracks.flatMap(track=>track.genreLabels||track.genres||[]));
   const origins=names(tracks.flatMap(track=>track.originLabels||track.origins||[]));
+  options('artist','Artiste',names(tracks.map(track=>track.artist)).map(value=>[value,value]));
+  options('album','Album',names(tracks.map(track=>track.album)).map(value=>[value,value]));
   const decades=[...new Set(tracks.map(track=>Number(track.year||0)).filter(year=>year>0).map(year=>String(Math.floor(year/10)*10)))].sort((a,b)=>Number(a)-Number(b));
+  const years=[...new Set(tracks.map(track=>Number(track.year||0)).filter(year=>year>0))].sort((a,b)=>a-b);
   options('genre','Genre',genres.map(value=>[value,label(value)]));
   options('origin','Origine',origins.map(value=>[value,label(value)]));
+  options('year','Année',years.map(value=>[String(value),String(value)]));
   options('decade','Décennie',decades.map(value=>[value,value+'–'+(Number(value)+9)]));
   const playlistNames=new Map((summary.categories||[]).flatMap(group=>group.playlists.map(item=>[item.id,item.name])));
   for(const item of summary.playlists||[])playlistNames.set(item.id,item.name);
   const playlistIds=[...new Set(tracks.flatMap(track=>track.playlists||[]))].filter(id=>playlistNames.has(id));
   options('playlist','Playlist',playlistIds.map(id=>[id,playlistNames.get(id)]));
   if(tracks.some(track=>Object.hasOwn(track,'versionType')))options('version','Version',names(tracks.map(track=>track.versionType)).map(value=>[value,label(value)]));
+  if(tracks.some(track=>Object.hasOwn(track,'language')))options('language','Langue',names(tracks.map(track=>track.language)).map(value=>[value,label(value)]));
+  const gameValues=names(tracks.flatMap(track=>track.games||track.compatibleGames||[]));
+  options('game','Jeu compatible',gameValues.map(value=>[value,label(value)]));
+  const numericOptions=(key,title,fields)=>{
+   const values=[...new Set(tracks.map(track=>fields.map(field=>track[field]).find(value=>value!==undefined&&value!==null&&value!=='')).filter(value=>value!==undefined&&value!==null&&value!==''))].sort((a,b)=>Number(a)-Number(b));
+   options(key,title,values.map(value=>[String(value),String(value)]));
+  };
+  numericOptions('popularity','Popularité',['popularity','popularityScore']);
+  numericOptions('difficulty','Difficulté',['difficulty','difficultyScore']);
   const has=(...keys)=>tracks.some(track=>keys.some(key=>Object.hasOwn(track,key)));
   if(has('localFile'))options('mp3','MP3',[['available','Disponible'],['missing','Manquant']]);
   if(has('preview','audioPreview','audioReviewed'))options('preview','Extrait',[['available','Disponible'],['missing','Manquant']]);

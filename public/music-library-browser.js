@@ -69,6 +69,13 @@ export function musicTrackMatchesFilters(track, filters = {}, hasPreview = track
     if (key === 'genre' && !(track.genreLabels || track.genres || []).some(value => normalizeMusicLabel(value) === normalizeMusicLabel(expected))) return false;
     if (key === 'origin' && !(track.originLabels || track.origins || []).some(value => normalizeMusicLabel(value) === normalizeMusicLabel(expected))) return false;
     if (key === 'playlist' && !(track.playlists || []).some(value => normalizeMusicLabel(value) === normalizeMusicLabel(expected))) return false;
+    if (key === 'artist' && normalizeMusicLabel(track.artist) !== normalizeMusicLabel(expected)) return false;
+    if (key === 'album' && normalizeMusicLabel(track.album) !== normalizeMusicLabel(expected)) return false;
+    if (key === 'year' && Number(track.year || 0) !== Number(expected)) return false;
+    if (key === 'language' && normalizeMusicLabel(track.language) !== normalizeMusicLabel(expected)) return false;
+    if (key === 'game' && ![track.games || track.compatibleGames].flat().filter(Boolean).some(value => normalizeMusicLabel(value) === normalizeMusicLabel(expected))) return false;
+    if (key === 'popularity' && Number(track.popularity ?? track.popularityScore) !== Number(expected)) return false;
+    if (key === 'difficulty' && Number(track.difficulty ?? track.difficultyScore) !== Number(expected)) return false;
     if (key === 'version' && normalizeMusicLabel(track.versionType) !== normalizeMusicLabel(expected)) return false;
     if (key === 'decade') {
       const year = Number(track.year || 0);
