@@ -43,7 +43,6 @@ try{
  await page.locator('[data-preview-close]').click();
  await page.locator('[data-library="browse-mode"][value="albums"]').click();
  await page.getByRole('heading',{name:'Ma bibliothèque · Albums'}).waitFor();
- await page.locator('.music-alpha [data-library="browse-letter"]').waitFor();
  assert.equal(await page.locator('.music-alpha [data-library="browse-letter"]').count(),28);
  await page.locator('[data-library="playlist"][value="mix"]').first().click();
  // Automatic preview scan must be available directly in the main library.
