@@ -40,6 +40,9 @@ export async function downloadMusicImage(input,{remaining=3,deadline=Date.now()+
   addresses=await Promise.race([lookup(url.hostname,{all:true,family:4}),new Promise((_,reject)=>{
    timer=setTimeout(()=>reject(Error('Délai de résolution dépassé.')),timeout);
   })]);
+ }catch(error){
+  if(['EAI_AGAIN','ENOTFOUND'].includes(error.code))throw Error('Le serveur ne parvient pas à joindre le site de cette image. Vérifiez le lien ou importez le fichier.');
+  throw error;
  }finally{clearTimeout(timer);}
  if(!addresses.length||addresses.some(({address})=>privateIp.check(address)))throw Error('Adresse réseau non publique.');
  return new Promise((resolve,reject)=>{
