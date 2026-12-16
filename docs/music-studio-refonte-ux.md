@@ -2,7 +2,7 @@
 
 ## État de cette livraison
 
-Première intégration de la nouvelle organisation dans `show-experience`. Elle remplace la porte d’entrée fragmentée par six espaces, réutilise les écrans et opérations existants, et regroupe les raccourcis techniques sans retirer leur accès.
+Première intégration de la nouvelle organisation dans `show-experience`. Le raccourci Music Studio de l’accueil ouvre désormais le tableau de bord; les six espaces y sont réellement accessibles. Les écrans et opérations existants restent réutilisés, avec les raccourcis techniques conservés dans un groupe secondaire.
 
 ## Changements livrés
 
@@ -11,21 +11,22 @@ Première intégration de la nouvelle organisation dans `show-experience`. Elle 
 - Page **Mes jeux** présentant les huit jeux actifs du dépôt. Les états détaillés et les taux de préparation ne sont pas inventés : les relations entre chaque jeu et ses ressources ne sont pas encore calculées.
 - Page **Automatisation** donnant accès aux outils déjà présents : analyse des MP3, import Deezer, pochettes et extraits, affiches, classification par transfert et sélection Deezer pour jouer.
 - Navigation cohérente dans la bibliothèque. Les raccourcis techniques historiques restent disponibles dans un groupe secondaire, afin de préserver les parcours existants.
+- Note de continuité ajoutée dans ce document.
 
 ## Préservation
 
-Cette livraison ne touche ni aux fichiers musicaux, ni aux corrections/catalogues, ni aux MP3, ni aux règles des jeux, ni aux services distants. Aucun nouveau service payant ou dépendance n’est ajouté. Les deux commits sont isolés sur `show-experience`; ils peuvent être annulés avec GitHub en les revertant.
+Cette livraison ne touche ni aux fichiers musicaux, ni aux corrections/catalogues, ni aux MP3, ni aux règles des jeux, ni aux services distants. Aucun nouveau service payant ou dépendance n’est ajouté. Les changements de code sont isolés sur `show-experience` et peuvent être annulés en revertant les commits dédiés.
 
 ## Vérifications réellement effectuées
 
-Workflow GitHub Actions du commit `ce2e76b6160bf775dabf8178f186f8f181f26a9a` : **succès**.
+Workflow GitHub Actions du commit `cc847a4d741764e50bdd450851e4544690214429` : **succès** pour les deux jobs (`check` et `tv-browser`).
 
 - `npm test`
 - Compilation du serveur local via `buildLocal()`
-- Parcours navigateur de Music Studio, choix et mémorisation des dossiers, import, pochettes, affiches, analyse MP3 et éditeur de fiche
+- Parcours navigateur du tableau de bord, des six espaces, du retour vers l’accueil, de la bibliothèque, du choix et de la mémorisation des dossiers, de l’import, des pochettes, des affiches, de l’analyse MP3 et de l’éditeur de fiche
 - Tests navigateur des huit jeux, reconnexion, lecture audio, animations TV, GPU/secours 2D, roulettes, commandes de manche, Bingo et bilan après élimination
 
-Le premier parcours navigateur avait détecté la disparition de raccourcis techniques. Ils ont été rétablis dans le groupe secondaire avant le passage réussi. Les tests GitHub ne remplacent pas l’essai sur l’installation Batocera du créateur.
+Le premier parcours a détecté la disparition de raccourcis techniques; ils ont été restaurés dans le groupe secondaire. Le test de navigation a ensuite été adapté aux nouveaux retours entre bibliothèque, tableau de bord et accueil. Les deux jobs du dernier commit ont réussi. Ces tests GitHub ne remplacent pas l’essai sur l’installation Batocera du créateur.
 
 ## Suite nécessaire pour achever le chantier
 
