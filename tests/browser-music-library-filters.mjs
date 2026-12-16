@@ -13,7 +13,7 @@ const tracks=[
 const summary={
  categories:[{id:'main',name:'Bibliothèque',icon:'♫',playlists:[{id:'mix',name:'Toutes les chansons',references:3,icon:'♫'},{id:'fr',name:'Français',references:1,icon:'🇫🇷'},{id:'pop',name:'Pop',references:1,icon:'🎸'}]}],
  filterFamilies:{origin:[],period:[],genres:[],artists:[],themes:[]},
- manualMusicTags:['fr','pop'],playlists:[{id:'custom',name:'Mes classiques',references:1,imported:true,source:'Deezer'}],total:3,references:3,import:{version:'test'},localAudio:false
+ manualMusicTags:['fr','pop'],playlists:[{id:'custom',name:'Mes classiques',references:1,imported:true,source:'Deezer'}],total:3,references:3,import:{version:'test'},localAudio:true
 };
 const escape=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const page=`<!doctype html><meta charset="utf-8"><div id="root"></div><script type="module">
