@@ -1,0 +1,64 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtemp,rm} from 'node:fs/promises';
+import {join} from 'node:path';
+import {tmpdir} from 'node:os';
+import {qualityRow,qualityMatches,filterQuality,qualityPlaylist,qualityLabels,qualityPriority} from '../public/music-quality.js';
+import {verificationFields} from '../src/music-verification.js';
+import {buildLocal} from '../build.mjs';
+import {openStorage} from '../local/storage.mjs';
+import {createMusicResources} from '../local/music-resources.mjs';
+const track=(id,changes={})=>({id,title:'Titre '+id,artist:'Édith Piaf',album:'Album',year:1990,playlists:['mix','pop'],localFile:false,excerpt:true,artwork:'https://example.org/a.jpg',genre:true,identifiers:true,records:Object.fromEntries(verificationFields.map(f=>[f,{status:'verified',at:'2026-01-01T00:00:00Z'}])),...changes});
+test('Les ressources locales et distantes sont indépendantes ; les affiches ne sont requises que pour les œuvres',()=>{
+ const rows=[qualityRow(track('a')),qualityRow(track('b',{excerpt:false,localFile:true})),qualityRow(track('c',{excerpt:false,artwork:null,year:null})),qualityRow(track('d',{work:'Film',playlists:['mix','films'],excerpt:false,remoteStatus:'unavailable',localFile:true}))];
+ assert.equal(rows[0].playable,true);assert.ok(rows[0].issue.includes('mp3'));assert.ok(!rows[0].issue.includes('poster'));
+ assert.equal(rows[1].playable,true);assert.equal(rows[1].priority,'secondary');assert.ok(rows[1].issue.includes('excerpt'));
+ assert.equal(rows[2].priority,'blocking');
+ const coverMissing=qualityRow(track('z',{artwork:null}));assert.equal(qualityPriority(coverMissing,'covers','mix'),'blocking');assert.equal(qualityPriority(coverMissing,'blind','mix'),'important');assert.equal(rows[3].playable,true);assert.ok(rows[3].issue.includes('unavailable'));assert.ok(rows[3].issue.includes('poster'));
+ assert.ok(!rows[3].issue.includes('excerpt'));
+ for(const key of Object.keys(qualityLabels))assert.equal(rows.filter(r=>qualityMatches(r,key)).length,filterQuality(rows,{kind:key}).length);
+ assert.deepEqual(filterQuality(rows,{kind:'excerpt',artist:'edith',year:'199',playlist:'pop'}).map(r=>r.id),['b']);
+ const p=qualityPlaylist(rows,'mix');assert.equal(p.playable,3);assert.equal(p.compatible.blind,3);assert.equal(p.compatible.covers,3);assert.equal(p.excerpt,2);
+});
+test('Une source en erreur temporaire ne suffit pas ; une correction retire immédiatement l’anomalie',()=>{
+ const r=track('e',{records:{audio:{status:'temporary-error'}}});
+ const failed=qualityRow(r);assert.equal(failed.playable,false);assert.ok(failed.issue.includes('temporary'));assert.ok(failed.issue.includes('unavailable'));
+ const corrected=qualityRow({...r,localFile:true,records:{audio:{status:'manual'}}});assert.equal(corrected.playable,true);assert.ok(!corrected.issue.includes('temporary'));assert.ok(!corrected.issue.includes('unavailable'));
+ const complete=qualityRow(track('f',{localFile:true}));assert.equal(complete.verified,true);
+});
+test('6000 références : compteurs et pagination filtrable sans recherche externe',()=>{
+ const rows=Array.from({length:6000},(_,i)=>qualityRow(track(String(i),{excerpt:i%3===0,localFile:i%2===0})));
+ assert.equal(filterQuality(rows,{kind:'excerpt'}).length,4000);
+ assert.equal(qualityPlaylist(rows,'mix').playable,4000);
+});
+test('SQLite et API : sélection groupée exacte, exclusion des autres titres et actualisation après correction', {timeout:60000},async t=>{
+ await buildLocal();
+ const {default:worker,MusicLibrary}=await import('../dist/local-worker.mjs');
+ const dir=await mkdtemp(join(tmpdir(),'declic-quality-')),storage=openStorage(dir,()=>{});
+ t.after(async()=>{storage.close();await rm(dir,{recursive:true,force:true});});
+ const credentials='c'.repeat(64), origin='http://localhost:3000';
+ const owner=Buffer.from(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(credentials))).toString('hex');
+ const env={DECLIC_LOCAL:'true',musicResources:createMusicResources(dir),musicAssistant:{configured:()=>({mp3Configured:true}),hasAudio:()=>false},ROOMS:{getByName:()=>({evening:async()=>({body:{active:false}})})}};
+ env.MUSIC_LIBRARY={getByName:name=>new Proxy({},{get:(_,method)=>(...args)=>storage.library(name,true,state=>new MusicLibrary({storage:state},env)[method](...args))})};
+ const library=env.MUSIC_LIBRARY.getByName(owner);
+ library.importDeezer({id:'975001',name:'Qualité recette',songs:[1,2].map(n=>({providerId:String(975010+n),title:'Qualité recette '+n,artist:'Artiste qualité recette',album:'Album qualité',hasPreview:true}))});
+ const call=async(path,data,expected=200,authorization='Bearer '+credentials)=>{
+  const response=await worker.fetch(new Request(origin+'/api/library/'+path,{method:data?'POST':'GET',headers:{authorization,origin,'content-type':'application/json'},body:data?JSON.stringify(data):undefined}),env);
+  assert.equal(response.status,expected,await response.clone().text());return response.json();
+ };
+ await call('quality',null,403,'');
+ const first=await call('quality'),fixture=first.rows.filter(t=>t.artist==='Artiste qualité recette');
+ assert.equal(fixture.length,2);
+ const [a,b]=fixture;assert.ok(a.playlists.some(id=>first.playlists.find(p=>p.id===id)?.name==='Qualité recette'));
+ assert.equal(qualityRow(a).issue.includes('artwork'),true);
+ await call('verifications',{action:'start',mode:'missing',ids:[],fields:['artwork']},400);
+ const started=await call('verifications',{action:'start',mode:'missing',ids:[a.id],fields:['artwork','album']});
+ assert.equal(started.job.total,1);
+ const next=library.verificationNext();assert.equal(next.entry.id,a.id);assert.deepEqual(next.fields,['artwork']);
+ const expected=Object.fromEntries(Object.entries(next.records).map(([field,r])=>[field,r.signature]));
+ library.verificationFinish(next.job.id,next.job.cursor,expected,{artwork:{status:'verified',source:'Simulation',fill:{artwork:'https://x.dzcdn.net/quality.jpg'}}});
+ const second=await call('quality'),updated=second.rows.find(r=>r.id===a.id),untouched=second.rows.find(r=>r.id===b.id);
+ assert.equal(qualityRow(updated).issue.includes('artwork'),false);assert.equal(qualityRow(untouched).issue.includes('artwork'),true);
+ assert.equal(second.job.status,'done');
+ const repeat=await call('verifications',{action:'start',mode:'missing',ids:[a.id],fields:['artwork']});assert.equal(repeat.job.total,0);
+});

@@ -506,21 +506,47 @@ export class MusicLibrary extends DurableObject {
   if(!job)return null;
   return {...job,remaining:Math.max(0,job.total-job.processed),tracksRemaining:job.queueLength-job.cursor};
  }
- verificationStart(mode,id,fields){
+ qualitySnapshot(){
+  const raw=this.allTracks(), excluded=this.exclusions(), stored=this.verificationRows(), corrections=this.manualCorrections(), resources=this.musicResourceState(), attempts=this.verificationArtworkAttempts(), previews=this.previews(), retries=this.previewRetryRows();
+  const saved=this.savedPlaylists(), byId=this.playlistMatcher(new Map(saved.map(p=>[p.id,p])));
+  const playlists=[...new Map([...libraryGroups().flatMap(g=>g.playlists),...saved].map(p=>[p.id,{id:p.id,name:p.name}])).values()];
+  const validPlaylists=new Set(playlists.map(p=>p.id)),savedIds=new Set(saved.map(p=>p.id)),rawById=new Map(raw.map(t=>[t.id,t]));
+  const duplicateIds=new Set(this.catalogView(raw,'duplicates').filter(t=>t.duplicateReview&&!t.duplicateGroup).map(t=>t.id));
+  const rows=this.catalogView(raw).filter(t=>!excluded.has(t.id)).map(t=>{
+   const track=this.verificationTrack(rawById.get(t.id)||t,previews,retries), records=this.verificationRecords(track,stored.get(t.id),this.verificationContext(track,corrections,resources,attempts));
+   const remote=this.previewInfo(previews,{...t,localId:null});
+   return {id:t.id,title:t.title,artist:t.artist,album:t.album||null,year:t.year||null,artwork:t.artwork||null,work:t.work||null,workUnconfirmed:!!t.workUnconfirmed,workPoster:t.workPoster||t.gameWorkPoster||null,
+    playlists:[...new Set(['mix',...t.playlists.filter(id=>validPlaylists.has(id)&&!savedIds.has(id)),...saved.filter(p=>byId(p.id)(t)).map(p=>p.id)])],confirmedCover:t.confirmedCover||null,localFile:track.localFile,excerpt:!!remote.preview?.preview,remoteStatus:remote.audioStatus||null,
+    genre:!!t.genreLabels?.length,identifiers:!!(t.isrc||t.deezerId||t.recordingMbid),classificationReview:!!t.classificationReview,duplicate:duplicateIds.has(t.id),
+    records:Object.fromEntries(Object.entries(records).map(([f,r])=>[f,{status:r.status,at:r.at,detail:f==='audio'?r.detail:undefined}]))};
+  });
+  return {rows,playlists,job:this.verificationView()};
+ }
+ qualityNeedsVerification(track,records,field,previews){
+  const needed={audio:!this.previewInfo(previews,{...track,localId:null}).preview?.preview,artwork:!track.artwork,album:!track.album,year:!track.year,identity:!track.title||!track.artist,genre:!track.genreLabels?.length,identifiers:!(track.isrc||track.deezerId||track.recordingMbid),classification:track.classificationReview,poster:!!track.work&&!track.workPoster,mp3:!track.localFile};
+  return needed[field]||['review','temporary-error'].includes(records[field].status);
+ }
+ verificationStart(mode,id,fields,ids=null){
   if(!this.localAudio||!['missing','retry','new','track','force'].includes(mode)||!Array.isArray(fields)||!fields.length||fields.some(f=>!verificationFields.includes(f)))return {error:'Commande invalide.'};
   const prior=this.verificationJob();if(prior&&prior.cursor<prior.queueLength&&!['done','stopped'].includes(prior.status))return {error:'Une recherche existe déjà. Reprenez-la ou arrêtez-la.'};
   const corrections=this.manualCorrections(),resources=this.musicResourceState(),stored=this.verificationRows(),previews=this.previews(),retries=this.previewRetryRows(),excluded=this.exclusions(),imported=new Set(this.importState().tracks.map(t=>t.id));
   const attempts=this.verificationArtworkAttempts();
-  const tracks=this.allTracks().filter(t=>id?t.id===id:!excluded.has(t.id));
+  const selected=ids?new Set(ids):null;
+  const tracks=this.allTracks().filter(t=>id?t.id===id:!excluded.has(t.id)&&(!selected||selected.has(t.id)));
   if(id&&!tracks.length)return {error:'Titre inconnu.'};
   const items=tracks.map(t=>{const track=this.verificationTrack(t,previews,retries);return {track,records:this.verificationRecords(track,stored.get(t.id),this.verificationContext(track,corrections,resources,attempts)),isNew:imported.has(t.id)&&!stored.has(t.id)};});
-  const plan=planVerification(items,mode,[...new Set(fields)]);
+  const requested=[...new Set(fields)];
+  const plan=selected&&mode==='missing'?items.reduce((acc,item)=>{
+   const needed=requested.filter(f=>this.qualityNeedsVerification(item.track,item.records,f,previews));
+   const part=planVerification([item],mode,needed);
+   acc.queue.push(...part.queue);acc.total+=part.total;acc.ignored+=part.ignored+requested.length-needed.length;return acc;
+  },{queue:[],total:0,ignored:0}):planVerification(items,mode,requested);
   const shared={};
   if(['missing','new'].includes(mode))for(const {track,records} of items)for(const f of ['artwork','poster']){
    const record=records[f],key=f==='artwork'?track.albumResourceId:track.primaryWork;
    if(key&&record.share&&['verified','missing'].includes(record.status))shared[f+':'+key]=Object.fromEntries(Object.entries(record).filter(([k])=>!['signature','at','attempts','nextAt'].includes(k)));
   }
-  const job={id:crypto.randomUUID(),mode,scope:id||null,queueLength:plan.queue.length,total:plan.total,ignored:plan.ignored,cursor:0,processed:0,recovered:0,failed:0,review:0,skipped:0,status:plan.total?'running':'done',created:new Date().toISOString()};
+  const job={id:crypto.randomUUID(),mode,scope:id||null,qualityScoped:Boolean(selected),queueLength:plan.queue.length,total:plan.total,ignored:plan.ignored,cursor:0,processed:0,recovered:0,failed:0,review:0,skipped:0,status:plan.total?'running':'done',created:new Date().toISOString()};
   this.db.exec('BEGIN IMMEDIATE');
   try{
    this.db.exec('CREATE TABLE IF NOT EXISTS library_verification_queue (position INTEGER PRIMARY KEY,data TEXT NOT NULL)');
@@ -550,7 +576,8 @@ export class MusicLibrary extends DurableObject {
   if(!job||job.status!=='running'||job.cursor>=job.queueLength)return {job:this.verificationView(job)};
   const entry=this.verificationEntry(job.cursor),card=this.exclusions().has(entry.id)&&!job.scope?null:this.verificationCard(entry.id);
   if(!card)return {job:this.verificationView(job),entry,fields:[]};
-  const fields=entry.fields.filter(f=>shouldVerify(card.records[f],job.mode));
+  const previews=job.qualityScoped&&job.mode==='missing'?this.previews():null;
+  const fields=entry.fields.filter(f=>shouldVerify(card.records[f],job.mode)&&(!previews||this.qualityNeedsVerification(card.track,card.records,f,previews)));
   const shared={};for(const f of fields){
    const key=f==='artwork'?card.track.albumResourceId:f==='poster'?card.track.primaryWork:null;
    const row=key&&this.db.exec('SELECT data FROM library_verification_shared WHERE key=?',f+':'+key).toArray()[0];

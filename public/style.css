@@ -824,3 +824,26 @@
 .library-card .resource-image { width: min(135px, 100%); }
 [data-resource-drop] { margin-block: 1rem; }
 [data-resource-preview] .resource-image { margin-block: .75rem; }
+
+/* Music Studio — tableau de bord qualité */
+.quality-completion{display:grid;grid-template-columns:auto 1fr;gap:.45rem 1rem;align-items:center;margin:1rem 0}
+.quality-completion progress{width:100%;height:1rem;accent-color:#70ca9b}
+.quality-completion small{grid-column:1/-1}
+.quality-counts{display:grid;grid-template-columns:repeat(auto-fit,minmax(138px,1fr));gap:.45rem;margin:1rem 0}
+.quality-counts .music-hub-card{min-height:76px;padding:.65rem;gap:.2rem;text-align:left}
+.quality-counts strong{font-size:1.55rem;font-variant-numeric:tabular-nums}
+.quality-counts button[aria-pressed=true]{outline:2px solid #e3bd75;outline-offset:-2px}
+.quality-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.45rem;margin:.75rem 0}
+.quality-filters label{display:grid;gap:.25rem;font-size:.85rem}
+.quality-filters input,.quality-filters select{min-width:0;width:100%}
+.quality-table-wrap{overflow-x:auto;margin:.5rem 0}
+.quality-table{width:100%;border-collapse:collapse;font-size:.86rem;text-align:left}
+.quality-table th,.quality-table td{padding:.5rem;border-bottom:1px solid #ffffff20;vertical-align:middle}
+.quality-song{display:flex;align-items:center;gap:.45rem;min-width:145px}
+.quality-song img,.quality-placeholder{width:42px;height:42px;object-fit:cover;flex:none;border-radius:4px;background:#ffffff16}
+.quality-placeholder{display:grid;place-items:center}
+.quality-priority{font-weight:bold;display:block}
+.quality-priority[data-priority=blocking]{color:#ff8989}
+.quality-priority[data-priority=important]{color:#f3c87a}
+.quality-priority[data-priority=secondary]{color:#b6c8dd}
+.quality-games{display:flex;flex-wrap:wrap;gap:.45rem 1rem;margin:.5rem 0}

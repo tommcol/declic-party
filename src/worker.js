@@ -133,6 +133,14 @@ async function libraryRoute(req,env,url){
  if(!credential)return json({error:'Accès animateur refusé.'},403);
  const owner=await digest(credential);
  const library=env.MUSIC_LIBRARY.getByName(owner);
+ if(url.pathname==='/api/library/quality'&&env.DECLIC_LOCAL==='true'){
+  if(req.method!=='GET')return json({error:'Méthode non autorisée.'},405);
+  try{
+   const snapshot=await library.qualitySnapshot();
+   const legacy=env.workPosters?await env.workPosters.status(await library.screenPosterInventory()):null;
+   return json({...snapshot,legacyPosters:legacy?.posters||{}});
+  }catch(error){return json({error:error.message},400);}
+ }
  if(url.pathname==='/api/library/verifications'&&env.DECLIC_LOCAL==='true'){
   try{
    if(req.method==='GET'){
@@ -140,7 +148,7 @@ async function libraryRoute(req,env,url){
     return json({job:await library.verificationView()});
    }
    if(req.method!=='POST'||req.headers.get('Origin')!==url.origin)return json({error:'Origine ou méthode refusée.'},403);
-   const data=JSON.parse(await boundedText(req,4096));
+   const data=JSON.parse(await boundedText(req,1024*1024));
    if(['pause','stop','resume'].includes(data.action))return json(await library.verificationControl(data.action));
    const evening=await env.ROOMS.getByName('host:'+owner).evening('GET',{});
    if(evening.body?.active)return json({error:'Clôturez la soirée avant de vérifier la bibliothèque.'},409);
@@ -148,7 +156,8 @@ async function libraryRoute(req,env,url){
    if(data.action==='mark'){const result=await library.verificationMark(data.id,data.field,data.status,data.source,data.signature);return json(result,result.error?409:200);}
    if(data.action==='start'){
     if(!['missing','retry','new','track','force'].includes(data.mode)||data.mode==='track'&&!data.id||data.mode==='force'&&data.confirm!==true||data.id&&typeof data.id!=='string')return json({error:'Commande invalide ou confirmation requise.'},400);
-    const result=await library.verificationStart(data.mode,data.id||null,data.fields||verificationFields);
+    if(data.ids!==undefined&&(!Array.isArray(data.ids)||!data.ids.length||data.ids.length>10000||data.ids.some(id=>typeof id!=='string'||id.length>512)||data.id||!['missing','retry'].includes(data.mode)))return json({error:'Sélection groupée invalide.'},400);
+    const result=await library.verificationStart(data.mode,data.id||null,data.fields||verificationFields,data.ids||null);
     return json(result,result.error?409:200);
    }
    if(data.action!=='step')return json({error:'Action inconnue.'},400);
