@@ -87,6 +87,7 @@ try{
  const shallow=page.locator('.music-library-tracks li').filter({hasText:'A Star Is Born (Shallow)'}).first();
  await shallow.locator('[data-library="edit-music"]').click();
  await page.locator('[data-card-availability]').filter({hasText:'Fiche locale'}).waitFor();
+ await page.locator('[data-library="editor-tab"][value="album"]').click();
  await page.locator('[data-music-edit="releaseYear"]').fill('2018');
  await page.locator('[data-library="music-editor-save"]').click();
  await page.locator('[data-library-message]').filter({hasText:'Fiche musicale enregistrée'}).waitFor();
@@ -96,8 +97,24 @@ try{
  page.once('dialog',dialog=>dialog.accept());
  await page.locator('[data-library="card-restore"]').click();
  await page.locator('[data-library-message]').filter({hasText:'Fiche actualisée'}).waitFor();
- await page.locator('[data-library="editor-tab"][value="identity"]').click();
+ await page.locator('[data-library="editor-tab"][value="album"]').click();
  assert.equal(await page.locator('[data-music-edit="releaseYear"]').inputValue(),'');
+ const artworkPng=await page.evaluate(()=>{
+  const canvas=document.createElement('canvas');
+  canvas.width=24;canvas.height=24;
+  const context=canvas.getContext('2d');
+  context.fillStyle='#aa5511';context.fillRect(0,0,24,24);
+  return canvas.toDataURL('image/png').split(',')[1];
+ });
+ await page.locator('[data-card-image-file]').setInputFiles({name:'pochette.png',mimeType:'image/png',buffer:Buffer.from(artworkPng,'base64')});
+ await page.locator('[data-library="card-art-preview"]').click();
+ await page.locator('[data-card-artwork-preview] img').waitFor();
+ await page.locator('[data-library="card-art-save"]').click();
+ await page.locator('[data-library-message]').filter({hasText:'Pochette enregistrée'}).waitFor();
+ const savedCover=page.locator('.music-editor-header img');
+ assert.match(await savedCover.getAttribute('src'),/^\/api\/music\/card-artwork\//);
+ await page.waitForFunction(()=>document.querySelector('.music-editor-header img')?.naturalWidth===24);
+
  await page.locator('[data-library="editor-tab"][value="screen"]').click();
  assert.equal(await page.locator('[data-music-edit="work"]').inputValue(),'A Star Is Born');
  assert.equal(await page.locator('[data-music-edit-screen][value="films"]').isChecked(),true);
