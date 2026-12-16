@@ -51,7 +51,7 @@ try{
  assert.equal(await page.locator('.music-alpha [data-library="browse-letter"]').count(),28);
  await page.locator('[data-library="browse-mode"][value="titles"]').click();
  await page.locator('[data-library="browse-query"]').fill('');
- await page.locator('[data-library="browse-filter"][data-filter="genre"]').selectOption('pop');
+ await page.locator('[data-library="browse-filter"][data-filter="genre"]').selectOption('Pop');
  await page.locator('[data-library="browse-filter"][data-filter="decade"]').selectOption('2010');
  await page.locator('[data-library="browse-filter"][data-filter="mp3"]').selectOption('available');
  assert.equal(await page.locator('.music-library-tracks li').count(),1);

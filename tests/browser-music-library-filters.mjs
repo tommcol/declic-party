@@ -40,7 +40,7 @@ try{
  await tab.locator('[data-library="browse-filter"][data-filter="genre"]').waitFor();
  await tab.locator('[data-library="browse-filter"][data-filter="artist"]').selectOption('Lady Gaga');
  await tab.locator('[data-library="browse-filter"][data-filter="album"]').selectOption('A Star Is Born');
- await tab.locator('[data-library="browse-filter"][data-filter="genre"]').selectOption('pop');
+ await tab.locator('[data-library="browse-filter"][data-filter="genre"]').selectOption('Pop');
  await tab.locator('[data-library="browse-filter"][data-filter="year"]').selectOption('2018');
  await tab.locator('[data-library="browse-filter"][data-filter="decade"]').selectOption('2010');
  await tab.locator('[data-library="browse-filter"][data-filter="mp3"]').selectOption('available');
