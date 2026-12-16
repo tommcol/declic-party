@@ -30,6 +30,7 @@ function persistentMusicPreview(){
  return dock;
 }
 document.addEventListener('declic-music-preview',async event=>{
+ if(activeEvening){toast('Préécoute désactivée pendant une soirée active.');return;}
  const item=event.detail||{},dock=persistentMusicPreview(),audio=dock.querySelector('[data-preview-audio]');
  try{const source=new URL(item.url,location.href);if(!['http:','https:'].includes(source.protocol)||source.origin!==location.origin&&source.protocol!=='https:')throw Error('Adresse audio non prise en charge.');
  dock.querySelector('[data-preview-title]').textContent=item.title||'Préécoute';dock.querySelector('[data-preview-artist]').textContent=item.artist||'';dock.querySelector('[data-preview-status]').textContent='Préécoute de '+(item.title||'ce morceau')+' en cours.';
@@ -2857,6 +2858,7 @@ async function changeEvening(end=false,reuse=false){
   if(active)resetEveningSetup(reuse?savedSettings:null);
   else view='home';
   activeEvening=active;useEveningHistory();
+  if(active)document.querySelector('#declic-music-preview-dock [data-preview-close]')?.click();
   write('declic.hostSessionChanged',id);
   if(active)openHostRoom(active,[],'normal','setup');
  }catch(error){
