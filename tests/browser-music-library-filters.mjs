@@ -19,7 +19,7 @@ const page=`<!doctype html><meta charset="utf-8"><div id="root"></div><script ty
 import {openMusicLibrary} from '/music-library.js';
 const summary=${JSON.stringify(summary)}, tracks=${JSON.stringify(tracks)};
 window.bulkUpdates=[];
-const request=async(path,method,body)=>{if(path==='/api/library/correction'){window.bulkUpdates.push(body);return {};}return path==='/api/library'?summary:path.startsWith('/api/library/tracks')?{tracks,total:tracks.length,next:null}:{};};
+const request=async(path,method,body)=>{if(path==='/api/library/correction'){window.bulkUpdates.push(body);const track=tracks.find(item=>item.id===body.id);if(track)track.playlists=[...track.playlists.filter(id=>!summary.manualMusicTags.includes(id)),...body.changes.tags];return {};}return path==='/api/library'?summary:path.startsWith('/api/library/tracks')?{tracks,total:tracks.length,next:null}:{};};
 openMusicLibrary(document.querySelector('#root'),request,value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char])),{playlist:'mix',favorites:()=>[],isSelected:()=>false,select:()=>{},favorite:()=>{},invalidate:()=>{}});
 </script>`;
 const server=createServer(async(req,res)=>{
@@ -73,5 +73,17 @@ try{
   {id:'browse-2',action:'save',changes:{tags:['fr']}}
  ]);
  assert.match(await tab.locator('[data-library-message]').textContent(),/2 titre\(s\) mis à jour/);
+ await tab.evaluate(()=>{window.bulkUpdates=[];});
+ await tab.locator('[data-library="browse-select"][value="browse-1"]').check();
+ await tab.locator('[data-library="browse-select"][value="browse-2"]').check();
+ await tab.locator('[data-library="browse-bulk-playlist"]').selectOption('fr');
+ tab.once('dialog',dialog=>dialog.accept());
+ await tab.locator('[data-library="browse-bulk-remove"]').click();
+ await tab.waitForFunction(()=>window.bulkUpdates.length===2);
+ assert.deepEqual(await tab.evaluate(()=>window.bulkUpdates),[
+  {id:'browse-1',action:'save',changes:{tags:['pop']}},
+  {id:'browse-2',action:'save',changes:{tags:[]}}
+ ]);
+ assert.equal(await tab.locator('.music-library-tracks li').count(),2);
  console.log('Music Studio : filtres, tris, colonnes, comparaison et ajout groupé vérifiés dans Chromium.');
 }finally{await browser?.close();await new Promise(resolve=>server.close(resolve));}
