@@ -1,5 +1,5 @@
 import {knownCoverRelations} from './catalog.js';
-import {MUSIC_ALPHABET, alphabetCounts, compareMusicLabels, filterMusicAlphabet, normalizeMusicLabel} from './music-library-browser.js';
+import {MUSIC_ALPHABET, alphabetCounts, compareMusicLabels, filterMusicAlphabet, musicSearchMatches, normalizeMusicLabel} from './music-library-browser.js';
 const normalizeSearch=value=>value.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
 const screenTags=['films','series','cartoons','tv','shows','disney','ads'];
 const format=new Intl.NumberFormat('fr-FR');
@@ -134,7 +134,7 @@ export function openMusicLibrary(root, request, escape, options={}) {
    if(typeof row==='string')return normalizeMusicLabel(row).includes(needle);
    const searchable=[row.name,row.artist,row.year,row.kind,row.group,
     ...(row.tracks||[]).flatMap(track=>[track.title,track.artist,track.album,track.year,track.work,...(track.genres||[]).map(label),...(track.origins||[]).map(label)])].join(' ');
-   return normalizeMusicLabel(searchable).includes(needle);
+   return musicSearchMatches(searchable,browseQuery);
   });
  }
  function browseTrackList(tracks){
