@@ -2,8 +2,8 @@ import {mkdirSync,readFileSync,writeFileSync,renameSync} from 'node:fs';
 import {join} from 'node:path';
 import {randomUUID} from 'node:crypto';
 
-export const automationGroups={audio:['audio'],images:['artwork','poster'],metadata:['identity','album','year','genre','identifiers'],classification:['classification'],verify:['audio','mp3','artwork','poster','identity','album','year','genre','identifiers','classification'],duplicates:[],playlists:[]};
-const defaults={mode:'manual',interval:24,high:90,probable:65,playlists:[]};
+export const automationGroups={audio:['audio'],images:['artwork','poster'],metadata:['identity','album','year','genre','identifiers'],classification:['classification'],verify:['audio','mp3','artwork','poster','identity','album','year','genre','identifiers','classification'],duplicates:[],playlists:[],analysis:[],'analysis-advanced':[]};
+const defaults={mode:'manual',interval:24,high:90,probable:65,playlists:[],analyzeNew:false};
 const terminal=new Set(['done','cancelled','error']);
 export function createMusicAutomation(directory,{run,eveningActive,clock=Date.now,delay=1500,enabled=true}){
  mkdirSync(directory,{recursive:true,mode:0o700});
@@ -14,23 +14,27 @@ export function createMusicAutomation(directory,{run,eveningActive,clock=Date.no
  const save=()=>{for(const p of Object.values(profiles)){const old=p.tasks.filter(t=>terminal.has(t.status)&&!(t.status==='cancelled'&&t.jobId&&!t.cleaned));const discard=new Set(old.slice(0,Math.max(0,old.length-100)).map(t=>t.id));p.tasks=p.tasks.filter(t=>!discard.has(t.id));}const tmp=path+'.tmp';writeFileSync(tmp,JSON.stringify(profiles),{mode:0o600});renameSync(tmp,path);};
  const profile=owner=>profiles[owner]??={settings:{...defaults},tasks:[],nextAt:0,paused:false};
  const validOwner=owner=>/^[a-f0-9]{64}$/.test(owner);
- function enqueue(p,kind,mode='missing',priority=50){
+ function enqueue(p,kind,mode='missing',priority=50,scope=null,scopeIds=null){
   if(!Object.hasOwn(automationGroups,kind))throw Error('Tâche inconnue.');
   if(p.tasks.some(t=>t.kind===kind&&!terminal.has(t.status)))return;
-  p.tasks.push({id:randomUUID(),kind,mode,priority,status:'queued',created:clock(),settings:structuredClone(p.settings)});
+  p.tasks.push({id:randomUUID(),kind,mode,priority,status:'queued',created:clock(),settings:structuredClone(p.settings),...(scope?{scope}:{}),...(scopeIds?{scopeIds}:{})});
  }
- function view(owner){const p=profile(owner);return {settings:p.settings,paused:p.paused,evening:eveningActive(),nextAt:p.nextAt,tasks:p.tasks.slice().reverse()};}
+ function view(owner){const p=profile(owner);return {settings:p.settings,paused:p.paused,evening:eveningActive(),nextAt:p.nextAt,tasks:p.tasks.slice().reverse().map(({targets,scopeIds,...task})=>task)};}
  function command(owner,data){
   if(!enabled||!validOwner(owner))throw Error('Assistant indisponible sur ce serveur.');
   const p=profile(owner),action=data.action;
   if(action==='settings'){
    const s=data.settings||{};
    if(!['manual','automatic','scheduled'].includes(s.mode)||!Number.isInteger(s.interval)||s.interval<1||s.interval>168||!Number.isInteger(s.high)||!Number.isInteger(s.probable)||s.high>100||s.probable<0||s.probable>=s.high||!Array.isArray(s.playlists)||s.playlists.length>100||s.playlists.some(x=>typeof x!=='string'||x.length>512))throw Error('Paramètres invalides.');
-   p.settings={mode:s.mode,interval:s.interval,high:s.high,probable:s.probable,playlists:[...new Set(s.playlists)]};p.nextAt=clock();
+   p.settings={mode:s.mode,interval:s.interval,high:s.high,probable:s.probable,playlists:[...new Set(s.playlists)],analyzeNew:s.analyzeNew===true};p.nextAt=clock();
   }else if(action==='enqueue'){
    const kinds=data.kind==='all'?['verify','duplicates','playlists']:[data.kind];
    if(kinds.some(k=>!Object.hasOwn(automationGroups,k)))throw Error('Tâche inconnue.');
-   for(const k of kinds)enqueue(p,k,data.retry===true?'retry':'missing',k==='audio'?90:k==='verify'?80:k==='images'?70:50);
+   const scope=['analysis','analysis-advanced'].includes(data.kind)?data.scope||'priorities':null;
+   if(scope&&!['priorities','all','selection'].includes(scope))throw Error('Périmètre MP3 invalide.');
+   const scopeIds=scope==='selection'?data.ids:null;
+   if(scope==='selection'&&(!Array.isArray(scopeIds)||!scopeIds.length||scopeIds.length>500||scopeIds.some(id=>typeof id!=='string'||id.length>180)))throw Error('Sélection MP3 invalide (500 fiches maximum par tâche).');
+   for(const k of kinds)enqueue(p,k,data.retry===true?'retry':'missing',k==='audio'?90:k==='verify'?80:k==='images'?70:50,scope,scopeIds?[...new Set(scopeIds)]:null);
   }else if(action==='pause-all')p.paused=true;
   else if(action==='resume-all')p.paused=false;
   else{
@@ -49,6 +53,7 @@ export function createMusicAutomation(directory,{run,eveningActive,clock=Date.no
    if(p.paused)continue;
    if(p.settings.mode!=='manual'&&clock()>=p.nextAt){
     enqueue(p,'verify',p.settings.mode==='automatic'?'new':'missing',80);
+    if(p.settings.analyzeNew)enqueue(p,'analysis','missing',60,'priorities');
     if(p.settings.mode==='scheduled'){enqueue(p,'duplicates');enqueue(p,'playlists');}
     p.nextAt=clock()+(p.settings.mode==='automatic'?15*60000:p.settings.interval*3600000);save();
    }
@@ -72,3 +77,4 @@ export function createMusicAutomation(directory,{run,eveningActive,clock=Date.no
  schedule();
  return {view,command,tick,owns(owner,jobId){return !!profiles[owner]?.tasks.some(t=>t.jobId===jobId&&!terminal.has(t.status));},async close(){stopped=true;clearTimeout(timer);await flight;}};
 }
+

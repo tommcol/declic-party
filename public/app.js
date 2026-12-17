@@ -3496,7 +3496,9 @@ function rememberExcerptResult(){
  if(!q||!Number.isInteger(q.clipStart)||!['title','artist','both'].includes(q.target)||recordedExcerptResults.has(q.id)||!round.results?.length)return;
  const localId=typeof q.trackId==='string'&&q.trackId.match(/^local-([a-f0-9]{32})$/)?.[1];if(!localId)return;
  recordedExcerptResults.add(q.id);if(recordedExcerptResults.size>1000)recordedExcerptResults.delete(recordedExcerptResults.values().next().value);
- void hostRequest('/api/library/music-studio','POST',{action:'result',id:q.id,localId,start:q.clipStart,result:{target:q.target,input:game.input,total:round.results.length,correct:round.results.filter(r=>roundOutcome(q,r.result)==='complete').length}}).catch(error=>{recordedExcerptResults.delete(q.id);console.warn('Statistiques des extraits :',error.message);});
+ const correct=round.results.filter(r=>roundOutcome(q,r.result)==='complete'),times=correct.map(r=>responseElapsed(r.result)).filter(t=>Number.isFinite(t)&&t>=0&&t<=3600000);
+ const responded=round.results.filter(r=>roundOutcome(q,r.result)!=='absent').length;
+ void hostRequest('/api/library/music-studio','POST',{action:'result',id:q.id,localId,start:q.clipStart,result:{target:q.target,input:game.input,total:round.results.length,correct:correct.length,responded,timed:times.length,timeSumMs:Math.round(times.reduce((sum,t)=>sum+t,0))}}).catch(error=>{recordedExcerptResults.delete(q.id);console.warn('Statistiques des extraits :',error.message);});
 }
 function rememberExcerpt(q){
  if(!Number.isInteger(q?.clipStart)||typeof q.trackId!=='string'||!q.id||recordedExcerpts.has(q.id))return;

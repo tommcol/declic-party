@@ -616,6 +616,13 @@ export class MusicLibrary extends DurableObject {
   this.db.exec('CREATE TABLE IF NOT EXISTS library_series (id INTEGER PRIMARY KEY, data TEXT NOT NULL)');
   this.db.exec('INSERT INTO library_series (id,data) VALUES (1,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data',JSON.stringify(state));
  }
+ analysisTargets({playlists=[],ids=[]}={}){
+  if(!Array.isArray(playlists)||playlists.length>100||playlists.some(p=>typeof p!=='string'||!isPlaylist(p))||!Array.isArray(ids)||ids.length>10000||ids.some(id=>typeof id!=='string'||id.length>180))throw Error('Sélection MP3 invalide.');
+  const excluded=this.exclusions(),selected=new Set(ids),rows=new Map();
+  if(playlists.length){for(const playlist of playlists){const matches=this.matches({playlists:[playlist],filters:{}});if(!matches)throw Error('Playlist inconnue.');for(const t of matches)rows.set(t.id,t);}}
+  else for(const t of this.catalogView(this.allTracks()))rows.set(t.id,t);
+  return [...new Set([...rows.values()].filter(t=>!excluded.has(t.id)&&(!selected.size||selected.has(t.id))&&t.localId&&this.musicAssistant?.hasAudio(t.localId)).map(t=>t.localId))];
+ }
  qualitySnapshot(){
   const raw=this.allTracks(), excluded=this.exclusions(), stored=this.verificationRows(), corrections=this.manualCorrections(), resources=this.musicResourceState(), attempts=this.verificationArtworkAttempts(), previews=this.previews(), retries=this.previewRetryRows();
   const saved=this.savedPlaylists(), byId=this.playlistMatcher(new Map(saved.map(p=>[p.id,p])));
@@ -1601,7 +1608,7 @@ export class MusicLibrary extends DurableObject {
    const same=[...known.values()].find(t=>t.id!==id&&t.localId&&(t.localId===song.localId||this.musicAssistant?.sameAudio?.(t.localId,song.localId)));
    if(same){conflicts.push({title:song.title,artist:song.artist,reason:'Fichier audio déjà associé à une autre fiche'});continue;}
    if(item?.localId&&item.localId!==song.localId&&!(this.musicAssistant?.sameAudio?.(item.localId,song.localId)&&!this.musicAssistant.hasAudio(item.localId))){conflicts.push({title:song.title,artist:song.artist});continue;}
-   const metadata=Object.fromEntries(['album','albumArtist','releaseYear','releaseType','releaseMbid','versionType'].filter(key=>song[key]).map(key=>[key,song[key]]));
+   const metadata=Object.fromEntries(['album','albumArtist','releaseYear','releaseType','releaseMbid','versionType','isrc','recordingMbid'].filter(key=>song[key]).map(key=>[key,song[key]]));
    if(item){for(const [key,value] of Object.entries(metadata))if(!item[key]){item[key]=value;changed=true;}if(item.localId!==song.localId){item.localId=song.localId;changed=true;}if(!item.proposedYear&&!item.year&&song.year&&(!inferVersion(song)||inferVersion(song)==='studio')){item.proposedYear=song.year;changed=true;}const genres=[...new Set([...(item.playlists||[]),...(song.playlists||[])])];if(genres.length!==item.playlists.length){item.playlists=genres;item.classificationVersion=0;changed=true;}matched++;continue;}
    const tag=artistTags.get(normalizeLibraryText(song.artist));
    // MP3 dates are proposals, not verified dates of first publication.

@@ -66,6 +66,10 @@ test('Music Studio transfère les analyses entre deux serveurs et sert un extrai
   assert.ok(!JSON.stringify(bundle).includes(privateValue));
  }
  const sourceTrack=(await source.studio('list')).tracks[0];
+ assert.ok(sourceTrack.analysis.detail.waveform.length>0);
+ const custom={kind:'custom',start:5,duration:3};
+ await source.studio('clip-review',{localId:sourceTrack.id,clip:custom,decision:'manual'});
+ await source.studio('section-review',{localId:sourceTrack.id,section:{label:'intro',start:0,end:12},decision:'save'});
  const destinationTrack=(await destination.studio('list')).tracks[0];
  assert.notEqual(sourceTrack.id,destinationTrack.id);
  const question={id:'recette-extrait-1',localId:destinationTrack.id,target:'title'};
@@ -75,6 +79,10 @@ test('Music Studio transfère les analyses entre deux serveurs et sert un extrai
  assert.equal((await destination.studio('sync-receive',{})).imported,1);
  assert.equal((await destination.studio('import',{bundle})).total,1);
  assert.equal((await destination.studio('sync-receive',{})).unchanged,true);
+ const detail=(await destination.studio('list')).tracks[0].analysis.detail;
+ assert.deepEqual(detail.manual,[custom]);assert.equal(detail.sections[0].label,'intro');
+ assert.equal((await fetch(destination.origin+'/api/music/local/'+question.localId+'/5/3')).status,200);
+ assert.equal((await fetch(destination.origin+'/api/music/local/'+question.localId+'/65/3')).status,404);
  const {choices:[first]}=await destination.studio('select',selection);
  assert.ok(bundle.tracks[0].candidates.some(candidate=>candidate.start===first.start));
  await destination.studio('heard',{...question,start:first.start});
@@ -99,3 +107,4 @@ test('Music Studio transfère les analyses entre deux serveurs et sert un extrai
  assert.deepEqual(await readFile(destinationFile),original);
  assert.equal((await fetch(restarted.origin+'/api/music/local/'+question.localId+'/999')).status,404);
 });
+

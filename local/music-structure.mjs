@@ -21,7 +21,12 @@ export function normalizeStructure(raw,duration){
  }
  if(!segments.length)throw Error('Structure musicale vide.');
  const bpm=Number.isFinite(raw.bpm)&&raw.bpm>=20&&raw.bpm<=350?Math.round(raw.bpm*10)/10:null;
- return {source:'all-in-one',bpm,segments};
+ const timing={};
+ for(const name of ['beats','downbeats'])if(Array.isArray(raw[name])){const values=raw[name];if(values.length<=6000&&values.every((v,i)=>Number.isFinite(v)&&v>=0&&v<=duration+1&&(!i||v>values[i-1])))timing[name]=values.filter(v=>v<=duration).map(v=>Math.round(v*1000)/1000);}
+ const model=typeof raw.model==='string'&&/^[a-zA-Z0-9._-]{1,80}$/.test(raw.model)?raw.model:null;
+ const revision=typeof raw.revision==='string'&&/^[a-zA-Z0-9._-]{1,80}$/.test(raw.revision)?raw.revision:null;
+ const at=typeof raw.at==='string'&&Number.isFinite(Date.parse(raw.at))?raw.at:null;
+ return {source:'all-in-one',bpm,segments,...timing,...(model?{model}:{}),...(revision?{revision}:{}),...(at?{at}:{})};
 }
 export function attachStructure(analysis,raw){
  const structure=normalizeStructure(raw,analysis.duration);
@@ -35,16 +40,18 @@ export function attachStructure(analysis,raw){
  });
  return {...analysis,structure,candidates};
 }
-export async function analyzeStructure(path,binary,{device='cpu',runner=run}={}){
+export async function analyzeStructure(path,binary,{device='cpu',model='harmonix-all',runner=run}={}){
  if(!binary)throw Error('Moteur All-In-One non configuré.');
+ if(!/^harmonix-(?:all|fold[0-9]+)$/.test(model))throw Error('Modèle All-In-One non pris en charge.');
  if(!['cpu','cuda'].includes(device))throw Error('Périphérique All-In-One non pris en charge.');
  const folder=await mkdtemp(join(tmpdir(),'declic-structure-'));
  try{
   const actual=resolve(path),executable=binary.includes('/')||binary.includes('\\')?resolve(binary):binary;
   // Unique working directory prevents colliding outputs or leaving demixed stems in the music folder.
-  await runner(executable,['-d',device,'-o',folder,actual],{cwd:folder,timeout:15*60*1000,maxBuffer:2*1024*1024,windowsHide:true});
+  await runner(executable,['-d',device,'-o',folder,'--model',model,actual],{cwd:folder,timeout:15*60*1000,maxBuffer:2*1024*1024,windowsHide:true});
   const output=join(folder,parse(basename(actual)).name+'.json');
   if((await stat(output)).size>2*1024*1024)throw Error('Résultat All-In-One trop volumineux.');
   return JSON.parse(await readFile(output,'utf8'));
  }finally{await rm(folder,{recursive:true,force:true});}
 }
+

@@ -193,6 +193,24 @@ async function automationRun(owner,task,allowed,env){
   return {cleaned:true};
  }
  if(!allowed())return {};
+ if(['analysis','analysis-advanced'].includes(task.kind)){
+  const advanced=task.kind==='analysis-advanced';
+  if(!env.musicAssistant)throw Error('Analyse MP3 locale indisponible.');
+  if(!task.targets){
+   const playlists=task.scope==='all'||task.scope==='selection'?[]:task.settings?.playlists||[];
+   const localIds=task.scope==='selection'?await library.analysisTargets({ids:task.scopeIds}):playlists.length?await library.analysisTargets({playlists}):undefined;
+   const {ids:targets}=await env.musicAssistant.studio('analysis-queue',{localIds,advanced});
+   return {targets,cursor:0,total:targets.length,done:targets.length===0,report:{analyzed:0,skipped:0,failed:0}};
+  }
+  const cursor=task.cursor||0;
+  if(cursor>=task.targets.length)return {done:true};
+  if(!allowed())return {};
+  const result=await env.musicAssistant.studio('analyze',{localId:task.targets[cursor],advanced});
+  const report={...task.report};
+  if(result.error)report.failed++;else if(result.skipped)report.skipped++;else report.analyzed++;
+  const errors=result.error?[...(task.analysisErrors||[]),{title:result.title||'MP3',artist:result.artist||'',error:result.error}].slice(-30):task.analysisErrors||[];
+  return {cursor:cursor+1,total:task.targets.length,report,analysisErrors:errors,done:cursor+1>=task.targets.length};
+ }
  if(task.kind==='duplicates'){
   const {rows}=await library.qualitySnapshot();
   const candidates=rows.filter(r=>r.duplicate).map(({id,title,artist})=>({id,title,artist}));
@@ -462,17 +480,18 @@ async function libraryRoute(req,env,url){
     }
     return json(await env.musicAssistant.studio(data.action,data));
    }
-   if(!['index','analyze','advanced-start','import','review','select','heard','result','sync-publish','sync-receive'].includes(data?.action))return json({error:'Action inconnue.'},400);
-   if(['index','analyze','advanced-start','import','review','sync-publish','sync-receive'].includes(data.action)){
+   if(!['analysis-targets','index','analyze','advanced-start','import','review','clip-review','section-review','select','heard','result','sync-publish','sync-receive'].includes(data?.action))return json({error:'Action inconnue.'},400);
+   if(['index','analyze','advanced-start','import','review','clip-review','section-review','sync-publish','sync-receive'].includes(data.action)){
     const evening=await env.ROOMS.getByName('host:'+await digest(credential)).evening('GET',{});
     if(evening.body?.active)return json({error:'Clôturez la soirée avant de modifier ou analyser la bibliothèque sur ce serveur.'},409);
    }
+   if(data.action==='analysis-targets'){const ids=await library.analysisTargets({playlists:data.playlists||[],ids:data.ids||[]});return json({ids});}
    if(data.action==='index'){
     const batch=await env.musicAssistant.scan(data.offset??0,{identify:data.identify===true});
     const result=await library.attachLocalMusic(batch.tracks);
     return result?json({...result,identified:batch.identified,issues:batch.issues,total:batch.total,next:batch.next}):json({error:'Limite de la bibliothèque atteinte.'},409);
    }
-   return json(await env.musicAssistant.studio(data.action,data.action==='analyze'?{offset:data.offset}:data));
+   return json(await env.musicAssistant.studio(data.action,data.action==='analyze'?{offset:data.offset,force:data.force===true,localId:data.localId}:data));
   }catch(error){return json({error:error.message},400);}
  }
  if(req.method==='GET'){

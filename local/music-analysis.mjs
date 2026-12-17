@@ -6,6 +6,7 @@ import {join,dirname} from 'node:path';
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 import {normalizeStructure,attachStructure} from './music-structure.mjs';
+import {buildDetail,validateDetail,mergeDetail,normalizeClip,normalizeSection,clipKey,acousticFingerprint,audioQuality} from './music-detail.mjs';
 const run=promisify(execFile),RATE=8000,MAX_SECONDS=900;
 export const ANALYSIS_VERSION=1;
 export async function fileFingerprint(path){
@@ -134,16 +135,18 @@ export function acousticDistance(a,b){
  if(a.bpm!==null&&b.bpm!==null)terms.push([.20,Math.min(1,Math.abs(Math.log2(a.bpm/b.bpm)))]);
  return terms.reduce((s,[weight,value])=>s+weight*value,0)/terms.reduce((s,[weight])=>s+weight,0);
 }
-export async function analyzeFile(path,fingerprint){
+export async function analyzeFile(path,fingerprint,{fpcalcBinary='fpcalc'}={}){
  const before=await stat(path);
  const hash=fingerprint||await fileFingerprint(path);
  const {stdout}=await run('ffmpeg',['-nostdin','-v','error','-i',path,'-t',String(MAX_SECONDS+1),'-vn','-ac','1','-ar',String(RATE),'-f','s16le','pipe:1'],{encoding:'buffer',timeout:120000,maxBuffer:RATE*2*(MAX_SECONDS+2)});
  if(stdout.length>RATE*2*MAX_SECONDS)throw Error('MP3 de plus de 15 minutes : analyse non prise en charge.');
- const frames=audioFrames(stdout),after=await stat(path);
+ const frames=audioFrames(stdout);
+ const detail={...buildDetail(frames),acousticFingerprint:await acousticFingerprint(path,fpcalcBinary),quality:await audioQuality(path)};
+ const after=await stat(path);
  if(before.size!==after.size||before.mtimeMs!==after.mtimeMs)throw Error('Fichier modifié pendant l’analyse.');
  const candidates=extractCandidates(frames);
  if(!candidates.length)throw Error('Aucun passage sonore exploitable.');
- return {fingerprint:hash,version:ANALYSIS_VERSION,engine:'ffmpeg-chroma-v1',duration:frames.length,candidates,profile:audioProfile(stdout,frames,candidates)};
+ return {fingerprint:hash,version:ANALYSIS_VERSION,engine:'ffmpeg-chroma-v1',duration:frames.length,candidates,profile:audioProfile(stdout,frames,candidates),detail};
 }
 export function validateAnalysis(row){
  if(!row||!/^[a-f0-9]{64}$/.test(row.fingerprint)||row.version!==ANALYSIS_VERSION||row.engine!=='ffmpeg-chroma-v1'||!Number.isInteger(row.duration)||row.duration<1||row.duration>MAX_SECONDS||!Array.isArray(row.candidates)||!row.candidates.length||row.candidates.length>100)return null;
@@ -155,6 +158,7 @@ export function validateAnalysis(row){
   seen.add(c.start);candidates.push({start:c.start,duration:c.duration,group:c.group,energy:c.energy,activity:c.activity,repetition:c.repetition,difficulty:c.difficulty,...(review?{review}:{})});
  }
  let base={fingerprint:row.fingerprint,version:row.version,engine:row.engine,duration:row.duration,candidates};
+ if(row.detail!==undefined){const detail=validateDetail(row.detail,row.duration);if(!detail)return null;base.detail=detail;}
  if(row.profile!==undefined){const profile=validateAudioProfile(row.profile);if(!profile)return null;base.profile=profile;}
  if(row.structure!==undefined){try{if(row.structure?.source!=='all-in-one')return null;base=attachStructure(base,normalizeStructure(row.structure,row.duration));}catch{return null;}}
  return {...base,candidates:base.candidates.map(applyReview)};
@@ -173,10 +177,12 @@ export async function openAnalysisStore(path){
     const old=next.get(row.fingerprint);
     // Do not replace a richer analysis or local manual corrections with a basic import.
     let candidate=old?.structure&&!row.structure?old:row;
+    if(old?.detail||row.detail)candidate={...candidate,detail:mergeDetail(old?.detail,row.detail)};
     if(row.profile||old?.profile)candidate={...candidate,profile:row.profile||old.profile};
     const reviews=new Map((old?.candidates||[]).filter(c=>c.review).map(c=>[c.start,c.review]));
     candidate={...candidate,candidates:candidate.candidates.map(c=>reviews.has(c.start)?{...c,review:reviews.get(c.start)}:c)};
-    next.set(row.fingerprint,validateAnalysis(candidate));
+    for(const c of old?.candidates||[])if(c.review&&!candidate.candidates.some(x=>x.start===c.start)&&c.start+c.duration<=candidate.duration&&candidate.candidates.length<100)candidate.candidates.push(c);
+    const verified=validateAnalysis(candidate);if(!verified)throw Error('Fusion incompatible : aucune analyse écrasée.');next.set(row.fingerprint,verified);
    }
    if(next.size>50000)throw Error('Limite de 50 000 analyses atteinte.');
    await mkdir(dirname(path),{recursive:true});
@@ -208,7 +214,37 @@ export async function openAnalysisStore(path){
   });
   tail=task.catch(()=>{});return task;
  }
- return {get:id=>rows.get(id),export:()=>({format:'declic-music-analysis',version:ANALYSIS_VERSION,tracks:[...rows.values()]}),merge,review};
+ async function editClip(fingerprint,raw,decision){
+  if(!['manual','rejected','remove'].includes(decision))throw Error('Décision inconnue.');
+  const task=tail.then(async()=>{
+   const row=rows.get(fingerprint),clip=normalizeClip(raw,row?.duration);
+   if(!row?.detail||!clip)throw Error('Extrait invalide ou analyse à actualiser.');
+   const detail={...row.detail};
+   for(const key of ['manual','rejected'])detail[key]=detail[key].filter(c=>clipKey(c)!==clipKey(clip));
+   if(decision!=='remove'){if(detail[decision].length>=100)throw Error('Limite de 100 corrections.');detail[decision].push(clip);}
+   const next=new Map(rows);next.set(fingerprint,validateAnalysis({...row,detail}));
+   await mkdir(dirname(path),{recursive:true});
+   const temp=path+'.'+randomBytes(8).toString('hex')+'.tmp';
+   await writeFile(temp,JSON.stringify({format:'declic-music-analysis',version:ANALYSIS_VERSION,tracks:[...next.values()]}),{mode:0o600});
+   await rename(temp,path);rows=next;return {ok:true};
+  });
+  tail=task.catch(()=>{});return task;
+ }
+ async function editSection(fingerprint,raw,decision){
+  if(!['save','remove'].includes(decision))throw Error('Décision inconnue.');
+  const task=tail.then(async()=>{
+   const row=rows.get(fingerprint),section=normalizeSection(raw,row?.duration);
+   if(!row?.detail||!section)throw Error('Repère invalide.');
+   const sections=(row.detail.sections||[]).filter(s=>decision==='remove'?!(s.start===section.start&&s.end===section.end&&s.label===section.label):!(s.start<section.end&&s.end>section.start));
+   if(decision==='save'){if(sections.length>=180)throw Error('Limite de 180 repères.');sections.push(section);}
+   sections.sort((a,b)=>a.start-b.start);
+   const detail={...row.detail,sections},next=new Map(rows);next.set(fingerprint,validateAnalysis({...row,detail}));
+   await mkdir(dirname(path),{recursive:true});const temp=path+'.'+randomBytes(8).toString('hex')+'.tmp';
+   await writeFile(temp,JSON.stringify({format:'declic-music-analysis',version:ANALYSIS_VERSION,tracks:[...next.values()]}),{mode:0o600});await rename(temp,path);rows=next;return {ok:true};
+  });
+  tail=task.catch(()=>{});return task;
+ }
+ return {editSection,editClip,get:id=>rows.get(id),export:()=>({format:'declic-music-analysis',version:ANALYSIS_VERSION,tracks:[...rows.values()]}),merge,review};
 }
 // Stable choice by preference and least recent similar group. History is external.
 export function sampleIndices(total,limit=50){
@@ -221,10 +257,15 @@ export function observedDifficulty(history,start,context){
  const rows=history.filter(h=>h.start===start&&h.result?.target===context.target&&h.result?.input===context.input);
  const total=rows.reduce((n,h)=>n+h.result.total,0),correct=rows.reduce((n,h)=>n+h.result.correct,0);
  if(rows.length<2||total<10)return null;
- return {difficulty:correct/total>=.75?'easy':correct/total<=.35?'hard':'medium',rate:correct/total,total,rounds:rows.length};
+ const timed=rows.reduce((n,h)=>n+(h.result.timed||0),0),timeSum=rows.reduce((n,h)=>n+(h.result.timeSumMs||0),0);
+ const responded=rows.every(h=>Number.isInteger(h.result.responded))?rows.reduce((n,h)=>n+h.result.responded,0):null;
+ return {difficulty:correct/total>=.75?'easy':correct/total<=.35?'hard':'medium',rate:correct/total,total,rounds:rows.length,...(responded!==null?{responded}:{}),...(timed?{meanRecognitionMs:Math.round(timeSum/timed),timed}:{})};
 }
 export function chooseCandidate(analysis,history=[],difficulty='balanced',context={}){
  let candidates=analysis?.candidates||[];
+ const excluded=(analysis?.detail?.sections||[]).filter(s=>['speech','crowd','applause'].includes(s.label));
+ const safeAudio=candidates.filter(c=>!excluded.some(s=>s.start<c.start+c.duration&&s.end>c.start)&&!analysis?.detail?.rejected?.some(r=>r.start===c.start&&r.duration===c.duration));
+ if(safeAudio.length)candidates=safeAudio;
  if(context.target==='title'||context.target==='both'){const safe=candidates.filter(c=>!c.review?.titleRisk);if(safe.length)candidates=safe;}
  if(!candidates.length)return null;
  const rank={easy:0,medium:1,hard:2},target=rank[difficulty];
@@ -240,3 +281,4 @@ export function chooseCandidate(analysis,history=[],difficulty='balanced',contex
  }
  return [...eligible].sort((a,b)=>lastGroup(a)-lastGroup(b)||lastExact(a)-lastExact(b)||b.activity-a.activity||a.start-b.start)[0];
 }
+
