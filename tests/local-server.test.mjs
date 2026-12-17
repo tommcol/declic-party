@@ -208,6 +208,23 @@ test('Le serveur Node synchronise une manche et reprend ses données et alarmes 
  assert.deepEqual((await phase(lateTv,'lobby')).showPreview,{stage:'cast',game:'bingo'});
  lateTv.close();
  assert.ok(players.every(player=>!player.messages.some(m=>m.state?.showPreview)));
+ // Only the host can show the QR on the TV; late TV connections restore the flag.
+ players[0].send({type:'tv-invitation',visible:true});
+ assert.match((await players[0].waitFor(m=>m.type==='error')).message,/non autorisée/);
+ tv.send({type:'tv-invitation',visible:true});
+ assert.match((await tv.waitFor(m=>m.type==='error')).message,/non autorisée/);
+ host.send({type:'tv-invitation',visible:true});
+ assert.equal((await host.waitFor(m=>m.type==='tv-invitation')).visible,true);
+ assert.equal((await tv.waitFor(m=>m.type==='tv-invitation')).visible,true);
+ const inviteTv=await connect(code);
+ inviteTv.send({type:'tv'});
+ assert.equal((await phase(inviteTv,'lobby')).tvInvitation,true);
+ host.send({type:'tv-invitation',visible:false});
+ assert.equal((await tv.waitFor(m=>m.type==='tv-invitation')).visible,false);
+ assert.equal((await inviteTv.waitFor(m=>m.type==='tv-invitation')).visible,false);
+ inviteTv.close();
+ assert.ok(players.every(p=>!p.messages.some(m=>m.type==='tv-invitation'||m.state?.tvInvitation)));
+
 
  const groups=[{id:'genres',name:'Genres'},{id:'decades',name:'Décennies'}];
  const playlists=Array.from({length:7},(_,index)=>({id:'p'+index,name:'Playlist '+index}));

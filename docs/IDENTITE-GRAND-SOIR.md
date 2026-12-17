@@ -21,3 +21,11 @@ Chantier du 17 décembre 2026 — branche show-experience, serveur local.
 Dans le dossier de l'installation existante, vérifier `git status --short`, puis `git switch show-experience` et `git pull --ff-only origin show-experience`. Redémarrer le serveur habituel avec son répertoire de données inchangé. Aucune nouvelle dépendance. Si des modifications locales sont signalées, ne pas les effacer ; demander assistance.
 Essayer l'adresse TV habituelle, puis le cycle attente → lancement → partie → podium → clôture, avec plusieurs écrans si possible.
 Retour arrière : annuler le commit de ce chantier par revert sur show-experience, sans effacer les données ni réécrire l'historique.
+
+## Correctif du QR code TV
+- Le logo reste présent en attente ; dès que la TV reçoit un salon téléphone actif, le QR code et le code d'invitation apparaissent à droite. Le QR est masqué sans salon ou en USB.
+- Les règles affichent une invitation discrète ; le retour au salon restaure le grand QR code.
+- En jeu, la régie peut afficher ou masquer le QR avec le bouton situé près d'Écran TV. La commande réservée à l'animateur transite par le serveur local et est restaurée lors d'une reconnexion TV. Aucun changement de scores, règles ou audio.
+- Le menu Historique résiduel est retiré ; aucun accès aux données musicales n'est modifié.
+- Pour que le QR ouvre le serveur sur un téléphone, utiliser l'adresse réseau locale de Déclic Party sur l'écran TV (pas localhost). Le test sur la télévision physique et le scan par un téléphone restent à effectuer.
+- Vérifications de ce correctif : suite Node 348/348 réussie ; cas QR attente/règles/jeu/USB et commande réservée à l'animateur, propagation à deux connexions TV indépendantes et restauration du réglage à la connexion. Le scénario Playwright `tests/browser-tv-invitation.mjs` est préparé, mais Chromium est absent de l'environnement actuel : le rendu final et le scan ne sont donc pas validés ici.

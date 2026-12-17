@@ -1,4 +1,4 @@
-import {GRAND_SOIR_LOGO,LOGO_ALT,shouldShowWaiting,waitingMarkup} from './grand-soir-waiting.js';
+import {GRAND_SOIR_LOGO,LOGO_ALT,shouldShowWaiting,waitingMarkup,tvInvitationMode} from './grand-soir-waiting.js';
 import {karaokeHostMarkup,karaokePlayerMarkup,karaokeTVMarkup,updateKaraokeTV,openKaraokeStudio} from './karaoke-ui.js';
 import {musicResourceIssues} from './music-resources.js';
 import {uniqueMusicQuestions,returnToLobby,canCancelRound,canRestartRound,canSkipRound,bingoQuestionId,inChronologicalOrder,isOutOfCompetition,rehearsalAnswerKey} from './engine.js';
@@ -330,7 +330,7 @@ function saveConfig(){
  }
 }
 function brand(){return '<button class="brand" data-action="home" aria-label="Déclic Party, accueil"><span>ϟ</span>Déclic Party</button>';}
-function header(){const deskActions=role==='host'&&['salon','setup','studio','history'].includes(view);return `<header class="topbar">${brand()}<nav class="nav" aria-label="Navigation principale"><button class="${['home','setup','studio'].includes(view)?'active':''}" data-action="home">Accueil</button><button class="${view==='catalog'?'active':''}" data-action="v2-catalog">Les musiques</button><button class="${view==='archives'?'active':''}" data-action="evening-archives">Historique</button><button class="${view==='help'?'active':''}" data-action="help">Comment jouer</button></nav>${role==='host'&&!deskActions?'<div class="topbar-host-actions"><button class="btn ghost" data-action="app-back">← Retour</button><button class="btn ghost" data-action="screen">Écran TV</button><button class="btn ghost" data-action="cartoucheur-open">Cartoucheur</button></div>':''}</header>`;}
+function header(){const deskActions=role==='host'&&['salon','setup','studio','history'].includes(view);return `<header class="topbar">${brand()}<nav class="nav" aria-label="Navigation principale"><button class="${['home','setup','studio'].includes(view)?'active':''}" data-action="home">Accueil</button><button class="${view==='catalog'?'active':''}" data-action="v2-catalog">Les musiques</button><button class="${view==='help'?'active':''}" data-action="help">Comment jouer</button></nav>${role==='host'&&!deskActions?'<div class="topbar-host-actions"><button class="btn ghost" data-action="app-back">← Retour</button><button class="btn ghost" data-action="screen">Écran TV</button><button class="btn ghost" data-action="cartoucheur-open">Cartoucheur</button></div>':''}</header>`;}
 function footer(){return '<footer class="footer"><span>De la musique et des déclics.</span><span>Déclic ! · Le studio de vos soirées · v0.5</span></footer>';}
 function savedMusicGame(key){
  const saved=read(key,null);
@@ -526,6 +526,7 @@ function render(){
   const waiting=shouldShowWaiting(game,{wheel,ceremony,preview:presentation});
   const wasWaiting=a.hasAttribute('data-grand-soir-waiting');
   a.toggleAttribute('data-grand-soir-waiting',waiting);
+  syncTVInvitation(a,tvInvitationMode(game,{room,waiting,preview:presentation,wheel,ceremony}));
   if(waiting){
    a.dataset.waitingQuality=showQuality;
    if(!wasWaiting||!a.querySelector('.grand-soir-waiting')){
@@ -1541,7 +1542,7 @@ fitDesk();
 function renderDesk(root,markup){
  if(!root.querySelector('.desk-shell')){
   root.innerHTML=`<div class="desk-shell shell">${header()}<div class="desk-layout">
-   <div class="desk-main"><div class="desk-tv-actions"><div class="desk-quick-actions"><button class="btn ghost" data-action="app-back">← Retour</button><button class="btn ghost" data-desk-salon data-action="evening-salon">Salon</button><button class="btn ghost" data-action="screen">Écran TV</button><button class="btn ghost" data-action="cartoucheur-open">Cartoucheur</button>${rehearsal.active&&soloMode&&room?`<a class="btn ghost" href="/join?code=${esc(room)}" target="_blank" rel="noopener">Mon écran joueur</a>`:''}</div><span>${rehearsal.active&&soloMode?'Solo / essais · résultats séparés des soirées.':'Répète l’action TV pour ouvrir plusieurs écrans.'}</span></div><div class="desk-under"><div class="desk-content"></div>${deskSpectacle()}</div></div>
+   <div class="desk-main"><div class="desk-tv-actions"><div class="desk-quick-actions"><button class="btn ghost" data-action="app-back">← Retour</button><button class="btn ghost" data-desk-salon data-action="evening-salon">Salon</button><button class="btn ghost" data-action="screen">Écran TV</button><button class="btn ghost" data-action="tv-invitation" hidden>Afficher le QR code</button><button class="btn ghost" data-action="cartoucheur-open">Cartoucheur</button>${rehearsal.active&&soloMode&&room?`<a class="btn ghost" href="/join?code=${esc(room)}" target="_blank" rel="noopener">Mon écran joueur</a>`:''}</div><span>${rehearsal.active&&soloMode?'Solo / essais · résultats séparés des soirées.':'Répète l’action TV pour ouvrir plusieurs écrans.'}</span></div><div class="desk-under"><div class="desk-content"></div>${deskSpectacle()}</div></div>
    <aside class="desk-side" aria-label="Console de suivi">
     <div class="desk-live"></div>
     <div class="desk-tabs" aria-label="Panneaux de régie">${[
@@ -1562,6 +1563,11 @@ function renderDesk(root,markup){
  }
  const shell=root.querySelector('.desk-shell');
  const live=view==='studio';
+ const inviteButton=root.querySelector('[data-action="tv-invitation"]');
+ inviteButton.hidden=!room||game?.mode!=='phone'||['lobby','finished'].includes(game.phase);
+ inviteButton.disabled=!connected;
+ inviteButton.textContent=game?.tvInvitation?'Masquer le QR code':'Afficher le QR code';
+ inviteButton.setAttribute('aria-pressed',String(Boolean(game?.tvInvitation)));
  shell.toggleAttribute('data-live-desk',live);
  shell.toggleAttribute('data-safe-desk',live&&Boolean(game?.hostPlayer||game?.settings?.autoHost));
  if(!live&&['round','scores','show','events'].includes(deskTab))deskTab='participants';
@@ -2112,9 +2118,24 @@ function tvLobbyPresentation(){
 }
 function tvInvitation(){
  if(!room||game?.mode!=='phone')return '';
- const count=game.teams.length;
+ const count=game.teams?.length??game.tyrolien?.participants?.length??0;
  return `<aside class="show-tv-invite" aria-label="Rejoindre la soirée">${invitationMarkup(room,true)}
   <span>${count} inscrit${count===1?'':'s'}</span></aside>`;
+}
+// The canvas-level overlay survives changes of game markup, including karaoke and Tyrolien.
+function syncTVInvitation(root,mode){
+ const existing=document.querySelector('[data-tv-join-overlay]');
+ root.toggleAttribute('data-waiting-invite',mode==='waiting');
+ if(!mode){existing?.remove();return;}
+ const markup=invitationMarkup(room,true);
+ if(!existing||existing.dataset.code!==room){
+  existing?.remove();
+  const panel=document.createElement('aside');
+  panel.dataset.tvJoinOverlay=mode;panel.dataset.code=room;
+  panel.setAttribute('aria-label','Rejoindre la soirée');
+  panel.innerHTML='<span class="tv-join-heading">Rejoignez la soirée</span>'+markup;
+  document.body.append(panel);
+ }else existing.dataset.tvJoinOverlay=mode;
 }
 function lobbyCast(){
  const players=game?.teams||[];
@@ -3467,6 +3488,7 @@ function connect(){
    }
    if(message.type==='cartoucheur-ready'){connected=true;void cartoucheurLoadAssets();render();return;}
    if(message.type==='spectacle'){receiveShowCue(message);return;}
+   if(message.type==='tv-invitation'){if(game&&['host','tv'].includes(role)){game.tvInvitation=message.visible===true;render();}return;}
    if(message.type==='question-display'){
     if(role==='host'&&game&&message.questionId===(game.settings?.bingo?bingoQuestionId(game):currentQ()?.id)){
      game.displayedPlayers=[...new Set([...(game.displayedPlayers||[]),message.player])];
@@ -4115,6 +4137,7 @@ addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(
   desk.configureOutput(null);await desk.unlock();void desk.prepareStageAccents();await desk.testOutput();tvAudioEnabled=true;tvAudioOwner=tvInstanceId;channel.postMessage({type:'tv-audio-owner',owner:tvInstanceId});channel.postMessage({type:'request'});toast('Test sonore : vérifiez que le son sort de la TV. Diffusez cet onglet Chrome, pas le bureau.');render();if(game)void receive();return;
  }
  if(act==='screen'){const tvCode=game?.mode==='usb'||activeEvening?.usb?.state?null:room||activeEvening?.code;const win=window.open(tvCode?'/tv?code='+encodeURIComponent(tvCode):'/tv','_blank','width=1280,height=800');if(!win)toast('Autorisez les fenêtres pour ouvrir l’écran public.');return;}
+ if(act==='tv-invitation'&&role==='host'&&room&&game?.mode==='phone'){send({type:'tv-invitation',visible:!game.tvInvitation});return;}
  if(act==='copy-link'){
   const link=new URL('/join?code='+room,location.origin).href;
   try{

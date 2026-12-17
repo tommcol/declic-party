@@ -1,0 +1,76 @@
+import assert from 'node:assert/strict';
+import {once} from 'node:events';
+import {mkdtemp,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {chromium} from 'playwright';
+import {WebSocket} from 'ws';
+import {buildLocal} from '../build.mjs';
+import {createLocalServer} from '../local/server.mjs';
+
+await buildLocal();
+const {default:worker,PartyRoom,MusicLibrary}=await import('../dist/local-worker.mjs');
+const directory=await mkdtemp(join(tmpdir(),'declic-tv-qr-'));
+const app=createLocalServer({worker,PartyRoom,MusicLibrary},directory);
+let browser,control;
+try{
+ app.server.listen(0,'127.0.0.1');await once(app.server,'listening');
+ const origin='http://127.0.0.1:'+app.server.address().port;
+ const key='a'.repeat(64),errors=[];
+ const request=async(path,data)=>{
+  const response=await fetch(origin+path,{method:'POST',headers:{origin,authorization:'Bearer '+key,'content-type':'application/json'},body:JSON.stringify(data)});
+  assert.equal(response.status,200,await response.clone().text());return response.json();
+ };
+ browser=await chromium.launch({executablePath:process.env.DECLIC_CHROMIUM_PATH,args:['--disable-gpu']});
+ const host=await browser.newPage({viewport:{width:1440,height:900}});
+ const tv=await browser.newPage({viewport:{width:1280,height:720}});
+ const tv2=await browser.newPage({viewport:{width:1920,height:1080}});
+ for(const page of [host,tv,tv2]){page.setDefaultTimeout(15000);page.on('pageerror',e=>errors.push(e.message));}
+ await tv.goto(origin+'/tv');
+ const scene=tv.frameLocator('iframe'),scene2=tv2.frameLocator('iframe');
+ await scene.locator('.grand-soir-waiting').waitFor();
+ assert.equal(await scene.locator('[data-tv-join-overlay]').count(),0);
+ const {active:{code,token}}=await request('/api/evening',{expected:null,id:crypto.randomUUID()});
+ const verify=async(frame,mode)=>{
+  const panel=frame.locator('[data-tv-join-overlay="'+mode+'"]');
+  await panel.waitFor();
+  assert.equal(await panel.locator('.room-code').textContent(),code);
+  assert.equal(await panel.locator('a').getAttribute('href'),'/join?code='+code);
+  assert.equal(await panel.locator('svg').count(),1);
+  assert.equal(await panel.evaluate(el=>{const r=el.getBoundingClientRect();return r.left>=0&&r.top>=0&&r.right<=1920&&r.bottom<=1080;}),true);
+ };
+ await verify(scene,'waiting');
+ await tv2.goto(origin+'/tv?code='+code);await verify(scene2,'waiting');
+ control=new WebSocket(origin.replace('http:','ws:')+'/api/rooms/'+code,{origin});
+ await once(control,'open');
+ const send=(type,details={})=>control.send(JSON.stringify({type,...details}));
+ send('host',{token});
+ send('show-preview',{stage:'rules',game:'blind'});
+ await verify(scene,'rules');await verify(scene2,'rules');
+ send('show-preview',{stage:'welcome'});
+ await verify(scene,'waiting');
+ const questions=[{id:'q',kind:'question',universe:'music',title:'Mélodie',artist:'Studio',answer:'Mélodie',target:'title',prompt:'Quel titre ?',options:['Mélodie','Autre titre'],duration:30,points:100}];
+ const player=await browser.newPage({viewport:{width:390,height:844}});
+ await player.goto(origin+'/join?code='+code);
+ await player.locator('#join-name').fill('Camille');
+ await player.locator('#join-form button[type=submit]').click();
+ await player.locator('.phone-shell').waitFor();
+ await request('/api/rooms',{room:code,token,musicGame:'blind',questions,input:'qcm',settings:{}});
+ await host.addInitScript(key=>localStorage.setItem('declic.hostKey',JSON.stringify(key)),key);
+ await host.goto(origin);await host.locator('[data-action="resume-evening"]').click();
+ assert.equal(await host.locator('[data-action="evening-archives"]').count(),0);
+ await host.locator('[data-action="play"]').click();
+ const toggle=host.locator('[data-action="tv-invitation"]');
+ await toggle.waitFor();
+ await scene.locator('[data-tv-join-overlay]').waitFor({state:'detached'});
+ await toggle.click();
+ await verify(scene,'manual');await verify(scene2,'manual');
+ await tv2.reload();await verify(scene2,'manual');
+ await toggle.click();
+ await scene.locator('[data-tv-join-overlay]').waitFor({state:'detached'});
+ await scene2.locator('[data-tv-join-overlay]').waitFor({state:'detached'});
+ send('leave-game',{gameId:'q'});
+ await verify(scene,'waiting');await verify(scene2,'waiting');
+ assert.deepEqual(errors,[]);
+ console.log('QR TV : attente initiale, règles, deux télévisions, commande régie, reconnexion et retour au salon : OK');
+}finally{control?.close();await browser?.close();await app.close();await rm(directory,{force:true,recursive:true});}

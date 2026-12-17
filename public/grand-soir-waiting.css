@@ -38,3 +38,15 @@
 .host-home .host-main { padding-block:clamp(12px,3vh,36px); }
 .host-home .host-welcome { margin-bottom:clamp(18px,3vh,30px); }
 @media(max-height:780px) and (min-width:800px) { .host-home .host-welcome .host-official-logo { width:310px; } .host-home .host-main { padding-block:10px; } }
+
+/* Join card, at fixed TV-canvas resolution. The QR stays static and high contrast. */
+#app[data-waiting-invite] .gs-wait-logo { left:70px; width:1300px; height:730px; top:137px; }
+[data-tv-join-overlay] { position:fixed; z-index:60; bottom:52px; right:52px; display:grid; justify-items:center; gap:12px; padding:22px; border:2px solid #e6bd79; border-radius:16px; background:#14110eF5; color:#fff1d2; box-shadow:0 12px 40px #000b; font-size:26px; font-weight:700; text-align:center; }
+[data-tv-join-overlay] .room-code { margin:0; padding:0; color:#fff1d2; background:none; box-shadow:none; border:0; font-size:32px; letter-spacing:.12em; }
+[data-tv-join-overlay] .room-qr { display:block; line-height:0; background:#fff; border-radius:4px; }
+[data-tv-join-overlay] svg { display:block; width:300px; height:auto; background:#fff; border-radius:4px; }
+[data-tv-join-overlay="rules"],[data-tv-join-overlay="manual"] { bottom:30px; right:36px; gap:6px; padding:12px; font-size:19px; }
+[data-tv-join-overlay="rules"] .room-code,[data-tv-join-overlay="manual"] .room-code { font-size:23px; }
+[data-tv-join-overlay="rules"] svg { width:168px; }
+[data-tv-join-overlay="manual"] svg { width:210px; }
+[data-tv-join-overlay="waiting"] { bottom:175px; right:100px; }

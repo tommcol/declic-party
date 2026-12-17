@@ -5,7 +5,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createGame,DEMO} from '../public/engine.js';
 import {openStorage} from '../local/storage.mjs';
-import {shouldShowWaiting,waitingMarkup,GRAND_SOIR_LOGO} from '../public/grand-soir-waiting.js';
+import {shouldShowWaiting,waitingMarkup,GRAND_SOIR_LOGO,tvInvitationMode} from '../public/grand-soir-waiting.js';
 
 test('Attente : avant la création et durant la préparation, sans modifier la partie',()=>{
  const empty=createGame([],[],'phone','qcm');
@@ -65,4 +65,17 @@ test('Découverte locale persistante : aucune soirée, une soirée, plusieurs, U
   storage.room('host:a').delete('active');
   assert.equal(storage.tvSession().status,'none');
  }finally{storage.close();await rm(directory,{recursive:true,force:true});}
+});
+
+test('QR TV : attente et règles automatiques, commande manuelle en partie, jamais en USB',()=>{
+ const game={mode:'phone',phase:'lobby'},room='ABCDEFGH';
+ assert.equal(tvInvitationMode(null,{room,waiting:true}),null);
+ assert.equal(tvInvitationMode(game,{waiting:true}),null);
+ assert.equal(tvInvitationMode({...game,mode:'usb'},{room,waiting:true}),null);
+ assert.equal(tvInvitationMode(game,{room,waiting:true}),'waiting');
+ assert.equal(tvInvitationMode(game,{room,preview:{stage:'rules'}}),'rules');
+ assert.equal(tvInvitationMode({...game,phase:'finished'},{room,waiting:true}),'waiting');
+ assert.equal(tvInvitationMode({...game,phase:'playing'},{room}),null);
+ assert.equal(tvInvitationMode({...game,phase:'playing',tvInvitation:true},{room}),'manual');
+ assert.equal(tvInvitationMode({...game,tvInvitation:true},{room}),null);
 });

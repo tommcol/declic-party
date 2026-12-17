@@ -1211,6 +1211,8 @@ export class PartyRoom extends DurableObject {
     ?{...s.tvCeremony,ranking:eveningRanking||this.eveningRanking(s)}:null;
   }else{delete state.showPreview;if(a.role==='player')delete state.tvCeremony;}
   if(a.role==='player'&&['lobby','finished'].includes(s.phase)&&s.showPreview?.game)state.nextGame=s.showPreview.game;
+  if(a.role==='host'||a.role==='tv')state.tvInvitation=s.tvInvitation===true;
+  else delete state.tvInvitation;
   state.showAnimations=s.showAnimations;
   state.showTheme=s.showTheme;
   if(s.randomTeamAssignments){
@@ -1597,6 +1599,17 @@ export class PartyRoom extends DurableObject {
     for(const socket of this.ctx.getWebSockets()){
      const identity=socket.deserializeAttachment();
      if(['host','tv','player'].includes(identity?.role))this.sendState(socket,s,identity,undefined,undefined,undefined,preparedDashboard);
+    }
+    return;
+   }
+   if(m.type==='tv-invitation'){
+    if(a.role!=='host'||s.mode!=='phone'||typeof m.visible!=='boolean')throw Error('Action non autorisée');
+    s.tvInvitation=m.visible;
+    await this.ctx.storage.put('room',s);
+    // A batched answer snapshot must not restore the previous QR preference.
+    if(this.pendingAnswerState)this.pendingAnswerState.tvInvitation=s.tvInvitation;
+    for(const socket of this.ctx.getWebSockets()){
+     if(['host','tv'].includes(socket.deserializeAttachment()?.role))this.send(socket,{type:'tv-invitation',visible:s.tvInvitation});
     }
     return;
    }

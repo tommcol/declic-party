@@ -19,3 +19,12 @@ export function waitingMarkup(controls=''){
  const bars=Array.from({length:31},(_,i)=>'<i style="--height:'+(20+Math.round(75*Math.sin((i+1)*1.7)**2))+'%;--delay:-'+((i*0.19)%2).toFixed(2)+'s;--duration:'+(1.6+i%5*.25)+'s"></i>').join('');
  return '<main class="grand-soir-waiting" aria-label="Déclic Party — Grand Soir"><div class="gs-wait-architecture" aria-hidden="true"><div class="gs-wait-halo"></div><div class="gs-wait-floor"></div><div class="gs-wait-footlights"></div><span class="gs-wait-beam gs-wait-beam-left"></span><span class="gs-wait-beam gs-wait-beam-right"></span><span class="gs-wait-beam gs-wait-beam-inner-left"></span><span class="gs-wait-beam gs-wait-beam-inner-right"></span><div class="gs-wait-particles">'+particles+'</div></div><div class="gs-wait-logo"><img src="'+GRAND_SOIR_LOGO+'" alt="'+LOGO_ALT+'" width="1671" height="941"><span aria-hidden="true" class="gs-wait-sheen"></span></div><div class="gs-wait-equalizer" aria-hidden="true">'+bars+'</div><div hidden>'+controls+'</div></main>';
 }
+
+// An invitation is meaningful only when the TV has received an actual phone room.
+export function tvInvitationMode(game,{room,waiting=false,preview,wheel,ceremony}={}){
+ if(!room||game?.mode!=='phone')return null;
+ if(waiting)return 'waiting';
+ if(preview?.stage==='rules'&&!wheel&&!ceremony)return 'rules';
+ if(game.tvInvitation&&!['lobby','finished'].includes(game.phase))return 'manual';
+ return null;
+}
