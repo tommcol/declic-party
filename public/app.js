@@ -3532,7 +3532,7 @@ setInterval(()=>{
  if(game.karaoke?.active){const k=game.karaoke;
   if(role==='tv')updateKaraokeTV($('#app'),k,now,esc,stageSound());
   const clock=$('[data-karaoke-clock]');if(clock)clock.textContent=Math.max(0,Math.ceil((k.endAt-now)/1000))+' s';
-  if(((role==='host'&&!tvAudioOwner)||(role==='tv'&&tvAudioEnabled&&tvAudioOwner===tvInstanceId))&&audioReady&&desk.full&&desk.id===currentQ()?.id&&now<k.endAt&&!desk.source)desk.play(Infinity,k.position-k.clipStart+Math.max(0,now-k.startAt)/1000);
+  if(((role==='host'&&!tvAudioOwner)||(role==='tv'&&tvAudioEnabled&&tvAudioOwner===tvInstanceId))&&audioReady&&desk.full&&desk.id===currentQ()?.id&&now<k.endAt){if(!desk.source)desk.play((k.endAt-now)/1000,k.position-k.clipStart+Math.max(0,now-k.startAt)/1000);desk.extendFull((k.endAt-now)/1000);}else if(now>=k.endAt&&desk.full)desk.pause();
   return;
  }
  if(role==='tv'&&!wheel&&!ceremony)updateTVRound($('#app'),game,now);

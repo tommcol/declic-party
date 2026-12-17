@@ -207,13 +207,18 @@ export class SoundDesk {
   const position=this.full?this.fullStart+this.offset:this.offset%this.buffer.duration;
   if(position>=this.buffer.duration){s.disconnect();g.disconnect();return;}
   s.start(0,position);
-  if(!this.full&&Number.isFinite(limit))s.stop(this.ctx.currentTime+limit);
+  if(Number.isFinite(limit)){s.stop(this.ctx.currentTime+limit+(this.full?1.5:0));if(this.full)this.fullDeadline=this.ctx.currentTime+limit+1.5;}else this.fullDeadline=null;
   this.started=this.ctx.currentTime;this.source=s;this.excerptGain=g;
   s.onended=()=>{
    if(this.source!==s)return;
    this.offset+=Math.max(0,this.ctx.currentTime-this.started)*this.rate;
    this.source=null;this.excerptGain=null;s.disconnect();g.disconnect?.();
   };
+ }
+ extendFull(seconds){
+  if(!this.full||!this.source||!Number.isFinite(seconds)||seconds<=0)return;
+  const deadline=this.ctx.currentTime+seconds+.35;
+  if(!this.fullDeadline||Math.abs(deadline-this.fullDeadline)>.1){this.source.stop(deadline);this.fullDeadline=deadline;}
  }
  pause(){if(this.source){
   const source=this.source,gain=this.excerptGain;

@@ -50,8 +50,8 @@ test('LRC, LRC mot par mot, SRT, ASS, texte, offset et validation',()=>{
  assert.equal(parseLyrics('Bonjour','text')[0].start,null);assert.throws(()=>validateLyrics([{start:9,text:'Test'}],8));assert.equal(lyricFrame(l,2.5).line.text,'Bonjour à tous');
 });
 test('Source complète : même instance audio, même position et pas de boucle ni de coupure programmée',()=>{
- const desk=new SoundDesk(),calls=[];desk.full=true;desk.fullStart=10;desk.buffer={duration:180};desk.ctx={currentTime:1,destination:{},createBufferSource:()=>({playbackRate:{},connect(){},disconnect(){},start(...a){calls.push(a);},stop(){calls.push('stop');}}),createGain:()=>({gain:{},connect(){},disconnect(){}})};
- desk.play(20,3);const source=desk.source;assert.equal(source.loop,false);assert.deepEqual(calls,[[0,13]]);desk.play(20,23);assert.equal(desk.source,source);assert.equal(calls.length,1);desk.pause();assert.equal(calls.at(-1),'stop');
+ const desk=new SoundDesk(),calls=[];desk.full=true;desk.fullStart=10;desk.buffer={duration:180};desk.ctx={currentTime:1,destination:{},createBufferSource:()=>({playbackRate:{},connect(){},disconnect(){},start(...a){calls.push(a);},stop(...args){calls.push(args.length?['stop',...args]:'stop');}}),createGain:()=>({gain:{},connect(){},disconnect(){}})};
+ desk.play(20,3);const source=desk.source;assert.equal(source.loop,false);assert.deepEqual(calls,[[0,13],['stop',22.5]]);desk.play(20,23);assert.equal(desk.source,source);assert.equal(calls.length,2);desk.extendFull(45);assert.equal(desk.source,source);assert.deepEqual(calls.at(-1),['stop',46.35]);desk.pause();assert.equal(calls.at(-1),'stop');
 });
 test('Stockage local : droits explicites, empreinte, conservation des validations et jeton audio',async()=>{
  const dir=await mkdtemp(join(tmpdir(),'karaoke-'));try{
