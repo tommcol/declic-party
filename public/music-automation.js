@@ -13,7 +13,7 @@ export function openMusicAutomation(panel,{request,escape,playlists=[],selected=
    const priorities=new Set(data.settings.playlists.length?data.settings.playlists:selected);
    el('[data-auto-playlists]').innerHTML=playlists.map(p=>'<label class="row"><input type="checkbox" data-auto-playlist value="'+escape(p.id)+'" '+(priorities.has(p.id)?'checked':'')+'> '+escape(p.name)+'</label>').join('');
   }
-  el('[data-auto-status]').textContent=data.evening?'Suspendu : soirée ou analyse locale en cours.':data.paused?'Assistant en pause.':data.settings.mode==='manual'?'Mode manuel.':'Prochain passage : '+new Date(data.nextAt||Date.now()).toLocaleString('fr-FR');
+  el('[data-auto-status]').textContent=data.evening?(data.evening==='session-active'?'Suspendu : une soirée est enregistrée comme active.':data.evening==='local-processing'?'Suspendu : traitement musical local en cours.':'Suspendu : soirée ou analyse locale en cours.'):data.paused?'Assistant en pause.':data.settings.mode==='manual'?'Mode manuel.':'Prochain passage : '+new Date(data.nextAt||Date.now()).toLocaleString('fr-FR');
   for(const d of panel.querySelectorAll('details[data-auto-detail][open]'))expanded.add(d.dataset.autoDetail);
   el('[data-auto-tasks]').innerHTML=data.tasks.map(t=>{
    const j=t.job,progress=j?j.processed:t.cursor||0,total=j?j.total:t.total||0;
