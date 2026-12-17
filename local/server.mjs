@@ -1,4 +1,5 @@
 import {createServer} from 'node:http';
+import {publicGame,competitionRanking,eveningTotals} from '../public/engine.js';
 import {randomBytes,timingSafeEqual} from 'node:crypto';
 import {Readable} from 'node:stream';
 import {pipeline} from 'node:stream/promises';
@@ -97,6 +98,25 @@ export function createLocalServer({worker, PartyRoom, MusicLibrary}, directory, 
 
   const server=createServer(async(req,res)=>{
     try {
+      if(req.method==='GET'&&req.url?.split('?')[0]==='/api/tv/session'){
+        const preferred=new URL(req.url,'http://localhost').searchParams.get('code');
+        const session=storage.tvSession(preferred);
+        let result={status:session.status};
+        if(session.status==='active'){
+          const usb=session.usb;
+          if(usb?.state){
+            const state=publicGame(usb.state);
+            state.gameId=usb.state.gameId;
+            state.eveningRanking=competitionRanking(Object.values(eveningTotals(usb.state)),row=>row.points);
+            state.tvCeremony=usb.state.tvCeremony&&['lobby','finished'].includes(state.phase)?{...usb.state.tvCeremony,ranking:state.eveningRanking}:null;
+            result={...result,code:session.code,mode:'usb',revision:usb.revision,state};
+          }else result={...result,code:session.code,mode:'phone'};
+        }
+        // Never send the host credential, room token or private USB questions.
+        res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});
+        res.end(JSON.stringify(result));
+        return;
+      }
       if(req.method==='GET'&&req.url==='/api/rehearsal'){
         res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});
         res.end(JSON.stringify(rehearsal));

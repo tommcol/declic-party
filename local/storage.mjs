@@ -76,6 +76,19 @@ export function openStorage(directory, deliverAlarm) {
       }
       if(historyCache.size>=10)historyCache.clear();historyCache.set(owner,{sig:Buffer.from(sig),rows});return rows;
     },
+    // A LAN screen can follow the one managed evening without a host token.
+    // If more than one exists, never guess: a TV opened with a code follows it.
+    tvSession(preferred){
+      const rows=db.prepare("SELECT value FROM records WHERE actor LIKE 'host:%' AND key='active'").all();
+      const active=rows.map(row=>deserialize(row.value)).filter(item=>/^[A-Z2-9]{8}$/.test(item?.code||''));
+      const match=active.find(item=>item.code===preferred);
+      if(!match&&active.length>1)return {status:'ambiguous'};
+      const item=match||active[0];
+      if(!item){
+        return {status:db.prepare("SELECT 1 FROM records WHERE actor LIKE 'host:%' AND key='pending' LIMIT 1").get()?'pending':'none'};
+      }
+      return {status:'active',code:item.code,usb:item.usb};
+    },
     eveningActive(){return db.prepare("SELECT 1 FROM records WHERE actor LIKE 'host:%' AND key IN ('active','pending') LIMIT 1").get()!==undefined;},
     restoreAlarms(){
       for(const {actor,at} of alarms.iterate())arm(actor,at);
@@ -194,4 +207,5 @@ export function openStorage(directory, deliverAlarm) {
     }
   };
 }
+
 

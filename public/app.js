@@ -1,3 +1,4 @@
+import {GRAND_SOIR_LOGO,LOGO_ALT,shouldShowWaiting,waitingMarkup} from './grand-soir-waiting.js';
 import {karaokeHostMarkup,karaokePlayerMarkup,karaokeTVMarkup,updateKaraokeTV,openKaraokeStudio} from './karaoke-ui.js';
 import {musicResourceIssues} from './music-resources.js';
 import {uniqueMusicQuestions,returnToLobby,canCancelRound,canRestartRound,canSkipRound,bingoQuestionId,inChronologicalOrder,isOutOfCompetition,rehearsalAnswerKey} from './engine.js';
@@ -173,7 +174,7 @@ let localLobbyPreview=null;
 let arrivalRoom=null, arrivalIds=new Set();
 function trackArrivalSound(){
  const ids=new Set(game?.teams?.map(team=>team.id)||[]);
- if(room&&room===arrivalRoom&&game?.mode==='phone'&&game.phase==='lobby'&&arrivalSound&&desk.ctx?.state==='running'){
+ if(room&&room===arrivalRoom&&game?.mode==='phone'&&game.phase==='lobby'&&(gameStatus(game)==='active'||setupStep==='cast')&&arrivalSound&&desk.ctx?.state==='running'){
   if([...ids].some(id=>!arrivalIds.has(id)))desk.jingle('arrival',{preview:true});
  }
  arrivalRoom=game?room:null;
@@ -289,7 +290,7 @@ channel.onmessage=e=>{
  if(data.type==='request'&&ceremony&&role==='host')channel.postMessage({type:'ceremony',ranking:ceremony,animation:showAnimations});
  if(data.type==='roulette'&&role==='tv'&&!room){showWheel(data.wheel);return;}
  if(data.type==='request'&&role==='host'&&localWheel)channel.postMessage({type:'roulette',wheel:rouletteView(localWheel)});
- if(data.type==='ended'&&role==='tv'){game=null;ceremony=null;render();return;}
+ if(data.type==='ended'&&role==='tv'){leaveTVSession();void discoverTVSession();return;}
  if(data.type==='request'&&game&&role==='host'){broadcastTV();return;}
  if(data.type==='state'&&role==='tv'){
   const publicState=data.state;
@@ -309,11 +310,12 @@ channel.onmessage=e=>{
    return;
   }
   if(publicState.mode==='phone'&&publicState.roomCode){
+   if(tvSessionMode==='usb')return;
    if(room&&room!==publicState.roomCode)return;
-   if(!room){room=publicState.roomCode;auth={type:'tv'};connect();return;}
+   if(!room){tvSessionCode=publicState.roomCode;room=publicState.roomCode;auth={type:'tv'};connect();return;}
   }else if(room)return;
   if(publicState.tvAudioOwner!==undefined)tvAudioOwner=publicState.tvAudioOwner;
-  game=publicState;void receive();
+  game=publicState;if(Object.hasOwn(game,'tvCeremony'))restoreTVCeremony(game);void receive();
  }
 };
 document.addEventListener('error',event=>{if(event.target?.matches?.('.screen-work-poster img'))event.target.closest('figure').hidden=true;},true);
@@ -505,7 +507,7 @@ function render(){
  if(role==='host'){
   trackArrivalSound();
   desk.setLobbyAmbience(!tvAudioOwner&&lobbyAmbience&&!ceremony&&!desk.source&&(
-   view==='setup'&&(!game||['lobby','finished'].includes(game.phase))||
+   view==='setup'&&gameStatus(game)==='active'&&game.phase==='lobby'||
    view==='studio'&&(game?.phase==='lobby'||game?.phase==='paused'&&!game.mountain&&!game.tyrolien)
   ));
  }
@@ -519,6 +521,29 @@ function render(){
  a.classList.toggle('no-show-animation',role==='host'||ceremony?!showAnimations:game?.showAnimations===false);
  const reduced=a.classList.contains('no-show-animation');
  const presentation=role==='tv'?tvLobbyPresentation():null;
+ if(role==='tv'){
+  const waiting=shouldShowWaiting(game,{wheel,ceremony,preview:presentation});
+  const wasWaiting=a.hasAttribute('data-grand-soir-waiting');
+  a.toggleAttribute('data-grand-soir-waiting',waiting);
+  if(waiting){
+   a.dataset.waitingQuality=showQuality;
+   if(!wasWaiting||!a.querySelector('.grand-soir-waiting')){
+    updateShow(a,{role:'host',game:null,reduced:true});
+    a.dataset.showRole='tv';
+    a.classList.remove('party-interface','show-reduced');
+    clearFinale(a);clearBroadcastReward(a);
+    lastTvMarkup=undefined;lastTvRoot=null;
+    a.innerHTML=waitingMarkup(tvAudioButton());
+   }else{
+    // Keep animation nodes alive; update the invisible keyboard audio control.
+    a.querySelector('[data-action="tv-audio"]')?.setAttribute('aria-pressed',String(tvAudioEnabled&&tvAudioOwner===tvInstanceId));
+   }
+   return;
+  }
+  delete a.dataset.waitingQuality;
+  if(wasWaiting&&!reduced&&!matchMedia('(prefers-reduced-motion: reduce)').matches)
+   a.animate([{opacity:.15},{opacity:1}],{duration:480,easing:'ease-out'});
+ }
  const onAirGame=presentation&&presentation.stage!=='break'?{...game,phase:game?.phase||'lobby',showPreview:presentation}:game;
  updateShow(a,{role,game:onAirGame,wheel,ceremony,reduced,quality:showQuality,sound:role==='tv'?stageSound:null,now:roundNow()});
  if(role==='tv'&&a.previousElementSibling?.classList.contains('show-backdrop')){
@@ -1154,6 +1179,7 @@ function publishCeremony(open,display='podium'){
  if(game?.mode==='usb'){
   const ranking=open?competitionRanking(Object.values(eveningTotals(game)),row=>row.points):null;
   const message={type:'ceremony',ranking,display,animation:showAnimations};
+  game={...game,tvCeremony:open?{display,animation:showAnimations}:null};queueUSB(game);
   channel.postMessage(message);showCeremony(message);return;
  }
  if(ws?.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type:'ceremony',open,display,animation:showAnimations}));
@@ -1173,7 +1199,7 @@ function publishLobbyPreview(stage){
  const preview=normalizeLobbyPreview(stage,config.musicGame);
  if(!preview)return;
  if(preview.stage==='welcome')lastWorldIntro=null;
- if(preview.stage==='world'&&lastWorldIntro!==preview.game&&(!game||['lobby','finished'].includes(game.phase))&&!desk.source){
+ if(preview.stage==='world'&&lastWorldIntro!==preview.game&&gameStatus(game)==='active'&&game.phase==='lobby'&&!desk.source){
   if(!tvAudioOwner)void desk.prepareStageAccents();
   lastWorldIntro=preview.game;playOnAirCue(worldCue(preview.game,'intro'));
  }
@@ -2111,7 +2137,7 @@ function lobbyScreen(presentation){
    <h1>${esc(title)}</h1>${detail&&detail.trim().toLocaleLowerCase('fr')!==String(title||'').trim().toLocaleLowerCase('fr')?`<p>${esc(detail)}</p>`:''}
    ${moment==='cast'?`<p>${count} participant${count===1?'':'s'}</p>`:''}</div>${rules?`<div class="lobby-rule-block"><span class="lobby-rule-label">PRINCIPE DU JEU</span><p class="lobby-rule-summary">${esc(rules)}</p>${ruleDemoMarkup(gameId)}</div>`:''}
   ${!['world','rules'].includes(moment)?lobbyCast():''}
-  ${moment==='welcome'&&game?.phase==='lobby'?tvInvitation():''}
+  ${['welcome','cast'].includes(moment)&&game?.phase==='lobby'?tvInvitation():''}
  </main>`;
 }
 // Keep the actual map attached to the document during updates of the same verdict.
@@ -2547,6 +2573,8 @@ function broadcastTV(){
  if(game.mode==='usb')s.eveningRanking=competitionRanking(Object.values(eveningTotals(game)),row=>row.points);
  s.effect=game.effect||config.effect;
  s.roomCode=game.mode==='phone'?room:null;
+ s.gameId=game.gameId;
+ if(game.mode==='usb')s.tvCeremony=game.tvCeremony?{...game.tvCeremony,ranking:s.eveningRanking}:null;
  s.tvAudioOwner=tvAudioOwner||null;
  if(q){
   const saved=read('declic.host',{});
@@ -2619,10 +2647,12 @@ async function receive(){
  if(role==='host'&&game.phase==='reveal')rememberExcerptResult();
  if(role==='host'&&game.phase!=='playing'&&!game.karaoke?.active&&!(game.phase==='lobby'&&desk.id===game.settings?.timelineAnchor?.id))desk.pause();
  if(role==='tv'){
+  const sessionEpoch=tvSessionEpoch;
   const q=currentQ();
   if(tvAudioEnabled&&tvAudioOwner===tvInstanceId&&q&&(['lobby','ready','playing','paused'].includes(game.phase)||game.karaoke?.active)&&(q.audioUrl||q.mediaKey||q.notes||game.karaoke?.mediaUrl)){
    try{await ensureAudio(q);if(audioReady&&desk.id===q.id)channel.postMessage({type:'tv-audio-ready',owner:tvInstanceId,questionId:q.id});}catch(error){audioError=error.message;toast(error.message);}
   }
+  if(!game||sessionEpoch!==tvSessionEpoch)return;
   if(game.phase!=='playing'&&!game.karaoke?.active)desk.pause();
  }
  lastEvent=ev?.id;
@@ -3297,6 +3327,76 @@ function returnToJoin(message,keepCode=false){
  render();
  $('#join-form').elements[room?'name':'code'].focus();
 }
+// Local TV discovery is read-only and independent of the host tab.
+let tvSessionCode=null,tvSessionMode=null,tvUSBRevision=null,tvDiscoveryBusy=false,tvSessionEpoch=0;
+function restoreTVCeremony(state){
+ const saved=state?.tvCeremony;
+ ceremony=saved?.ranking||null;
+ ceremonyDisplay=saved?.display;
+ if(saved)showAnimations=saved.animation!==false;
+}
+function leaveTVSession(){
+ tvSessionEpoch++;
+ clearTimeout(reconnect);
+ if(ws){ws.onclose=null;ws.onmessage=null;ws.close();ws=null;}
+ connected=false;room=null;auth=null;game=null;wheel=null;ceremony=null;
+ tvSessionCode=null;tvSessionMode=null;tvUSBRevision=null;
+ localLobbyPreview=null;lastEvent=null;lastShowLeader=null;serverClock=null;
+ tvAudioClips.clear();desk.stop();desk.id=null;audioReady=false;
+ clearTimeout(spectacleTimer);$('.tv-spectacle-cue')?.remove();$('.cartoucheur-visual-overlay')?.remove();$('#confetti')?.replaceChildren();
+ render();
+}
+async function discoverTVSession(){
+ if(role!=='tv'||tvDiscoveryBusy)return;
+ tvDiscoveryBusy=true;
+ try{
+  const epoch=tvSessionEpoch;
+  const preferred=tvSessionCode||room;
+  const response=await fetch('/api/tv/session'+(preferred?'?code='+encodeURIComponent(preferred):''),{cache:'no-store',signal:AbortSignal.timeout(3500)});
+  // On a non-local server or a network failure retain the last valid stage.
+  if(!response.ok)return;
+  const session=await response.json();
+  if(epoch!==tvSessionEpoch)return;
+  if(session.status==='none'){
+   // An explicitly opened legacy room may not belong to a managed evening.
+   if(tvSessionMode||tvSessionCode){leaveTVSession();}
+   else if(room){
+    const status=await fetch('/api/rooms/'+room,{cache:'no-store',signal:AbortSignal.timeout(3000)}).then(r=>r.status);
+    if(status===404)leaveTVSession();
+   }
+   return;
+  }
+  if(session.status!=='active'||! /^[A-Z2-9]{8}$/.test(session.code))return;
+  if(session.mode==='usb'&&session.state){
+   const changed=tvSessionCode!==session.code||tvSessionMode!=='usb';
+   if(changed){
+    if(ws){ws.onclose=null;ws.onmessage=null;ws.close();ws=null;}
+    clearTimeout(reconnect);room=null;auth=null;serverClock=null;
+    if(game?.mode!=='usb'){game=null;wheel=null;ceremony=null;lastEvent=null;}
+    tvUSBRevision=null;
+   }
+   tvSessionCode=session.code;tvSessionMode='usb';connected=true;
+   if(tvUSBRevision!==session.revision){
+    tvUSBRevision=session.revision;
+    const incoming=session.state;
+    const existing=game?.mode==='usb'&&game.question?.id===incoming.question?.id?game.question:null;
+    // Keep same-browser media enrichments; the server provides the public state.
+    if(existing)incoming.question={...Object.fromEntries(['audioUrl','mediaKey','notes','imageUrl','mediaKind'].filter(k=>existing[k]!==undefined).map(k=>[k,existing[k]])),...incoming.question};
+    if(!game||game.gameId!==incoming.gameId||!Number.isFinite(game.revision)||game.revision<=incoming.revision){
+     game=incoming;restoreTVCeremony(game);void receive();
+    }
+   }
+   if(changed)channel.postMessage({type:'request'});
+  }else if(session.mode==='phone'){
+   if(room!==session.code||tvSessionMode==='usb'||!ws){
+    if(room!==session.code||tvSessionMode==='usb'){game=null;wheel=null;ceremony=null;localLobbyPreview=null;lastEvent=null;desk.stop();desk.id=null;audioReady=false;}
+    tvSessionCode=session.code;tvSessionMode='phone';tvUSBRevision=null;
+    room=session.code;auth={type:'tv'};connect();
+   }else{tvSessionCode=session.code;tvSessionMode='phone';}
+  }
+ }catch{/* Temporary disconnect: never replace an active stage with idle. */}
+ finally{tvDiscoveryBusy=false;}
+}
 function connect(){
  clearTimeout(reconnect);
  if(ws){ws.onclose=null;ws.onmessage=null;ws.close();}
@@ -3389,6 +3489,7 @@ function connect(){
     }
     if(pendingBingo){pendingBingo=undefined;render();}
     if(pendingAnswer){pendingAnswer=null;$('#app')._lastPhoneMarkup=null;render();}
+    if(role==='tv'&&/expir|introuvable|refus/i.test(message.message||'')){leaveTVSession();void discoverTVSession();return;}
     toast(message.message);
     if(/expir|introuvable|refus|commencé|déjà|maximum|Entrez/.test(message.message)){
      socket.onclose=null;socket.close();connected=false;
@@ -3413,6 +3514,7 @@ function connect(){
    const firstState=!socket.stateReceived;
    socket.stateReceived=true;
    game=message.state;
+   if(role==='tv'&&Object.hasOwn(game,'tvCeremony'))restoreTVCeremony(game);
    if(pendingTimelineStart&&pendingTimelineStart!==roundStartKey(game,room)&&pendingTimelineStart!==nextTimelineStartKey(game,room))pendingTimelineStart=null;
    // A previous launch may have been lost during transport. Retry only after
    // the server confirms the round is still ready, never after an audio error.
@@ -3464,15 +3566,7 @@ function connect(){
    if(playerConnection)returnToJoin('Cette soirée est terminée. Saisissez un autre code.');
    else if(role==='host'&&!changingEvening){clearEvening();view='home';void loadEvening();}
    else if(role==='cartoucheur')resetCartoucheurPairing('La soirée est terminée. Saisissez le code de la nouvelle soirée.');
-   else if(role==='tv'){
-    if(publicMonitor){
-     game=null;room=null;wheel=null;ceremony=null;localLobbyPreview=null;
-     render();
-     return;
-    }
-    role='player';view='join';game=null;room=null;
-    toast('Cette soirée est terminée.');render();
-   }
+   else if(role==='tv'){leaveTVSession();void discoverTVSession();}
    return;
   }
   if(playerConnection&&!opened){
@@ -3627,6 +3721,7 @@ addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(
   if(next.view==='salon'&&view==='studio'&&liveGameWarning(game)&&!window.confirm('La manche continue si elle n’est pas en pause. Revenir au salon sans quitter le jeu ?'))return;
   view=next.view;setupStep=next.step;
   if(next.preview)publishSetupPreview();
+  if(next.view==='home'&&game&&gameStatus(game)==='empty')publishLobbyPreview('welcome');
   render();return;
  }
  if(role==='host'&&['audio-output','audio-system','audio-device','audio-picker','audio-test'].includes(act)){
@@ -3842,7 +3937,7 @@ addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(
  }
  if(role==='host'&&act==='work-posters'){musicToolReturn=view==='music-hub'?'music-hub':'settings';view='work-posters';render();return;}
  if(role==='host'&&act==='music-studio'){musicToolReturn=view==='music-hub'?'music-hub':'settings';view='music-studio';render();return;}
- if(act==='home'){if(role!=='host'&&game)return;view='home';void loadEvening();return;}
+ if(act==='home'){if(role!=='host'&&game)return;if(role==='host'&&game&&gameStatus(game)==='empty')publishLobbyPreview('welcome');view='home';void loadEvening();return;}
  if(act==='library'||act==='help'){view=act;render();return;}
  if(act==='teams-config'){send({type:act,count:Number(v)});return;}
  if(act==='teams-mode'){send({type:act,mode:v});return;}
@@ -4827,7 +4922,7 @@ function home(){
  }[status];
  return `<div class="host-home">
   <header class="host-top">
-   <div class="host-brand"><span aria-hidden="true">${homeIcon('wave')}</span><div><strong>DÉCLIC PARTY</strong><small>LE GRAND SOIR</small></div></div>
+   <div class="host-brand"><div><strong>RÉGIE</strong><small>LE GRAND SOIR</small></div></div>
    <div class="host-tools">
     <span class="host-status" data-status="${status}" role="status">${statusText}</span>
     ${status==='error'?'<button type="button" class="host-link" data-action="retry-evening">Réessayer</button>':''}
@@ -4837,7 +4932,7 @@ function home(){
   </header>
   <main class="host-main">
    <section class="host-welcome" aria-labelledby="host-title">
-    <p class="host-studio-label">LE STUDIO TV</p>
+    <img class="host-official-logo" src="${GRAND_SOIR_LOGO}" alt="${LOGO_ALT}" width="1671" height="941">
     <h1 id="host-title">Que la fête commence !</h1>
     <p>PC pour animer, TV pour regarder, téléphone pour jouer.</p>
    </section>
@@ -5166,6 +5261,8 @@ else if(location.pathname==='/tv'){
  room=(params.get('code')||'').toUpperCase();
  if(/^[A-Z2-9]{8}$/.test(room)){auth={type:'tv'};connect();}
  else{room=null;channel.postMessage({type:'request'});}
+ void discoverTVSession();
+ setInterval(discoverTVSession,1800);
 }
 else if(location.pathname==='/join'){
  role='player';view='join';

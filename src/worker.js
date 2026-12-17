@@ -1202,8 +1202,11 @@ export class PartyRoom extends DurableObject {
   state.teamPlay=s.teamPlay;
   state.roulette=rouletteView(s.roulette,Date.now(),a.team);
   state.musicGame=s.musicGame;
-  if(a.role==='tv')state.showPreview=s.showPreview;
-  else delete state.showPreview;
+  if(a.role==='tv'){
+   state.showPreview=s.showPreview;
+   state.tvCeremony=s.tvCeremony&&['lobby','finished'].includes(s.phase)
+    ?{...s.tvCeremony,ranking:eveningRanking||this.eveningRanking(s)}:null;
+  }else{delete state.showPreview;if(a.role==='player')delete state.tvCeremony;}
   if(a.role==='player'&&['lobby','finished'].includes(s.phase)&&s.showPreview?.game)state.nextGame=s.showPreview.game;
   state.showAnimations=s.showAnimations;
   state.showTheme=s.showTheme;
@@ -1608,6 +1611,8 @@ export class PartyRoom extends DurableObject {
    }
    if(m.type==='ceremony'&&a.role==='host'&&['lobby','finished'].includes(s.phase)){
     const ranking=m.open?this.eveningRanking(s):null;
+    s.tvCeremony=m.open?{display:m.display==='ranking'?'ranking':'podium',animation:m.animation!==false}:null;
+    await this.ctx.storage.put('room',s);
     for(const socket of this.ctx.getWebSockets()){
      if(['host','tv'].includes(socket.deserializeAttachment()?.role))this.send(socket,{type:'ceremony',ranking,display:m.display==='ranking'?'ranking':'podium',animation:m.animation!==false});
     }

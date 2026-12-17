@@ -1,6 +1,6 @@
 # Déclic Party — Grand Soir
 
-<p align="center"><img src="public/grand-soir.webp" alt="Univers artistique Grand Soir" width="850"></p>
+<p align="center"><img src="public/grand-soir-logo.webp" alt="Logo officiel Déclic Party — Grand Soir" width="650"></p>
 
 **Transformez votre soirée musicale en véritable émission de divertissement interactive.**
 
@@ -13,6 +13,10 @@ Déclic Party est un projet indépendant francophone de jeux musicaux pour les s
 | Préparation, contrôle des manches, scores et révélations | Réponses, buzzers, QCM et compétition | Questions, chronomètre, résultats et podium |
 
 **Le Grand Soir** est la direction artistique du projet : décors immersifs, éclairages, suspense, révélations et univers propres à chaque jeu.
+
+<p align="center"><img src="public/grand-soir.webp" alt="Univers artistique Grand Soir" width="850"></p>
+
+[Identité visuelle et écran TV d’attente](docs/IDENTITE-GRAND-SOIR.md)
 
 ## Les jeux du projet
 

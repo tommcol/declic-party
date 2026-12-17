@@ -13,11 +13,34 @@ if (television && !scene) {
   url.searchParams.set('canvas', '1');
   frame.src = url.href;
   app.append(frame);
+  let idleObserver;
+  const syncWaiting=()=>{
+    const waiting=frame.contentDocument?.querySelector('#app')?.hasAttribute('data-grand-soir-waiting');
+    for(const button of app.querySelectorAll('.tv-display-fullscreen,.tv-display-audio'))
+      button.toggleAttribute('data-waiting-control',Boolean(waiting));
+  };
+  frame.addEventListener('load',()=>{
+    idleObserver?.disconnect();
+    const root=frame.contentDocument?.querySelector('#app');
+    if(root){idleObserver=new MutationObserver(syncWaiting);idleObserver.observe(root,{attributes:true,attributeFilter:['data-grand-soir-waiting']});}
+    syncWaiting();
+  });
+  const toggleFullscreen=async()=>{
+    try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen?.();}
+    catch{/* fullscreen still available via browser F11 */}
+  };
+  frame.addEventListener('load',()=>frame.contentDocument?.addEventListener('keydown',event=>{
+    if(event.key.toLowerCase()==='f'&&!event.repeat&&!event.altKey&&!event.ctrlKey&&!event.metaKey){event.preventDefault();void toggleFullscreen();}
+  }));
+  window.addEventListener('keydown',event=>{
+    if(event.key.toLowerCase()==='f'&&!event.repeat&&!event.altKey&&!event.ctrlKey&&!event.metaKey){event.preventDefault();void toggleFullscreen();}
+  });
 
   if (!url.searchParams.has('monitor') && document.documentElement.requestFullscreen) {
     const button = document.createElement('button');
     button.className = 'btn tv-display-fullscreen';
     button.type = 'button';
+    button.setAttribute('data-waiting-control','');
     button.addEventListener('click', async () => {
       try {
         if (document.fullscreenElement) await document.exitFullscreen();
@@ -39,6 +62,7 @@ if (television && !scene) {
   if(!url.searchParams.has('monitor')){
     const sound=document.createElement('button');
     sound.type='button';
+    sound.setAttribute('data-waiting-control','');
     sound.className='btn tv-display-audio';
     sound.disabled=true;
     sound.textContent='Son TV · chargement';
