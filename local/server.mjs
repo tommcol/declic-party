@@ -1,4 +1,5 @@
 import {createServer} from 'node:http';
+import {isIP} from 'node:net';
 import {publicGame,competitionRanking,eveningTotals} from '../public/engine.js';
 import {randomBytes,timingSafeEqual} from 'node:crypto';
 import {Readable} from 'node:stream';
@@ -11,6 +12,17 @@ import {createMusicAssistant} from './music-assistant.mjs';
 import {createMusicResources} from './music-resources.mjs';
 import {createWorkPosterService} from './work-posters.mjs';
 import {readFileSync,createReadStream} from 'node:fs';
+
+// Trust the actual connection, never a forwarded header or browser-provided Host.
+export function isLocalRecoveryPeer(address){
+  if(typeof address!=='string')return false;
+  const ip=address.toLowerCase().replace(/^::ffff:/,'');
+  if(isIP(ip)===4){
+    const [a,b]=ip.split('.').map(Number);
+    return a===127||a===10||a===192&&b===168||a===172&&b>=16&&b<=31||a===169&&b===254;
+  }
+  return isIP(ip)===6&&(ip==='::1'||/^(?:fc|fd)[0-9a-f]{2}:|^fe[89ab][0-9a-f]:/.test(ip));
+}
 
 export function createLocalServer({worker, PartyRoom, MusicLibrary}, directory, rehearsal = {}) {
   const rooms=new Map();
@@ -208,7 +220,7 @@ export function createLocalServer({worker, PartyRoom, MusicLibrary}, directory, 
       }
       const request=asRequest(req);
       const loopback=['127.0.0.1','::1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress)&&['localhost','127.0.0.1','[::1]'].includes(new URL(request.url).hostname);
-      const dispatch=()=>worker.fetch(request,{...env,musicFolderAuthorized:code=>loopback||folderAuthorized(code),eveningRecoveryAuthorized:code=>loopback||folderAuthorized(code)});
+      const dispatch=()=>worker.fetch(request,{...env,musicFolderAuthorized:code=>loopback||folderAuthorized(code),eveningRecoveryAuthorized:()=>isLocalRecoveryPeer(req.socket.remoteAddress)});
       // Serialize lifecycle operations across host profiles, not just within one room.
       const response=await (new URL(request.url).pathname==='/api/evening'?(eveningTail=eveningTail.catch(()=>{}).then(dispatch)):dispatch());
       res.writeHead(response.status,Object.fromEntries(response.headers));

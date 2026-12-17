@@ -6,9 +6,9 @@ import {join} from 'node:path';
 import {once} from 'node:events';
 import {request as httpRequest} from 'node:http';
 import {buildLocal} from '../build.mjs';
-import {createLocalServer} from '../local/server.mjs';
+import {createLocalServer,isLocalRecoveryPeer} from '../local/server.mjs';
 
-test('La régie récupère la soirée du serveur après un changement de navigateur, sans exposer la clé aux joueurs',async()=>{
+test('La régie locale récupère la soirée sans code après un changement de navigateur',async()=>{
  const directory=await mkdtemp(join(tmpdir(),'declic-regie-recovery-'));
  const previousCode=process.env.DECLIC_FOLDER_CODE;
  process.env.DECLIC_FOLDER_CODE='test-recovery-secret';
@@ -46,8 +46,8 @@ test('La régie récupère la soirée du serveur après un changement de navigat
   assert.equal((await request('b','POST',{expected:null,id:crypto.randomUUID()})).status,403);
   assert.equal((await request('b','DELETE',{expected:code})).status,403);
   assert.equal((await request('b','POST',{code,activity:true,client:crypto.randomUUID()})).status,403);
-  assert.equal((await request('b','POST',{recover:code,recoveryCode:'wrong'})).status,403);
-  const recovered=await request('b','POST',{recover:code,recoveryCode:'test-recovery-secret'});
+  assert.equal((await request('b','POST',{recover:'ABCDEFGH'===code?'BCDEFGHJ':'ABCDEFGH'})).status,409);
+  const recovered=await request('b','POST',{recover:code});
   assert.equal(recovered.status,200,JSON.stringify(recovered));
   assert.equal(recovered.body.active.token,token);
   assert.equal(recovered.body.active.usb.state.teams[0].score,42);
@@ -68,4 +68,9 @@ test('La régie récupère la soirée du serveur après un changement de navigat
   if(previousCode===undefined)delete process.env.DECLIC_FOLDER_CODE;else process.env.DECLIC_FOLDER_CODE=previousCode;
   await app?.close();await rm(directory,{force:true,recursive:true});
  }
+});
+
+test('La récupération sans code est limitée aux adresses du réseau local',()=>{
+ for(const ip of ['127.0.0.1','::1','::ffff:192.168.1.25','192.168.1.147','10.1.2.3','172.16.0.2','172.31.255.254','169.254.1.1','fd12::1','fc00::42','fe80::a'])assert.equal(isLocalRecoveryPeer(ip),true,ip);
+ for(const ip of ['8.8.8.8','172.32.0.1','192.169.1.1','100.64.0.2','2001:4860::1','::','0.0.0.0','192.168.1.1.evil','',null])assert.equal(isLocalRecoveryPeer(ip),false,String(ip));
 });

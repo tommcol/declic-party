@@ -2923,14 +2923,7 @@ async function authorizeSavedEvening(){
  const code=activeEvening.code,legacy=read('declic.host',{});
  const claim={recover:code,...(legacy.room===code?{roomToken:legacy.token}:{})};
  try{
-  let result;
-  try{result=await eveningRequest('POST',claim);}
-  catch(error){
-   if(error.status!==403)throw error;
-   const recoveryCode=window.prompt('Pour protéger la régie des joueurs, saisissez le code de configuration distante affiché dans la console du serveur Déclic Party.');
-   if(recoveryCode===null)return false;
-   result=await eveningRequest('POST',{...claim,recoveryCode:recoveryCode.trim()});
-  }
+  const result=await eveningRequest('POST',claim);
   activeEvening=result.active;usbRevision=activeEvening.usb?.revision||0;useEveningHistory();
   return true;
  }catch(error){toast(error.message);return false;}

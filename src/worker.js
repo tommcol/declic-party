@@ -62,7 +62,8 @@ async function eveningRoute(req,env,url){
  let owner=env.eveningOwner?.(caller)??caller;
  let host=env.ROOMS.getByName('host:'+owner);
  // A different browser may see that the server has a saved evening, but
- // never receives its host token or scores without explicit authorization.
+ // receives its host token only when explicitly recovering from the local network
+ // (or using previously established host credentials).
  let saved;
  if(env.eveningOwner){
   // Finish an interrupted lifecycle before selecting a remaining legacy session.
@@ -78,7 +79,7 @@ async function eveningRoute(req,env,url){
   if(method==='POST'&&Object.hasOwn(data,'recover')){
    if(!saved?.body.active||data.recover!==saved.body.active.code)return json({error:'La soirée a changé. Rechargez l’accueil.'},409);
    const knownToken=hostToken(data.roomToken)&&data.roomToken===saved.body.active.token;
-   if(!authorized&&!knownToken&&!env.eveningRecoveryAuthorized?.(data.recoveryCode))return json({error:'Code de récupération incorrect ou requis.'},403);
+   if(!authorized&&!knownToken&&!env.eveningRecoveryAuthorized?.())return json({error:'La récupération de cette soirée est réservée au réseau local.'},403);
    env.authorizeEvening(owner,caller);
    return json({active:saved.body.active});
   }
