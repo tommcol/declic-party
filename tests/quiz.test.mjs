@@ -1,3 +1,4 @@
+import {karaokeActive} from "../public/karaoke.js";
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile,readdir} from 'node:fs/promises';
@@ -57,7 +58,7 @@ test('Tout mélanger : variété entre catégories, dix packs chargés pour dix 
 test('Une soirée conserve ses joueurs et leurs accès au changement de jeu',async()=>{
  const source=await readFile(new URL('../src/worker.js',import.meta.url),'utf8');
  const code=source.replace(/^import .*;$/gm,'').replace('export {MusicLibrary};','').replace('export default {','globalThis.worker = {').replace('export class PartyRoom','globalThis.PartyRoom = class PartyRoom');
- const context=vm.createContext({Response,URL,console,DurableObject:class{constructor(ctx){this.ctx=ctx;}},WebSocketRequestResponsePair:class{},createGame,roundStatistics,saveGameSnapshot,eveningTotals});
+ const context=vm.createContext({Response,URL,console,DurableObject:class{constructor(ctx){this.ctx=ctx;}},WebSocketRequestResponsePair:class{},createGame,roundStatistics,saveGameSnapshot,eveningTotals,karaokeActive});
  vm.runInContext(code,context);
  const questions=[{id:'next-song',kind:'audio'}];
  const expires=Date.now()+60000;

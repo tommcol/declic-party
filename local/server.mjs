@@ -29,6 +29,9 @@ export function createLocalServer({worker, PartyRoom, MusicLibrary}, directory, 
   const env={
     musicAssistant,workPosters,musicResources,
     DECLIC_LOCAL:'true',
+    eveningActive:()=>storage.eveningActive(),
+    eveningActivity:(...args)=>storage.activity(...args),
+    otherEvening:owner=>storage.otherEvening(owner),
     ROOMS:{getByName:name=>new Proxy({},{
       get:(_,method)=>(...args)=>runRoom(name,room=>room[method](...args))
     })},
@@ -96,6 +99,7 @@ export function createLocalServer({worker, PartyRoom, MusicLibrary}, directory, 
     if(!entry.pending&&!entry.clients.size)rooms.delete(name);
   }
 
+  let eveningTail=Promise.resolve();
   const server=createServer(async(req,res)=>{
     try {
       if(req.method==='GET'&&req.url?.split('?')[0]==='/api/tv/session'){
@@ -202,7 +206,9 @@ export function createLocalServer({worker, PartyRoom, MusicLibrary}, directory, 
       }
       const request=asRequest(req);
       const loopback=['127.0.0.1','::1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress)&&['localhost','127.0.0.1','[::1]'].includes(new URL(request.url).hostname);
-      const response=await worker.fetch(request,{...env,musicFolderAuthorized:code=>loopback||folderAuthorized(code)});
+      const dispatch=()=>worker.fetch(request,{...env,musicFolderAuthorized:code=>loopback||folderAuthorized(code)});
+      // Serialize lifecycle operations across host profiles, not just within one room.
+      const response=await (new URL(request.url).pathname==='/api/evening'?(eveningTail=eveningTail.catch(()=>{}).then(dispatch)):dispatch());
       res.writeHead(response.status,Object.fromEntries(response.headers));
       if(response.body)await pipeline(Readable.fromWeb(response.body),res);
       else res.end();

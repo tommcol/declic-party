@@ -50,3 +50,41 @@ test('Les réponses locales survivent au redémarrage et rejoignent l’historiq
   await rm(directory,{recursive:true,force:true});
  }
 });
+
+test('Migration sauvegardée et présence de soirée non persistante',async()=>{
+ const directory=await mkdtemp(join(tmpdir(),'declic-migration-'));
+ const {readdir}=await import('node:fs/promises');
+ const {DatabaseSync}=await import('node:sqlite');
+ const owner='a'.repeat(64),code='ABCDEFGH',actor='host:'+owner;
+ let store=openStorage(directory,()=>{});
+ try{
+  store.room(actor).put('active',{code});
+  store.room(actor).put('archive-index',[{code:'OLD'}]);
+  store.room(actor).put('archive:OLD',{games:[]});
+  store.room(code).put('room',{teams:[{id:'p',score:42}],phase:'finished'});
+  store.room('music-test').put('permanent',{keep:true});
+  assert.equal(store.otherEvening('b'.repeat(64)),true);
+  assert.equal(store.otherEvening(owner),false);
+  assert.equal(store.eveningActive(),false);
+  assert.equal(store.activity(code,'tab',true),true);
+  assert.equal(store.eveningActive(),true);
+  store.activity(code,'tab',false);
+  assert.equal(store.eveningActive(),false);
+  store.activity(code,'tab',true);
+  store.close();store=openStorage(directory,()=>{});
+  assert.equal(store.eveningActive(),false);
+  assert.equal(store.room(code).get('room').teams[0].score,42);
+  assert.deepEqual(store.room('music-test').get('permanent'),{keep:true});
+  assert.equal(store.room(actor).get('archive:OLD'),undefined);
+  assert.equal(store.room(actor).get('archive-index'),undefined);
+  const files=(await readdir(directory)).filter(x=>x.startsWith('rooms-before-history-removal-'));
+  assert.equal(files.length,1);
+  const backup=new DatabaseSync(join(directory,files[0]),{readOnly:true});
+  try{assert.ok(backup.prepare("SELECT value FROM records WHERE actor=? AND key='archive:OLD'").get(actor));}
+  finally{backup.close();}
+  store.close();store=openStorage(directory,()=>{});
+  assert.equal((await readdir(directory)).filter(x=>x.startsWith('rooms-before-history-removal-')).length,1);
+  store.room(actor).delete('active');
+  assert.equal(store.otherEvening('b'.repeat(64)),false);
+ }finally{store.close();await rm(directory,{recursive:true,force:true});}
+});

@@ -49,12 +49,15 @@ test('catalogue réel, actualisation, exclusion, import et persistance SQLite',(
   console.log('Catalogue',balance.total,'titres ; scénario complet :',Math.round(performance.now()-start),'ms');
  }finally{store.close();rmSync(dir,{recursive:true,force:true});}
 });
-test('historique réel des archives, sans valeurs inventées',()=>{
- const dir=mkdtempSync(join(tmpdir(),'declic-history-'));const store=openStorage(dir,()=>{}),owner='b'.repeat(64);
+test('les anciennes archives sont migrées sans conserver leurs statistiques',()=>{
+ const dir=mkdtempSync(join(tmpdir(),'declic-history-'));let store=openStorage(dir,()=>{});const owner='b'.repeat(64);
  try{
+  const host=store.room('host:'+owner);host.put('archive-index',[{code:'ABCD'}]);host.put('archive:ABCD',{endedAt:Date.now(),games:[]});
+  host.put('active',{code:'ABCDEFGH',token:'test'});
+  store.close();store=openStorage(dir,()=>{});
+  assert.equal(store.room('host:'+owner).get('archive-index'),undefined);
+  assert.equal(store.room('host:'+owner).get('archive:ABCD'),undefined);
+  assert.equal(store.room('host:'+owner).get('active').code,'ABCDEFGH');
   assert.equal(store.musicHistory(owner).size,0);
-  const host=store.room('host:'+owner);host.put('archive-index',[{code:'ABCD'}]);host.put('archive:ABCD',{endedAt:Date.now(),games:[{rounds:[{question:{trackId:'42',target:'title'},results:Array.from({length:10},(_,i)=>({result:{correct:i<6,elapsed:1000}}))}]}]});
-  const stats=store.musicHistory(owner).get('42');assert.equal(stats.rounds,1);assert.equal(stats.correct,6);
-  const v=smartTrackValues({playlists:[]},{stats});assert.equal(v.recognition,60);assert.equal(v.responseTime,1);
  }finally{store.close();rmSync(dir,{recursive:true,force:true});}
 });

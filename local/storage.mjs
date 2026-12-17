@@ -1,5 +1,5 @@
-import {roundOutcome,responseElapsed} from '../public/engine.js';
-import {existsSync, mkdirSync} from 'node:fs';
+import {roundOutcome,responseElapsed,saveGameSnapshot} from '../public/engine.js';
+import {existsSync, mkdirSync, chmodSync} from 'node:fs';
 import {join} from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
 import {deserialize, serialize} from 'node:v8';
@@ -52,29 +52,53 @@ export function openStorage(directory, deliverAlarm) {
     timers.set(actor,timer);
   }
 
-  const historyCache=new Map();
+  // One-time migration: archive records are the only historical data removed.
+  // VACUUM INTO includes committed WAL data, unlike copying the SQLite file.
+  const archiveRows=db.prepare("SELECT actor,key FROM records WHERE actor LIKE 'host:%' AND (key='archive-index' OR key LIKE 'archive:%')").all();
+  if(archiveRows.length){
+    const backup=join(directory,'rooms-before-history-removal-'+Date.now()+'.sqlite');
+    db.prepare('VACUUM INTO ?').run(backup);
+    chmodSync(backup,0o600);
+    db.exec('BEGIN IMMEDIATE');
+    try{
+      for(const row of archiveRows)remove.run(row.actor,row.key);
+      db.exec('COMMIT');
+    }catch(error){db.exec('ROLLBACK');throw error;}
+  }
+  // Live presence is deliberately NOT restored after a server restart.
+  const leases=new Map();
+  const activeRows=()=>db.prepare("SELECT actor,value FROM records WHERE actor LIKE 'host:%' AND key='active'").all();
+  const activeCodes=()=>new Set(activeRows().map(row=>deserialize(row.value)?.code));
   return {
     musicHistory(owner){
-      const actor='host:'+owner,index=read.get(actor,'archive-index');
-      const sig=index?.value;if(!sig)return new Map();
-      const last=historyCache.get(owner);
-      if(last&&Buffer.from(sig).equals(last.sig))return last.rows;
+      // Smart playlists may use this evening's actual answers, never old evenings.
+      const active=read.get('host:'+owner,'active');
+      const current=active&&deserialize(active.value);
       const rows=new Map();
-      for(const entry of deserialize(sig)){
-        const record=read.get(actor,'archive:'+entry.code);if(!record)continue;
-        const archive=deserialize(record.value);
-        for(const game of archive.games||[])for(const round of game.rounds||[]){
-          const q=round.question||{},id=q.trackId;if(!id)continue;
-          const key=String(id),row=rows.get(key)||{total:0,correct:0,rounds:0,elapsed:0,timed:0,lastPlayed:0};
-          row.rounds++;row.lastPlayed=Math.max(row.lastPlayed,Number(archive.endedAt)||0);
-          for(const result of round.results||[]){
-            if(['title','artist','both'].includes(q.target)){row.total++;if(roundOutcome(q,result.result)==='complete')row.correct++;}
-            const time=responseElapsed(result.result||{});if(Number.isFinite(time)&&time>=0){row.elapsed+=time;row.timed++;}
-          }
-          rows.set(key,row);
+      if(!current)return rows;
+      const room=this.room(current.code).get('room');
+      const games=[...new Map([...(room?saveGameSnapshot(room):[]),...(current.usbGames||[]),...(current.usb?.state?saveGameSnapshot(current.usb.state):[])].map(game=>[game.id,game])).values()];
+      for(const game of games)for(const round of game.rounds||[]){
+        const q=round.question||{},id=q.trackId;if(!id)continue;
+        const key=String(id),row=rows.get(key)||{total:0,correct:0,rounds:0,elapsed:0,timed:0,lastPlayed:0};
+        row.rounds++;row.lastPlayed=Date.now();
+        for(const result of round.results||[]){
+          if(['title','artist','both'].includes(q.target)){row.total++;if(roundOutcome(q,result.result)==='complete')row.correct++;}
+          const time=responseElapsed(result.result||{});if(Number.isFinite(time)&&time>=0){row.elapsed+=time;row.timed++;}
         }
+        rows.set(key,row);
       }
-      if(historyCache.size>=10)historyCache.clear();historyCache.set(owner,{sig:Buffer.from(sig),rows});return rows;
+      return rows;
+    },
+    otherEvening(owner){
+      return db.prepare("SELECT 1 FROM records WHERE actor LIKE 'host:%' AND actor<>? AND key IN ('active','pending') LIMIT 1").get('host:'+owner)!==undefined;
+    },
+    activity(code,client,live){
+      if(!activeCodes().has(code))return false;
+      const key=code+':'+client;
+      if(live)leases.set(key,{code,until:Date.now()+30000});
+      else leases.delete(key);
+      return true;
     },
     // A LAN screen can follow the one managed evening without a host token.
     // If more than one exists, never guess: a TV opened with a code follows it.
@@ -89,7 +113,11 @@ export function openStorage(directory, deliverAlarm) {
       }
       return {status:'active',code:item.code,usb:item.usb};
     },
-    eveningActive(){return db.prepare("SELECT 1 FROM records WHERE actor LIKE 'host:%' AND key='active' LIMIT 1").get()!==undefined;},
+    eveningActive(){
+      const codes=activeCodes(),now=Date.now();
+      for(const [key,lease] of leases)if(lease.until<=now||!codes.has(lease.code))leases.delete(key);
+      return leases.size>0;
+    },
     restoreAlarms(){
       for(const {actor,at} of alarms.iterate())arm(actor,at);
     },

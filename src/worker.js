@@ -49,7 +49,6 @@ async function eveningRoute(req,env,url){
  const method=req.method;
  if(!['GET','POST','PUT','DELETE'].includes(method))return json({error:'Méthode non autorisée.'},405);
  if(method!=='GET'&&req.headers.get('Origin')!==url.origin)return json({error:'Origine refusée.'},403);
- if(method==='POST'&&env.musicAssistant?.isProcessing?.())return json({error:'Arrêtez le traitement musical avant de créer une soirée.'},409);
  const credential=req.headers.get('Authorization')?.match(/^Bearer ([0-9a-f]{64})$/)?.[1];
  if(!credential)return json({error:'Accès animateur refusé.'},403);
  let data={};
@@ -59,7 +58,20 @@ async function eveningRoute(req,env,url){
   if(!data||typeof data!=='object')return json({error:'Demande invalide.'},400);
  }
  if(method==='GET')data={history:url.searchParams.has('history'),archive:url.searchParams.get('archive')};
- const result=await env.ROOMS.getByName('host:'+await digest(credential)).evening(method,data);
+ const owner=await digest(credential);
+ const host=env.ROOMS.getByName('host:'+owner);
+ if(method==='POST'&&Object.hasOwn(data,'activity')){
+  if(typeof data.activity!=='boolean'||!validCode(data.code)||!hostToken(data.client))return json({error:'Présence invalide.'},400);
+  const {body}=await host.evening('GET',{});
+  if(body.active?.code!==data.code)return json({error:'Soirée introuvable.'},409);
+  if(data.activity&&env.musicAssistant?.isProcessing?.()&&!env.eveningActive?.())return json({error:'Un traitement musical est en cours. Réessayez à sa fin.'},409);
+  env.eveningActivity?.(data.code,data.client,data.activity);
+  return json({live:data.activity});
+ }
+ if(method==='POST'&&env.musicAssistant?.isProcessing?.())return json({error:'Arrêtez le traitement musical avant de créer une soirée.'},409);
+ if(method==='POST'&&env.otherEvening?.(owner))return json({error:'Une soirée récupérable existe dans un autre profil animateur. Reprenez-la depuis son navigateur.'},409);
+ const result=await host.evening(method,data);
+ if(method==='POST'&&result.status===200&&result.body.active)env.eveningActivity?.(result.body.active.code,hostToken(data.client)?data.client:'initial',true);
  return json(result.body,result.status);
 }
 async function cartoucheurRoute(req,env,url){
@@ -262,7 +274,7 @@ async function libraryRoute(req,env,url){
     const result=await library.smartView(data);return json(result,result.error?400:200);
    }
    const evening=await env.ROOMS.getByName('host:'+owner).evening('GET',{});
-   if(evening.body?.active||env.musicAutomation?.view(owner).evening)return json({error:'Clôturez la soirée avant de modifier les playlists.'},409);
+   if((env.eveningActive?.()??Boolean(evening.body?.active))||env.musicAutomation?.view(owner).evening)return json({error:'Clôturez la soirée avant de modifier les playlists.'},409);
    const result=await library.smartCommand(data);return json(result,result.error?400:200);
   }catch(error){return json({error:error.message},400);}
  }
@@ -284,7 +296,7 @@ async function libraryRoute(req,env,url){
   try{
    const data=JSON.parse(await boundedText(req,4*1024*1024));
    const evening=await env.ROOMS.getByName('host:'+owner).evening('GET',{});
-   if(evening.body?.active)return json({error:'Clôturez la soirée avant de corriger les chansons.'},409);
+   if((env.eveningActive?.()??Boolean(evening.body?.active)))return json({error:'Clôturez la soirée avant de corriger les chansons.'},409);
    const result=await library.seriesCommand(data);return json(result,result.error?409:200);
   }catch(error){return json({error:error.message},400);}
  }
@@ -306,7 +318,7 @@ async function libraryRoute(req,env,url){
    const data=JSON.parse(await boundedText(req,1024*1024));
    if(['pause','stop','resume'].includes(data.action)){const job=await library.verificationView();if(env.musicAutomation?.owns(owner,job?.id))return json({error:'Pilotez ce traitement depuis Automatisation.'},409);return json(await library.verificationControl(data.action));}
    const evening=await env.ROOMS.getByName('host:'+owner).evening('GET',{});
-   if(evening.body?.active)return json({error:'Clôturez la soirée avant de vérifier la bibliothèque.'},409);
+   if((env.eveningActive?.()??Boolean(evening.body?.active)))return json({error:'Clôturez la soirée avant de vérifier la bibliothèque.'},409);
    if(verificationBusy.has(owner))return json({error:'Une vérification est déjà en cours. Réessayez dans quelques secondes.'},409);
    if(data.action==='mark'){const result=await library.verificationMark(data.id,data.field,data.status,data.source,data.signature);return json(result,result.error?409:200);}
    if(data.action==='start'){
@@ -340,7 +352,7 @@ async function libraryRoute(req,env,url){
    }
    if(req.method!=='POST'||req.headers.get('Origin')!==url.origin)return json({error:'Origine ou méthode refusée.'},403);
    const evening=await env.ROOMS.getByName('host:'+owner).evening('GET',{});
-   if(evening.body?.active)return json({error:'Clôturez la soirée avant de corriger les ressources.'},409);
+   if((env.eveningActive?.()??Boolean(evening.body?.active)))return json({error:'Clôturez la soirée avant de corriger les ressources.'},409);
    if(url.searchParams.get('action')==='upload'){
     const bytes=await boundedBytes(req,8*1024*1024);
     return json({image:await env.musicResources.prepare(bytes),source:'Import depuis l’ordinateur'});
@@ -468,7 +480,7 @@ async function libraryRoute(req,env,url){
    }
    if(req.method!=='POST'||req.headers.get('Origin')!==url.origin)return json({error:'Origine ou méthode refusée.'},403);
    const evening=await env.ROOMS.getByName('host:'+owner).evening('GET',{});
-   if(evening.body?.active)return json({error:'Clôturez la soirée avant de modifier les paroles.'},409);
+   if((env.eveningActive?.()??Boolean(evening.body?.active)))return json({error:'Clôturez la soirée avant de modifier les paroles.'},409);
    return json(await service.save(JSON.parse(await boundedText(req,500000))));
   }catch(error){return json({error:error.message},400);}
  }
@@ -480,12 +492,12 @@ async function libraryRoute(req,env,url){
     if(!['status','list','export','advanced-status','sample','detect','similar'].includes(action))return json({error:'Action inconnue.'},400);
     if(action==='detect'){
      const evening=await env.ROOMS.getByName('host:'+await digest(credential)).evening('GET',{});
-     if(evening.body?.active)return json({error:'Clôturez la soirée avant de vérifier le dossier MP3.'},409);
+     if((env.eveningActive?.()??Boolean(evening.body?.active)))return json({error:'Clôturez la soirée avant de vérifier le dossier MP3.'},409);
     }
     const result=await env.musicAssistant.studio(action,{offset:url.searchParams.get('offset')||0,localId:url.searchParams.get('localId')||''});
     if(action==='status'){
      const evening=await env.ROOMS.getByName('host:'+await digest(credential)).evening('GET',{});
-     return json({...result,eveningActive:Boolean(evening.body?.active)});
+     return json({...result,eveningActive:Boolean((env.eveningActive?.()??Boolean(evening.body?.active)))});
     }
     return json(result);
    }
@@ -495,14 +507,14 @@ async function libraryRoute(req,env,url){
     if(!env.musicFolderAuthorized?.(data.code))return json({error:'Configuration des dossiers : code affiché dans la console du serveur requis.'},403);
     if(data.action==='folder-save'){
      const evening=await env.ROOMS.getByName('host:'+await digest(credential)).evening('GET',{});
-     if(evening.body?.active)return json({error:'Clôturez la soirée avant de changer de dossier.'},409);
+     if((env.eveningActive?.()??Boolean(evening.body?.active)))return json({error:'Clôturez la soirée avant de changer de dossier.'},409);
     }
     return json(await env.musicAssistant.studio(data.action,data));
    }
    if(!['analysis-targets','index','analyze','advanced-start','import','review','clip-review','section-review','select','heard','result','sync-publish','sync-receive'].includes(data?.action))return json({error:'Action inconnue.'},400);
    if(['index','analyze','advanced-start','import','review','clip-review','section-review','sync-publish','sync-receive'].includes(data.action)){
     const evening=await env.ROOMS.getByName('host:'+await digest(credential)).evening('GET',{});
-    if(evening.body?.active)return json({error:'Clôturez la soirée avant de modifier ou analyser la bibliothèque sur ce serveur.'},409);
+    if((env.eveningActive?.()??Boolean(evening.body?.active)))return json({error:'Clôturez la soirée avant de modifier ou analyser la bibliothèque sur ce serveur.'},409);
    }
    if(data.action==='analysis-targets'){const ids=await library.analysisTargets({playlists:data.playlists||[],ids:data.ids||[]});return json({ids});}
    if(data.action==='index'){
@@ -533,7 +545,7 @@ async function libraryRoute(req,env,url){
    const evening=await env.ROOMS.getByName('host:'+await digest(credential)).evening('GET',{});
    let analysis=null,analysisError=null;
    if(card.localId&&env.musicAssistant){try{analysis=await env.musicAssistant.studio('card',{localId:card.localId});}catch(error){analysisError=error.message;}}
-   return json({...card,karaoke:card.localId?env.musicAssistant?.karaoke?.info(card.localId):{status:'MP3 complet manquant'},analysis,analysisError,eveningActive:Boolean(evening.body?.active)});
+   return json({...card,karaoke:card.localId?env.musicAssistant?.karaoke?.info(card.localId):{status:'MP3 complet manquant'},analysis,analysisError,eveningActive:Boolean((env.eveningActive?.()??Boolean(evening.body?.active)))});
   }
   if(url.pathname==='/api/library/relations'&&env.DECLIC_LOCAL==='true'){
    const id=url.searchParams.get('id');if(!id||id.length>360)return json({error:'Titre invalide.'},400);
@@ -544,7 +556,7 @@ async function libraryRoute(req,env,url){
    const title=url.searchParams.get('title')?.trim(),artist=url.searchParams.get('artist')?.trim();
    if(!title||!artist||title.length>180||artist.length>180)return json({error:'Titre ou interprète invalide.'},400);
    const evening=await env.ROOMS.getByName('host:'+owner).evening('GET',{});
-   if(evening.body?.active)return json({error:'Préécoute désactivée pendant une soirée active.'},409);
+   if((env.eveningActive?.()??Boolean(evening.body?.active)))return json({error:'Préécoute désactivée pendant une soirée active.'},409);
    try{return json({matches:await deezerVersionPreviews(title,artist)});}
    catch{return json({error:'Deezer est momentanément indisponible.'},502);}
   }
@@ -554,7 +566,7 @@ async function libraryRoute(req,env,url){
    try{
     const key='search:'+JSON.stringify([query.toLowerCase(),mode,offset]),cached=await library.smartDiscoveryState(key,'get');
     const evening=await env.ROOMS.getByName('host:'+owner).evening('GET',{});
-    if(evening.body?.active||env.musicAutomation?.view(owner).evening)return json({error:'Découverte suspendue pendant une soirée.'},409);
+    if((env.eveningActive?.()??Boolean(evening.body?.active))||env.musicAutomation?.view(owner).evening)return json({error:'Découverte suspendue pendant une soirée.'},409);
     let page=cached&&Date.now()-cached.updated<86400000?cached:null;
     if(!page){page=await deezerDiscovery(query,mode,offset);await library.smartDiscoveryState(key,'set',page);}
     const rows=await library.discoveryReport(page.songs),refusals=await library.smartDiscoveryState('refused','get');
@@ -595,7 +607,7 @@ async function libraryRoute(req,env,url){
     if(['confirm-cover','remove-cover'].includes(data?.action)){
      if(typeof data.id!=='string'||data.id.length>360)return json({error:'Titre invalide.'},400);
      const evening=await env.ROOMS.getByName('host:'+await digest(credential)).evening('GET',{});
-     if(evening.body?.active)return json({error:'Clôturez la soirée avant de valider les reprises.'},409);
+     if((env.eveningActive?.()??Boolean(evening.body?.active)))return json({error:'Clôturez la soirée avant de valider les reprises.'},409);
      if(data.action==='remove-cover')return await library.removeCoverRelation(data.id)?json({ok:true}):json({error:'Paire introuvable.'},404);
      if(typeof data.recordingId!=='string'||data.recordingId.length!==36)return json({error:'Enregistrement invalide.'},400);
      const result=await library.confirmCoverRelation(data.id,data.recordingId);
@@ -603,7 +615,7 @@ async function libraryRoute(req,env,url){
     }
     if(data?.action==='relations'){
      const evening=await env.ROOMS.getByName('host:'+await digest(credential)).evening('GET',{});
-     if(evening.body?.active)return json({error:'Clôturez la soirée avant de chercher les reprises.'},409);
+     if((env.eveningActive?.()??Boolean(evening.body?.active)))return json({error:'Clôturez la soirée avant de chercher les reprises.'},409);
      const item=typeof data.id==='string'&&data.id.length<=360?await library.musicRelationTrack(data.id):(await library.musicRelationPending()).track;
      if(!item)return data.id?json({error:'Titre introuvable.'},404):json({processed:0,remaining:0});
      const result=await env.musicAssistant.musicBrainzVersions(item);
@@ -630,7 +642,7 @@ async function libraryRoute(req,env,url){
    try{data=JSON.parse(await boundedText(req,16000));}catch{return json({error:'Demande invalide.'},400);}
    if(req.headers.get('Origin')!==url.origin)return json({error:'Origine refusée.'},403);
    const evening=await env.ROOMS.getByName('host:'+owner).evening('GET',{});
-   if(evening.body?.active||env.musicAutomation?.view(owner).evening)return json({error:'Découverte suspendue pendant une soirée.'},409);
+   if((env.eveningActive?.()??Boolean(evening.body?.active))||env.musicAutomation?.view(owner).evening)return json({error:'Découverte suspendue pendant une soirée.'},409);
    if(data.action==='refuse'||data.action==='restore-refusals'){
     if(data.action==='restore-refusals'){await library.smartDiscoveryState('refused','delete');return json({ok:true});}
     if(!/^\d{1,20}$/.test(data.id||''))return json({error:'Référence invalide.'},400);
@@ -659,7 +671,7 @@ async function libraryRoute(req,env,url){
    if(action==='undo')return await library.undoImport()?json({ok:true}):json({error:'Aucun import à annuler.'},409);
    if(['prepare','start','step','apply'].includes(action)){
     const evening=await env.ROOMS.getByName('host:'+owner).evening('GET',{});
-    if(evening.body?.active)return json({error:'Clôturez la soirée avant d’importer des chansons.'},409);
+    if((env.eveningActive?.()??Boolean(evening.body?.active)))return json({error:'Clôturez la soirée avant d’importer des chansons.'},409);
    }
    if(action==='rename'){const result=await library.renameDeezerPlaylist(data.id,data.name);return json(result,result.error?400:200);}
    if(action==='start'){
@@ -693,7 +705,7 @@ async function libraryRoute(req,env,url){
     const data=JSON.parse(await boundedText(req,360000));
     if(typeof data.id!=='string'||data.id.length>360||typeof data.revision!=='string')return json({error:'Fiche invalide.'},400);
     const evening=await env.ROOMS.getByName('host:'+owner).evening('GET',{});
-    if(evening.body?.active)return json({error:'Clôturez la soirée avant de corriger les pochettes.'},409);
+    if((env.eveningActive?.()??Boolean(evening.body?.active)))return json({error:'Clôturez la soirée avant de corriger les pochettes.'},409);
     if(data.action==='search'){
      const item=await library.previewReference(data.id);
      if(!item)return json({error:'Titre introuvable.'},404);
@@ -711,7 +723,7 @@ async function libraryRoute(req,env,url){
    let data;try{data=JSON.parse(await boundedText(req,8192));}catch{return json({error:'Demande invalide.'},400);}
    if(typeof data?.id!=='string'||data.id.length>360||!['inspect','apply'].includes(data.action)||typeof data.link!=='string'||!data.link.trim()||data.link.length>500)return json({error:'Lien ou fiche invalide.'},400);
    const evening=await env.ROOMS.getByName('host:'+owner).evening('GET',{});
-   if(evening.body?.active)return json({error:'Clôturez la soirée avant de corriger les fiches.'},409);
+   if((env.eveningActive?.()??Boolean(evening.body?.active)))return json({error:'Clôturez la soirée avant de corriger les fiches.'},409);
    const card=await library.cardTrack(data.id);if(!card)return json({error:'Titre introuvable.'},404);
    const raw=data.link.trim();
    let key=raw;
@@ -752,7 +764,7 @@ async function libraryRoute(req,env,url){
     if(data.action==='inspect')return json({hit});
     if(!hit.preview&&typeof data.revision!=='string')return json({error:'Ouvrez la fiche pour confirmer une version sans extrait.'},409);
     const evening=await env.ROOMS.getByName('host:'+owner).evening('GET',{});
-    if(evening.body?.active)return json({error:'Clôturez la soirée avant de confirmer l’association.'},409);
+    if((env.eveningActive?.()??Boolean(evening.body?.active)))return json({error:'Clôturez la soirée avant de confirmer l’association.'},409);
     const result=await library.saveMusicCorrection(data.id,{deezerAssociation:{id:hit.id,hasPreview:Boolean(hit.preview),explicit:hit.explicit,album:hit.album,albumId:hit.albumId,isrc:hit.isrc,releaseYear:hit.releaseYear,artwork:hit.artwork}},data.revision,null,'Deezer, association confirmée');
     return result.ok?json({hit,ok:true}):json(result,409);
    }catch(error){return json({error:error.message},400);}
@@ -797,7 +809,7 @@ async function libraryRoute(req,env,url){
    if(!['inspect','apply','undo'].includes(data?.action))return json({error:'Action invalide.'},400);
    if(data.action!=='inspect'){
     const evening=await env.ROOMS.getByName('host:'+await digest(credential)).evening('GET',{});
-    if(evening.body?.active)return json({error:'Clôturez la soirée avant de modifier la classification.'},409);
+    if((env.eveningActive?.()??Boolean(evening.body?.active)))return json({error:'Clôturez la soirée avant de modifier la classification.'},409);
    }
    const result=data.action==='inspect'?await library.classificationInspect(data.bundle,data.allowManual===true):data.action==='apply'?await library.classificationApply(data.bundle,data.selected,data.allowManual===true):await library.classificationUndo();
    return json(result,result.error?400:200);
@@ -807,7 +819,7 @@ async function libraryRoute(req,env,url){
    try{data=JSON.parse(await boundedText(req,8192));}catch{return json({error:'Demande invalide.'},400);}
    if(typeof data?.id!=='string'||data.id.length>360||!['save','reset','restore','unlock'].includes(data.action))return json({error:'Correction invalide.'},400);
    const evening=await env.ROOMS.getByName('host:'+await digest(credential)).evening('GET',{});
-   if(evening.body?.active)return json({error:'Clôturez la soirée avant de corriger les fiches musicales.'},409);
+   if((env.eveningActive?.()??Boolean(evening.body?.active)))return json({error:'Clôturez la soirée avant de corriger les fiches musicales.'},409);
    if(['restore','unlock'].includes(data.action)){
     const result=await library.changeCardProtection(data.id,data.action,data.field,data.revision);
     return json(result,result.ok?200:409);
@@ -936,26 +948,11 @@ export class PartyRoom extends DurableObject {
    active=await this.finishEvening(pending);
   }
   if(method==='GET'){
-   if(data.archive){
-    if(!validCode(data.archive))return reply({error:'Soirée introuvable.'},404);
-    const archive=await storage.get('archive:'+data.archive);
-    return archive?reply({archive}):reply({error:'Soirée introuvable.'},404);
-   }
-   if(data.history)return reply({history:await storage.get('archive-index')||[]});
+   if(data.archive)return reply({error:'Les anciennes soirées ne sont plus conservées.'},404);
+   if(data.history)return reply({history:[]});
    return reply({active});
   }
-  if(method==='DELETE'&&Object.hasOwn(data,'archive')){
-   if(!validCode(data.archive))return reply({error:'Archive introuvable.'},404);
-   const removed=await storage.transaction(async tx=>{
-    const key='archive:'+data.archive;
-    if(!await tx.get(key))return false;
-    const index=await tx.get('archive-index')||[];
-    await tx.delete(key);
-    await tx.put('archive-index',index.filter(row=>row.code!==data.archive));
-    return true;
-   });
-   return removed?reply({removed:true}):reply({error:'Archive introuvable.'},404);
-  }
+  if(method==='DELETE'&&Object.hasOwn(data,'archive'))return reply({error:'Les anciennes soirées ne sont plus conservées.'},404);
   if(method==='PUT'){
    if(!active||data.code!==active.code)return conflict();
    if(!Number.isSafeInteger(data.revision)||data.revision<0||(data.state!==null&&(data.state?.mode!=='usb'||!Array.isArray(data.state.questions)||!Array.isArray(data.state.teams)))){
@@ -1009,21 +1006,6 @@ export class PartyRoom extends DurableObject {
   if(pending.old){
    const {code,token}=pending.old;
    const room=rooms.getByName(code), hash=await digest(token);
-   if(!await storage.get('archive:'+code)){
-    const phone=await room.archiveRoom(hash);
-    if(phone===403)throw Error('Accès à la soirée précédente refusé.');
-    const usb=pending.old.usb;
-    const games=[...new Map([...(phone?.games||[]),...(pending.old.usbGames||[]),...(usb?saveGameSnapshot(usb):[])].map(game=>[game.id,game])).values()];
-    const endedAt=Date.now();
-    const ranking=phone?.ranking||[],usbRanking=usb?competitionRanking(Object.values(eveningTotals(usb)),row=>row.points):[];
-    const participants=[...new Map([...(phone?.participants||[]),...games.filter(game=>game.mode==='phone').flatMap(game=>game.participants||[])].map(({id,name,avatar})=>[id,{id,name,avatar}])).values()];
-    const archive={code,startedAt:pending.old.startedAt,endedAt,participants,games,ranking,usbRanking,distinctions:eveningDistinctions(games,ranking.length?ranking:usbRanking),music:musicPerformance(games.flatMap(game=>game.rounds))};
-    await storage.transaction(async tx=>{
-     const index=await tx.get('archive-index')||[];
-     await tx.put('archive:'+code,archive);
-     await tx.put('archive-index',[{code,endedAt,games:games.length},...index.filter(row=>row.code!==code)]);
-    });
-   }
    const status=await room.removeRoom(hash);
    if(status===403)throw Error('Accès à la soirée précédente refusé.');
   }
@@ -1049,12 +1031,6 @@ export class PartyRoom extends DurableObject {
   await this.ctx.storage.put('room',room);
   await this.schedule(room);
   return true;
- }
- async archiveRoom(hostHash){
-  const room=await this.ctx.storage.get('room');
-  if(!room)return null;
-  if(room.hostHash!==hostHash)return 403;
-  return {participants:room.teams.map(({id,name,avatar})=>({id,name,avatar})),games:saveGameSnapshot(room),ranking:competitionRanking(Object.values(eveningTotals(room)),player=>player.points)};
  }
  async removeRoom(hostHash){
   const room=await this.ctx.storage.get('room');

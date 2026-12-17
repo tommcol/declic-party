@@ -61,7 +61,9 @@ jobs:
         run: node tests/browser-tv-verdicts.mjs
       - name: Vérifier le GPU et le secours 2D
         run: node tests/browser-show-cinema.mjs
-      - name: Vérifier les roulettes, les reconnexions et l’export de soirée
+      - name: Vérifier la reprise et la clôture définitive des soirées
+        run: node tests/browser-evening-lifecycle.mjs
+      - name: Vérifier les roulettes, les reconnexions et la clôture de soirée
         run: node tests/browser-roulette.mjs
       - name: Vérifier les commandes de manche au clavier
         run: |

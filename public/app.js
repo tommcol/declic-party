@@ -502,6 +502,7 @@ function beginPendingAnswer(details){
  return true;
 }
 function render(){
+ eveningPresence();
  if(role==='player'&&pressedAnswer&&pressedAnswer===(currentQ()?.id||'vote')&&roundWindow()==='open'){answerRenderDeferred=true;return;}
  renderedWindow=roundWindow();
  if(role==='host'){
@@ -747,11 +748,11 @@ function render(){
  const priorSetupStep=a.querySelector('.game-setup')?.dataset.step;
  const focusedSetupHeading=a.querySelector('[data-setup-heading]:focus');
  if(role==='host'&&['salon','setup','studio','history'].includes(view)){
-  let markup=view==='salon'?eveningSalon():view==='setup'?setupScreen():view==='history'?historyScreen():view==='archives'?archiveScreen():game?.hostPlayer?hostPlayerStudio():studio();
+  let markup=view==='salon'?eveningSalon():view==='setup'?setupScreen():view==='history'?historyScreen():game?.hostPlayer?hostPlayerStudio():studio();
   if(view==='studio'&&game?.mode==='phone'&&game.karaoke){const panel=karaokeHostMarkup(game.karaoke,game.phase);if(game.karaoke.active)markup='<main class="studio regie-studio">'+panel+'</main>';else if(markup.includes('class="control regie-controls"'))markup=markup.replace('<section class="control regie-controls">','<section class="control regie-controls">'+panel);else markup=markup.replace(/<main[^>]*>/,m=>m+panel);}
   renderDesk(a,markup);
  }else{
-  a.innerHTML=`<div class="shell">${header()}${view==='catalog'?catalogScreen():view==='history'?historyScreen():view==='archives'?archiveScreen():view==='library'?library():view==='help'?help():view==='settings'?settingsScreen():studio()}${footer()}</div>`;
+  a.innerHTML=`<div class="shell">${header()}${view==='catalog'?catalogScreen():view==='history'?historyScreen():view==='library'?library():view==='help'?help():view==='settings'?settingsScreen():studio()}${footer()}</div>`;
  }
  for(const selector of openRegieDetails){const details=a.querySelector(selector);if(details)details.open=true;}
  const setupHeading=$('[data-setup-heading]');
@@ -1401,6 +1402,7 @@ function eveningSalon(){
  ${game&&status==='active'?'<button class="btn ghost" data-action="leave-game">Abandonner ce jeu</button>':''}
  </div></section>
  ${game?eveningRanking():''}
+ ${game&&['lobby','finished'].includes(game.phase)?'<section class="qcard"><h2>Cérémonie finale</h2><div class="row"><button class="btn ghost" data-action="ceremony" data-value="ranking">Classement général · TV</button><button class="btn ghost" data-action="ceremony" data-value="podium">Podium général · TV</button></div></section>':''}
  <section class="qcard"><div class="row"><button class="btn ghost" data-action="home">Accueil général</button><button class="btn ghost" data-action="end-evening">Clôturer la soirée entière</button></div></section></main>`;
 }
 
@@ -2822,7 +2824,26 @@ async function checkPreview(path){
   if(!value?.length)throw Error('Extrait vide.');
  }finally{await reader.cancel();}
 }
-const eveningRequest=(method,data)=>hostRequest('/api/evening',method,data);
+const eveningClient=randomUUID();
+const eveningRequest=(method,data)=>hostRequest('/api/evening',method,method==='POST'?{...data,client:eveningClient}:data);
+let presenceCode=null,presenceSentAt=0,presenceTail=Promise.resolve();
+function eveningPresence(force=false){
+ if(role!=='host'||changingEvening||eveningStatus!=='ready')return;
+ const code=activeEvening?.code;
+ const desired=code&&['studio','setup','salon','history','catalog'].includes(view)?code:null;
+ const previous=presenceCode;
+ if(previous===desired&&(!desired||!force&&Date.now()-presenceSentAt<8000))return;
+ presenceCode=desired;presenceSentAt=Date.now();
+ presenceTail=presenceTail.catch(()=>{}).then(async()=>{
+  if(previous&&previous!==desired)await eveningRequest('POST',{code:previous,activity:false}).catch(()=>{});
+  if(desired)await eveningRequest('POST',{code:desired,activity:true}).catch(error=>{presenceSentAt=0;if(!previous)toast(error.message);});
+ });
+}
+setInterval(()=>eveningPresence(),8000);
+window.addEventListener('pagehide',()=>{
+ const code=presenceCode||activeEvening?.code,credential=read('declic.hostKey',null);
+ if(code&&credential)void fetch('/api/evening',{method:'POST',headers:{Authorization:'Bearer '+credential,'Content-Type':'application/json'},body:JSON.stringify({code,client:eveningClient,activity:false}),keepalive:true}).catch(()=>{});
+});
 async function loadEvening(){
  eveningStatus='loading';if(view==='home')render();
  try{
@@ -2834,6 +2855,7 @@ async function loadEvening(){
   }
   if(activeEvening?.code&&activeEvening.code!==active?.code)clearEvening();
   activeEvening=active;useEveningHistory();
+  for(const key of Object.keys(localStorage))if(key.startsWith('declic.usage.')&&key!=='declic.usage.'+active?.code)localStorage.removeItem(key);
   usbRevision=active?.usb?.revision||0;
   usbQueue=read('declic.usbPending',[]).filter(item=>item.code===active?.code);
   if(usbQueue.length)void flushUSB();
@@ -2845,6 +2867,7 @@ window.addEventListener('storage',event=>{
  if(event.key==='declic.hostSessionChanged'&&view==='home'&&!changingEvening)void loadEvening();
 });
 function clearEvening(){
+ if(activeEvening?.code)localStorage.removeItem('declic.usage.'+activeEvening.code);
  ceremony=null;
  resetLocalLobbyPreview();
  clearTimeout(wheelTimer);wheel=null;localWheel=null;surprisePending=false;
@@ -2860,10 +2883,10 @@ function eveningConfirmation(end=false,reuse=false){
  dialog.className='evening-dialog';
  dialog.setAttribute('aria-labelledby','evening-dialog-title');
  dialog.setAttribute('aria-describedby','evening-dialog-message');
- dialog.innerHTML=`<h2 id="evening-dialog-title">${end?'Clôturer et archiver la soirée ?':reuse?'Réutiliser les réglages ?':'Créer une nouvelle soirée ?'}</h2>
-  <p id="evening-dialog-message">${end?'Vous pourrez retrouver les résultats dans l’historique.':activeEvening?'La soirée active sera archivée. La nouvelle soirée recevra un nouveau code.':'La nouvelle soirée recevra son propre code.'}</p>
+ dialog.innerHTML=`<h2 id="evening-dialog-title">${end?'Clôturer définitivement la soirée ?':reuse?'Réutiliser les réglages ?':'Créer une nouvelle soirée ?'}</h2>
+  <p id="evening-dialog-message">${end?'Le classement et les statistiques ne seront plus récupérables après cette confirmation.':activeEvening?'La soirée récupérable, ses scores et ses participants seront définitivement supprimés. La nouvelle soirée recevra un nouveau code.':'La nouvelle soirée recevra son propre code.'}</p>
   <div class="evening-dialog-actions"><button type="button" data-action="cancel-evening" autofocus>Annuler</button>
-  <button type="button" data-action="${end?'confirm-end':'confirm-evening'}" data-value="${reuse?'reuse':'new'}">${end?'Clôturer et archiver':reuse?'Réutiliser les réglages':'Créer la soirée'}</button></div>`;
+  <button type="button" data-action="${end?'confirm-end':'confirm-evening'}" data-value="${reuse?'reuse':'new'}">${end?'Clôturer définitivement':reuse?'Réutiliser les réglages':'Créer la soirée'}</button></div>`;
  document.body.append(dialog);
  dialog.addEventListener('close',()=>dialog.remove(),{once:true});
  dialog.showModal();
@@ -2922,6 +2945,10 @@ async function changeEvening(end=false,reuse=false){
 }
 async function resumeEvening(){
  if(changingEvening)return;
+ if(activeEvening){
+  try{await eveningRequest('POST',{code:activeEvening.code,activity:true});}
+  catch(error){toast(error.message);return;}
+ }
  await desk.unlock();
  if(rehearsal.active&&activeEvening){
   const {players,answered}=await rehearsalRequest({type:'status'});
@@ -3781,27 +3808,6 @@ addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(
   else publishShowCue(v);
   return;
  }
- if(act==='evening-archives'&&role==='host'){
-  const {history}=await hostRequest('/api/evening?history=1');
-  archivedEvenings=history;selectedArchive=null;view='archives';render();return;
- }
- if(act==='archive-open'&&role==='host'){
-  const {archive}=await hostRequest('/api/evening?archive='+encodeURIComponent(v));
-  selectedArchive=archive;render();return;
- }
- if(act==='archive-delete'&&role==='host'&&selectedArchive){
-  const code=selectedArchive.code;
-  if(!window.confirm('Supprimer définitivement cette archive ?'))return;
-  await eveningRequest('DELETE',{archive:code});
-  archivedEvenings=archivedEvenings.filter(item=>item.code!==code);
-  selectedArchive=null;render();return;
- }
- if(act==='archive-export'&&role==='host'&&selectedArchive){
-  const link=document.createElement('a');
-  link.href=URL.createObjectURL(new Blob([JSON.stringify(selectedArchive,null,2)],{type:'application/json'}));
-  link.download='declic-soiree-'+selectedArchive.code+'.json';link.click();
-  setTimeout(()=>URL.revokeObjectURL(link.href),1000);return;
- }
  if(['assistant-preview','assistant-air','assistant-effect'].includes(act)&&role==='host'){
   const card=new Map(assistantCards()).get(v);
   if(!card||card.private)return;
@@ -3919,7 +3925,7 @@ addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(
  if(act==='retry-evening'){await loadEvening();return;}
  if(act==='resume-evening'){await resumeEvening();return;}
  if(act==='settings'){view='settings';render();return;}
- if(role==='host'&&act==='music-hub'){if(view==='music-library')return;musicHubReturn=view;view='music-hub';render();return;}
+ if(role==='host'&&act==='music-hub'){if(view==='music-library')return;musicHubReturn=view;view='music-hub';eveningPresence();await presenceTail;render();return;}
  if(role==='host'&&act==='music-hub-back'){view=musicHubReturn||'home';render();return;}
  if(role==='host'&&act==='music-workspace-back'){view='music-hub';render();return;}
  if(role==='host'&&act==='music-section'&&v==='karaoke'){view='karaoke-studio';render();return;}
@@ -3936,7 +3942,7 @@ addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(
   render();return;
  }
  if(role==='host'&&act==='work-posters'){musicToolReturn=view==='music-hub'?'music-hub':'settings';view='work-posters';render();return;}
- if(role==='host'&&act==='music-studio'){musicToolReturn=view==='music-hub'?'music-hub':'settings';view='music-studio';render();return;}
+ if(role==='host'&&act==='music-studio'){musicToolReturn=view==='music-hub'?'music-hub':'settings';view='music-studio';eveningPresence();await presenceTail;render();return;}
  if(act==='home'){if(role!=='host'&&game)return;if(role==='host'&&game&&gameStatus(game)==='empty')publishLobbyPreview('welcome');view='home';void loadEvening();return;}
  if(act==='library'||act==='help'){view=act;render();return;}
  if(act==='teams-config'){send({type:act,count:Number(v)});return;}
@@ -4251,7 +4257,6 @@ document.addEventListener('keydown',e=>{
 function catalogScreen(){return `<main class="library">${catalogReturn?'<button class="btn ghost" data-action="music-catalog-back">← Retour à Music Studio / bibliothèque</button>':''}<div class="row"><div><span class="eyebrow">LA BOÎTE À TUBES</span><h1>Trouvez les sons de votre soirée.</h1><p class="help">Recherche de titres et de playlists Deezer. Les extraits sont écoutés à la demande.</p></div><div class="row"><button class="btn primary" data-action="v2-use-catalog">Utiliser ma sélection →</button></div></div><form id="catalog-search" class="catalog-search"><input name="query" placeholder="Un artiste, un titre…" aria-label="Rechercher des musiques" value="${esc(catalogQuery)}" minlength="2" required maxlength="120"><select name="type" aria-label="Type de recherche"><option value="tracks" ${catalogSearchType==='tracks'?'selected':''}>Titres</option><option value="playlists" ${catalogSearchType==='playlists'?'selected':''}>Playlists</option></select><button class="btn primary" ${busy?'disabled':''}>Rechercher</button></form><form id="playlist-import" class="playlist-import"><label for="playlist-url">Ou collez le lien d’une playlist Deezer publique</label><div class="row"><input id="playlist-url" name="url" placeholder="https://www.deezer.com/fr/playlist/…" required><button class="btn ghost" ${busy?'disabled':''}>Importer</button></div></form>${catalogMessage?`<div class="catalog-message" role="status">${esc(catalogMessage)}</div>`:''}<div class="catalog-meta"><strong>${esc(catalogPool.name||'Ma sélection')} · ${catalogPool.tracks.length} titre(s)</strong><div class="row"><button class="textbtn" data-action="v2-add-all" ${!catalogResults.tracks?.length?'disabled':''}>＋ Tous les résultats</button><button class="textbtn" data-action="v2-clear-pool" ${!catalogPool.tracks.length?'disabled':''}>Vider la sélection</button></div></div><div id="catalog-player" class="callout hidden" role="status"><span></span> <button class="btn ghost" data-action="v2-stop-preview">■ Arrêter l’écoute</button></div><div class="track-list">${(catalogSearchType==='playlists'?(catalogResults.playlists||[]):(catalogResults.tracks||[])).map(t=>catalogSearchType==='playlists'?`<article class="track-row"><img src="${esc(t.artwork||'')}" alt="" loading="lazy"><div><strong>${esc(t.title)}</strong><small>${esc(t.author||'')} · ${t.tracks||'?'} titres</small></div><button class="btn ghost" data-action="v2-playlist" data-value="${esc(t.id)}">Importer</button></article>`:trackRow(t)).join('')}</div>${!catalogResults.tracks?.length&&!catalogResults.playlists?.length?'<div class="empty">Recherchez un artiste ou chargez vos thèmes depuis le studio.<br>Votre sélection est conservée dans ce navigateur.</div>':''}${catalogPool.tracks.length?`<div class="sectiontitle"><h2>Dans votre sélection</h2><span class="badge">${catalogPool.tracks.length} TITRES</span></div><div class="track-list">${catalogPool.tracks.map(t=>trackRow(t,true)).join('')}</div>`:''}<div class="callout">La connexion musicale active est Deezer. Spotify et Apple Music ne sont pas connectés dans cette version. Les fichiers audio personnels restent disponibles dans « Mes questions ».</div></main>`;}
 function trackRow(t,inPool=false){const added=catalogPool.tracks.some(v=>v.id===t.id);return `<article class="track-row"><img src="${esc(t.artwork||'')}" alt="" loading="lazy"><div><strong>${esc(t.title)}</strong><small>${esc(t.artist)} ${t.explicit?'<b class="explicit">E</b>':''}</small><a href="${esc(t.link)}" target="_blank" rel="noopener noreferrer">Sur Deezer ↗</a></div><button class="btn ghost" data-action="v2-preview" data-value="${esc(t.id)}" aria-label="Écouter ${esc(t.title)}">▶</button><button class="btn ${inPool?'ghost':added?'good':'primary'}" data-action="${inPool?'v2-remove-track':'v2-add-track'}" data-value="${esc(t.id)}" ${!inPool&&added?'disabled':''}>${inPool?'Retirer':added?'✓ Ajouté':'＋ Ajouter'}</button></article>`;}
 function scoreBreakdown(r){const labels={title:'Titre',artist:'Artiste',answer:'Réponse',speed:'Rapidité',streak:'Série',joker:'Joker',bingoLine:'Bonus ligne/colonne'};return `<div class="score-breakdown">${Object.entries(r.breakdown||{}).filter(([,v])=>v>0).map(([id,v])=>`<span>${labels[id]} <b>+${v}</b></span>`).join('')}</div>`;}
-let archivedEvenings=[],selectedArchive=null;
 function gameResultMarkup(result){
  if(!result)return '';
  return `<details class="control"><summary>Attribution des points de soirée</summary>
@@ -4269,29 +4274,6 @@ function roundSummary(state){
  const interrupted=incidents.length-cancelled-restarted;
  const status=state.result?.status??state.finishReason;
  return `${completed} manche(s) terminée(s)${cancelled?` · ${cancelled} annulée(s)`:''}${restarted?` · ${restarted} relancée(s)`:''}${interrupted?` · ${interrupted} interrompue(s)`:''}${status==='interrupted'?' · Jeu interrompu':''}`;
-}
-function archiveScreen(){
- const saved=selectedArchive;
- const standings=(rows,label)=>rows?.length?`<h2>${label}</h2><ol>${rows.filter(row=>row.played).map(row=>`<li>${row.rank} · ${esc(row.name)} · ${row.points} pts</li>`).join('')}</ol>`:'';
- return `<main class="library"><h1>Historique des soirées</h1>${saved?`<button class="btn ghost" data-action="evening-archives">Retour à la liste</button>
- <button class="btn ghost" data-action="archive-export">Exporter cette soirée</button>
- <button class="btn ghost" data-action="archive-delete">Supprimer l’archive</button>
- <h2>Soirée du ${esc(new Date(saved.endedAt).toLocaleString('fr-FR'))}</h2>
- ${Number.isFinite(saved.startedAt)?`<p>Durée · ${Math.round((saved.endedAt-saved.startedAt)/60000)} min</p>`:''}
- ${saved.participants?`<p>${saved.participants.length} inscrit(s) sur téléphone</p>`:''}
- ${standings(saved.ranking,'Classement sur téléphone')}${standings(saved.usbRanking,'Classement USB')}
- <h2>Jeux et playlists</h2>${saved.games.map(game=>`<details class="round-history"><summary>${esc(gameName(game.game)||game.game)} · ${roundSummary(game)}</summary>
- <p>${esc(game.playlist?.join(' · ')||'Sélection de la soirée')}</p>
- ${gameResultMarkup(game.result)}
- ${game.participants.slice().sort((a,b)=>b.score-a.score).map(player=>`<p>${esc(player.name)} · ${player.score} pts de jeu</p>`).join('')}
- ${game.teams?.length?`<p>Équipes · ${game.teams.map((team,index)=>{
-  const members=game.participants.filter(player=>String(game.assignments?.[player.id])===String(team.id??index));
-  const score=members.reduce((total,player)=>total+player.score,0);
-  return `${esc(team.name)}${Number.isFinite(team.position)?` · palier ${team.position}${team.eliminated?' (éliminée)':''}`:members.length?` · ${score} pts`:''}`;
- }).join(', ')}</p>`:''}</details>`).join('')||'<p>Aucune manche archivée.</p>'}
- <h2>Distinctions</h2>${saved.distinctions?.map(item=>`<p><strong>${esc(item.title)}</strong> · ${esc(item.name)} · ${esc(item.detail)}</p>`).join('')||'<p>Aucune distinction pour cette soirée.</p>'}
- ${saved.music?musicOverview(saved.music):''}`:
- archivedEvenings.map(item=>`<p><button class="btn ghost" data-action="archive-open" data-value="${esc(item.code)}">${esc(new Date(item.endedAt).toLocaleString('fr-FR'))} · ${item.games} jeu(x)</button></p>`).join('')||'<p>Aucune soirée archivée.</p>'}</main>`;
 }
 function historyScreen(){return `<main class="library"><div class="row"><div><span class="eyebrow">CHAQUE DÉCLIC COMPTE</span><h1>Le bilan de la soirée.</h1></div><button class="btn ghost right" data-action="v2-return">Revenir au jeu</button><button class="btn primary" data-action="v2-export-results">Exporter le bilan</button></div><div class="results-leaders">${leaderboard()}</div>${game?.phase==='finished'?gameResultMarkup(game.eveningGameResult||(game.mode==='usb'?eveningGameResult(game):null)):''}${(game?.history||[]).map(h=>`<details class="round-history" open><summary><span class="step">${h.index+1}</span>${esc(h.question.title||h.question.answer)}${h.question.artist?' · '+esc(h.question.artist):''}</summary>${questionExplanation(h.question)}${h.results.map(t=>`<div class="history-team"><strong>${esc(t.name)}</strong><span>+${t.result.total||0} pts</span>${scoreBreakdown(t.result)}</div>`).join('')}</details>`).join('')||'<div class="empty">Le détail sera disponible après la première révélation.</div>'}</main>`;}
 function persistPool(){write('declic.musicPool',catalogPool);}
@@ -4911,13 +4893,12 @@ function rehearsalControls(){
 function home(){
  const active=activeEvening||savedMusicGame('declic.localGame');
  const ready=eveningStatus==='ready'&&!changingEvening;
- const canReuse=Boolean(activeEvening&&config.musicGame||read('declic.lastEveningSettings',null));
  const status=changingEvening?'updating':ready&&active?'active':eveningStatus;
  const statusText={
   updating:'Mise à jour de la soirée…',
   loading:'Récupération de la soirée…',
   error:'Impossible de vérifier la soirée active',
-  active:'Soirée active',
+  active:'Soirée récupérable',
   ready:'Aucune soirée active'
  }[status];
  return `<div class="host-home">
@@ -4937,11 +4918,8 @@ function home(){
     <p>PC pour animer, TV pour regarder, téléphone pour jouer.</p>
    </section>
    <div class="host-actions">
-    ${homeCard('create-evening','plus','Créer une nouvelle soirée','Choisir le premier jeu',{prominent:true,disabled:!ready})}
-    ${homeCard('reuse-evening','history','Réutiliser les réglages','Nouveau code, mêmes réglages et playlists',{prominent:true,disabled:!ready||!canReuse})}
-    ${homeCard('resume-evening','play','Reprendre la soirée active',
-      ready?(active?'Participants et scores conservés':'Aucune soirée à reprendre'):'En attente de vérification',
-      {prominent:true,disabled:!ready||!active})}
+    ${active?homeCard('resume-evening','play','Reprendre la soirée','Participants et scores conservés',{prominent:true,disabled:!ready}):''}
+    ${homeCard('create-evening','plus',active?'Abandonner la soirée et en créer une nouvelle':'Créer une nouvelle soirée',active?'Confirmation nécessaire':'Choisir le premier jeu',{prominent:true,disabled:!ready})}
    </div>
    ${rehearsal.active?
    `<a class="btn ghost" href="${esc(rehearsalUrl(rehearsal.livePort))}">Retour à la vraie soirée</a>
@@ -4956,13 +4934,11 @@ function home(){
    rehearsal.port?`<div class="host-actions">${homeCard('solo-open','play','Jouer en solo / tester','Huit jeux avec adversaires virtuels · espace séparé')}</div>`:''}
    <div class="host-secondary">
     ${homeCard('music-hub','music','Déclic Music Studio','Bibliothèque, imports et analyses',{disabled:changingEvening})}
-    ${homeCard('evening-archives','history','Historique des soirées','',{disabled:changingEvening})}
     ${homeCard('settings','gear','Paramètres et outils','Motion Studio et réglages',{disabled:changingEvening})}
    </div>
   </main>
   <footer class="host-join">
    <span>Vous êtes participant ? <a class="host-link" href="/join">Rejoindre une soirée ${homeIcon('arrow')}</a></span>
-   ${ready&&activeEvening?'<button type="button" class="host-link host-end" data-action="end-evening">Clôturer la soirée entière</button>':''}
   </footer>
  </div>`;
 }
