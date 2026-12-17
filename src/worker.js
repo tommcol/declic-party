@@ -1627,7 +1627,7 @@ export class PartyRoom extends DurableObject {
      await tx.put('room',next);await this.schedule(next,tx);return next;
     });
     if(!updated){this.sendState(ws,s,a);return;}
-    if(m.type==='karaoke-request'||m.type==='karaoke-refuse'||m.type==='karaoke-config'||m.type==='karaoke-audio-failed')this.karaokeBroadcast(updated);
+    if(!karaokeActive(updated)&&['karaoke-request','karaoke-refuse','karaoke-config','karaoke-audio-failed'].includes(m.type))this.karaokeBroadcast(updated);
     else this.broadcast(updated);
     await this.recordKaraoke(updated);
     return;
@@ -1713,7 +1713,8 @@ export class PartyRoom extends DurableObject {
     if(m.type==='answer'||m.type==='bingo-mark'||m.type==='ty-vote')this.sendState(ws,s,a);
     return;
    }
-   if(m.type==='answer'&&s.spectatorAnswers?.[a.team]&&s.musicGame!=='survival')this.sendState(ws,s,a);
+   if(karaokeActive(s))this.broadcast(s);
+   else if(m.type==='answer'&&s.spectatorAnswers?.[a.team]&&s.musicGame!=='survival')this.sendState(ws,s,a);
    else if(m.type==='answer'&&s.mountain)this.broadcastMountainAnswer(s,a.team);
    else if(m.type==='bingo-mark')this.broadcastBingoAnswer(s,a.team);
    else if(m.type==='answer'&&s.phase==='playing'){

@@ -63,3 +63,32 @@ test('Stockage local : droits explicites, empreinte, conservation des validation
  await assert.rejects(store.resolveTicket('invalid'));row.fingerprint='c'.repeat(64);assert.equal(store.info(id).available,false);
  }finally{await rm(dir,{recursive:true,force:true});}
 });
+test('À dix secondes, toutes les réponses définitives permettent un départ immédiat',()=>{
+ let s=round(3);for(let i=0;i<3;i++){s=answer(s,'p'+i,5500);s=demand(s,'p'+i);}
+ assert.equal(karaokeView(s,connected(s),info,'host').allAnswered,true);
+ const original=applyAction(s,{type:'reveal'},11000);
+ s=kact(s,'karaoke-start',{}, {now:11000});assert.equal(karaokeActive(s),true);
+ assert.equal(s.karaokeRound.position,10+(11000-s.startAt)/1000);
+ assert.equal(s.karaokeRound.endAt,11000+(180-s.karaokeRound.position)*1000);
+ assert.deepEqual(s.history,original.history);assert.deepEqual(s.teams,original.teams);
+ const full=s.karaokeRound.endAt;
+ s=kact(s,'karaoke-extend',{until:'marker'},{now:12000});
+ assert.ok(s.karaokeRound.endAt<full);assert.equal(s.karaokeRound.stopMode,'marker');
+ s=kact(s,'karaoke-extend',{until:'full'},{now:13000});assert.equal(s.karaokeRound.endAt,full);
+});
+test('Validation anticipée déclenche sur la dernière réponse ; vote automatique sur la dernière demande',()=>{
+ for(const mode of ['approval','auto']){
+  let s=round(3,{mode});for(let i=0;i<2;i++){s=answer(s,'p'+i);s=demand(s,'p'+i);}
+  if(mode==='approval')s=kact(s,'karaoke-start');
+  const next=answer(s,'p2');s=karaokeAfterAction(s,next,{now:5000,connected:connected(s),info});
+  if(mode==='auto'){assert.equal(s.phase,'playing');s=demand(s,'p2');}
+  assert.equal(karaokeActive(s),true);assert.equal(s.history.length,1);
+ }
+});
+test('Alignement déporté : propositions exactes, aucun remplacement des paroles',async()=>{
+ const {alignDraft}=await import('../scripts/karaoke-prepare.mjs');
+ const lines=[{text:'Salut à tous !'}],result={source:'reference',gate:{passed:true},segments:[{words:[{word:'Salut',start:1},{word:'à',start:2},{word:'tous',start:3}]}]};
+ assert.equal(alignDraft(lines,result,20)[0].text,lines[0].text);
+ assert.throws(()=>alignDraft(lines,{...result,gate:{passed:false}},20));
+ assert.throws(()=>alignDraft([{text:'Autres paroles'}],result,20));
+});
