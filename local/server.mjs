@@ -38,7 +38,7 @@ export function createLocalServer({worker, PartyRoom, MusicLibrary}, directory, 
     })}
   };
 
-  const automation=createMusicAutomation(directory,{enabled:!rehearsal.active,eveningActive:()=>storage.eveningActive()||musicAssistant.isProcessing?.(),run:(owner,task,allowed)=>worker.automationRun(owner,task,allowed,env)});
+  const automation=createMusicAutomation(directory,{enabled:!rehearsal.active,eveningActive:()=>storage.eveningActive()?'session-active':musicAssistant.isProcessing?.()?'local-processing':false,run:(owner,task,allowed)=>worker.automationRun(owner,task,allowed,env)});
   if(!rehearsal.active)env.musicAutomation=automation;
 
   function runRoom(name,action) {
