@@ -25,7 +25,8 @@ function lobbyInstrumental(context) {
 }
 
 async function fetchExcerpt(url){
- if(!/^\/api\/music\/(?:preview\/\d{1,20}|local\/[a-f0-9]{32}(?:\/\d{1,3})?)$/.test(url))throw Error('Source audio invalide');
+ const full=/^\/api\/music\/karaoke\/[a-f0-9]{48}$/.test(url);
+ if(!full&&!/^\/api\/music\/(?:preview\/\d{1,20}|local\/[a-f0-9]{32}(?:\/\d{1,3})?)$/.test(url))throw Error('Source audio invalide');
  const response=await fetch(url,{signal:AbortSignal.timeout(20000)});
  if(!response.ok||!response.body)throw Error('Cet extrait ne peut pas être chargé. Choisissez un autre titre.');
  const reader=response.body.getReader(),chunks=[];
@@ -35,7 +36,7 @@ async function fetchExcerpt(url){
    const {done,value}=await reader.read();
    if(done)break;
    size+=value.length;
-   if(size>8*1024*1024)throw Error('Extrait trop volumineux');
+   if(size>(full?24:8)*1024*1024)throw Error('Extrait trop volumineux');
    chunks.push(value);
   }
  }finally{await reader.cancel().catch(()=>{});}
@@ -171,12 +172,12 @@ export class SoundDesk {
   return {buffer,analysis:analyseExcerpt(buffer)};
  }
  async checkExcerpt(url){return (await this.decodeExcerpt(await fetchExcerpt(url))).analysis;}
- async load(q,blob,effect){const generation=++this.generation;await this.unlock();if(generation!==this.generation)return;this.stop();this.buffer=null;this.excerptAnalysis=null;this.id=q.id;this.offset=0;this.rate=effect==='fast'?1.35:effect==='slow'?.7:effect==='chipmunk'?1.8:1;
+ async load(q,blob,effect){const generation=++this.generation;await this.unlock();if(generation!==this.generation)return;this.stop();this.buffer=null;this.excerptAnalysis=null;this.id=q.id;this.offset=0;this.full=/^\/api\/music\/karaoke\//.test(q.audioUrl||'');this.fullStart=this.full?Math.max(0,Number(q.fullStart)||0):0;this.rate=effect==='fast'?1.35:effect==='slow'?.7:effect==='chipmunk'?1.8:1;
   if(q.audioUrl){
    const prepared=this.nextExcerpt;
    if(prepared?.url===q.audioUrl)this.nextExcerpt=null;
    const bytes=await (prepared?.url===q.audioUrl?prepared.bytes:null)||await fetchExcerpt(q.audioUrl);
-   const {buffer,analysis}=await this.decodeExcerpt(bytes);
+   const {buffer,analysis}=this.full?{buffer:await this.ctx.decodeAudioData(bytes),analysis:{gain:1}}:await this.decodeExcerpt(bytes);
    if(generation!==this.generation)return;
    this.buffer=buffer;
    this.excerptAnalysis=analysis;
@@ -190,7 +191,7 @@ export class SoundDesk {
  visualEnergy(){
   if(!this.source||!this.buffer||!this.ctx||!this.buffer.length)return 0;
   const sampleRate=this.buffer.sampleRate,duration=this.buffer.duration;
-  const position=(this.offset+(this.ctx.currentTime-this.started)*this.rate)%duration;
+  const position=((this.fullStart||0)+this.offset+(this.ctx.currentTime-this.started)*this.rate)%duration;
   const data=this.buffer.getChannelData(0),start=Math.max(0,Math.floor(position*sampleRate));
   let power=0,count=0;
   for(let i=0;i<Math.min(2048,data.length);i+=16){const sample=data[(start+i)%data.length];power+=sample*sample;count++;}
@@ -201,10 +202,12 @@ export class SoundDesk {
   if(Number.isFinite(elapsed))this.offset=Math.max(0,elapsed)*this.rate;
   this.setLobbyAmbience(false);
   const s=this.ctx.createBufferSource(),g=this.ctx.createGain();
-  s.buffer=this.buffer;s.loop=true;s.playbackRate.value=this.rate;
+  s.buffer=this.buffer;s.loop=!this.full;s.playbackRate.value=this.rate;
   g.gain.value=this.master*(this.excerptAnalysis?.gain??1);s.connect(g);g.connect(this.ctx.destination);
-  s.start(0,this.offset%this.buffer.duration);
-  if(Number.isFinite(limit))s.stop(this.ctx.currentTime+limit);
+  const position=this.full?this.fullStart+this.offset:this.offset%this.buffer.duration;
+  if(position>=this.buffer.duration){s.disconnect();g.disconnect();return;}
+  s.start(0,position);
+  if(!this.full&&Number.isFinite(limit))s.stop(this.ctx.currentTime+limit);
   this.started=this.ctx.currentTime;this.source=s;this.excerptGain=g;
   s.onended=()=>{
    if(this.source!==s)return;
@@ -311,3 +314,4 @@ export class SoundDesk {
 export const mediaDB=()=>new Promise((resolve,reject)=>{const r=indexedDB.open('declic-media',1);r.onupgradeneeded=()=>r.result.createObjectStore('files');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
 export async function storeBlob(id,blob){const db=await mediaDB();await new Promise((resolve,reject)=>{const tx=db.transaction('files','readwrite');tx.objectStore('files').put(blob,id);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});db.close();}
 export async function getBlob(id){const db=await mediaDB();return new Promise((resolve,reject)=>{const tx=db.transaction('files');const r=tx.objectStore('files').get(id);r.onsuccess=()=>{db.close();resolve(r.result);};r.onerror=()=>{db.close();reject(r.error);};});}
+

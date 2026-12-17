@@ -1,3 +1,4 @@
+import {createKaraokeStore} from './karaoke-store.mjs';
 import {encodeSharedAnalysis,decodeSharedAnalysis} from './music-analysis-transfer.mjs';
 import {inferVersion} from '../public/music-versions.js';
 import {readdir,realpath,stat,readFile,writeFile,rename,mkdir} from 'node:fs/promises';
@@ -540,7 +541,8 @@ export function createMusicAssistant(directory,options={}){
    return validateMusicClassification(JSON.parse(raw),tracks);
   }finally{aiBusy=false;}
  }
- return {configured,scan,hasAudio,excerpt,localArtworkUrl,hasArtwork,readArtwork,extractArtwork,classify,musicBrainzYear,musicBrainzVersions,studio,isProcessing:busy,sameAudio:(a,b)=>{const first=byId.get(a),second=byId.get(b);return Boolean(first?.fingerprint&&first.fingerprint===second?.fingerprint);}};
+ const karaoke=createKaraokeStore(directory,{lookup:id=>byId.get(id),hasAudio,safePath,analysis:async row=>(await analysisStore()).get(row.fingerprint)});
+ return {karaoke,karaokeList:()=>[...byId.values()].map(row=>({localId:row.localId,title:row.title,artist:row.artist,...karaoke.info(row.localId)})),configured,scan,hasAudio,excerpt,localArtworkUrl,hasArtwork,readArtwork,extractArtwork,classify,musicBrainzYear,musicBrainzVersions,studio,isProcessing:busy,sameAudio:(a,b)=>{const first=byId.get(a),second=byId.get(b);return Boolean(first?.fingerprint&&first.fingerprint===second?.fingerprint);}};
 }
 export function validateMusicClassification(rows,tracks){
  if(!Array.isArray(rows))throw Error('Réponse Gemini invalide.');

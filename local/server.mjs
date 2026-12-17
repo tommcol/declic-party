@@ -9,7 +9,7 @@ import {createMusicAutomation} from './music-automation.mjs';
 import {createMusicAssistant} from './music-assistant.mjs';
 import {createMusicResources} from './music-resources.mjs';
 import {createWorkPosterService} from './work-posters.mjs';
-import {readFileSync} from 'node:fs';
+import {readFileSync,createReadStream} from 'node:fs';
 
 export function createLocalServer({worker, PartyRoom, MusicLibrary}, directory, rehearsal = {}) {
   const rooms=new Map();
@@ -155,6 +155,23 @@ export function createLocalServer({worker, PartyRoom, MusicLibrary}, directory, 
         }catch(error){res.writeHead(404,{'Cache-Control':'no-store'}).end();}
         return;
       }
+      const karaokeMedia=req.method==='GET'&&req.url?.match(/^\/api\/music\/karaoke\/([a-f0-9]{48})$/);
+      if(karaokeMedia){
+        try{
+          const {actual,size}=await musicAssistant.karaoke.resolveTicket(karaokeMedia[1]);
+          let start=0,end=size-1,status=200;
+          if(req.headers.range){
+            const r=req.headers.range.match(/^bytes=(\d*)-(\d*)$/);
+            if(!r||(!r[1]&&!r[2])){res.writeHead(416,{'Content-Range':'bytes */'+size}).end();return;}
+            if(!r[1])start=Math.max(0,size-Number(r[2]));else {start=Number(r[1]);if(r[2])end=Math.min(end,Number(r[2]));}
+            if(!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||start>end||start>=size){res.writeHead(416,{'Content-Range':'bytes */'+size}).end();return;}
+            status=206;
+          }
+          res.writeHead(status,{'Content-Type':'audio/mpeg','Content-Length':end-start+1,'Accept-Ranges':'bytes','Cache-Control':'no-store','X-Content-Type-Options':'nosniff',...(status===206?{'Content-Range':`bytes ${start}-${end}/${size}`}:{})});
+          await pipeline(createReadStream(actual,{start,end}),res);
+        }catch(error){if(!res.headersSent)res.writeHead(404,{'Cache-Control':'no-store'});res.end();}
+        return;
+      }
       const localClip=req.method==='GET'&&req.url?.match(/^\/api\/music\/local\/([a-f0-9]{32})(?:\/(\d{1,3})(?:\/(\d{1,2}))?)?$/);
       if(localClip){
         try{
@@ -222,5 +239,6 @@ function asRequest(req) {
 }
 
 function reportError(error){console.error('Serveur local Déclic Party :',error.message);}
+
 
 

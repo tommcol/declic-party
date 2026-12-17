@@ -1,3 +1,4 @@
+import {karaokeAction,karaokeAfterAction,karaokeActive,karaokeView,karaokeQuestion,karaokeKey,compatibleKaraoke} from '../public/karaoke.js';
 import {verificationFields} from './music-verification.js';
 import {inspectVerification} from './music-verification-runner.js';
 import {screenWorkKey} from '../public/screen-titles.js';
@@ -453,6 +454,24 @@ async function libraryRoute(req,env,url){
    return json(await env.workPosters.refresh(works,data.offset,data.token||''));
   }catch(error){return json({error:error.message},400);}
  }
+ if(url.pathname==='/api/library/karaoke'&&env.DECLIC_LOCAL==='true'&&env.musicAssistant?.karaoke){
+  try{
+   const service=env.musicAssistant.karaoke;
+   if(req.method==='GET'){
+    const id=url.searchParams.get('localId');if(id)return json(await service.get(id));
+    const tracks=env.musicAssistant.karaokeList();
+    const counts=tracks.reduce((a,t)=>(a[t.status]=(a[t.status]||0)+1,a),{});
+    const query=(url.searchParams.get('q')||'').toLocaleLowerCase('fr');
+    const status=url.searchParams.get('status');
+    const filtered=tracks.filter(t=>(!status||t.status===status)&&(!query||[t.title,t.artist].join(' ').toLocaleLowerCase('fr').includes(query)));
+    return json({counts,total:filtered.length,tracks:filtered.slice(Math.max(0,Number(url.searchParams.get('offset'))||0),Math.max(0,Number(url.searchParams.get('offset'))||0)+100)});
+   }
+   if(req.method!=='POST'||req.headers.get('Origin')!==url.origin)return json({error:'Origine ou méthode refusée.'},403);
+   const evening=await env.ROOMS.getByName('host:'+owner).evening('GET',{});
+   if(evening.body?.active)return json({error:'Clôturez la soirée avant de modifier les paroles.'},409);
+   return json(await service.save(JSON.parse(await boundedText(req,500000))));
+  }catch(error){return json({error:error.message},400);}
+ }
  if(url.pathname==='/api/library/music-studio'){
   if(env.DECLIC_LOCAL!=='true'||!env.musicAssistant)return json({error:'Music Studio nécessite une installation locale.'},404);
   try{
@@ -514,7 +533,7 @@ async function libraryRoute(req,env,url){
    const evening=await env.ROOMS.getByName('host:'+await digest(credential)).evening('GET',{});
    let analysis=null,analysisError=null;
    if(card.localId&&env.musicAssistant){try{analysis=await env.musicAssistant.studio('card',{localId:card.localId});}catch(error){analysisError=error.message;}}
-   return json({...card,analysis,analysisError,eveningActive:Boolean(evening.body?.active)});
+   return json({...card,karaoke:card.localId?env.musicAssistant?.karaoke?.info(card.localId):{status:'MP3 complet manquant'},analysis,analysisError,eveningActive:Boolean(evening.body?.active)});
   }
   if(url.pathname==='/api/library/relations'&&env.DECLIC_LOCAL==='true'){
    const id=url.searchParams.get('id');if(!id||id.length>360)return json({error:'Titre invalide.'},400);
@@ -1047,7 +1066,7 @@ export class PartyRoom extends DurableObject {
   return 200;
  }
  async schedule(room,storage=this.ctx.storage){
-  const at=room.tyrolien?room.tyrolien.nextAt:room.phase==='playing'?room.endAt:room.nextAt;
+  const at=karaokeActive(room)?room.karaokeRound.endAt:room.tyrolien?room.tyrolien.nextAt:room.phase==='playing'?room.endAt:room.nextAt;
   const wheel=room.roulette;
   const wheelAlarm=wheel&&(wheel.preview?null:wheel.stopAt===null?wheel.deadline:wheel.revealAt>Date.now()?wheel.revealAt:rouletteAdvanceAt(wheel));
   const alarm=Math.min(at||Infinity,room.expires||Infinity,wheelAlarm||Infinity);
@@ -1086,6 +1105,7 @@ export class PartyRoom extends DurableObject {
    if(current.hostPlayer&&data.input==='buzzer')return {status:409};
    const next={
     ...createGame(data.questions,current.teams,'phone',data.input,data.settings),
+    karaokeConfig:current.karaokeConfig,karaokeStats:current.karaokeStats,
     teams:current.teams.map(({id,name,key,token,avatar})=>({id,name,key,token,avatar,score:0,streak:0})),
     teamPlan:current.teamPlan||(data.mountain?{groups:[teamIdentity(0),teamIdentity(1)],assignments:{},mode:'free',open:false,gather:false}:undefined),
     mountain:data.mountain,teamPlay:data.teamPlay,teamResults:this.completedTeamGames(current),
@@ -1131,9 +1151,28 @@ export class PartyRoom extends DurableObject {
   return competitionRanking(Object.values(totals||{}),player=>player.points);
  }
  distinctions(room,ranking){return eveningDistinctions(saveGameSnapshot(room),ranking);}
- sendState(ws,s,a,eveningRanking,teamPlan,awards,preparedDashboard){
+ karaokeContext(s,now=Date.now()){
+  const connected=[...new Set(this.ctx.getWebSockets().map(ws=>ws.deserializeAttachment()).filter(a=>a?.role==='player').map(a=>a.team))];
+  const id=karaokeQuestion(s)?.trackId?.match(/^local-([a-f0-9]{32})$/)?.[1];
+  const info=id&&compatibleKaraoke(s)&&this.env.musicAssistant?.karaoke?.info(id,{media:true,lyrics:true});
+  return {connected,info,now};
+ }
+ karaokeBroadcast(s){
+  const c=this.karaokeContext(s);
+  for(const ws of this.ctx.getWebSockets()){
+   const a=ws.deserializeAttachment();if(!['host','tv','player'].includes(a?.role))continue;
+   this.send(ws,{type:'karaoke-state',revision:s.revision,karaoke:karaokeView(s,c.connected,c.info,a.role,a.team)});
+  }
+ }
+ async recordKaraoke(s){
+  const stat=s.karaokeStats?.at(-1);if(stat&&s.karaokeRound?.status==='finished')await this.env.musicAssistant?.karaoke?.record(stat).catch(()=>{});
+ }
+ sendState(ws,s,a,eveningRanking,teamPlan,awards,preparedDashboard,karaokeContext){
   const state=s.tyrolien?tyrolienView(s,a.role,a.team):a.role==='host'
    ?{...s,hostHash:undefined}:publicGame(s,a.role==='player'?a.team:undefined);
+  const kc=karaokeContext||this.karaokeContext(s);
+  state.karaoke=karaokeView(s,kc.connected,kc.info,a.role,a.team);
+  delete state.karaokeRound;delete state.karaokeStats;delete state.karaokeLast;
   delete state.completedGames;
   delete state.archivedRounds;
   delete state.spectatorAnswers;
@@ -1210,6 +1249,7 @@ export class PartyRoom extends DurableObject {
   // Full phase broadcasts supersede pending lobby updates.
   if(!respondingPlayer)this.pendingTeams=null;
   const ranking=this.eveningRanking(s);
+  const kc=this.karaokeContext(s);
   const teamPlan=this.teamPlanView(s);
   const awards=s.phase==='finished'?this.distinctions(s,ranking):undefined;
   const preparedDashboard=['lobby','finished','paused'].includes(s.phase)&&!s.tyrolien?preparePlayerDashboard(s):undefined;
@@ -1217,7 +1257,7 @@ export class PartyRoom extends DurableObject {
    const identity=ws.deserializeAttachment();
    if(identity?.role==='host'||identity?.role==='tv'||
       (identity?.role==='player'&&(!respondingPlayer||identity.team===respondingPlayer||hostPlayerControl(s,identity.team)))){
-    this.sendState(ws,s,identity,ranking,teamPlan,awards,preparedDashboard);
+    this.sendState(ws,s,identity,ranking,teamPlan,awards,preparedDashboard,kc);
    }
   }
  }
@@ -1233,7 +1273,7 @@ export class PartyRoom extends DurableObject {
   const answer=room.answers[player]||room.spectatorAnswers?.[player];
   const joker=room.teams.find(team=>team.id===player)?.joker;
   this.send(socket,{type:'round-answer',questionId:this.displayQuestionId(room),revision:room.revision,
-   me:publicRoundAnswer(room,player),canRetry:joker?.held==='retry'&&!!answer?.attempts&&!answer.correct});
+   me:publicRoundAnswer(room,player),karaoke:(()=>{const c=this.karaokeContext(room);return karaokeView(room,c.connected,c.info,'player',player);})(),canRetry:joker?.held==='retry'&&!!answer?.attempts&&!answer.correct});
  }
  queueLiveObservers(room){
   this.pendingAnswerState=room;
@@ -1516,6 +1556,7 @@ export class PartyRoom extends DurableObject {
      this.sendState(ws,room,a);
      this.publishPresence(room);
     }
+    if(room.karaokeRound)this.karaokeBroadcast(room);
     return;
    }
    if(m.type==='play'&&a.role==='host'&&s.phase==='lobby'&&!s.tyrolien){
@@ -1576,6 +1617,22 @@ export class PartyRoom extends DurableObject {
     await this.updateRoulette(m,a,now);
     return;
    }
+   if(m.type.startsWith('karaoke-')){
+    if(!['player','host'].includes(a.role)||!s||s.tyrolien)throw Error('Karaoké indisponible.');
+    const updated=await this.ctx.storage.transaction(async tx=>{
+     const prior=await tx.get('room');
+     const c=this.karaokeContext(prior,now);
+     const next=karaokeAction(prior,m,{...c,role:a.role,id:a.team});
+     if(next===prior)return null;
+     await tx.put('room',next);await this.schedule(next,tx);return next;
+    });
+    if(!updated){this.sendState(ws,s,a);return;}
+    if(m.type==='karaoke-request'||m.type==='karaoke-refuse'||m.type==='karaoke-config'||m.type==='karaoke-audio-failed')this.karaokeBroadcast(updated);
+    else this.broadcast(updated);
+    await this.recordKaraoke(updated);
+    return;
+   }
+   if(s&&karaokeActive(s)&&!['sync-state'].includes(m.type))throw Error('Terminez le karaoké avant de reprendre le jeu.');
    if(m.type==='leave-game'){
     if(a.role!=='host')throw Error('Action non autorisée');
     const lobby=await this.ctx.storage.transaction(async tx=>{
@@ -1605,6 +1662,7 @@ export class PartyRoom extends DurableObject {
      if(s.tyrolien)throw Error('Cette action est indisponible.');
     }
     if(!s||s.expires<=now||s.tyrolien)throw Error('Cette partie est indisponible.');
+    if(karaokeActive(s))throw Error('Les réponses sont définitivement fermées.');
     const previous=s;
     const act=(action)=>s.mountain?applyMountain(s,action,now):applyAction(s,action,now);
     if(m.type==='host-player-advance'&&a.role==='player'){
@@ -1639,6 +1697,7 @@ export class PartyRoom extends DurableObject {
        s.mountain&&['skip','stop'].includes(m.type)))s=act(m);
     else throw Error('Action non autorisée');
 
+    if(s!==previous)s=karaokeAfterAction(previous,s,this.karaokeContext(previous,now));
     if(s===previous)return {room:s,changed:false};
     if(s.teamPlan?.gather&&!['lobby','paused','finished'].includes(s.phase))s.teamPlan={...s.teamPlan,gather:false};
     if((playerAnswer&&s.phase==='playing'||m.type==='chain-vote'||m.type==='ty-vote')&&s.history===previous.history&&tx.putRoomAnswer){
@@ -1648,6 +1707,7 @@ export class PartyRoom extends DurableObject {
     return {room:s,changed:true};
    });
    s=result.room;
+   if(result.changed&&s.phase==='reveal')await this.recordKaraoke(s);
    if(m.type==='answer')this.send(ws,{type:'received',questionId:m.questionId,accepted:result.changed&&!!(s.answers[a.team]||s.spectatorAnswers?.[a.team])});
    if(!result.changed){
     if(m.type==='answer'||m.type==='bingo-mark'||m.type==='ty-vote')this.sendState(ws,s,a);
@@ -1711,20 +1771,27 @@ export class PartyRoom extends DurableObject {
   const updated=await this.ctx.storage.transaction(async tx=>{
    const latest=await tx.get('room');
    if(!latest)return null;
+   if(karaokeActive(latest)){
+    const next=karaokeAction(latest,{type:'karaoke-stop',key:karaokeKey(latest)},{...this.karaokeContext(latest,now),role:'server'});
+    if(latest.karaokeRound.endAt<=now){await tx.put('room',next);await this.schedule(next,tx);return next;}
+    await this.schedule(latest,tx);return null;
+   }
    const type=latest.phase==='playing'&&latest.endAt<=now?'timeout':
     latest.phase==='reveal'&&latest.nextAt&&latest.nextAt<=now?(latest.mountain?'ty-tick':'next'):null;
-   const next=type?(latest.mountain?applyMountain(latest,{type},now):applyAction(latest,{type},now)):latest;
+   let next=type?(latest.mountain?applyMountain(latest,{type},now):applyAction(latest,{type},now)):latest;
+   if(next!==latest)next=karaokeAfterAction(latest,next,this.karaokeContext(latest,now));
    if(next!==latest)await tx.put('room',next);
    await this.schedule(next,tx);
    return next!==latest?next:null;
   });
-  if(updated)this.broadcast(updated);
+  if(updated){this.broadcast(updated);await this.recordKaraoke(updated);}
  }
  async webSocketClose(ws){
   if(ws.deserializeAttachment()?.role!=='player')return;
   const s=await this.ctx.storage.get('room');
   if(!s||s.expires<=Date.now())return;
   this.publishPresence(s);
+  if(s.karaokeRound)this.karaokeBroadcast(s);
   const wheel=s.roulette;
   if(wheel?.stopAt===null&&wheel.mode==='vote'&&!this.rouletteParticipants(s).some(person=>person.id===ws.deserializeAttachment().team)){
    await this.updateRoulette({type:'vote-presence',id:wheel.id},{role:'server'},Date.now());
@@ -1742,5 +1809,6 @@ export class PartyRoom extends DurableObject {
  }
  webSocketError(ws){ws.close(1011,'Connexion interrompue');}
 }
+
 
 

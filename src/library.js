@@ -1736,11 +1736,25 @@ export class MusicLibrary extends DurableObject {
  }
  savedPlaylists() {
   this.db.exec('CREATE TABLE IF NOT EXISTS library_playlist (id TEXT PRIMARY KEY, name TEXT NOT NULL, filters TEXT NOT NULL)');
-  return [...this.db.exec('SELECT id,name,filters FROM library_playlist ORDER BY name').toArray()
+  return [...(this.musicAssistant?.karaoke?this.karaokePlaylists():[]),...this.db.exec('SELECT id,name,filters FROM library_playlist ORDER BY name').toArray()
    .map(row=>{const filters=JSON.parse(row.filters);return {...row,filters,kind:filters.static?'classic':'smart'};}),...this.importedSources().map(source=>({id:source.playlistId,name:source.name,filters:{},imported:true,sourceId:source.sourceId,image:source.image||null,link:source.link||null}))];
  }
 
 
+ karaokePlaylists(){
+  const yes={field:'karaoke',op:'eq',value:true},tag=value=>({field:'tag',op:'eq',value});
+  const list=[
+   ['Karaoké disponible',[yes]],
+   ['Chansons à chanter ensemble',[yes,{field:'karaokeRequests',op:'gte',value:3}]],
+   ['Grands refrains populaires',[yes,{field:'popularity',op:'eq',value:'hit'},tag('karaoke')]],
+   ['Karaoké · Chansons françaises',[yes,{field:'origin',op:'eq',value:'fr'}]],
+   ['Karaoké · Chansons internationales',[yes,{field:'origin',op:'eq',value:'intl'}]],
+   ['Karaoké · Chansons festives',[yes,tag('party')]],
+   ['Karaoké · Chansons intergénérationnelles',[yes,tag('alltime')]],
+   ['Karaokés à compléter',[{field:'karaoke',op:'eq',value:false},{field:'mp3',op:'eq',value:true}]]
+  ];
+  return list.map(([name,rules],i)=>({id:'custom-15a00000-0000-4000-8000-'+String(i+1).padStart(12,'0'),name,kind:'smart',builtin:true,filters:{smart:{groups:[rules]}}}));
+ }
  smartContext(tracks=this.allTracks()){
   const previews=this.previews(),history=this.smartHistory?.()||new Map(),byId=new Map(tracks.map(t=>[t.id,t])),audio=new Map(),cache=new Map();
   const audioFor=t=>{if(!t)return null;if(!audio.has(t.id))audio.set(t.id,this.previewInfo(previews,t));return audio.get(t.id);};
@@ -1752,6 +1766,7 @@ export class MusicLibrary extends DurableObject {
    const stats=observations.length?observations.reduce((sum,row)=>({total:sum.total+row.total,correct:sum.correct+row.correct,rounds:sum.rounds+row.rounds,elapsed:sum.elapsed+row.elapsed,timed:sum.timed+row.timed,lastPlayed:Math.max(sum.lastPlayed,row.lastPlayed)}),{total:0,correct:0,rounds:0,elapsed:0,timed:0,lastPlayed:0}):null;
    const pair=track.confirmedCover&&byId.get(track.confirmedCover.originalId);
    const value=smartTrackValues(track,{audio:!!info?.preview,mp3:info?.preview?.provider==='MP3 local',excerpt:!!remote?.preview,stats,pairAudio:!!audioFor(pair)?.preview});
+   if(this.musicAssistant?.karaoke){const k=this.musicAssistant.karaoke.info(track.localId);value.karaoke=Boolean(k.available);value.karaokeRequests=(k.stats||[]).reduce((n,r)=>n+(r.requests||0),0);}
    value.genre=[...(track.genreLabels||[]),...track.playlists.filter(tag=>validFilters.genres.has(tag))];
    value.themes=[track.themes,...track.playlists.filter(tag=>validFilters.themes.has(tag))].filter(Boolean);
    cache.set(track,value);return value;
@@ -1773,6 +1788,7 @@ export class MusicLibrary extends DurableObject {
  }
  smartCommand(data){
   const saved=this.savedPlaylists(),item=saved.find(p=>p.id===data.id);
+  if(item?.builtin&&!['duplicate','convert'].includes(data.action))return {error:'Playlist automatique : dupliquez-la pour la modifier.'};
   if(data.action==='exclude'||data.action==='include'){
    if(!item?.filters.smart)return {error:'Playlist intelligente inconnue.'};
    const ids=new Set(item.filters.excluded||[]);
@@ -2159,3 +2175,4 @@ export class MusicLibrary extends DurableObject {
  // Alarms scheduled by the old importer can still be delivered after deployment.
  alarm() {}
 }
+

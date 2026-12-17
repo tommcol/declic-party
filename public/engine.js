@@ -544,7 +544,7 @@ export function returnToLobby(game, eveningTotals, teamResults=game.teamResults)
  }));
  return {...next,code:game.code,hostHash:game.hostHash,expires:game.expires,hostPlayer:game.hostPlayer,
   teamPlan:game.teamPlan?{...game.teamPlan,gather:false,open:false}:undefined,
-  teamResults,eveningTotals,completedGames:saveGameSnapshot(game),showAnimations:game.showAnimations,
+  teamResults,eveningTotals,completedGames:saveGameSnapshot(game),showAnimations:game.showAnimations,karaokeConfig:game.karaokeConfig,karaokeStats:game.karaokeStats,
   revision:(game.revision||0)+1,event:{type:'salon',id:randomUUID()}};
 }
 export function applyAction(game, action, now=Date.now()) {
@@ -976,3 +976,4 @@ export const DEMO=[
 {id:'m4',universe:'music',kind:'audio',prompt:'Retrouvez cette chanson traditionnelle.',answer:'Au clair de la lune',aliases:['au clair de lune'],options:['Alouette','Au clair de la lune','Frère Jacques','À la claire fontaine'],notes:[[60,.4],[60,.4],[60,.4],[62,.4],[64,.8],[62,.8],[60,.4],[64,.4],[62,.4],[62,.4],[60,1]],duration:25,points:100,hint:'Une chanson à fredonner la nuit.'},
 {id:'m5',universe:'music',kind:'lyrics',prompt:'Complétez : « Au clair de la lune, mon ami ___ ».',answer:'Pierrot',aliases:[],options:['Pierrot','Jacquot','Charlot','Gaston'],notes:[[60,.4],[60,.4],[60,.4],[62,.4],[64,.8],[62,.8],[60,.4],[64,.4],[62,.4],[62,.4],[60,1]],cutAt:3,duration:30,points:100,hint:'Démonstration instrumentale. Préparez vos extraits chantés dans Mes questions.'},
 ];
+

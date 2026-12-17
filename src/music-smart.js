@@ -2,7 +2,7 @@
 export const smartFields={
  year:'number',decade:'number',genre:'text',subgenres:'text',artist:'text',language:'text',origin:'text',
  popularity:'text',mood:'text',themes:'text',difficulty:'text',observedDifficulty:'text',version:'text',mp3:'boolean',excerpt:'boolean',
- artwork:'boolean',game:'text',recognition:'number',responseTime:'number',plays:'number',daysSincePlayed:'number',
+ artwork:'boolean',karaoke:'boolean',karaokeRequests:'number',game:'text',recognition:'number',responseTime:'number',plays:'number',daysSincePlayed:'number',
  query:'text',tag:'text',work:'text',album:'text'
 };
 export const smartGameIds=['blind','bingo','timeline','covers','coversQuiz','chain','survival','tyrolien','soundtrack'];
@@ -71,3 +71,4 @@ export function smartDistribution(rows,fields=['year','decade','genre','origin',
   return [field,[...counts].map(([value,count])=>({value,count})).sort((a,b)=>a.count-b.count||String(a.value).localeCompare(String(b.value),'fr'))];
  }));
 }
+
