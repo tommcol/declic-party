@@ -1,5 +1,7 @@
 # Déclic Party — Grand Soir
 
+<p align="center"><img src="public/grand-soir.webp" alt="Univers artistique Grand Soir" width="850"></p>
+
 **Transformez votre soirée musicale en véritable émission de divertissement interactive.**
 
 Déclic Party est un projet indépendant francophone de jeux musicaux pour les soirées entre amis, en famille ou en équipe. Un animateur pilote la partie, les joueurs participent avec leurs smartphones ou des buzzers, et un écran public partage le spectacle.
@@ -59,6 +61,15 @@ Ouvrir http://localhost:3000/ sur le PC animateur. Pour rejoindre depuis un smar
 
 Les extraits provenant de services distants nécessitent une connexion Internet. Conserver le dossier `.declic-local/` lors des mises à jour. La procédure Windows est proposée à partir du serveur Node.js existant ; elle reste à valider sur une installation Windows réelle.
 
+## Aperçu des univers
+
+| Grand Soir | Plateau Tyrolien |
+| --- | --- |
+| ![Salon Grand Soir](public/grand-soir-salon.webp) | ![Plateau Tyrolien](public/tyrolien-plateau.webp) |
+| ![Univers des jeux](public/grand-soir-univers.webp) | ![Plateau Une seconde](public/une-seconde-plateau.webp) |
+
+Visuels artistiques présents dans le dépôt ; ils ne constituent pas des captures de tests en conditions réelles.
+
 ## Technologies et crédits open source
 
 Merci aux auteurs et contributeurs des projets qui rendent cette application possible.
@@ -68,6 +79,8 @@ Merci aux auteurs et contributeurs des projets qui rendent cette application pos
 | [Node.js](https://nodejs.org/) | Exécution du serveur | MIT et notices tierces |
 | [SQLite](https://sqlite.org/) | Stockage local | Domaine public |
 | [ws](https://github.com/websockets/ws) | Communication WebSocket | MIT |
+| [Three.js](https://threejs.org/) | Rendu 3D, version r170 intégrée | MIT |
+| [QR Code Generator — Kazuhiko Arase](https://github.com/kazuhikoarase/qrcode-generator) | Génération de QR codes | MIT |
 | [OpenQuizzDB](https://github.com/Zeuh/OpenQuizzDB) | Source de questions reconnue par le moteur | CC BY-SA 4.0 |
 | [Qulture](https://www.qulture-app.com/open-data/qulture-reviewed-questions.json) | Source de questions reconnue par le moteur | CC BY 4.0 |
 | [LearnClash](https://github.com/Pluxia-GmbH/learnclash-open-trivia) | Source de questions reconnue par le moteur | CC BY 4.0 |
