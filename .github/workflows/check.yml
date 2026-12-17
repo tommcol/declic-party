@@ -41,6 +41,8 @@ jobs:
         run: |
           npm install --no-save --package-lock=false playwright@1.58.2
           npx playwright install --with-deps chromium
+      - name: Vérifier la reprise et la clôture définitive des soirées
+        run: node tests/browser-evening-lifecycle.mjs
       - name: Vérifier les filtres combinés et les tris de la bibliothèque
         run: node tests/browser-music-library-filters.mjs
       - name: Vérifier le choix de dossiers, les modes solo et la bibliothèque
@@ -61,8 +63,6 @@ jobs:
         run: node tests/browser-tv-verdicts.mjs
       - name: Vérifier le GPU et le secours 2D
         run: node tests/browser-show-cinema.mjs
-      - name: Vérifier la reprise et la clôture définitive des soirées
-        run: node tests/browser-evening-lifecycle.mjs
       - name: Vérifier les roulettes, les reconnexions et la clôture de soirée
         run: node tests/browser-roulette.mjs
       - name: Vérifier les commandes de manche au clavier

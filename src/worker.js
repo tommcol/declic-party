@@ -58,8 +58,35 @@ async function eveningRoute(req,env,url){
   if(!data||typeof data!=='object')return json({error:'Demande invalide.'},400);
  }
  if(method==='GET')data={history:url.searchParams.has('history'),archive:url.searchParams.get('archive')};
- const owner=await digest(credential);
- const host=env.ROOMS.getByName('host:'+owner);
+ const caller=await digest(credential);
+ let owner=env.eveningOwner?.(caller)??caller;
+ let host=env.ROOMS.getByName('host:'+owner);
+ // A different browser may see that the server has a saved evening, but
+ // never receives its host token or scores without explicit authorization.
+ let saved;
+ if(env.eveningOwner){
+  // Finish an interrupted lifecycle before selecting a remaining legacy session.
+  for(let attempts=0;attempts<32;attempts++){
+   saved=await host.evening('GET',{});
+   if(saved.status!==200)return json(saved.body,saved.status);
+   const next=env.eveningOwner(caller);
+   if(next===owner)break;
+   if(attempts===31)return json({error:'Plusieurs opérations de récupération sont en attente. Réessayez.'},409);
+   owner=next;host=env.ROOMS.getByName('host:'+owner);
+  }
+  const authorized=env.eveningAuthorized(owner,caller);
+  if(method==='POST'&&Object.hasOwn(data,'recover')){
+   if(!saved?.body.active||data.recover!==saved.body.active.code)return json({error:'La soirée a changé. Rechargez l’accueil.'},409);
+   const knownToken=hostToken(data.roomToken)&&data.roomToken===saved.body.active.token;
+   if(!authorized&&!knownToken&&!env.eveningRecoveryAuthorized?.(data.recoveryCode))return json({error:'Code de récupération incorrect ou requis.'},403);
+   env.authorizeEvening(owner,caller);
+   return json({active:saved.body.active});
+  }
+  if(!authorized){
+   if(method==='GET'&&!data.history&&!data.archive)return json({active:saved?.body.active?{code:saved.body.active.code,locked:true}:null});
+   if(method!=='GET')return json({error:'Autorisez cette régie à récupérer la soirée avant de continuer.'},403);
+  }
+ }
  if(method==='POST'&&Object.hasOwn(data,'activity')){
   if(typeof data.activity!=='boolean'||!validCode(data.code)||!hostToken(data.client))return json({error:'Présence invalide.'},400);
   const {body}=await host.evening('GET',{});
@@ -69,7 +96,6 @@ async function eveningRoute(req,env,url){
   return json({live:data.activity});
  }
  if(method==='POST'&&env.musicAssistant?.isProcessing?.())return json({error:'Arrêtez le traitement musical avant de créer une soirée.'},409);
- if(method==='POST'&&env.otherEvening?.(owner))return json({error:'Une soirée récupérable existe dans un autre profil animateur. Reprenez-la depuis son navigateur.'},409);
  const result=await host.evening(method,data);
  if(method==='POST'&&result.status===200&&result.body.active)env.eveningActivity?.(result.body.active.code,hostToken(data.client)?data.client:'initial',true);
  return json(result.body,result.status);

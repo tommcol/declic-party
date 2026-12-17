@@ -31,7 +31,9 @@ export function createLocalServer({worker, PartyRoom, MusicLibrary}, directory, 
     DECLIC_LOCAL:'true',
     eveningActive:()=>storage.eveningActive(),
     eveningActivity:(...args)=>storage.activity(...args),
-    otherEvening:owner=>storage.otherEvening(owner),
+    eveningOwner:owner=>storage.eveningOwner(owner),
+    eveningAuthorized:(owner,caller)=>storage.eveningAuthorized(owner,caller),
+    authorizeEvening:(owner,caller)=>storage.authorizeEvening(owner,caller),
     ROOMS:{getByName:name=>new Proxy({},{
       get:(_,method)=>(...args)=>runRoom(name,room=>room[method](...args))
     })},
@@ -136,7 +138,7 @@ export function createLocalServer({worker, PartyRoom, MusicLibrary}, directory, 
           headers:{authorization:request.headers.get('authorization')||''}
         }),env);
         const {active}=await status.json();
-        if(!active){
+        if(!active||active.locked){
           res.writeHead(403).end(JSON.stringify({error:'Aucune répétition autorisée.'}));
           return;
         }
@@ -206,7 +208,7 @@ export function createLocalServer({worker, PartyRoom, MusicLibrary}, directory, 
       }
       const request=asRequest(req);
       const loopback=['127.0.0.1','::1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress)&&['localhost','127.0.0.1','[::1]'].includes(new URL(request.url).hostname);
-      const dispatch=()=>worker.fetch(request,{...env,musicFolderAuthorized:code=>loopback||folderAuthorized(code)});
+      const dispatch=()=>worker.fetch(request,{...env,musicFolderAuthorized:code=>loopback||folderAuthorized(code),eveningRecoveryAuthorized:code=>loopback||folderAuthorized(code)});
       // Serialize lifecycle operations across host profiles, not just within one room.
       const response=await (new URL(request.url).pathname==='/api/evening'?(eveningTail=eveningTail.catch(()=>{}).then(dispatch)):dispatch());
       res.writeHead(response.status,Object.fromEntries(response.headers));

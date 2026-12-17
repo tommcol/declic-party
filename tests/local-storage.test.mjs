@@ -63,8 +63,11 @@ test('Migration sauvegardée et présence de soirée non persistante',async()=>{
   store.room(actor).put('archive:OLD',{games:[]});
   store.room(code).put('room',{teams:[{id:'p',score:42}],phase:'finished'});
   store.room('music-test').put('permanent',{keep:true});
-  assert.equal(store.otherEvening('b'.repeat(64)),true);
-  assert.equal(store.otherEvening(owner),false);
+  assert.equal(store.eveningOwner('b'.repeat(64)),owner);
+  assert.equal(store.eveningOwner(owner),owner);
+  assert.equal(store.eveningAuthorized(owner,'b'.repeat(64)),false);
+  store.authorizeEvening(owner,'b'.repeat(64));
+  assert.equal(store.eveningAuthorized(owner,'b'.repeat(64)),true);
   assert.equal(store.eveningActive(),false);
   assert.equal(store.activity(code,'tab',true),true);
   assert.equal(store.eveningActive(),true);
@@ -85,6 +88,24 @@ test('Migration sauvegardée et présence de soirée non persistante',async()=>{
   store.close();store=openStorage(directory,()=>{});
   assert.equal((await readdir(directory)).filter(x=>x.startsWith('rooms-before-history-removal-')).length,1);
   store.room(actor).delete('active');
-  assert.equal(store.otherEvening('b'.repeat(64)),false);
+  assert.equal(store.eveningOwner('b'.repeat(64)),'b'.repeat(64));
  }finally{store.close();await rm(directory,{recursive:true,force:true});}
+});
+
+test('Les anciennes soirées multiples sont proposées successivement sans suppression',async()=>{
+ const directory=await mkdtemp(join(tmpdir(),'declic-legacy-evenings-'));
+ const store=openStorage(directory,()=>{}),old='a'.repeat(64),recent='b'.repeat(64),caller='c'.repeat(64);
+ try{
+  store.room('host:'+old).put('active',{code:'ABCDEFGH',startedAt:1});
+  store.room('host:'+recent).put('active',{code:'JKLMNPQR',startedAt:2});
+  assert.equal(store.eveningOwner(caller),recent);
+  store.room('host:'+old).put('pending',{old:{code:'ABCDEFGH'},next:null});
+  assert.equal(store.eveningOwner(caller),old);
+  store.room('host:'+old).delete('pending');
+  assert.equal(store.eveningOwner(caller),recent);
+  assert.equal(store.room('host:'+old).get('active').code,'ABCDEFGH');
+  store.room('host:'+recent).delete('active');
+  assert.equal(store.eveningOwner(caller),old);
+  assert.equal(store.eveningAuthorized(old,caller),false);
+ }finally{store.close();await rm(directory,{force:true,recursive:true});}
 });

@@ -72,7 +72,8 @@ export function openStorage(directory, deliverAlarm) {
   return {
     musicHistory(owner){
       // Smart playlists may use this evening's actual answers, never old evenings.
-      const active=read.get('host:'+owner,'active');
+      const selected=this.eveningOwner(owner);
+      const active=this.eveningAuthorized(selected,owner)?read.get('host:'+selected,'active'):undefined;
       const current=active&&deserialize(active.value);
       const rows=new Map();
       if(!current)return rows;
@@ -90,8 +91,24 @@ export function openStorage(directory, deliverAlarm) {
       }
       return rows;
     },
-    otherEvening(owner){
-      return db.prepare("SELECT 1 FROM records WHERE actor LIKE 'host:%' AND actor<>? AND key IN ('active','pending') LIMIT 1").get('host:'+owner)!==undefined;
+    // The local server has one selected evening, independent of the browser.
+    // Preserve all legacy recoverable sessions; present the newest first.
+    eveningOwner(fallback){
+      const candidates=new Map();
+      for(const row of db.prepare("SELECT actor,key,value FROM records WHERE actor LIKE 'host:%' AND key IN ('active','pending')").all()){
+        const state=deserialize(row.value);
+        const item=candidates.get(row.actor)||{owner:row.actor.slice(5),started:0,pending:false};
+        item.pending||=row.key==='pending';
+        item.started=Math.max(item.started,Number(state?.startedAt||state?.next?.startedAt||state?.old?.startedAt)||0);
+        candidates.set(row.actor,item);
+      }
+      return [...candidates.values()].sort((a,b)=>Number(b.pending)-Number(a.pending)||b.started-a.started||a.owner.localeCompare(b.owner))[0]?.owner||fallback;
+    },
+    eveningAuthorized(owner,caller){
+      return owner===caller||Boolean(read.get('host:'+owner,'regie-access:'+caller));
+    },
+    authorizeEvening(owner,caller){
+      write.run('host:'+owner,'regie-access:'+caller,serialize(true));
     },
     activity(code,client,live){
       if(!activeCodes().has(code))return false;

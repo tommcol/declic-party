@@ -2830,7 +2830,7 @@ let presenceCode=null,presenceSentAt=0,presenceTail=Promise.resolve();
 function eveningPresence(force=false){
  if(role!=='host'||changingEvening||eveningStatus!=='ready')return;
  const code=activeEvening?.code;
- const desired=code&&['studio','setup','salon','history','catalog'].includes(view)?code:null;
+ const desired=code&&!activeEvening?.locked&&['studio','setup','salon','history','catalog'].includes(view)?code:null;
  const previous=presenceCode;
  if(previous===desired&&(!desired||!force&&Date.now()-presenceSentAt<8000))return;
  presenceCode=desired;presenceSentAt=Date.now();
@@ -2858,7 +2858,7 @@ async function loadEvening(){
   for(const key of Object.keys(localStorage))if(key.startsWith('declic.usage.')&&key!=='declic.usage.'+active?.code)localStorage.removeItem(key);
   usbRevision=active?.usb?.revision||0;
   usbQueue=read('declic.usbPending',[]).filter(item=>item.code===active?.code);
-  if(usbQueue.length)void flushUSB();
+  if(usbQueue.length&&!active?.locked)void flushUSB();
   eveningStatus='ready';
  }catch{eveningStatus='error';}
  if(view==='home')render();
@@ -2918,10 +2918,28 @@ function resetEveningSetup(reused){
  savePlaylistSelection();
  saveConfig();
 }
+async function authorizeSavedEvening(){
+ if(!activeEvening?.locked)return true;
+ const code=activeEvening.code,legacy=read('declic.host',{});
+ const claim={recover:code,...(legacy.room===code?{roomToken:legacy.token}:{})};
+ try{
+  let result;
+  try{result=await eveningRequest('POST',claim);}
+  catch(error){
+   if(error.status!==403)throw error;
+   const recoveryCode=window.prompt('Pour protéger la régie des joueurs, saisissez le code de configuration distante affiché dans la console du serveur Déclic Party.');
+   if(recoveryCode===null)return false;
+   result=await eveningRequest('POST',{...claim,recoveryCode:recoveryCode.trim()});
+  }
+  activeEvening=result.active;usbRevision=activeEvening.usb?.revision||0;useEveningHistory();
+  return true;
+ }catch(error){toast(error.message);return false;}
+}
 async function changeEvening(end=false,reuse=false){
  if(changingEvening||eveningStatus!=='ready')return;
  changingEvening=true;
  document.querySelector('.evening-dialog')?.close();
+ if(!await authorizeSavedEvening()){changingEvening=false;render();return;}
  render();
  const previous=activeEvening;
  const savedSettings=previous&&config.musicGame?eveningSettingsSnapshot():
@@ -2929,6 +2947,7 @@ async function changeEvening(end=false,reuse=false){
  const expected=previous?.code||null;
  const id=randomUUID();
  try{
+  if(rehearsal.active){await closeRehearsalBots();soloMode='';write('declic.soloMode','');}
   const {active}=await eveningRequest(end?'DELETE':'POST',{expected,id});
   clearEvening();
   if(savedSettings)write('declic.lastEveningSettings',savedSettings);
@@ -2938,13 +2957,15 @@ async function changeEvening(end=false,reuse=false){
   if(active)document.querySelector('#declic-music-preview-dock [data-preview-close]')?.click();
   write('declic.hostSessionChanged',id);
   if(active)openHostRoom(active,[],'normal','setup');
+  else await loadEvening();
  }catch(error){
-  toast(error.status===409?error.message:'Impossible de vérifier la modification. Vérifiez votre connexion.');
+  toast([403,409].includes(error.status)?error.message:'Impossible de vérifier la modification. Vérifiez votre connexion.');
   await loadEvening();
  }finally{changingEvening=false;render();void flushUSB();}
 }
 async function resumeEvening(){
  if(changingEvening)return;
+ if(!await authorizeSavedEvening())return;
  if(activeEvening){
   try{await eveningRequest('POST',{code:activeEvening.code,activity:true});}
   catch(error){toast(error.message);return;}
@@ -2993,7 +3014,7 @@ function queueUSB(state){
  void flushUSB();
 }
 function flushUSB(){
- if(usbSave||!usbQueue.length||changingEvening)return usbSave;
+ if(usbSave||!usbQueue.length||changingEvening||activeEvening?.locked)return usbSave;
  clearTimeout(usbRetry);
  const item=usbQueue[0];
  item.revision??=usbRevision;
@@ -3921,7 +3942,7 @@ addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(
  }
  if(act==='end-evening'){eveningConfirmation(true);return;}
  if(act==='cancel-evening'){document.querySelector('.evening-dialog')?.close();return;}
- if(act==='confirm-evening'||act==='confirm-end'){if(rehearsal.active){await closeRehearsalBots();soloMode='';write('declic.soloMode','');}await changeEvening(act==='confirm-end',v==='reuse');return;}
+ if(act==='confirm-evening'||act==='confirm-end'){await changeEvening(act==='confirm-end',v==='reuse');return;}
  if(act==='retry-evening'){await loadEvening();return;}
  if(act==='resume-evening'){await resumeEvening();return;}
  if(act==='settings'){view='settings';render();return;}
@@ -4830,6 +4851,7 @@ async function startRehearsal(count,quick,solo=''){
  changingEvening=true;
  rehearsalSize=count||3;soloMode=solo;write('declic.soloMode',soloMode);soloAnswerKey=null;soloVoteKey=null;render();
  try{
+  if(!await authorizeSavedEvening())return;
   await desk.unlock();
   await closeRehearsalBots();
   const {active}=await eveningRequest('POST',{expected:activeEvening?.code||null,id:randomUUID()});
