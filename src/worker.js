@@ -51,6 +51,8 @@ async function eveningRoute(req,env,url){
  if(method!=='GET'&&req.headers.get('Origin')!==url.origin)return json({error:'Origine refusée.'},403);
  const credential=req.headers.get('Authorization')?.match(/^Bearer ([0-9a-f]{64})$/)?.[1];
  if(!credential)return json({error:'Accès animateur refusé.'},403);
+ // Music Studio needs the live presence state, not the existence of a saved evening.
+ if(method==='GET'&&url.searchParams.has('presence')&&env.eveningActive)return json({live:Boolean(env.eveningActive())});
  let data={};
  if(method!=='GET'){
   try{data=JSON.parse(await boundedText(req,method==='PUT'?1000000:2048));}
@@ -98,7 +100,8 @@ async function eveningRoute(req,env,url){
  }
  if(method==='POST'&&env.musicAssistant?.isProcessing?.())return json({error:'Arrêtez le traitement musical avant de créer une soirée.'},409);
  const result=await host.evening(method,data);
- if(method==='POST'&&result.status===200&&result.body.active)env.eveningActivity?.(result.body.active.code,hostToken(data.client)?data.client:'initial',true);
+ if(method==='POST'&&result.status===200&&result.body.active&&!data.adopt)env.eveningActivity?.(result.body.active.code,hostToken(data.client)?data.client:'initial',true);
+ if(method==='GET'&&url.searchParams.has('presence')&&result.status===200)return json({live:Boolean(result.body.active)});
  return json(result.body,result.status);
 }
 async function cartoucheurRoute(req,env,url){

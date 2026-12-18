@@ -5,7 +5,7 @@ import {uniqueMusicQuestions,returnToLobby,canCancelRound,canRestartRound,canSki
 import {qcmVerdictForGame} from './qcm-verdict.js';
 import {ruleDemoSteps,gameRuleSummary,gameExample,recordingCredit} from './rule-demo.js';
 import {emptyMusicPool,compatiblePlaylistGroups as filterPlaylistGroups,requiredPlaylistSize,rouletteGameEligible,rouletteGameSettings} from './selection-plan.js';
-import {gameStatus,hostBack,liveGameWarning,afterGameState,roundStartKey,hostAutoStartAllowed,nextTimelineStartKey} from './host-navigation.js';
+import {gameStatus,hostBack,liveGameWarning,afterGameState,roundStartKey,hostAutoStartAllowed,nextTimelineStartKey,isEveningRegieView} from './host-navigation.js';
 import {normalizeLobbyPreview,playlistShowTheme,showRoundSummary,roundHighlights,vinylVoteCounts,showScene,showVenue,stageReaction,playTVEntrance,playTVVerdict,updateTVRound,updateLobbyArrivals,updateShow,reactAvatars,regieLiveInstruction} from './show.js';
 import {teamCards,teamGather,teamHost} from './team-ui.js';
 import {changeRoulette,rouletteView,rouletteAdvanceAt,wheelChoices,wheelSector,wheelTurn,roulettePresentation,wheelReel} from './roulette.js';
@@ -33,7 +33,12 @@ function persistentMusicPreview(){
  return dock;
 }
 document.addEventListener('declic-music-preview',async event=>{
- if(activeEvening){toast('Préécoute désactivée pendant une soirée active.');return;}
+ // A recoverable evening must not block Music Studio. Check actual presence on the server.
+ try{
+  eveningPresence();await presenceTail;
+  const {live}=await hostRequest('/api/evening?presence=1');
+  if(live){toast('Une régie utilise actuellement la soirée. Quittez la régie pour écouter dans Music Studio.');return;}
+ }catch(error){toast('Impossible de vérifier l’état de la régie : '+error.message);return;}
  const item=event.detail||{},dock=persistentMusicPreview(),audio=dock.querySelector('[data-preview-audio]');
  try{const source=new URL(item.url,location.href);if(!['http:','https:'].includes(source.protocol)||source.origin!==location.origin&&source.protocol!=='https:')throw Error('Adresse audio non prise en charge.');
  dock.querySelector('[data-preview-title]').textContent=item.title||'Préécoute';dock.querySelector('[data-preview-artist]').textContent=item.artist||'';dock.querySelector('[data-preview-status]').textContent='Préécoute de '+(item.title||'ce morceau')+' en cours.';
@@ -2823,6 +2828,10 @@ function hostCredential(){
  return credential;
 }
 async function hostRequest(path,method='GET',data){
+ // Release this tab's live lease before Music Studio calls its API, including entry from setup.
+ if(path.startsWith('/api/library')&&role==='host'&&!isEveningRegieView(view,catalogReturn)){
+  eveningPresence();await presenceTail;
+ }
  const credential=read('declic.hostKey',null)??(navigator.locks?await navigator.locks.request('declic.hostKey',hostCredential):hostCredential());
  const response=await fetch(path,{
   method,headers:{Authorization:'Bearer '+credential,'Content-Type':'application/json'},
@@ -2851,8 +2860,9 @@ let presenceCode=null,presenceSentAt=0,presenceTail=Promise.resolve();
 function eveningPresence(force=false){
  if(role!=='host'||changingEvening||eveningStatus!=='ready')return;
  const code=activeEvening?.code;
- const desired=code&&!activeEvening?.locked&&['studio','setup','salon','history','catalog'].includes(view)?code:null;
+ const desired=code&&!activeEvening?.locked&&isEveningRegieView(view,catalogReturn)?code:null;
  const previous=presenceCode;
+ if(desired&&previous!==desired)document.querySelector('#declic-music-preview-dock [data-preview-close]')?.click();
  if(previous===desired&&(!desired||!force&&Date.now()-presenceSentAt<8000))return;
  presenceCode=desired;presenceSentAt=Date.now();
  presenceTail=presenceTail.catch(()=>{}).then(async()=>{
@@ -2866,6 +2876,7 @@ window.addEventListener('pagehide',()=>{
  if(code&&credential)void fetch('/api/evening',{method:'POST',headers:{Authorization:'Bearer '+credential,'Content-Type':'application/json'},body:JSON.stringify({code,client:eveningClient,activity:false}),keepalive:true}).catch(()=>{});
 });
 async function loadEvening(){
+ eveningPresence();
  eveningStatus='loading';if(view==='home')render();
  try{
   let {active}=await eveningRequest();

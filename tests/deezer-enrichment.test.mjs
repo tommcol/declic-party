@@ -35,8 +35,8 @@ test('API locale : liens, cache persistant, sélection, protection, album et res
  let storage=openStorage(dir,()=>{}),active=false;
  const realFetch=globalThis.fetch;
  t.after(async()=>{globalThis.fetch=realFetch;storage.close();await rm(dir,{recursive:true,force:true});});
- const env={DECLIC_LOCAL:'true',musicAssistant:{hasAudio:id=>id==='local-file',musicBrainzYear:async()=>1998},musicResources:{albumIdentity,has:()=>false},
-  ROOMS:{getByName:()=>({evening:async()=>({body:{active}})})},
+ const env={DECLIC_LOCAL:'true',eveningActive:()=>active,musicAssistant:{hasAudio:id=>id==='local-file',musicBrainzYear:async()=>1998},musicResources:{albumIdentity,has:()=>false},
+  ROOMS:{getByName:()=>({evening:async()=>({body:{active:{code:'ABCDEFGH'}}})})},
   MUSIC_LIBRARY:{getByName:()=>new Proxy({}, {get:(_,key)=>(...args)=>call(lib=>lib[key](...args))})}};
  const call=fn=>storage.library('test',true,state=>fn(new MusicLibrary({storage:state},env)));
  const row=(id,title,extra={})=>({id,title,artist:'Groupe fictif',year:0,playlists:[],search:title.toLowerCase(),...extra});
@@ -58,6 +58,8 @@ test('API locale : liens, cache persistant, sélection, protection, album et res
   const response=await worker.fetch(new Request('http://localhost/api/library/deezer-enrichment',{method:'POST',headers:{Origin:'http://localhost',Authorization:'Bearer '+'a'.repeat(64),'Content-Type':'application/json'},body:JSON.stringify(data)}),env);
   assert.equal(response.status,status,await response.clone().text());return response.json();
  };
+ const presence=async()=>worker.fetch(new Request('http://localhost/api/evening?presence=1',{headers:{Authorization:'Bearer '+'a'.repeat(64)}}),env);
+ assert.deepEqual(await (await presence()).json(),{live:false});
  const audioRequest=async id=>worker.fetch(new Request('http://localhost/api/library/preview-match?id='+encodeURIComponent(id),{headers:{Authorization:'Bearer '+'a'.repeat(64)}}),env);
  const audio=await audioRequest('f');assert.equal(audio.status,200,await audio.clone().text());assert.equal((await audio.json()).hit.preview,'/api/music/preview/1234');
  const invalidAudio=await audioRequest('');assert.equal(invalidAudio.status,400);
@@ -96,5 +98,6 @@ test('API locale : liens, cache persistant, sélection, protection, album et res
  const absent=await inspect('777','e');assert.equal(absent.hit.preview,null);
  assert.equal(absent.fields.find(f=>f.field==='deezerAssociation').selectable,false);
  await apply(absent,['releaseYear'],'e',false,200,'777');assert.equal(call(lib=>lib.cardTrack('e')).track.preview.id,'777');
- active=true;await request({action:'inspect',id:'a',link:'123'},409);
+ active=true;assert.deepEqual(await (await presence()).json(),{live:true});await request({action:'inspect',id:'a',link:'123'},409);
+ active=false;assert.deepEqual(await (await presence()).json(),{live:false});assert.equal((await inspect('123')).status,'found');
 });

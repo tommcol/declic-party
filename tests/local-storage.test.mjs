@@ -71,7 +71,10 @@ test('Migration sauvegardée et présence de soirée non persistante',async()=>{
   assert.equal(store.eveningActive(),false);
   assert.equal(store.activity(code,'tab',true),true);
   assert.equal(store.eveningActive(),true);
+  store.activity(code,'other-tab',true);
   store.activity(code,'tab',false);
+  assert.equal(store.eveningActive(),true,'Une autre régie réellement active reste protégée');
+  store.activity(code,'other-tab',false);
   assert.equal(store.eveningActive(),false);
   store.activity(code,'tab',true);
   store.close();store=openStorage(directory,()=>{});

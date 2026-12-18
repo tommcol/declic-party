@@ -36,3 +36,8 @@ export function nextTimelineStartKey(game,room){
  if(!game?.settings?.timelineMode||game.phase!=='reveal'||!game.questions?.[game.index+1])return null;
  return roundStartKey({...game,question:undefined,index:game.index+1},room);
 }
+
+// A saved evening alone does not mean the host is using the live control room.
+export function isEveningRegieView(view,catalogReturn=''){
+ return ['studio','setup','salon','history'].includes(view)||view==='catalog'&&!catalogReturn;
+}
