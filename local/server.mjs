@@ -29,6 +29,15 @@ export function createLocalServer({worker, PartyRoom, MusicLibrary}, directory, 
   let closing=false;
   const upgrades=new WeakMap();
   const sockets=new WebSocketServer({noServer:true,maxPayload:80000});
+  // Control frames are handled by browsers even when their JS is suspended.
+  const liveness=new WeakMap();
+  const nativeHeartbeat=setInterval(()=>{
+    for(const client of sockets.clients){
+      if(liveness.get(client)===false){client.terminate();continue;}
+      if(client.readyState===client.OPEN){liveness.set(client,false);client.ping();}
+    }
+  },30000);
+  nativeHeartbeat.unref();
   const storage=openStorage(directory,(name,deliver)=>runRoom(name,room=>deliver(()=>room.alarm())));
   const actors=rehearsal.active?rehearsalPlayers(storage.room('rehearsal-actors')):null;
   const musicAssistant=createMusicAssistant(directory);
@@ -62,18 +71,34 @@ export function createLocalServer({worker, PartyRoom, MusicLibrary}, directory, 
     let entry=rooms.get(name);
     if(!entry){
       const clients=new Set();
+      const metrics={received:0,sent:0,bytesReceived:0,bytesSent:0,fullStates:0,deltas:0,heartbeats:0,reconnects:0,errors:0,queueMax:0,processingMs:0,processed:0,bufferedMax:0};
       let heartbeat;
+      const snapshot=()=>({...metrics,connections:clients.size,tv:[...clients].filter(ws=>ws.deserializeAttachment()?.role==='tv').length,pending:entry.pending});
       const ctx={
         storage:storage.room(name),
         getWebSockets:()=>[...clients],
+        networkSnapshot:snapshot,
+        recordReconnect:()=>metrics.reconnects++,
         setWebSocketAutoResponse:pair=>{heartbeat=pair;},
         upgradeWebSocket(request){
           const {req,socket,head}=upgrades.get(request);
           if(socket.destroyed)return new Response(null,{status:400});
           sockets.handleUpgrade(req,socket,head,client=>{
             let attachment={role:'guest',last:0,count:0};
+            liveness.set(client,true);
+            client.on('pong',()=>liveness.set(client,true));
+            let lastHeartbeat=0;
             const ws={
-              send:data=>{if(client.readyState===client.OPEN)client.send(data);},
+              send:data=>{
+                if(client.readyState!==client.OPEN)return;
+                // Do not let a slow/disconnected consumer exhaust server RAM.
+                metrics.bufferedMax=Math.max(metrics.bufferedMax,client.bufferedAmount);
+                if(client.bufferedAmount>4*1024*1024){metrics.errors++;client.terminate();return;}
+                metrics.sent++;metrics.bytesSent+=Buffer.byteLength(data);
+                if(data.startsWith('{"type":"state"'))metrics.fullStates++;
+                else if(/^\{"type":"(?:state-patch|round-answer|mountain-answer|bingo-answer|karaoke-state|team-plan|presence)"/.test(data))metrics.deltas++;
+                client.send(data);
+              },
               close:(code,reason)=>client.close(code,reason),
               serializeAttachment:value=>{attachment=structuredClone(value);},
               deserializeAttachment:()=>structuredClone(attachment)
@@ -82,15 +107,23 @@ export function createLocalServer({worker, PartyRoom, MusicLibrary}, directory, 
             client.on('message',(payload,binary)=>{
               if(maintenance?.locked)return;
               const message=binary?payload:payload.toString();
-              if(message===heartbeat?.request)ws.send(heartbeat.response);
+              metrics.received++;metrics.bytesReceived+=payload.length;
+              liveness.set(client,true);
+              if(message===heartbeat?.request){metrics.heartbeats++;ws.send(heartbeat.response);}
+              else if(typeof message==='string'&&/^ping:\d{1,15}$/.test(message)){
+                // Bypass the serialized game/SQLite queue: no read or write.
+                const now=Date.now();
+                if(now-lastHeartbeat>=250){lastHeartbeat=now;metrics.heartbeats++;ws.send('pong:'+message.slice(5)+':'+now);}
+              }
               else {
                 const receivedAt=Date.now();
                 runRoom(name,room=>room.webSocketMessage(ws,message,receivedAt)).catch(reportError);
               }
             });
-            client.on('error',()=>runRoom(name,room=>room.webSocketError(ws)).catch(reportError));
+            client.on('error',()=>{metrics.errors++;runRoom(name,room=>room.webSocketError(ws)).catch(reportError);});
             client.on('close',()=>{
               clients.delete(ws);
+              if(!closing&&client.readyState===client.CLOSED&&liveness.get(client)===false)metrics.errors++;
               if(!closing)runRoom(name,room=>room.webSocketClose(ws)).catch(reportError);
               release(name,entry);
             });
@@ -98,11 +131,16 @@ export function createLocalServer({worker, PartyRoom, MusicLibrary}, directory, 
           return new Response(null,{status:204});
         }
       };
-      entry={clients,room:new PartyRoom(ctx,env),tail:Promise.resolve(),pending:0};
+      entry={clients,metrics,snapshot,room:new PartyRoom(ctx,env),tail:Promise.resolve(),pending:0};
       rooms.set(name,entry);
     }
     entry.pending++;
-    const result=entry.tail.then(()=>action(entry.room));
+    entry.metrics.queueMax=Math.max(entry.metrics.queueMax,entry.pending);
+    const result=entry.tail.then(async()=>{
+      const started=performance.now();
+      try{return await action(entry.room);}
+      finally{entry.metrics.processingMs+=performance.now()-started;entry.metrics.processed++;}
+    });
     entry.tail=result.catch(()=>{}).finally(()=>{
       entry.pending--;
       release(name,entry);
@@ -263,8 +301,9 @@ export function createLocalServer({worker, PartyRoom, MusicLibrary}, directory, 
   });
 
   storage.restoreAlarms();
-  return {server, canMaintain, async close(){
+  return {server, canMaintain, networkDiagnostics:()=>Object.fromEntries([...rooms].map(([name,entry])=>[name,entry.snapshot()])), async close(){
     closing=true;
+    clearInterval(nativeHeartbeat);
     actors?.close();
     await automation.close();
     storage.stopAlarms();

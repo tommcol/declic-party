@@ -1,3 +1,4 @@
+import {reconnectDelay,heartbeatDelay,clockSample,receiveStateFrame} from './realtime.js';
 import {GRAND_SOIR_LOGO,LOGO_ALT,shouldShowWaiting,waitingMarkup,tvInvitationMode} from './grand-soir-waiting.js';
 import {karaokeHostMarkup,karaokePlayerMarkup,karaokeTVMarkup,updateKaraokeTV,openKaraokeStudio} from './karaoke-ui.js';
 import {musicResourceIssues} from './music-resources.js';
@@ -1985,6 +1986,7 @@ function regieRoundStatus(){
  ${q&&phase!=='lobby'&&phase!=='finished'?`<span>Manche ${questionNumber()}</span>`:''}
  ${live?timerMarkup():''}
  <p>${participants.length} ${game.mode==='phone'?`inscrit(s) · ${connectedCount} connecté(s)`:'équipe(s)'}</p>
+ ${game.mode==='phone'&&game.network?`<p class="mini">${Math.max(0,participants.length-connectedCount)} absent(s) · ${game.network.reconnects} reconnexion(s) · ${game.network.tv} TV · ${game.network.errors} incident(s)</p>`:''}
  ${available?`<p><strong>${received} / ${total} réponses</strong> · ${pending.length} en attente</p>`:''}
  ${nextAction?`<p class="mini" data-regie-next><strong>Prochaine action</strong> · ${esc(nextAction)}</p>`:''}
  ${displayWaiting?`<p class="mini">Affichage non confirmé · ${displayWaiting} joueur(s)</p>`:''}
@@ -2800,7 +2802,7 @@ async function playTyrolienClip(){
   desk.play(desk.buffer?.duration||0);
  }
 }
-function send(action){if(['answer','joker','buzz','listen-more','judge','bingo-mark','chain-bank','chain-vote','ty-vote','host-player-advance'].includes(action.type)||game?.mountain&&['next','skip','reveal','pause','resume'].includes(action.type))action.questionId=currentQ()?.id;if(game?.mode==='phone'){if(!ws||ws.readyState!==WebSocket.OPEN){toast('Connexion interrompue. Attendez la reconnexion.');return;}ws.send(JSON.stringify(action));}else{const next=action.type==='leave-game'?returnToLobby(game,game.phase==='finished'?eveningTotals(game):game.eveningTotals):applyAction(game,action);if(next!==game){game=next;if(next.mode==='usb')queueUSB(next);if(action.type==='leave-game'){desk.stop();desk.id=null;}void receive();}}}
+function send(action){if(action.type==='answer'&&game?.mode==='phone')action.requestId=randomUUID();if(['answer','joker','buzz','listen-more','judge','bingo-mark','chain-bank','chain-vote','ty-vote','host-player-advance'].includes(action.type)||game?.mountain&&['next','skip','reveal','pause','resume'].includes(action.type))action.questionId=currentQ()?.id;if(game?.mode==='phone'){if(!ws||ws.readyState!==WebSocket.OPEN||role==='player'&&!connected){toast('Connexion interrompue. Attendez la reconnexion.');return;}ws.send(JSON.stringify(action));}else{const next=action.type==='leave-game'?returnToLobby(game,game.phase==='finished'?eveningTotals(game):game.eveningTotals):applyAction(game,action);if(next!==game){game=next;if(next.mode==='usb')queueUSB(next);if(action.type==='leave-game'){desk.stop();desk.id=null;}void receive();}}}
 async function requestRoom(payload){
  const response=await fetch('/api/rooms',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),signal:AbortSignal.timeout(12000)});
  const data=await response.json();
@@ -2904,7 +2906,7 @@ function clearEvening(){
  resetLocalLobbyPreview();
  clearTimeout(wheelTimer);wheel=null;localWheel=null;surprisePending=false;
  clearTimeout(reconnect);clearTimeout(usbRetry);
- if(ws){ws.onclose=null;ws.close();ws=null;}
+ if(ws){ws.stopTimers?.();ws.onclose=null;ws.close();ws=null;}
  game=null;room=null;auth=null;connected=false;usbRevision=0;usbQueue=[];
  for(const key of ['declic.host','declic.localGame','declic.usbPending'])localStorage.removeItem(key);
  desk.stop();desk.id=null;audioReady=false;lastEvent=null;replyDraft={};
@@ -3023,7 +3025,7 @@ async function resumeEvening(){
 function openUSB(state){
  resetLocalLobbyPreview();
  clearTimeout(reconnect);
- if(ws){ws.onclose=null;ws.close();ws=null;}
+ if(ws){ws.stopTimers?.();ws.onclose=null;ws.close();ws=null;}
  room=activeEvening.code;auth={type:'host',token:activeEvening.token};
  game=state;desk.id=null;audioReady=false;view=gameStatus(state)==='empty'?'salon':'studio';
  if(game.phase==='playing')void ensureAudio().catch(error=>toast(error.message));
@@ -3377,7 +3379,8 @@ function receiveMountainAnswer(message){
 }
 let bingoRefresh=0;
 function receiveBingoAnswer(message){
- if(!game?.settings?.bingo||game.phase!=='playing'||message.index!==game.index)return;
+ if(!game?.settings?.bingo||game.phase!=='playing'||message.index!==game.index||message.revision<=game.revision)return;
+ game.revision=message.revision;
  game.bingoAnswered=message.count;
  if(message.me){
   game.me=message.me;
@@ -3391,6 +3394,7 @@ function receiveBingoAnswer(message){
  });
 }
 function returnToJoin(message,keepCode=false){
+ networkNotice('');
  clearTimeout(reconnect);
  clearPlayerSession(room);
  if(!keepCode)room=null;
@@ -3411,7 +3415,7 @@ function restoreTVCeremony(state){
 function leaveTVSession(){
  tvSessionEpoch++;
  clearTimeout(reconnect);
- if(ws){ws.onclose=null;ws.onmessage=null;ws.close();ws=null;}
+ if(ws){ws.stopTimers?.();ws.onclose=null;ws.onmessage=null;ws.close();ws=null;}
  connected=false;room=null;auth=null;game=null;wheel=null;ceremony=null;
  tvSessionCode=null;tvSessionMode=null;tvUSBRevision=null;
  localLobbyPreview=null;lastEvent=null;lastShowLeader=null;serverClock=null;
@@ -3443,7 +3447,7 @@ async function discoverTVSession(){
   if(session.mode==='usb'&&session.state){
    const changed=tvSessionCode!==session.code||tvSessionMode!=='usb';
    if(changed){
-    if(ws){ws.onclose=null;ws.onmessage=null;ws.close();ws=null;}
+    if(ws){ws.stopTimers?.();ws.onclose=null;ws.onmessage=null;ws.close();ws=null;}
     clearTimeout(reconnect);room=null;auth=null;serverClock=null;
     if(game?.mode!=='usb'){game=null;wheel=null;ceremony=null;lastEvent=null;}
     tvUSBRevision=null;
@@ -3470,24 +3474,86 @@ async function discoverTVSession(){
  }catch{/* Temporary disconnect: never replace an active stage with idle. */}
  finally{tvDiscoveryBusy=false;}
 }
-function connect(){
+let reconnectAttempt=0,reconnectRoom=null;
+function scheduleReconnect(socket){
+ if(ws!==socket||socket.superseded||!room||!auth)return;
  clearTimeout(reconnect);
- if(ws){ws.onclose=null;ws.onmessage=null;ws.close();}
+ reconnect=setTimeout(()=>{
+  reconnect=null;
+  if(ws===socket&&room&&auth&&navigator.onLine!==false)connect();
+ },reconnectDelay(reconnectAttempt++));
+}
+let networkNoticeTimer;
+function networkNotice(status){
+ clearTimeout(networkNoticeTimer);
+ if(role!=='player')return;
+ let notice=document.getElementById('network-notice');
+ if(!notice){
+  notice=document.createElement('div');notice.id='network-notice';
+  notice.setAttribute('role','status');document.body.append(notice);
+ }
+ notice.textContent=status;
+ notice.hidden=!status;
+ if(status==='Connexion rétablie')networkNoticeTimer=setTimeout(()=>{notice.hidden=true;},2200);
+}
+function connect(){
+ clearTimeout(reconnect);reconnect=null;
+ if(!room||!auth)return;
+ if(reconnectRoom!==room){reconnectRoom=room;reconnectAttempt=0;serverClock=null;}
+ if(ws){ws.stopTimers?.();ws.onclose=null;ws.onmessage=null;ws.close();}
  connected=false;
- serverClock=null;
  const playerConnection=auth?.type==='join';
  const roomPath='/api/rooms/'+room;
  const socket=ws=new WebSocket(`${location.protocol==='https:'?'wss:':'ws:'}//${location.host}${roomPath}`);
  let opened=false,requestedAt=null;
- let syncTimeout;
+ let syncTimeout,handshakeTimeout;
+ let pingSent=null,nextPing=performance.now()+heartbeatDelay(),stableAt=null,lastReceived=performance.now();
+ const stopTimers=()=>{clearTimeout(syncTimeout);clearTimeout(handshakeTimeout);};
+ const fail=()=>{
+  if(ws!==socket||socket.readyState>=WebSocket.CLOSING)return;
+  connected=false;networkNotice('Connexion perdue · reconnexion automatique');
+  socket.close(4000,'Connexion interrompue');
+  scheduleReconnect(socket);
+ };
+ socket.stopTimers=stopTimers;
+ handshakeTimeout=setTimeout(fail,20000);
+ socket.probe=(force=false,waking=false)=>{
+  if(ws!==socket||socket.readyState!==WebSocket.OPEN)return;
+  const now=performance.now();
+  if(waking&&pingSent!==null&&now-pingSent>15000)pingSent=null;
+  if(pingSent!==null){
+   if(now-pingSent>15000){
+    if(lastReceived>pingSent&&now-lastReceived<5000){pingSent=null;nextPing=now;}else fail();
+   }
+   else if(now-pingSent>5000&&playerConnection)networkNotice('Connexion instable…');
+   return;
+  }
+  if(stableAt!==null&&now-stableAt>=30000)reconnectAttempt=0;
+  if(!force&&now<nextPing)return;
+  pingSent=now;
+  socket.send('ping:'+Math.round(now));
+ };
+ if(playerConnection&&view!=='join')networkNotice('Reconnexion en cours…');
  socket.onopen=()=>{
   opened=true;
   connected=!playerConnection&&role!=='cartoucheur';
   requestedAt=performance.now();
-  socket.send(JSON.stringify(playerConnection?{...auth,compactAnswer:true}:auth));
+  socket.send(JSON.stringify(playerConnection?{...auth,compactAnswer:true,deltaState:true}:auth));
  };
  socket.onmessage=event=>{
+  if(ws!==socket)return;
+  lastReceived=performance.now();
   if(event.data==='pong')return;
+  if(typeof event.data==='string'&&event.data.startsWith('pong:')){
+   const [,echo,time]=event.data.split(':');
+   if(pingSent!==null&&Number(echo)===Math.round(pingSent)){
+    const sample=clockSample(Number(time),pingSent,lastReceived);
+    if(sample)serverClock=sample;
+    pingSent=null;nextPing=lastReceived+heartbeatDelay();
+    if(socket.stateReceived&&connected)networkNotice('');
+   }
+   return;
+  }
   try{
    const message=JSON.parse(event.data);
    if(message.type==='cartoucheur-visual'){showCartoucheurVisual(message);return;}
@@ -3497,7 +3563,7 @@ function connect(){
      message.kind==='visual'?'Aucun écran TV connecté.':'Régie indisponible. Réessayez après sa reconnexion.');
     return;
    }
-   if(message.type==='cartoucheur-ready'){connected=true;void cartoucheurLoadAssets();render();return;}
+   if(message.type==='cartoucheur-ready'){clearTimeout(handshakeTimeout);stableAt=performance.now();connected=true;void cartoucheurLoadAssets();render();return;}
    if(message.type==='spectacle'){receiveShowCue(message);return;}
    if(message.type==='tv-invitation'){if(game&&['host','tv'].includes(role)){game.tvInvitation=message.visible===true;render();}return;}
    if(message.type==='question-display'){
@@ -3508,7 +3574,7 @@ function connect(){
     return;
    }
    if(message.type==='presence'){
-    if(role==='host'&&game){game.connectedPlayers=message.connectedPlayers;renderDeskSide();}
+    if(role==='host'&&game){game.connectedPlayers=message.connectedPlayers;game.network=message.network;renderDeskSide();}
     return;
    }
    if(message.type==='team-plan'){
@@ -3541,14 +3607,14 @@ function connect(){
     busy=false;
     if(role==='cartoucheur'){
      if(/cartoucheur expir|accès au cartoucheur refusé/i.test(message.message||'')){
-      socket.onclose=null;socket.close();
+      socket.onclose=null;stopTimers();socket.close();
       resetCartoucheurPairing(message.message);return;
      }
      cartoucheurToast(message.message||'Cette commande n’a pas pu être envoyée.');return;
     }
     if(playerConnection&&!connected){
      socket.onclose=null;
-     socket.close();
+     stopTimers();socket.close();
      if(message.code==='player-session-missing'){
       returnToJoin(message.message,true);
      }else if(/expir/.test(message.message)){
@@ -3557,7 +3623,7 @@ function connect(){
       updateJoinForm(message.message,/nom|pseudo|prénom/.test(message.message)?'name':undefined);
      }else{
       render();
-      reconnect=setTimeout(connect,2500);
+      scheduleReconnect(socket);
      }
      return;
     }
@@ -3566,7 +3632,7 @@ function connect(){
     if(role==='tv'&&/expir|introuvable|refus/i.test(message.message||'')){leaveTVSession();void discoverTVSession();return;}
     toast(message.message);
     if(/expir|introuvable|refus|commencé|déjà|maximum|Entrez/.test(message.message)){
-     socket.onclose=null;socket.close();connected=false;
+     socket.onclose=null;stopTimers();socket.close();connected=false;
     }
     return;
    }
@@ -3574,19 +3640,27 @@ function connect(){
     teamId=message.id;
     savePlayerSession(room,{id:message.id,token:message.token});
     auth={type:'join',token:message.token};
-    role='player';view='phone';busy=false;connected=true;
+    role='player';view='phone';busy=false;
     return;
    }
-   if(message.type!=='state')return;
+   if(!['state','state-patch'].includes(message.type))return;
+   const frame=receiveStateFrame(socket.stateCache,message);
+   if(frame.ignored)return;
+   if(frame.resync){socket.requestState?.(true);return;}
+   socket.stateCache=frame.cache;
+   message.state=frame.state;
    if(game?.mode==='phone'&&connected&&socket.stateReceived&&message.state.revision<game.revision)return;
    if(Number.isFinite(message.serverTime)&&(requestedAt!==null||!serverClock)){
     const sample=performance.now();
-    serverClock={time:message.serverTime+(requestedAt===null?0:(sample-requestedAt)/2),sample};
+    serverClock=(requestedAt!==null?clockSample(message.serverTime,requestedAt,sample):null)||serverClock||{time:message.serverTime,sample};
    }
    requestedAt=null;
    clearTimeout(syncTimeout);
    const firstState=!socket.stateReceived;
    socket.stateReceived=true;
+   clearTimeout(handshakeTimeout);
+   connected=true;
+   if(firstState){stableAt=performance.now();networkNotice(reconnectAttempt>0?'Connexion rétablie':'');}
    game=message.state;
    if(role==='tv'&&Object.hasOwn(game,'tvCeremony'))restoreTVCeremony(game);
    if(pendingTimelineStart&&pendingTimelineStart!==roundStartKey(game,room)&&pendingTimelineStart!==nextTimelineStartKey(game,room))pendingTimelineStart=null;
@@ -3624,17 +3698,24 @@ function connect(){
    void receive();
   }catch{toast('Erreur de synchronisation.');}
  };
- socket.requestState=()=>{
-  if(socket.readyState!==WebSocket.OPEN||!socket.stateReceived||requestedAt!==null)return;
+ socket.requestState=(force=false)=>{
+  if(socket.readyState!==WebSocket.OPEN||!socket.stateReceived||(!force&&requestedAt!==null))return;
   requestedAt=performance.now();
   socket.send(JSON.stringify({type:'sync-state'}));
   clearTimeout(syncTimeout);
-  syncTimeout=setTimeout(()=>{if(ws===socket)connect();},5000);
+  syncTimeout=setTimeout(()=>{
+   requestedAt=null;
+   // A congested room is not evidence that the transport is dead.
+   socket.probe(true);
+  },12000);
  };
  socket.onclose=async event=>{
+  stopTimers();
+  if(ws!==socket)return;
   pendingTimelineStart=null;
-  clearTimeout(syncTimeout);
+  networkNotice(event.code===4001?'':'Connexion perdue · reconnexion automatique');
   connected=false;
+  if(event.code===4002){socket.superseded=true;clearTimeout(reconnect);networkNotice('Session ouverte sur un autre écran. Actualisez pour la reprendre.');render();return;}
   if(event.code===4001){
    busy=false;
    if(playerConnection)returnToJoin('Cette soirée est terminée. Saisissez un autre code.');
@@ -3663,17 +3744,18 @@ function connect(){
    return;
   }
   render();
-  reconnect=setTimeout(connect,2500);
+  scheduleReconnect(socket);
  };
 }
-document.addEventListener('visibilitychange',()=>{
- if(document.visibilityState==='visible')ws?.requestState?.();
-});
-window.addEventListener('online',()=>{
- if(ws?.readyState===WebSocket.OPEN)ws.requestState?.();
- else if(room&&auth)connect();
-});
-setInterval(()=>{if(document.visibilityState==='visible')ws?.requestState?.();},25000);
+function wakeConnection(){
+ if(!room||!auth)return;
+ if(ws?.readyState===WebSocket.OPEN)ws.probe?.(true,true);
+ else if(ws?.readyState!==WebSocket.CONNECTING&&ws)scheduleReconnect(ws);
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')wakeConnection();});
+window.addEventListener('online',wakeConnection);
+window.addEventListener('offline',()=>{if(role==='player'&&room)networkNotice('Wi-Fi indisponible · reconnexion automatique');});
+setInterval(()=>{if(document.visibilityState==='visible')ws?.probe?.();},2000);
 const recordedExcerpts=new Set(),recordedExcerptResults=new Set();
 function rememberExcerptResult(){
  if(game?.musicGame!=='blind'||game.mode!=='phone'||!['text','qcm'].includes(game.input)||game.settings?.listening==='progressive')return;

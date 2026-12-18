@@ -1206,7 +1206,18 @@ export class PartyRoom extends DurableObject {
  async recordKaraoke(s){
   const stat=s.karaokeStats?.at(-1);if(stat&&s.karaokeRound?.status==='finished')await this.env.musicAssistant?.karaoke?.record(stat).catch(()=>{});
  }
- sendState(ws,s,a,eveningRanking,teamPlan,awards,preparedDashboard,karaokeContext){
+ personalHistory(history,player){
+  if(this.historySource!==history){
+   this.historySource=history;
+   this.historyIndex=history.map(round=>{
+    const byPlayer=new Map();
+    for(const result of round.results){if(!byPlayer.has(result.id))byPlayer.set(result.id,[]);byPlayer.get(result.id).push(result);}
+    return {round,byPlayer};
+   });
+  }
+  return this.historyIndex.map(({round,byPlayer})=>({...round,results:byPlayer.get(player)||[]}));
+ }
+ sendState(ws,s,a,eveningRanking,teamPlan,awards,preparedDashboard,karaokeContext,forceFull=false){
   const state=s.tyrolien?tyrolienView(s,a.role,a.team):a.role==='host'
    ?{...s,hostHash:undefined}:publicGame(s,a.role==='player'?a.team:undefined);
   const kc=karaokeContext||this.karaokeContext(s);
@@ -1214,6 +1225,7 @@ export class PartyRoom extends DurableObject {
   delete state.karaokeRound;delete state.karaokeStats;delete state.karaokeLast;
   delete state.completedGames;
   delete state.archivedRounds;
+  delete state.answerReceipts;
   delete state.spectatorAnswers;
   delete state.spectatorStatistics;
   state.hostPlayer=s.hostPlayer||null;
@@ -1263,6 +1275,7 @@ export class PartyRoom extends DurableObject {
    }]);
   }
   if(a.role==='host'){
+   state.network=this.ctx.networkSnapshot?.();
    state.connectedPlayers=(state.roulettePlayers||this.rouletteParticipants(s)).map(player=>player.id);
   }
   if(a.role==='host'||a.role==='tv'||a.role==='player'&&['lobby','paused','finished'].includes(s.phase)){
@@ -1277,14 +1290,37 @@ export class PartyRoom extends DurableObject {
    state.historyCount=state.history.length;
    state.history=state.history.slice(-1);
   }else if(!s.tyrolien&&a.role==='player'){
-   state.history=state.history.map(round=>({...round,results:round.results.filter(result=>result.id===a.team)}));
+   state.history=this.personalHistory(state.history,a.team);
   }
   if(a.role==='host'){
    const id=this.displayQuestionId(s);
    state.displayedPlayers=id?[...new Set(this.ctx.getWebSockets().map(socket=>socket.deserializeAttachment())
     .filter(identity=>identity?.role==='player'&&identity.displayedQuestion===id).map(identity=>identity.team))]:[];
   }
-  this.send(ws,{type:'state',serverTime:Date.now(),state});
+  this.sendStateFrame(ws,a,state,forceFull);
+ }
+ sendStateFrame(ws,identity,state,forceFull){
+  const serverTime=Date.now();
+  if(identity.role!=='player'||!identity.deltaState){this.send(ws,{type:'state',serverTime,state});return;}
+  this.stateFrames??=new WeakMap();
+  const prior=this.stateFrames.get(ws);
+  const sequence=(prior?.sequence||0)+1;
+  const fields={};
+  let size=0;
+  for(const [key,value] of Object.entries(state)){
+   const encoded=JSON.stringify(value);
+   if(encoded!==undefined){fields[key]=encoded;size+=encoded.length;}
+  }
+  let frame={type:'state',serverTime,state,sequence};
+  if(prior?.fields&&!forceFull&&size<=256000){
+   const changes={},removed=[];
+   for(const key of Object.keys(fields))if(fields[key]!==prior.fields[key])changes[key]=state[key];
+   for(const key of Object.keys(prior.fields))if(!Object.hasOwn(fields,key))removed.push(key);
+   const patch={type:'state-patch',serverTime,sequence,base:prior.sequence,changes,removed};
+   // Never send a delta larger than the corresponding snapshot.
+   if(JSON.stringify(patch).length<size)frame=patch;
+  }
+  if(this.send(ws,frame))this.stateFrames.set(ws,{sequence,fields:size<=256000?fields:null});
  }
  broadcast(s,respondingPlayer){
   clearTimeout(this.answerObserverTimer);
@@ -1307,7 +1343,7 @@ export class PartyRoom extends DurableObject {
  }
  broadcastClassicAnswer(room,socket,identity){
   const player=identity.team;
-  const compactGame=room.musicGame==='blind'||(room.musicGame==='survival'&&room.settings?.survival===true)||(room.musicGame==='bingo'&&room.settings?.bingoQcm===true);
+  const compactGame=room.musicGame==='blind'||room.settings?.timelineMode||room.settings?.chain|| (room.musicGame==='survival'&&room.settings?.survival===true)||(room.musicGame==='bingo'&&room.settings?.bingoQcm===true);
   if(identity.compactAnswer&&compactGame&&room.input==='qcm')this.sendCompactRoundAnswer(socket,room,player);
   else this.sendState(socket,room,identity);
   if(room.spectatorAnswers?.[player])return;
@@ -1378,7 +1414,7 @@ export class PartyRoom extends DurableObject {
  publishPresence(room){
   const connectedPlayers=this.rouletteParticipants(room).map(player=>player.id);
   for(const socket of this.ctx.getWebSockets()){
-   if(socket.deserializeAttachment()?.role==='host')this.send(socket,{type:'presence',connectedPlayers});
+   if(socket.deserializeAttachment()?.role==='host')this.send(socket,{type:'presence',connectedPlayers,network:this.ctx.networkSnapshot?.()});
   }
  }
  async updateRoulette(action, identity, now){
@@ -1506,6 +1542,7 @@ export class PartyRoom extends DurableObject {
  async webSocketMessage(ws,msg,receivedAt=Date.now()){
   try{
    if(typeof msg!=='string'||msg.length>80000)throw Error('Message invalide');
+   if(/^ping:\d{1,15}$/.test(msg)){ws.send('pong:'+msg.slice(5)+':'+Date.now());return;}
    const a=ws.deserializeAttachment()||{role:'guest'};
    if(!Number.isFinite(a.windowStart)||receivedAt-a.windowStart>=1000){
     a.windowStart=receivedAt;
@@ -1587,11 +1624,22 @@ export class PartyRoom extends DurableObject {
     if(!s||s.expires<now)throw Error('Partie expirée');
    }
    if(m.type==='host'){if(hash!==s.hostHash)throw Error('Accès animateur refusé');a.role='host';ws.serializeAttachment(a);this.sendState(ws,s,a);return;}
-   if(m.type==='tv'){a.role='tv';ws.serializeAttachment(a);this.sendState(ws,s,a);return;}
+   if(m.type==='tv'){a.role='tv';ws.serializeAttachment(a);this.sendState(ws,s,a);this.publishPresence(s);return;}
    if(m.type==='join'){
     if(a.role==='player'){this.sendState(ws,s,a);return;}
     const {room,player,joined}=await this.joinParticipant(m,now);
-    a.role='player';a.team=player.id;a.compactAnswer=m.compactAnswer===true;ws.serializeAttachment(a);
+    a.role='player';a.team=player.id;a.compactAnswer=m.compactAnswer===true;a.deltaState=m.deltaState===true;ws.serializeAttachment(a);
+    if(!joined){
+     this.ctx.recordReconnect?.();
+     for(const previous of this.ctx.getWebSockets()){
+      if(previous===ws)continue;
+      const prior=previous.deserializeAttachment();
+      if(prior?.role==='player'&&prior.team===player.id){
+       previous.serializeAttachment({...prior,role:'guest'});
+       previous.close(4002,'Session reprise sur un autre écran');
+      }
+     }
+    }
     this.send(ws,{type:'session',id:player.id,token:player.token});
     if(joined){
      this.broadcast(room,player.id);
@@ -1607,7 +1655,7 @@ export class PartyRoom extends DurableObject {
     await this.startClassic(m,now);
     return;
    }
-   if(m.type==='sync-state'&&a.role!=='guest'){this.sendState(ws,s,a);return;}
+   if(m.type==='sync-state'&&a.role!=='guest'){this.sendState(ws,s,a,undefined,undefined,undefined,undefined,undefined,true);return;}
    if(m.type==='host-player-select'){
     if(a.role!=='host')throw Error('Action non autorisée');
     const updated=await this.ctx.storage.transaction(async tx=>{const room=await tx.get('room');if(!room||!['lobby','finished'].includes(room.phase))throw Error('Désignez l’animateur entre deux jeux.');if(m.player&&!room.teams.some(t=>t.id===m.player))throw Error('Participant introuvable.');room.hostPlayer=m.player||null;room.revision=(room.revision||0)+1;await tx.put('room',room);return room;});
@@ -1721,6 +1769,10 @@ export class PartyRoom extends DurableObject {
     if(!s||s.expires<=now||s.tyrolien)throw Error('Cette partie est indisponible.');
     if(karaokeActive(s))throw Error('Les réponses sont définitivement fermées.');
     const previous=s;
+    const requestId=playerAnswer&&typeof m.requestId==='string'&&/^[a-zA-Z0-9-]{1,64}$/.test(m.requestId)?m.requestId:null;
+    const receiptQuestion=playerAnswer?(s.settings?.bingoQcm?bingoQuestionId(s):s.questions[s.index]?.id):null;
+    const receipts=s.answerReceipts?.questionId===receiptQuestion?s.answerReceipts.players:{};
+    if(requestId&&receiptQuestion===m.questionId&&receipts?.[a.team]?.includes(requestId))return {room:s,changed:false};
     const act=(action)=>s.mountain?applyMountain(s,action,now):applyAction(s,action,now);
     if(m.type==='host-player-advance'&&a.role==='player'){
      const control=hostPlayerControl(s,a.team,now);
@@ -1756,6 +1808,7 @@ export class PartyRoom extends DurableObject {
 
     if(s!==previous)s=karaokeAfterAction(previous,s,this.karaokeContext(previous,now));
     if(s===previous)return {room:s,changed:false};
+    if(requestId)s.answerReceipts={questionId:receiptQuestion,players:{...receipts,[a.team]:[...(receipts?.[a.team]||[]),requestId].slice(-8)}};
     if(s.teamPlan?.gather&&!['lobby','paused','finished'].includes(s.phase))s.teamPlan={...s.teamPlan,gather:false};
     if((playerAnswer&&s.phase==='playing'||m.type==='chain-vote'||m.type==='ty-vote')&&s.history===previous.history&&tx.putRoomAnswer){
      await tx.putRoomAnswer(s);
@@ -1845,10 +1898,12 @@ export class PartyRoom extends DurableObject {
   if(updated){this.broadcast(updated);await this.recordKaraoke(updated);}
  }
  async webSocketClose(ws){
-  if(ws.deserializeAttachment()?.role!=='player')return;
+  const role=ws.deserializeAttachment()?.role;
+  if(!['player','tv'].includes(role))return;
   const s=await this.ctx.storage.get('room');
   if(!s||s.expires<=Date.now())return;
   this.publishPresence(s);
+  if(role==='tv')return;
   if(s.karaokeRound)this.karaokeBroadcast(s);
   const wheel=s.roulette;
   if(wheel?.stopAt===null&&wheel.mode==='vote'&&!this.rouletteParticipants(s).some(person=>person.id===ws.deserializeAttachment().team)){
