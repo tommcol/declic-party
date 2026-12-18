@@ -747,7 +747,7 @@ export function openMusicLibrary(root, request, escape, options={}) {
   if(versionPanel){
    versionPanel.innerHTML='<h3>Comparer les enregistrements et les suggestions</h3><div class="row">'+
     button('Écouter cette fiche','listen',track.id,data.eveningActive||!previewFor(track)?.url?'disabled':'')+'</div><ul>'+
-    data.versionTracks.map(v=>'<li><strong>'+escape(v.artist+' — '+v.title)+'</strong> · '+escape(v.relation)+
+    (data.versionTracks||[]).map(v=>'<li><strong>'+escape(v.artist+' — '+v.title)+'</strong> · '+escape(v.relation)+
      ' · '+cardValue(v.year)+' · '+cardValue(cardChoices.versionType[v.versionType])+ ' '+
      button('Écouter cette version','card-version-listen',v.id,!v.audio||data.eveningActive?'disabled':'')+' '+
      button('Ouvrir la fiche','card-related',v.id)+(v.relation==='Correspondance à confirmer'&&!data.eveningActive?button('Associer','live-associate',v.id):'')+'</li>').join('')+'</ul>'+button('Ajouter une autre version','live-add-version',track.id)+(track.versionGroup?button('Retirer mon association','live-unassociate',track.id):'');
@@ -1332,7 +1332,7 @@ export function openMusicLibrary(root, request, escape, options={}) {
    }
    if(action==='card-version-listen'){
     if(!cardDetails||cardDetails.eveningActive)return;
-    const version=cardDetails.versionTracks.find(row=>row.id===value);
+    const version=(cardDetails.versionTracks||[]).find(row=>row.id===value);
     if(version?.audio)document.dispatchEvent(new CustomEvent('declic-music-preview',{
      detail:{url:version.audio,title:version.title,artist:version.artist},bubbles:true
     }));
