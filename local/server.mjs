@@ -1,4 +1,5 @@
 import {createServer} from 'node:http';
+import {createStaticResponder} from './static.mjs';
 import {isIP} from 'node:net';
 import {publicGame,competitionRanking,eveningTotals} from '../public/engine.js';
 import {randomBytes,timingSafeEqual} from 'node:crypto';
@@ -25,6 +26,7 @@ export function isLocalRecoveryPeer(address){
 }
 
 export function createLocalServer({worker, PartyRoom, MusicLibrary}, directory, rehearsal = {}, maintenance = null) {
+  const staticResponse=createStaticResponder(worker.localAssets);
   const rooms=new Map();
   let closing=false;
   const upgrades=new WeakMap();
@@ -162,6 +164,7 @@ export function createLocalServer({worker, PartyRoom, MusicLibrary}, directory, 
     if(maintenance?.locked){res.writeHead(503,{'Retry-After':'30'}).end();return;}
     requests++;
     try {
+      if(staticResponse(req,res))return;
       if(req.method==='GET'&&req.url?.split('?')[0]==='/api/tv/session'){
         const preferred=new URL(req.url,'http://localhost').searchParams.get('code');
         const session=storage.tvSession(preferred);

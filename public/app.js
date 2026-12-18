@@ -1,28 +1,41 @@
 import {reconnectDelay,heartbeatDelay,clockSample,receiveStateFrame} from './realtime.js';
 import {GRAND_SOIR_LOGO,LOGO_ALT,shouldShowWaiting,waitingMarkup,tvInvitationMode} from './grand-soir-waiting.js';
-import {karaokeHostMarkup,karaokePlayerMarkup,karaokeTVMarkup,updateKaraokeTV,openKaraokeStudio} from './karaoke-ui.js';
-import {musicResourceIssues} from './music-resources.js';
+import {karaokeHostMarkup,karaokePlayerMarkup,karaokeTVMarkup,updateKaraokeTV} from './karaoke-ui.js';
 import {uniqueMusicQuestions,returnToLobby,canCancelRound,canRestartRound,canSkipRound,bingoQuestionId,inChronologicalOrder,isOutOfCompetition,rehearsalAnswerKey} from './engine.js';
 import {qcmVerdictForGame} from './qcm-verdict.js';
 import {ruleDemoSteps,gameRuleSummary,gameExample,recordingCredit} from './rule-demo.js';
 import {emptyMusicPool,compatiblePlaylistGroups as filterPlaylistGroups,requiredPlaylistSize,rouletteGameEligible,rouletteGameSettings} from './selection-plan.js';
 import {gameStatus,hostBack,liveGameWarning,afterGameState,roundStartKey,hostAutoStartAllowed,nextTimelineStartKey,isEveningRegieView} from './host-navigation.js';
-import {normalizeLobbyPreview,playlistShowTheme,showRoundSummary,roundHighlights,vinylVoteCounts,showScene,showVenue,stageReaction,playTVEntrance,playTVVerdict,updateTVRound,updateLobbyArrivals,updateShow,reactAvatars,regieLiveInstruction} from './show.js';
+import {preloadStageMotion,normalizeLobbyPreview,playlistShowTheme,showRoundSummary,roundHighlights,vinylVoteCounts,showScene,showVenue,stageReaction,playTVEntrance,playTVVerdict,updateTVRound,updateLobbyArrivals,updateShow,reactAvatars,regieLiveInstruction} from './show.js';
 import {teamCards,teamGather,teamHost} from './team-ui.js';
 import {changeRoulette,rouletteView,rouletteAdvanceAt,wheelChoices,wheelSector,wheelTurn,roulettePresentation,wheelReel} from './roulette.js';
 import {tyrolienScreen,mountainPanel,mountainMoment,mountainExplanation,mountainReaction} from './tyrolien-ui.js';
-import {openMusicLibrary} from './music-library.js';
-import {openMusicStudio} from './music-studio.js';
-import {openWorkPosters,setWorkPosters} from './work-posters.js';
+import {setWorkPosters} from './work-posters.js';
 import {THEMES,CHALLENGES,musicQuestions,shuffle,SPECIAL_TRACKS,matchSpecialTrack,specialQuestions,screenTitle,frenchScreenTitle,isScreenSelection,screenChoiceWorks,isChronologyPlaylist,timelineEntry,coverPair,coverEntry,orientCoverEntries,vinylArtistProfile} from './catalog.js';
 import {randomUUID,createGame,applyAction,publicGame,DEMO,targets,gameSettings,isBuzzer,isProgressive,LISTEN_STEPS,audioRemaining,listeningLimit,roundOutcome,responseElapsed,roundStatistics,roundSuccessRates,bingoProgress,bingoGrandWinners,BINGO_CARD_SIZE,BINGO_DRAW_SIZE,competitionRanking,compareTimeline,eveningGameResult,eveningTotals,roundProgress,playedTrackIds,musicPerformance,eveningDistinctions,saveGameSnapshot} from './engine.js';
-import qrcode from './qrcode.js';
+// Only the régie and TV generate invitations; phones never need the QR encoder.
+const qrcode=['/join','/cartoucheur'].includes(location.pathname)?null:(await import('./qrcode.js')).default;
 import {SoundDesk,storeBlob,getBlob} from './audio.js';
 import {normalizeShowCue,SHOW_EFFECTS,CARTOUCHEUR_BANKS,CARTOUCHEUR_SAMPLES,cartoucheurSampleUrl} from './spectacle.js';
-import {triggerStageEvent} from './show-events.js';
+const tvModules=location.pathname==='/tv'?await Promise.all([import('./show-events.js'),preloadStageMotion()]):null;
+const triggerStageEvent=tvModules?.[0].triggerStageEvent||(()=>{});
 import {worldCue} from './show-sound.js';
-import {playFinale,clearFinale} from './show-finale.js';
+const {playFinale,clearFinale}=location.pathname==='/tv'?await import('./show-finale.js'):{playFinale:()=>false,clearFinale:()=>{}};
 import {rewardPlan,showBroadcastReward,clearBroadcastReward} from './show-broadcast.js';
+// The target is captured before import, so returning to another screen never mounts an obsolete tool.
+function loadTool(region,loader,mount){
+ region.innerHTML='<p class="help" role="status">Chargement…</p>';
+ void loader().then(module=>{if(region.isConnected)mount(module);}).catch(error=>{
+  if(!region.isConnected)return;
+  console.error(error);
+  region.replaceChildren();
+  const notice=document.createElement('p');notice.setAttribute('role','alert');notice.textContent='Impossible de charger cet outil. Actualisez Déclic Party pour réessayer.';
+  const refresh=document.createElement('button');refresh.className='btn ghost';refresh.textContent='Actualiser';refresh.onclick=()=>location.reload();
+  const back=document.createElement('button');back.className='btn ghost';back.textContent='Retour';back.onclick=()=>{view=musicToolReturn||'music-hub';render();};
+  region.append(notice,refresh,back);
+ });
+}
+const setText=(node,value)=>{if(node.textContent!==value)node.textContent=value;};
 const $=s=>document.querySelector(s), esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function persistentMusicPreview(){
  let dock=document.querySelector('#declic-music-preview-dock');if(dock)return dock;
@@ -395,7 +408,8 @@ function cartoucheurMarkup(){
    <section class="cartoucheur-section visual"><div class="cartoucheur-section-head"><div><small>02 · À VOIR</small><h2>Effets visuels</h2></div><label class="cartoucheur-add">＋ Ajouter un visuel<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" data-cart-upload="visual"></label></div><div class="cartoucheur-grid">${built('visual')}${visuals.map(a=>assetButton(a,'visual')).join('')}</div><p class="cartoucheur-note">Les visuels apparaissent sur l’écran TV.</p></section>
   </div><div class="cartoucheur-toast" aria-live="polite"></div></main>`;
 }
-function renderCartoucheur(root){root.innerHTML=cartoucheurMarkup();}
+function replaceChanged(root,markup,key){if(root._lastStableKey===key&&root._lastStableMarkup===markup&&root.firstElementChild===root._lastStableChild)return;root.innerHTML=markup;root._lastStableKey=key;root._lastStableMarkup=markup;root._lastStableChild=root.firstElementChild;}
+function renderCartoucheur(root){replaceChanged(root,cartoucheurMarkup(),'cartoucheur');}
 let cartoucheurToastTimer;
 function cartoucheurToast(message){
  const node=$('.cartoucheur-toast');
@@ -560,11 +574,11 @@ function render(){
   });
  }
  if(game?.karaoke?.active&&role==='tv'){if(!a.querySelector('[data-karaoke-tv]'))a.innerHTML=karaokeTVMarkup();updateKaraokeTV(a,game.karaoke,roundNow(),esc,stageSound());return;}
- if(game?.karaoke?.active&&role==='player'){a.innerHTML=karaokePlayerMarkup(game.karaoke,true);return;}
+ if(game?.karaoke?.active&&role==='player'){replaceChanged(a,karaokePlayerMarkup(game.karaoke,true),'karaoke-player');return;}
  const plan=game?.teamPlan;
  if(plan?.gather&&safeTeamPhases.includes(game.phase)&&role==='player'){
   a.classList.add('party-interface');
-  if(!myPlannedTeam()&&choosingWhileGathering&&plan.open&&plan.mode==='free')a.innerHTML=teamCards(plan,role,teamId,esc);
+  if(!myPlannedTeam()&&choosingWhileGathering&&plan.open&&plan.mode==='free')replaceChanged(a,teamCards(plan,role,teamId,esc),'team-cards');
   else if(!a.querySelector('.team-gather')||a.querySelector('.team-gather').dataset.identity!==gatherIdentity(plan)){
    a.innerHTML=teamGather(plan,role,teamId,esc);
    a.querySelector('.team-gather').dataset.identity=gatherIdentity(plan);
@@ -573,12 +587,12 @@ function render(){
  }
  if(plan&&(role==='tv'||role==='player')&&(game.phase==='lobby'&&plan.open||game.phase==='finished'&&plan.open)&&!wheel&&!ceremony){
   a.classList.add('party-interface');
-  a.innerHTML=role==='tv'?tvTeamCards(plan):teamCards(plan,role,teamId,esc);
+  replaceChanged(a,role==='tv'?tvTeamCards(plan):teamCards(plan,role,teamId,esc),'team-cards');
   return;
  }
  if(role==='player'&&plan&&game.phase==='lobby'&&myPlannedTeam()&&!wheel){
   a.classList.add('party-interface');
-  a.innerHTML=teamCards(plan,role,teamId,esc);
+  replaceChanged(a,teamCards(plan,role,teamId,esc),'team-cards');
   return;
  }
  if(role==='tv'&&plan?.gather&&safeTeamPhases.includes(game.phase)&&!ceremony){
@@ -611,7 +625,7 @@ function render(){
    const node=region.querySelector('[data-music-hub-summary]');
    node.textContent='Inventaire chargé depuis la bibliothèque locale.';
    void hostRequest('/api/library/karaoke').then(({counts})=>{if(!region.isConnected)return;const target=region.querySelector('[data-music-dashboard]');for(const [label,value] of Object.entries(counts))target.insertAdjacentHTML('beforeend','<button class="music-dashboard-stat" data-action="karaoke-studio"><strong>'+count(value)+'</strong><span>'+esc(label)+'</span></button>');}).catch(()=>{});
-   if(summary.resourcesEnabled)void hostRequest('/api/library/music-resources').then(({issues})=>{
+   if(summary.resourcesEnabled)void Promise.all([hostRequest('/api/library/music-resources'),import('./music-resources.js')]).then(([{issues},{musicResourceIssues}])=>{
     if(!region.isConnected)return;
     const dashboard=region.querySelector('[data-music-dashboard]');
     dashboard.insertAdjacentHTML('beforeend',Object.entries(musicResourceIssues).map(([key,label])=>{
@@ -630,17 +644,20 @@ function render(){
  if(role==='host'&&view==='work-posters'){
   if($('#official-work-posters'))return;
   a.innerHTML='<div class="shell"><main id="official-work-posters"></main></div>';
-  openWorkPosters($('#official-work-posters'),hostRequest,{backToHub:['music-hub','music-library'].includes(musicToolReturn)});return;
+  const region=$('#official-work-posters'),options={backToHub:['music-hub','music-library'].includes(musicToolReturn)};
+  loadTool(region,()=>import('./work-posters-editor.js'),module=>module.openWorkPosters(region,hostRequest,options));return;
  }
  if(role==='host'&&view==='karaoke-studio'){
   if($('#official-karaoke-studio'))return;
   a.innerHTML='<div class="shell"><main id="official-karaoke-studio"></main></div>';
-  openKaraokeStudio($('#official-karaoke-studio'),hostRequest,karaokeStudioInitial);karaokeStudioInitial=null;return;
+  const region=$('#official-karaoke-studio'),initial=karaokeStudioInitial;karaokeStudioInitial=null;
+  loadTool(region,()=>import('./karaoke-editor.js'),module=>module.openKaraokeStudio(region,hostRequest,initial));return;
  }
  if(role==='host'&&view==='music-studio'){
   if($('#official-music-studio'))return;
   a.innerHTML='<div class="shell"><main id="official-music-studio"></main></div>';
-  openMusicStudio($('#official-music-studio'),hostRequest,esc,{backToHub:musicToolReturn==='music-hub',backToLibrary:musicToolReturn==='music-library'});
+  const region=$('#official-music-studio'),options={backToHub:musicToolReturn==='music-hub',backToLibrary:musicToolReturn==='music-library'};
+  loadTool(region,()=>import('./music-studio.js'),module=>module.openMusicStudio(region,hostRequest,esc,options));
   return;
  }
  if(view==='music-library'){
@@ -652,12 +669,13 @@ function render(){
   region.addEventListener('music-posters',()=>{musicToolReturn='music-library';libraryLaunch={playlist:'mix'};view='work-posters';render();});
   region.addEventListener('music-workspace',event=>{view=event.detail?.workspace==='games'?'music-games':'music-automation';render();});
   region.addEventListener('play-library-selection',event=>void prepareLibrarySelection(event.detail));
-  openMusicLibrary(region,hostRequest,esc,{
+  const options={
    ...libraryLaunch,returnView:viewBeforeLibrary,favorites:()=>favoritePlaylists,
    favorite:togglePlaylistFavorite,isSelected:id=>selectedPlaylists.includes(id),
    select:(id,checked)=>{selectedPlaylists=checked?[...new Set([...selectedPlaylists,id])]:selectedPlaylists.filter(value=>value!==id);savePlaylistSelection();},
    invalidate:()=>{playlistGroups=null;vinylPreparation=undefined;blindPreparation=undefined;battlePreparation=undefined;cinemaPreparation=undefined;},match:matchSpecialTrack,checkPreview,cardGames:musicCardCompatibility
-  });
+  };
+  loadTool(region,()=>import('./music-library.js'),module=>module.openMusicLibrary(region,hostRequest,esc,options));
   return;
  }
  const form=$('#answer-form');if(form&&currentQ()&&(!game.mountain||form.dataset.question===currentQ().id))replyDraft[form.dataset.question||currentQ().id]={...replyDraft[form.dataset.question||currentQ().id],...Object.fromEntries(new FormData(form))};
@@ -730,6 +748,7 @@ function render(){
    name:input.name,start:input.selectionStart,end:input.selectionEnd,direction:input.selectionDirection
   }:null;
   const previous=a.querySelector('[data-ty-reaction-key]');
+  const scroll=a.phoneRoundKey===roundKey?{x:window.scrollX,y:window.scrollY}:null;
   a.innerHTML=markup;
   a._lastPhoneMarkup=markup;
   for(const node of a.querySelectorAll('[data-personal-detail]'))if(previousDetails.has(node.dataset.personalDetail))node.open=previousDetails.get(node.dataset.personalDetail);
@@ -740,6 +759,7 @@ function render(){
   announcePhoneRound(a,announcementKey);
   const next=a.querySelector('[data-ty-reaction-key]');
   if(previous&&next&&previous.dataset.tyReactionKey===next.dataset.tyReactionKey&&previous.dataset.animate===next.dataset.animate)next.replaceWith(previous);
+  if(scroll)window.scrollTo(scroll.x,scroll.y);
   if(writing){
    const replacement=[...a.querySelectorAll('#answer-form input')].find(field=>field.name===writing.name&&!field.disabled);
    if(replacement){
@@ -3832,9 +3852,9 @@ setInterval(()=>{
   if(((role==='host'&&!tvAudioOwner)||(role==='tv'&&tvAudioEnabled&&tvAudioOwner===tvInstanceId))&&audioReady&&desk.id===currentQ()?.id&&now>=game.startAt&&now<game.endAt){const segment=currentQ()?.id+':'+(game.listenStep||0);if(audioSegment!==segment){desk.stop();audioSegment=segment;}const left=Math.min(audioRemaining(game,now),Math.max(0,(game.endAt-now)/1000));if(left>0)desk.play(left,((game.audioElapsed||0)+now-game.startAt)/1000);else desk.pause();}
   if(now>=game.endAt&&role==='host'&&game.mode==='usb'){send({type:'timeout'});return;}
  }
- document.querySelectorAll('[data-listen-status]').forEach(el=>el.textContent=audioRemaining(game,now)>0?'♫ Écoutez…':'À vous de répondre !');updateBuzzer();
+ document.querySelectorAll('[data-listen-status]').forEach(el=>setText(el,audioRemaining(game,now)>0?'♫ Écoutez…':'À vous de répondre !'));updateBuzzer();
  const q=currentQ(),duration=(q?.duration||30)*1000,remaining=['buzzed','paused'].includes(ph)?game.remaining:Math.max(0,game.endAt-now), pct=ph==='playing'?Math.min(100,remaining/duration*100):ph==='reveal'?0:100;
- document.querySelectorAll('[data-time]').forEach(el=>el.textContent=ph==='playing'?(now<game.startAt?Math.ceil((game.startAt-now)/1000)+' s':Math.ceil(remaining/1000)+' s'):ph==='paused'?Math.ceil((game.remaining||0)/1000)+' s restantes':ph==='buzzed'?'Buzz reçu':ph==='reveal'?'Réponse révélée':'À vous de jouer');document.querySelectorAll('[data-progress]').forEach(el=>el.style.width=pct+'%');
+ document.querySelectorAll('[data-time]').forEach(el=>setText(el,ph==='playing'?(now<game.startAt?Math.ceil((game.startAt-now)/1000)+' s':Math.ceil(remaining/1000)+' s'):ph==='paused'?Math.ceil((game.remaining||0)/1000)+' s restantes':ph==='buzzed'?'Buzz reçu':ph==='reveal'?'Réponse révélée':'À vous de jouer'));document.querySelectorAll('[data-progress]').forEach(el=>el.style.width=pct+'%');
  document.querySelectorAll('[data-mystery]').forEach(el=>el.style.filter=((game.effect||config.effect)==='image'||q?.target==='cover')&&ph!=='reveal'?`blur(${ph==='playing'?Math.max(0,remaining/duration*22):22}px)`:'none');
 },150);
 document.addEventListener('change',event=>{
@@ -4911,7 +4931,7 @@ function musicGames(){
  <span class="game-picker-icon">${homeIcon(id)}</span><strong>${name}</strong><small>${description}</small></button>`).join('')}<button class="game-picker-card" data-action="selection-panel" data-value="game" aria-expanded="${selectionPanel==='game'}"><span class="game-picker-icon">🎲</span><strong>Roulette / Vote</strong></button><button class="game-picker-card" data-action="surprise-total"><span class="game-picker-icon">✨</span><strong>Surprise totale</strong></button></div>${selectionPanel==='game'?selectionControls('game'):''}</section>`;
 }
 function invitationMarkup(code=room,linked=false){
- if(!code)return '';
+ if(!code||!qrcode)return '';
  const destination='/join?'+new URLSearchParams({code});
  if(invitationCode!==code){
   const qr=qrcode(0,'M');

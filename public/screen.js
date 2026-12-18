@@ -8,6 +8,7 @@ const app = document.querySelector('#app');
 
 if (television && !scene) {
   document.documentElement.classList.add('tv-display');
+  app.replaceChildren();
   const frame = document.createElement('iframe');
   frame.title = 'Écran public de Déclic Party';
   url.searchParams.set('canvas', '1');
@@ -118,6 +119,14 @@ if (television && !scene) {
       app.style.setProperty('--scene-fit', scale < 1 ? 'scale(' + scale + ')' : 'none');
     }).observe(app);
   }
-  await import('./app.js');
+  try{await import('./app.js');}
+  catch(error){
+    console.error('Déclic Party : chargement impossible',error);
+    const notice=document.createElement('main');notice.className='phone-shell';
+    const title=document.createElement('h1');title.textContent='Déclic Party';
+    const message=document.createElement('p');message.setAttribute('role','alert');message.textContent='Chargement impossible. Vérifiez le Wi-Fi et actualisez la page.';
+    const retry=document.createElement('button');retry.className='btn primary';retry.textContent='Réessayer';retry.onclick=()=>location.reload();
+    notice.append(title,message,retry);app.replaceChildren(notice);
+  }
   if(scene)window.addEventListener('keydown',event=>{if(event.ctrlKey||event.metaKey||event.altKey||event.repeat||event.target?.matches?.('input,textarea,select'))return;const key=event.key.toLowerCase();if(key==='s'||key==='q'){const target=document.querySelector(key==='s'?'[data-action="tv-audio"]':'[data-action="tv-quality"]');if(target){event.preventDefault();target.click();}}});
 }

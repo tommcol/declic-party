@@ -1,4 +1,14 @@
-import {updateStageMotion} from './show-motion.js';
+let stageMotion,stageMotionLoading;
+export function preloadStageMotion(){
+ if(!stageMotionLoading)stageMotionLoading=import('./show-motion.js').then(module=>{stageMotion=module.updateStageMotion;}).catch(error=>{stageMotionLoading=null;throw error;});
+ return stageMotionLoading;
+}
+const wantedStage=new WeakMap();
+function updateStageMotion(backdrop,...args){
+ wantedStage.set(backdrop,args);
+ if(stageMotion){stageMotion(backdrop,...args);return;}
+ void preloadStageMotion().then(()=>{if(wantedStage.get(backdrop)===args&&backdrop.isConnected)stageMotion(backdrop,...args);}).catch(error=>console.error('Animation TV indisponible',error));
+}
 import {playWorldCue} from './show-sound.js';
 import {playWorldTransition,clearWorldTransition} from './show-broadcast.js';
 import {roundOutcome,responseElapsed,roundProgress,competitionRanking} from './engine.js';
