@@ -86,3 +86,11 @@ Le chantier 02 est achevé : **100 % du développement réalisable avec les donn
 - [Navidrome](https://github.com/navidrome/navidrome) est un serveur libre sous GPL-3.0 avec navigation de collections, artistes, albums et playlists. Il sert de référence pour la couverture des vues; aucun composant GPL n'est incorporé.
 
 Ce premier passage n'est pas une revue exhaustive de tous les produits et forums cités au cahier des charges. Aucune dépendance externe n'a été ajoutée; les fonctionnalités livrées restent en JavaScript natif.
+
+## Simplification des parcours (décembre 2026)
+
+- Ajouter des titres visible directement, statut de correspondance Deezer et ouverture de la fiche existante; lien exact Deezer (y compris les liens compatibles avec le résolveur existant), recherche locale clairement distinguée de la recherche externe.
+- Quatre groupes de fiche (Informations, Audio, Visuels, Utilisation) conservent les huit rubriques, leurs champs et les accès directs des anomalies.
+- Retour depuis la fiche vers les résultats Deezer ou l'automatisation; accès aux ressources depuis À vérifier et aux traitements depuis Automatisation. Outils avancés repliés, raccourcis playlists et karaoké conservés. Live accessible depuis l'accueil.
+- Aucune migration de données, suppression de chanson, fusion automatique ou changement des règles de jeu. Aucun changement de Cloudflare.
+- Tests unitaires de couverture des rubriques et scénarios navigateur adaptés. Validation Batocera et tests de bout en bout à confirmer.

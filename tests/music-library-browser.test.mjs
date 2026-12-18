@@ -58,3 +58,12 @@ test('alphabet and local filtering handle a 6,000-reference library', () => {
   assert.equal(matches.length,3000);
   assert.ok(elapsed<1500,`6,000 local records should filter quickly (took ${Math.round(elapsed)} ms)`);
 });
+
+import {musicCardGroup,musicCardGroups} from '../public/music-library-browser.js';
+test('Les quatre groupes couvrent les huit onglets historiques sans doublon',()=>{
+ const panes=musicCardGroups.flatMap(group=>group.tabs.map(([key])=>key));
+ assert.equal(musicCardGroups.length,4);assert.equal(new Set(panes).size,8);
+ assert.deepEqual([...panes].sort(),['album','analysis','audio','history','identity','playlists','screen','versions']);
+ for(const pane of panes)assert.ok(musicCardGroup(pane).tabs.some(([key])=>key===pane));
+ assert.equal(musicCardGroup('screen').id,'visuals');assert.equal(musicCardGroup('history').id,'info');
+});

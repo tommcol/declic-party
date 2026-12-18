@@ -20,10 +20,10 @@ try{
  browser=await chromium.launch({args:['--disable-gpu']});
  const page=await browser.newPage({viewport:{width:1440,height:900}});
  await page.goto(origin);
- // Music Studio opens its six-space dashboard before the library.
+ // Music Studio opens its Music Studio dashboard before the library.
  await page.locator('[data-action="music-hub"]').click();
  await page.locator('#official-music-hub').waitFor();
- assert.equal(await page.locator('#official-music-hub .music-hub-grid [data-action="music-section"]').count(),6);
+ assert.equal(await page.locator('#official-music-hub .music-hub-grid [data-action="music-section"]').count(),8);
  await page.locator('[data-action="music-section"][data-value="games"]').click();
  await page.getByRole('heading',{name:'Mes jeux'}).waitFor();
  assert.equal(await page.locator('.music-game-card').count(),8);
@@ -70,16 +70,20 @@ try{
  await page.locator('[data-library-message]').filter({hasText:'Passage terminé'}).waitFor();
  assert.match(await previewScan.textContent(),/Vérifier automatiquement les extraits Deezer/);
  await page.unroute(scanPattern);
+ if(!await page.locator('[data-library="disney"]').isVisible())await page.locator('.music-studio-tools summary').click();
  await page.locator('[data-library="disney"]').click();
  await page.locator('[data-library="disney-film"]').filter({hasText:'Dumbo'}).click();
  await page.getByText('Baby Mine',{exact:true}).first().waitFor();
  await page.locator('[data-library="discover"]').click();
  await page.locator('[data-discovery-query]').waitFor();
+ if(!await page.locator('[data-library="artwork"]').isVisible())await page.locator('.music-studio-tools summary').click();
  await page.locator('[data-library="artwork"]').click();
  await page.locator('[data-library="scan-artwork"]').waitFor();
+ if(!await page.locator('[data-library="analysis"]').isVisible())await page.locator('.music-studio-tools summary').click();
  await page.locator('[data-library="analysis"]').click();
  await page.locator('[data-music-studio="folders"]').waitFor();
  await page.locator('[data-action="music-tool-back"]').click();
+ if(!await page.locator('[data-library="posters"]').isVisible())await page.locator('.music-studio-tools summary').click();
  await page.locator('[data-library="posters"]').click();
  await page.locator('[data-poster-run]').waitFor();
  await page.locator('[data-action="music-tool-back"]').click();
@@ -87,16 +91,19 @@ try{
  const shallow=page.locator('.music-library-tracks li').filter({hasText:'A Star Is Born (Shallow)'}).first();
  await shallow.locator('[data-library="edit-music"]').click();
  await page.locator('[data-card-availability]').filter({hasText:'Fiche locale'}).waitFor();
+ await page.locator('[data-library="editor-group"][value="visuals"]').click();
  await page.locator('[data-library="editor-tab"][value="album"]').click();
  await page.locator('[data-music-edit="releaseYear"]').fill('2018');
  await page.locator('[data-library="music-editor-save"]').click();
  await page.locator('[data-library-message]').filter({hasText:'Fiche musicale enregistrée'}).waitFor();
  assert.equal(await page.locator('[data-music-edit="releaseYear"]').inputValue(),'2018');
+ await page.locator('[data-library="editor-group"][value="info"]').click();
  await page.locator('[data-library="editor-tab"][value="history"]').click();
  await page.getByText('Historique des nouvelles corrections',{exact:true}).waitFor();
  page.once('dialog',dialog=>dialog.accept());
  await page.locator('[data-library="card-restore"]').click();
  await page.locator('[data-library-message]').filter({hasText:'Fiche actualisée'}).waitFor();
+ await page.locator('[data-library="editor-group"][value="visuals"]').click();
  await page.locator('[data-library="editor-tab"][value="album"]').click();
  assert.equal(await page.locator('[data-music-edit="releaseYear"]').inputValue(),'');
  const artworkPng=await page.evaluate(()=>{
@@ -115,12 +122,16 @@ try{
  assert.match(await savedCover.getAttribute('src'),/^\/api\/music\/card-artwork\//);
  await page.waitForFunction(()=>document.querySelector('.music-editor-header img')?.naturalWidth===24);
 
+ await page.locator('[data-library="editor-group"][value="visuals"]').click();
+
  await page.locator('[data-library="editor-tab"][value="screen"]').click();
  assert.equal(await page.locator('[data-music-edit="work"]').inputValue(),'A Star Is Born');
  assert.equal(await page.locator('[data-music-edit-screen][value="films"]').isChecked(),true);
+ await page.locator('[data-library="editor-group"][value="sound"]').click();
  await page.locator('[data-library="editor-tab"][value="audio"]').click();
  await page.locator('[data-library="editor-verify"]').waitFor();
  await page.locator('[data-library="music-editor-back"]').click();
+ if(!await page.locator('[data-library="legacy"]').isVisible())await page.locator('.music-studio-tools summary').click();
  await page.locator('[data-library="legacy"]').click();
  await page.locator('#catalog-search').waitFor();
  // Search UI regression: light text must never sit on the old white result cards.

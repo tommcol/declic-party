@@ -103,3 +103,12 @@ export function musicTrackMissingFields(track = {}, hasPreview = track?.preview?
   if (!(track.manualMusicVerified || track.metadataVerified)) missing.push('Vérification de la fiche');
   return missing;
 }
+
+// Preserve the eight existing panes and their deep links behind four entry points.
+export const musicCardGroups=[
+ {id:'info',label:'Informations',tabs:[['identity','Identité'],['history','Vérifications & historique']]},
+ {id:'sound',label:'Audio',tabs:[['audio','Source audio'],['analysis','Analyse & jeux']]},
+ {id:'visuals',label:'Visuels',tabs:[['album','Album & pochette'],['screen','Cinéma / TV']]},
+ {id:'use',label:'Utilisation',tabs:[['playlists','Playlists'],['versions','Versions & reprises']]}
+];
+export const musicCardGroup=pane=>musicCardGroups.find(g=>g.tabs.some(([id])=>id===pane))||musicCardGroups[0];

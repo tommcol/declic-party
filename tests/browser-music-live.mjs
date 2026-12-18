@@ -36,6 +36,7 @@ try {
  assert.equal(await page.locator('[data-library="browse-filter"][data-filter="playlist"]').inputValue(),'live');
  await page.getByText('Concert test (Live)',{exact:true}).waitFor();
  await page.locator('li').filter({hasText:'Concert test (Live)'}).locator('[data-library="edit-music"]').click();
+ await page.locator('[data-library="editor-group"][value="use"]').click();
  await page.locator('[data-library="editor-tab"][value="versions"]').click();
  await page.locator('[data-music-edit="concertName"]').fill('Concert de vérification');
  await page.locator('[data-music-edit="performanceDate"]').fill('2025-03-01');

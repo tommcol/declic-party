@@ -589,9 +589,9 @@ async function libraryRoute(req,env,url){
   }
   if(url.pathname==='/api/library/discovery'&&env.DECLIC_LOCAL==='true'){
    const query=(url.searchParams.get('q')||'').trim(),mode=url.searchParams.get('mode'),offset=Number(url.searchParams.get('offset')||0);
-   if(query.length<2||query.length>120||!['artist','title','keyword','year','chart','historical'].includes(mode)||!Number.isSafeInteger(offset)||offset<0||offset>=10000)return json({error:'Recherche invalide.'},400);
+   if(query.length<2||query.length>(mode==='link'?500:120)||!['artist','title','keyword','year','chart','historical','link'].includes(mode)||!Number.isSafeInteger(offset)||offset<0||offset>=10000)return json({error:'Recherche invalide.'},400);
    try{
-    const key='search:'+JSON.stringify([query.toLowerCase(),mode,offset]),cached=await library.smartDiscoveryState(key,'get');
+    const key='search:'+JSON.stringify([mode==='link'?query:query.toLowerCase(),mode,offset]),cached=await library.smartDiscoveryState(key,'get');
     const evening=await env.ROOMS.getByName('host:'+owner).evening('GET',{});
     if((env.eveningActive?.()??Boolean(evening.body?.active))||env.musicAutomation?.view(owner).evening)return json({error:'Découverte suspendue pendant une soirée.'},409);
     let page=cached&&Date.now()-cached.updated<86400000?cached:null;

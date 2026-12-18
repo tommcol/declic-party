@@ -126,13 +126,16 @@ try{
  await artistFilter.selectOption('Lady Gaga');
  await tab.locator('[data-library="edit-music"][value="browse-1"]').click();
  await tab.waitForFunction(()=>document.querySelector('[data-card-availability]')?.textContent.includes('Fiche locale'));
+ await tab.locator('[data-library="editor-group"][value="visuals"]').click();
  await tab.locator('[data-library="editor-tab"][value="album"]').click();
  assert.equal(await tab.locator('[data-music-edit="album"]').inputValue(),'A Star Is Born');
+ await tab.locator('[data-library="editor-group"][value="use"]').click();
  await tab.locator('[data-library="editor-tab"][value="versions"]').click();
  await tab.locator('[data-library="card-version-search"]').click();
  await tab.getByText('Album comparaison',{exact:false}).waitFor();
  await tab.locator('[data-library="card-version-candidate"]').click();
  assert.deepEqual(await tab.evaluate(()=>window.lastCardPreview),{url:'/api/music/preview/321',title:'Version de test',artist:'Autre interprète'});
+ await tab.locator('[data-library="editor-group"][value="info"]').click();
  await tab.locator('[data-library="editor-tab"][value="history"]').click();
  await tab.getByText('État des informations et protections',{exact:true}).click();
  assert.ok(await tab.getByText('Renseigner la vérification',{exact:true}).count()>10);

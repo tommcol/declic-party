@@ -54,7 +54,7 @@ export function qualityPlaylist(rows,id){
   (g==='timeline'?!isChronologyPlaylist(id)&&!!timelineEntry(r,screen):g==='covers'?!!r.artwork:g==='coversQuiz'?!!(r.confirmedCover||coverEntry(r.title,r.artist)):!screen||!!r.work&&!r.workUnconfirmed)).length]));
  return {total:members.length,playable:members.filter(r=>r.playable).length,excerpt:members.filter(r=>r.issue.includes('excerpt')).length,unavailable:members.filter(r=>r.issue.includes('unavailable')).length,images:members.filter(r=>r.issue.includes('artwork')||r.issue.includes('poster')).length,metadata:members.filter(r=>r.issue.some(k=>['identity','album','year','genre','identifiers','uncertain','work','pair'].includes(k))).length,compatible};
 }
-export function createQualityDashboard({root,request,escape:esc,button,navigation,onCorrect,onBatch,onSeries,renderJob}){
+export function createQualityDashboard({root,request,escape:esc,button,navigation,onCorrect,onBatch,onSeries,renderJob,resourceTools=()=>''}){
  const filters={kind:'issues',query:'',artist:'',album:'',year:'',playlist:'',status:'',priority:'',game:'',sort:'title'};
  let rows=[],playlists=[],offset=0,selected=new Set(),container=null,loading=0,showLists=false,scroll=0,scrollParent=null;
  const pageSize=40;
@@ -98,7 +98,7 @@ export function createQualityDashboard({root,request,escape:esc,button,navigatio
   render();renderJob(data.job);
  }
  async function open({restore=false}={}){
-  root.innerHTML='<section class="music-library">'+navigation()+'<h1>Tableau de bord des anomalies</h1><div class="row">'+button('Actualiser','quality-refresh')+button('Reprendre une session','quality-series-resume')+button('Ancien suivi','quality-legacy')+'</div><div data-quality-container><p data-library-message role="status" aria-live="polite"></p><div data-verification-job aria-live="polite"></div><div data-quality-content>Calcul de la qualité…</div></div></section>';
+  root.innerHTML='<section class="music-library">'+navigation()+'<h1>À vérifier</h1><p>Corriger les anomalies. Les traitements et leur suivi restent dans Automatisation.</p><div class="row">'+resourceTools()+button('Automatisation','workspace-automation')+button('Actualiser','quality-refresh')+button('Reprendre une session','quality-series-resume')+button('Ancien suivi','quality-legacy')+'</div><div data-quality-container><p data-library-message role="status" aria-live="polite"></p><div data-verification-job aria-live="polite"></div><div data-quality-content>Calcul de la qualité…</div></div></section>';
   container=root.querySelector('[data-quality-container]');
   await refresh();
   if(restore&&current()){(scrollParent?.isConnected?scrollParent:document.scrollingElement)?.scrollTo(0,scroll);}

@@ -161,6 +161,12 @@ function deezerDiscoveryRow(item){
  return {providerId,title,artist,versionType:versionFromDeezer(title,item.title_version,null),albumId:/^\d{1,20}$/.test(String(item.album?.id||''))?String(item.album.id):null,album:String(item.album?.title||'').slice(0,180),explicit:!!item.explicit_lyrics,artwork:libraryArtwork(item.album?.cover_medium||item.album?.cover_big),hasPreview:Boolean(track(item)),rank:Number.isFinite(item.rank)&&item.rank>0?item.rank:null,proposedYear:Number(String(item.release_date||'').slice(0,4))||null};
 }
 export async function deezerDiscovery(query,mode,offset){
+ if(mode==='link'){
+  if(offset!==0)return {songs:[],next:null,total:1};
+  const hit=await resolveManualDeezerTrack(query);
+  const row=await deezerDiscoveryTrack(hit.id);
+  return {songs:[{...row,reason:'Lien Deezer exact',source:'Deezer'}],next:null,total:1};
+ }
  const phrase=query.replace(/["\\:]/g,' ').replace(/\s+/g,' ').trim();
  if(phrase.length<2)throw Error('Recherche trop courte.');
  if(mode==='historical')return historicalDeezer(phrase,offset);

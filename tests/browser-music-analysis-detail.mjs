@@ -72,6 +72,7 @@ try{
  await cardPage.locator('[data-library="browse-analyze"]').click();
  await cardPage.getByText('Tâche MP3 demandée.',{exact:false}).waitFor();
  await track.locator('[data-library="edit-music"]').click();
+ await cardPage.locator('[data-library="editor-group"][value="sound"]').click();
  await cardPage.locator('[data-library="editor-tab"][value="analysis"]').click();
  await cardPage.locator('[data-detail-manual] button').filter({hasText:'8–13 s · validé'}).waitFor();
  await cardPage.locator('[data-detail-timeline] button').filter({hasText:'Public · 0.0–20.0 s · manuel'}).waitFor();
