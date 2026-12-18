@@ -401,7 +401,7 @@ export function openMusicLibrary(root, request, escape, options={}) {
   return built+(custom.length?'<optgroup label="Playlists personnelles">'+custom.map(p=>'<option value="'+escape(p.id)+'">'+escape(p.name)+'</option>').join('')+'</optgroup>':'');
  }
  function libraryCompleteMarkup(){
-  return '<dialog class="music-library-complete music-compact-dialog" data-library-complete><h2>Analyser</h2><p>Seuls les éléments à compléter sont traités. Les validations manuelles sont conservées.</p><label>Périmètre <select data-library-treatment-scope><option value="all">Toute la bibliothèque</option><option value="category">Une catégorie ou playlist</option><option value="filtered">Résultats affichés</option><option value="selection">Titres sélectionnés</option><option value="single">Ce titre</option></select></label><label data-library-category-wrap hidden>Catégorie ou playlist <select data-library-treatment-category><option value="">Choisir</option>'+libraryCategoryOptions()+'</select></label><label>Traitement <select data-library-treatment-kind><option value="complete">Analyse complète</option><option value="analysis">Analyse audio des MP3</option><option value="advanced">Analyse approfondie (moteur externe)</option><option value="artwork">Pochettes</option><option value="audio">Extraits</option><option value="poster">Affiches</option><option value="metadata">Informations musicales</option><option value="classification">Classification</option><option value="lyrics">Paroles</option><option value="verify">Vérifications</option><option value="duplicates">Doublons</option></select></label><p data-library-treatment-estimate role="status"></p><p class="mini">Les MP3 absents et les paroles nécessitant une intervention sont signalés. Les paroles autorisées sont à préparer dans Karaoké.</p><div class="row">'+button('Annuler','library-complete')+button('Lancer le traitement','library-treatment','launch')+'</div></dialog>';
+  return '<dialog class="music-library-complete music-compact-dialog" data-library-complete><h2>Analyser</h2><p>Seuls les éléments à compléter sont traités. Les validations manuelles sont conservées.</p><label>Périmètre <select data-library-treatment-scope><option value="all">Toute la bibliothèque</option><option value="category">Une catégorie ou playlist</option><option value="filtered">Résultats affichés</option><option value="selection">Titres sélectionnés</option><option value="single">Ce titre</option></select></label><label data-library-category-wrap hidden>Catégorie ou playlist <select data-library-treatment-category><option value="">Choisir</option>'+libraryCategoryOptions()+'</select></label><label>Traitement <select data-library-treatment-kind><option value="complete">Analyse complète</option><option value="analysis">Analyse audio des MP3</option><option value="advanced">Analyse approfondie (moteur externe)</option><option value="artwork">Pochettes</option><option value="audio">Extraits</option><option value="poster">Affiches</option><option value="metadata">Informations musicales</option><option value="classification">Classification</option><option value="lyrics">Paroles</option><option value="verify">Vérifications</option><option value="duplicates">Doublons</option></select></label><label><input type="checkbox" data-library-lyrics-authorized> Je confirme avoir le droit d’utiliser les paroles recherchées</label><p data-library-treatment-estimate role="status"></p><p class="mini">Avec votre autorisation, les paroles manquantes sont recherchées et enregistrées comme brouillons. La synchronisation reste à vérifier dans Karaoké.</p><div class="row">'+button('Annuler','library-complete')+button('Lancer le traitement','library-treatment','launch')+'</div></dialog>';
  }
  function libraryTreatmentEstimate(){
   const panel=root.querySelector('[data-library-complete]');if(!panel)return;
@@ -417,7 +417,7 @@ export function openMusicLibrary(root, request, escape, options={}) {
   librarySingleId=id;
   panel.querySelector('[data-library-treatment-scope]').value=scope;
   panel.querySelector('[data-library-treatment-scope] option[value="single"]').disabled=!id;
-  panel.querySelector('[data-library-treatment-kind]').value=kind;
+  panel.querySelector('[data-library-treatment-kind]').value=kind;panel.querySelector('[data-library-lyrics-authorized]').checked=false;
   if(scope==='category'&&browseFilters.playlist)panel.querySelector('[data-library-treatment-category]').value=browseFilters.playlist;
   libraryTreatmentEstimate();panel.showModal();
  }
@@ -482,22 +482,18 @@ export function openMusicLibrary(root, request, escape, options={}) {
   if(kind==='launch')kind=panel.querySelector('[data-library-treatment-kind]').value;
   const tracks=await libraryScopedTracks(scope);
   if(!tracks.length)throw Error('Aucun titre dans ce périmètre.');
-  if(kind==='lyrics'){
-   const track=tracks.find(t=>t.localFile&&libraryLyricsState(t)!=='available');
-   if(!track)throw Error('Aucun MP3 avec paroles à compléter dans ce périmètre.');
-   const id=libraryLocalId(track);if(!id)throw Error('Identifiant MP3 indisponible.');
-   if(tracks.length>1&&!confirm('Ouvrir Karaoké sur le premier titre incomplet ? Les paroles autorisées et la synchronisation sont à vérifier individuellement.'))return;
-   panel?.close();const control=document.createElement('button');control.type='button';control.dataset.action='karaoke-studio';control.dataset.value=id;root.append(control);control.click();control.remove();return;
-  }
+  const lyricsAuthorized=Boolean(panel?.querySelector('[data-library-lyrics-authorized]')?.checked);
+  if(kind==='lyrics'&&!lyricsAuthorized){throw Error('Confirmez votre droit d’utiliser les paroles avant de les rechercher.');}
+  const lyrics=(kind==='complete'||kind==='lyrics')&&lyricsAuthorized;
   const fields=kind==='complete'||kind==='verify'?Object.keys(verificationNames):kind==='metadata'?['identity','album','year','genre','identifiers']:Object.hasOwn(verificationNames,kind)?[kind]:[];
   const analysis=kind==='complete'?'auto':kind==='analysis'?'basic':kind==='advanced'?'advanced':null;
   const duplicates=kind==='complete'||kind==='duplicates';
-  if(!fields.length&&!analysis&&!duplicates)throw Error('Traitement inconnu.');
+  if(!fields.length&&!analysis&&!duplicates&&!lyrics)throw Error('Traitement inconnu.');
   const labelText=scope==='single'?tracks[0].title:scope==='category'?panel.querySelector('[data-library-treatment-category]').selectedOptions[0]?.textContent:scope==='all'?'Bibliothèque complète':scope==='filtered'?'Résultats affichés':'Sélection';
   if(!confirm('Lancer le traitement des éléments incomplets de '+format.format(tracks.length)+' titre(s) dans ce périmètre ?'))return;
   libraryTaskBusy=true;
   try{
-   await request('/api/library/automation','POST',{action:'enqueue-library',scope:scope==='all'?'all':'selection',...(scope==='all'?{}:{ids:[...new Set(tracks.map(t=>t.id))]}),fields,analysis,duplicates,label:labelText});
+   await request('/api/library/automation','POST',{action:'enqueue-library',scope:scope==='all'?'all':'selection',...(scope==='all'?{}:{ids:[...new Set(tracks.map(t=>t.id))]}),fields,analysis,duplicates,lyrics,lyricsAuthorized,label:labelText});
    panel?.close();message('Traitement ajouté à la file du serveur. Vous pouvez continuer à utiliser la bibliothèque.');await refreshLibraryQueue();
   }finally{libraryTaskBusy=false;}
  }
@@ -508,13 +504,13 @@ export function openMusicLibrary(root, request, escape, options={}) {
    const data=await request('/api/library/automation');
    if(!Array.isArray(data.tasks))return;
    const node=root.querySelector('[data-library-queue]');if(!node)return;
-   const labels={verify:'Vérifications',analysis:'Analyse MP3','analysis-advanced':'Analyse approfondie',duplicates:'Doublons',audio:'Extraits',images:'Pochettes et affiches',metadata:'Métadonnées',classification:'Classification',playlists:'Actualisation des playlists'};
+   const labels={verify:'Vérifications',analysis:'Analyse MP3','analysis-advanced':'Analyse approfondie',duplicates:'Doublons',lyrics:'Recherche de paroles',audio:'Extraits',images:'Pochettes et affiches',metadata:'Métadonnées',classification:'Classification',playlists:'Actualisation des playlists'};
    const states={queued:'En attente',running:'En cours',paused:'En pause',done:'Terminé',cancelled:'Arrêté',error:'Erreur'};
    const changed=libraryQueueInitialized&&data.tasks.some(t=>['done','error','cancelled'].includes(t.status)&&(libraryQueueSeen.has(t.id)||t.libraryBatch)&&libraryQueueSeen.get(t.id)!==t.status);
    libraryQueueInitialized=true;libraryQueueSeen=new Map(data.tasks.map(t=>[t.id,t.status]));
    const active=data.tasks.filter(t=>['queued','running','paused','error'].includes(t.status)),recent=data.tasks.filter(t=>['done','cancelled'].includes(t.status)).slice(0,3);
    node.innerHTML='<details class="music-queue-panel" '+(active.length||node.querySelector('details')?.open?'open':'')+'><summary>Traitements · '+active.length+' en cours ou en attente</summary>'+(data.evening?'<p>Traitements suspendus pendant une soirée ou un traitement local</p>':'')+([...active,...recent].map(t=>{const done=t.job?t.job.processed:t.cursor||0,total=t.job?t.job.total:t.total||0;
-    return '<article><div><strong>'+escape((t.libraryBatch?.label?t.libraryBatch.label+' · ':'')+(labels[t.kind]||t.kind))+'</strong><span>'+escape(states[t.status]||t.status)+'</span></div>'+(total?'<progress max="'+total+'" value="'+done+'"></progress><small>'+done+' / '+total+'</small>':'')+(t.report?'<small>'+escape(t.kind==='duplicates'?(t.report.duplicates||0)+' doublons à examiner':(t.report.analyzed||0)+' analysés · '+(t.report.failed||0)+' échecs')+'</small>':'')+(t.job?'<small>'+t.job.recovered+' confirmés · '+t.job.review+' à vérifier · '+t.job.failed+' échecs</small>':'')+(t.error?'<p>'+escape(t.error)+'</p>':'')+(['running','queued'].includes(t.status)?button('Pause','library-queue-pause',t.id):'')+(['paused','error'].includes(t.status)?button('Reprendre','library-queue-resume',t.id):'')+(!['done','cancelled'].includes(t.status)?button('Arrêter','library-queue-cancel',t.id):'')+'</article>';
+    return '<article><div><strong>'+escape((t.libraryBatch?.label?t.libraryBatch.label+' · ':'')+(labels[t.kind]||t.kind))+'</strong><span>'+escape(states[t.status]||t.status)+'</span></div>'+(total?'<progress max="'+total+'" value="'+done+'"></progress><small>'+done+' / '+total+'</small>':'')+(t.report?'<small>'+escape(t.kind==='duplicates'?(t.report.duplicates||0)+' doublons à examiner':t.kind==='lyrics'?(t.report.found||0)+' brouillons · '+(t.report.missing||0)+' introuvables · '+(t.report.failed||0)+' échecs':(t.report.analyzed||0)+' analysés · '+(t.report.failed||0)+' échecs')+'</small>':'')+(t.job?'<small>'+t.job.recovered+' confirmés · '+t.job.review+' à vérifier · '+t.job.failed+' échecs</small>':'')+(t.error?'<p>'+escape(t.error)+'</p>':'')+(['running','queued'].includes(t.status)?button('Pause','library-queue-pause',t.id):'')+(['paused','error'].includes(t.status)?button('Reprendre','library-queue-resume',t.id):'')+(!['done','cancelled'].includes(t.status)?button('Arrêter','library-queue-cancel',t.id):'')+'</article>';
    }).join('')||'<p>Aucun traitement enregistré</p>')+'</details>';
    if(changed){options.invalidate();invalidateBrowse();await refreshLibrary();}
   }catch(error){const node=root.querySelector('[data-library-queue]');if(node&&!node.innerHTML)node.textContent='File de traitements indisponible';}
@@ -1250,7 +1246,7 @@ export function openMusicLibrary(root, request, escape, options={}) {
    }
    if(action==='library-add'){const node=root.querySelector('[data-library-add]');if(node)node.hidden=!node.hidden;return;}
    if(action==='library-analyze-track'){openLibraryTreatment('single','complete',value);return;}
-   if(action==='library-treatment'){if(value==='complete-selection'){openLibraryTreatment('selection');return;}target.disabled=true;await libraryTreatment(value);return;}
+   if(action==='library-treatment'){if(value==='complete-selection'){openLibraryTreatment('selection');return;}if(value==='lyrics'){openLibraryTreatment('selection','lyrics');return;}target.disabled=true;await libraryTreatment(value);return;}
    if(action.startsWith('library-queue-')){await request('/api/library/automation','POST',{action:action.slice('library-queue-'.length),id:value});await refreshLibraryQueue();return;}
    if(action==='library-task-control'){if(!libraryTaskId){message('Aucune analyse MP3 lancée depuis cette bibliothèque.');return;}await request('/api/library/automation','POST',{action:value,id:libraryTaskId});return;}
    if(action==='live-home'){showLive();return;}

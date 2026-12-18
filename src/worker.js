@@ -251,6 +251,30 @@ async function automationRun(owner,task,allowed,env){
   const errors=result.error?[...(task.analysisErrors||[]),{title:result.title||'MP3',artist:result.artist||'',error:result.error}].slice(-30):task.analysisErrors||[];
   return {cursor:cursor+1,total:task.targets.length,report,analysisErrors:errors,done:cursor+1>=task.targets.length};
  }
+ if(task.kind==='lyrics'){
+  const karaoke=env.musicAssistant?.karaoke;
+  if(!karaoke||!task.libraryBatch?.lyricsAuthorized)throw Error('Recherche de paroles non autorisée ou indisponible.');
+  if(!task.targets){
+   const ids=await library.analysisTargets(task.scope==='selection'?{ids:task.scopeIds}:{});
+   const targets=ids.filter(id=>karaoke.info(id).status==='Paroles manquantes');
+   return {targets,cursor:0,total:targets.length,done:targets.length===0,report:{found:0,missing:0,skipped:0,failed:0}};
+  }
+  const cursor=task.cursor||0,id=task.targets[cursor],report={...task.report};
+  if(!id)return {done:true};
+  if(!allowed())return {};
+  let failures=task.lyricsErrors||[];
+  try{
+   if(karaoke.info(id).status!=='Paroles manquantes')report.skipped++;
+   else{
+    const found=await karaoke.save({action:'lookup',localId:id,authorized:true});
+    if(!allowed())return {};
+    if(!found.found)report.missing++;
+    else if(karaoke.info(id).status!=='Paroles manquantes')report.skipped++;
+    else{await karaoke.save({localId:id,authorized:true,validated:false,replaceValidated:false,lines:found.lines,duration:found.duration,source:found.source});report.found++;}
+   }
+  }catch(error){report.failed++;failures=[...failures,{error:String(error.message||error).slice(0,200)}].slice(-30);}
+  return {cursor:cursor+1,total:task.targets.length,report,lyricsErrors:failures,done:cursor+1>=task.targets.length};
+ }
  if(task.kind==='duplicates'){
   const {rows}=await library.qualitySnapshot();
   const selected=task.scope==='selection'?new Set(task.scopeIds):null;
