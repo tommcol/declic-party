@@ -67,6 +67,7 @@ export function shouldVerify(record,mode,now=Date.now()){
  if(record.status==='manual'||record.status==='not-applicable')return false;
  if(mode==='force'||mode==='track')return true;
  if(record.status==='temporary-error')return mode==='retry'||record.nextAt<=now;
+ if(mode==='individual'&&['missing','review'].includes(record.status))return true;
  if(record.status==='missing'||record.status==='review'&&record.attempts>0)return mode==='retry';
  return !verificationTerminalStatuses.has(record.status)&&mode!=='retry';
 }

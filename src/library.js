@@ -623,6 +623,10 @@ export class MusicLibrary extends DurableObject {
   else for(const t of this.catalogView(this.allTracks()))rows.set(t.id,t);
   return [...new Set([...rows.values()].filter(t=>!excluded.has(t.id)&&(!selected.size||selected.has(t.id))&&t.localId&&this.musicAssistant?.hasAudio(t.localId)).map(t=>t.localId))];
  }
+ duplicateCandidates(ids=null){
+  const selected=ids?new Set(ids):null,excluded=this.exclusions();
+  return this.catalogView(this.allTracks(),'duplicates').filter(t=>t.duplicateReview&&!t.duplicateGroup&&!excluded.has(t.id)&&(!selected||selected.has(t.id))).map(({id,title,artist})=>({id,title,artist}));
+ }
  qualitySnapshot(){
   const raw=this.allTracks(), excluded=this.exclusions(), stored=this.verificationRows(), corrections=this.manualCorrections(), resources=this.musicResourceState(), attempts=this.verificationArtworkAttempts(), previews=this.previews(), retries=this.previewRetryRows();
   const saved=this.savedPlaylists(), byId=this.playlistMatcher(new Map(saved.map(p=>[p.id,p])));
@@ -644,7 +648,7 @@ export class MusicLibrary extends DurableObject {
   return needed[field]||['review','temporary-error'].includes(records[field].status);
  }
  verificationStart(mode,id,fields,ids=null,automation=null){
-  if(!this.localAudio||!['missing','retry','new','track','force'].includes(mode)||!Array.isArray(fields)||!fields.length||fields.some(f=>!verificationFields.includes(f)))return {error:'Commande invalide.'};
+  if(!this.localAudio||!['missing','retry','new','track','force','individual'].includes(mode)||!Array.isArray(fields)||!fields.length||fields.some(f=>!verificationFields.includes(f)))return {error:'Commande invalide.'};
   const prior=this.verificationJob();if(prior&&prior.cursor<prior.queueLength&&!['done','stopped'].includes(prior.status))return {error:'Une recherche existe déjà. Reprenez-la ou arrêtez-la.'};
   const corrections=this.manualCorrections(),resources=this.musicResourceState(),stored=this.verificationRows(),previews=this.previews(),retries=this.previewRetryRows(),excluded=this.exclusions(),imported=new Set(this.importState().tracks.map(t=>t.id));
   const attempts=this.verificationArtworkAttempts();
@@ -681,6 +685,43 @@ export class MusicLibrary extends DurableObject {
    this.verificationSaveJob(job);this.db.exec('COMMIT');
   }catch(error){this.db.exec('ROLLBACK');throw error;}
   return {job:this.verificationView(job)};
+ }
+ // A paused or preempted automation job keeps its exact cursor and shared results.
+ verificationSuspend(jobId){
+  const job=this.verificationJob();
+  if(!job||job.id!==jobId||!job.automation||['done','stopped'].includes(job.status))return {error:'Vérification indisponible pour la suspension.'};
+  this.db.exec('BEGIN IMMEDIATE');
+  try{
+   this.db.exec('CREATE TABLE IF NOT EXISTS library_verification_suspended (id TEXT PRIMARY KEY,data TEXT NOT NULL)');
+   const queue=this.db.exec('SELECT position,data FROM library_verification_queue ORDER BY position').toArray();
+   const shared=this.db.exec('SELECT key,data FROM library_verification_shared').toArray();
+   this.db.exec('INSERT INTO library_verification_suspended VALUES (?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data',job.id,JSON.stringify({job,queue,shared}));
+   this.db.exec('DELETE FROM library_verification_job WHERE id=1');
+   this.db.exec('DELETE FROM library_verification_queue');this.db.exec('DELETE FROM library_verification_shared');
+   this.db.exec('COMMIT');return {ok:true};
+  }catch(error){this.db.exec('ROLLBACK');throw error;}
+ }
+ verificationRestore(jobId){
+  const active=this.verificationJob();
+  if(active?.id===jobId)return {job:this.verificationView(active)};
+  if(active&&!['done','stopped'].includes(active.status))return {error:'Une autre vérification est active.'};
+  if(!this.db.exec("SELECT 1 FROM sqlite_master WHERE name='library_verification_suspended'").toArray().length)return {job:null};
+  const item=this.db.exec('SELECT data FROM library_verification_suspended WHERE id=?',jobId).toArray()[0];
+  if(!item)return {job:null};
+  const {job,queue,shared}=JSON.parse(item.data);
+  this.db.exec('BEGIN IMMEDIATE');
+  try{
+   this.db.exec('DELETE FROM library_verification_queue');this.db.exec('DELETE FROM library_verification_shared');
+   for(const row of queue)this.db.exec('INSERT INTO library_verification_queue VALUES (?,?)',row.position,row.data);
+   for(const row of shared)this.db.exec('INSERT INTO library_verification_shared VALUES (?,?)',row.key,row.data);
+   this.verificationSaveJob(job);
+   this.db.exec('DELETE FROM library_verification_suspended WHERE id=?',jobId);
+   this.db.exec('COMMIT');return {job:this.verificationView(job)};
+  }catch(error){this.db.exec('ROLLBACK');throw error;}
+ }
+ verificationDiscardSuspended(jobId){
+  if(this.db.exec("SELECT 1 FROM sqlite_master WHERE name='library_verification_suspended'").toArray().length)this.db.exec('DELETE FROM library_verification_suspended WHERE id=?',jobId);
+  return {ok:true};
  }
  verificationEntry(cursor){
   const row=this.db.exec('SELECT data FROM library_verification_queue WHERE position=?',cursor).toArray()[0];return row?JSON.parse(row.data):null;
@@ -1988,7 +2029,8 @@ export class MusicLibrary extends DurableObject {
    total:historical.length,audioCounts,audioRetryCounts,artworkCounts,duplicateCounts,artworkCovered:artworkCounts.local+artworkCounts.remote,artworkLocal:artworkCounts.local,playable:null,filterFamilies,deezerSources:this.importedSources(),assistant:this.musicAssistant?.configured(),musicPending:this.importState().tracks.filter(item=>!tracksById.has(item.id)&&item.classificationVersion!==1).length,musicClassificationReview:all.filter(item=>!excluded.has(item.id)&&item.classificationReview===true).length,reviewCounts,disneyFilms:[...disneyFilms.values()].sort((a,b)=>a.name.localeCompare(b.name,'fr')),manualMusicTags:[...manualMusicTags],manualCorrectionCount:all.filter(item=>item.manualCorrection).length,metadataPending:this.importState().tracks.filter(item=>!item.metadataChecked).length,linkProposals:this.linkProposals(),yearProposals:this.yearProposals().filter(row=>!correctedYears.has(row.id)).slice(0,100),import:this.refresh()};
  }
 
- list(params) {
+ list(params,pageSize=libraryPage) {
+  pageSize=Math.max(1,Math.min(10000,Number(pageSize)||libraryPage));
   const {offset,query,excluded,sort,review,work}=params;
   const exclusions=this.exclusions();
   const pool=this.matches(params);
@@ -2001,9 +2043,9 @@ export class MusicLibrary extends DurableObject {
   if(sort.startsWith('year'))matches.sort((a,b)=>Number(!a.year)-Number(!b.year)||
    (sort==='year'?a.year-b.year:b.year-a.year));
   const retries=this.previewRetryRows();
-  const tracks=matches.slice(offset,offset+libraryPage).map(track=>({...this.describe(track),
+  const tracks=matches.slice(offset,offset+pageSize).map(track=>({...this.describe(track),
    excluded:Number(excluded),available:null,audioStatus:'unknown',...this.previewInfo(previews,track),...this.previewRetryInfo(retries,track.id)}));
-  return {tracks,total:matches.length,next:offset+libraryPage<matches.length?offset+libraryPage:null,playable:null};
+  return {tracks,total:matches.length,next:offset+pageSize<matches.length?offset+pageSize:null,playable:null};
  }
 
  screenPosterInventory(){

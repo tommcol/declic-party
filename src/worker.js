@@ -208,7 +208,7 @@ async function verificationStep(owner,env,url,allowed){
       const inventory=await library.screenPosterInventory();
       const work=inventory.find(item=>item.key===screenWorkKey(track.work));
       if(!work)return {status:'review',source:'Catalogue',detail:'Œuvre ou adaptation à confirmer'};
-      const response=await env.workPosters.refresh([work],0,'',['retry','track','force'].includes(next.job.mode));
+      const response=await env.workPosters.refresh([work],0,'',['retry','track','force','individual'].includes(next.job.mode));
       const poster=response.posters[work.key],attempt=response.attempts[work.key];
       return poster?{status:'verified',source:poster.source||'Affiches cinéma / TV',detail:'Affiche de l’œuvre trouvée',share:true}:{
        status:attempt?.status==='temporary'?'temporary-error':'missing',source:'Affiches cinéma / TV',detail:attempt?.message||'Aucune affiche trouvée',share:true};
@@ -230,6 +230,7 @@ async function automationRun(owner,task,allowed,env){
  if(task.status==='cancelled'){
   const job=await library.verificationView();
   if(job?.id===task.jobId)await library.verificationControl('stop');
+  else if(task.jobId)await library.verificationDiscardSuspended(task.jobId);
   return {cleaned:true};
  }
  if(!allowed())return {};
@@ -276,9 +277,7 @@ async function automationRun(owner,task,allowed,env){
   return {cursor:cursor+1,total:task.targets.length,report,lyricsErrors:failures,done:cursor+1>=task.targets.length};
  }
  if(task.kind==='duplicates'){
-  const {rows}=await library.qualitySnapshot();
-  const selected=task.scope==='selection'?new Set(task.scopeIds):null;
-  const candidates=rows.filter(r=>r.duplicate&&(!selected||selected.has(r.id))).map(({id,title,artist})=>({id,title,artist}));
+  const candidates=await library.duplicateCandidates(task.scope==='selection'?task.scopeIds:null);
   return {done:true,report:{duplicates:candidates.length},items:candidates.slice(0,200)};
  }
  if(task.kind==='playlists'){
@@ -295,13 +294,18 @@ async function automationRun(owner,task,allowed,env){
  }
  let job=await library.verificationView();
  if(job?.automation?.taskId!==task.id){
-  if(job&&!['done','stopped'].includes(job.status))return {paused:true,error:'Une vérification manuelle est déjà ouverte.'};
+  if(job&&!['done','stopped'].includes(job.status)){
+   if(!job.automation)return {paused:true,error:'Une vérification manuelle est déjà ouverte. Arrêtez-la ou terminez-la dans Réglages.'};
+   if(verificationBusy.size)return {};
+   const suspended=await library.verificationSuspend(job.id);if(suspended.error)throw Error(suspended.error);
+  }
+  if(task.jobId){const restored=await library.verificationRestore(task.jobId);if(restored.error)throw Error(restored.error);if(restored.job)return {jobId:restored.job.id,job:restored.job,done:false};}
   const fields={audio:['audio'],images:['artwork','poster'],metadata:['identity','album','year','genre','identifiers'],classification:['classification'],verify:verificationFields}[task.kind];
   const result=await library.verificationStart(task.mode,null,task.libraryBatch?.fields||fields,task.scope==='selection'?task.scopeIds:null,{taskId:task.id,settings:task.settings});
   if(result.error)throw Error(result.error);
   return {jobId:result.job.id,job:result.job,done:result.job.status==='done'};
  }
- if(job.status==='paused'&&task.job?.status==='paused')job=(await library.verificationControl('resume')).job;
+ if(job.status==='paused')job=(await library.verificationControl('resume')).job;
  if(job.status==='done'||job.status==='stopped')return {jobId:job.id,job,done:true};
  const result=await verificationStep(owner,env,new URL('http://localhost'),allowed);
  if(result.error)return {};
@@ -332,7 +336,7 @@ async function libraryRoute(req,env,url){
  }
  if(url.pathname==='/api/library/automation'&&env.DECLIC_LOCAL==='true'&&env.musicAutomation){
   try{
-   if(req.method==='GET')return json({...env.musicAutomation.view(owner),history:await library.automationHistory()});
+   if(req.method==='GET')return json({...env.musicAutomation.view(owner),...(url.searchParams.get('compact')==='1'?{}:{history:await library.automationHistory()})});
    if(req.method!=='POST'||req.headers.get('Origin')!==url.origin)return json({error:'Origine ou méthode refusée.'},403);
    const data=JSON.parse(await boundedText(req,2*1024*1024));
    if(data.action==='undo'){
@@ -591,7 +595,7 @@ async function libraryRoute(req,env,url){
   if(url.pathname==='/api/library/candidates'||url.pathname==='/api/library/tracks'){
    const params=libraryRouteParams(url);
    if(!params)return json({error:'Recherche ou filtres invalides.'},400);
-   const response=url.pathname.endsWith('/tracks')?await library.list(params):await library.candidates(params);
+   const response=url.pathname.endsWith('/tracks')?await library.list(params,env.DECLIC_LOCAL==='true'&&url.searchParams.get('catalog')==='1'?10000:undefined):await library.candidates(params);
    if(!response)return json({error:'Playlist inconnue.'},404);
    return json(url.pathname.endsWith('/tracks')?response:{tracks:response});
   }
