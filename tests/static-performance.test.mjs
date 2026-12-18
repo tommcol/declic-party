@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
+import {setTimeout as sleep} from 'node:timers/promises';
 import {createServer,request} from 'node:http';
 import {brotliDecompressSync,gunzipSync} from 'node:zlib';
 import {createStaticResponder} from '../local/static.mjs';
@@ -62,6 +63,16 @@ test('Distribution locale : routes, compression, révision, cache, médias et er
  assert.deepEqual(range.body,media.body.subarray(5,15));
  assert.equal((await raw(origin,'/motion-studio/media/atmosphere.webm',{Range:'bytes=999999999-'})).status,416);
  assert.equal((await raw(origin,'/motion-studio/media/atmosphere.webm',{Range:'bytes=0-9','If-Range':'"old"'})).status,200);
+ // A simulated slow client and abrupt disconnect must not block other requests.
+ const slowRequest=request(origin+'/motion-studio/media/atmosphere.webm');
+ const slowResponse=once(slowRequest,'response');slowRequest.end();
+ const [slow]=await slowResponse;slow.pause();
+ await sleep(100);
+ assert.equal((await raw(origin,'/join')).status,200);
+ slow.destroy();
+ const resumed=await raw(origin,'/motion-studio/media/atmosphere.webm',{Range:'bytes=10-19'});
+ assert.deepEqual(resumed.body,media.body.subarray(10,20));
+
 });
 
 test('Styles smartphone : conserve les groupes mixtes, le joueur et les animations',async()=>{
