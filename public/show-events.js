@@ -451,8 +451,8 @@ export function paintEvent(c,{scene,kind,progress,count=64}){
  c.restore();
 }
 export function eventAllowed(kind){return ['opening','reveal','bank','bingo','elimination','climb','attack','fall','vote','victory','spotlight','suspense','closed','celebration','applause','podium'].includes(kind);}
-export function triggerStageEvent(backdrop,scene,kind,quality,key,elapsed=0){
- if(!backdrop||!eventAllowed(kind)||backdrop.hidden)return;
+export function triggerStageEvent(backdrop,scene,kind,quality,key,elapsed=0,manual=false){
+ if(!backdrop||!eventAllowed(kind)||backdrop.hidden||document.hidden||backdrop.classList.contains('show-reduced'))return;
  if(typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches)return;
  let unit=units.get(backdrop);
  if(!unit){
@@ -460,6 +460,7 @@ export function triggerStageEvent(backdrop,scene,kind,quality,key,elapsed=0){
   const c=canvas.getContext('2d');if(!c)return;
   unit={canvas,c,frame:0,key:null};units.set(backdrop,unit);backdrop.append(canvas);
  }
+ if(manual&&unit.frame&&['reveal','bank','bingo','elimination','climb','attack','fall','victory','podium'].includes(unit.canvas.dataset.effect))return;
  if(key&&unit.key===key)return;
  unit.key=key||null;cancelAnimationFrame(unit.frame);
  const scale=quality==='light'?.5:quality==='standard'?.75:1;
@@ -467,12 +468,15 @@ export function triggerStageEvent(backdrop,scene,kind,quality,key,elapsed=0){
  const duration=eventDuration(kind)*1000;
  if(elapsed>=duration){unit.canvas.hidden=true;unit.frame=0;return;}
  const start=performance.now()-Math.max(0,elapsed);
+ let last=-Infinity;const interval=1000/(quality==='light'?30:quality==='standard'?40:60);
  unit.canvas.dataset.effect=kind;
  unit.canvas.dataset.world=scene;
  const loop=now=>{
   if(backdrop.hidden||backdrop.classList.contains('show-reduced')||document.hidden||!unit.canvas.isConnected||matchMedia('(prefers-reduced-motion: reduce)').matches){unit.canvas.hidden=true;unit.frame=0;return;}
   const p=(now-start)/duration;
   if(p>=1){unit.canvas.hidden=true;unit.frame=0;return;}
+  if(now-last<interval-1){unit.frame=requestAnimationFrame(loop);return;}
+  last=now;
   const c=unit.c;c.setTransform(scale,0,0,scale,0,0);c.clearRect(0,0,W,H);
   paintEvent(c,{scene,kind,progress:p,count:quality==='light'?24:quality==='standard'?48:86});
   unit.frame=requestAnimationFrame(loop);

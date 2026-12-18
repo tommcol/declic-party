@@ -3,6 +3,7 @@ import {stageAccent,stageAudience,STAGE_ACCENT_FILES,STAGE_AUDIENCE_FILE} from '
 
 const CARTOUCHEUR_VOICES=3;
 const CARTOUCHEUR_PEAK=.28;
+const STAGE_ACCENT_RETRY_MS=60000;
 
 function lobbyInstrumental(context) {
  const beats=[48,55,59,64,45,52,55,60,50,57,60,65,43,50,53,59];
@@ -24,10 +25,10 @@ function lobbyInstrumental(context) {
  return buffer;
 }
 
-async function fetchExcerpt(url){
+async function fetchExcerpt(url,signal){
  const full=/^\/api\/music\/karaoke\/[a-f0-9]{48}$/.test(url);
  if(!full&&!/^\/api\/music\/(?:preview\/\d{1,20}|local\/[a-f0-9]{32}(?:\/\d{1,3})?)$/.test(url))throw Error('Source audio invalide');
- const response=await fetch(url,{signal:AbortSignal.timeout(20000)});
+ const response=await fetch(url,{signal:signal?AbortSignal.any([signal,AbortSignal.timeout(20000)]):AbortSignal.timeout(20000)});
  if(!response.ok||!response.body)throw Error('Cet extrait ne peut pas être chargé. Choisissez un autre titre.');
  const reader=response.body.getReader(),chunks=[];
  let size=0;
@@ -87,14 +88,33 @@ export class SoundDesk {
   }
  }
  async prepareStageAccents(){
-  if(!this.ctx||this.stageAccents)return;
-  this.stageAccents=new Map();
-  await Promise.all(STAGE_ACCENT_FILES.map(async file=>{
+  if(!this.ctx)return;
+  if(this.stageAccentLoading)return this.stageAccentLoading;
+  this.stageAccents??=new Map();
+  const files=STAGE_ACCENT_FILES.filter(file=>!this.stageAccents.has(file));
+  if(!files.length||Date.now()<(this.stageAccentRetryAt||0))return;
+  this.stageAccentRetryAt=Date.now()+STAGE_ACCENT_RETRY_MS;
+  const ctx=this.ctx;
+  const fetchNext=async()=>{while(files.length){const file=files.shift();
    try{
     const response=await fetch('/cartoucheur-audio/'+file,{signal:AbortSignal.timeout(6000)});
-    if(response.ok)this.stageAccents.set(file,await this.ctx.decodeAudioData(await response.arrayBuffer()));
+    if(response.ok)this.stageAccents.set(file,await ctx.decodeAudioData(await response.arrayBuffer()));
    }catch{/* The existing cue still plays when an accent is unavailable. */}
-  }));
+  }};
+  this.stageAccentLoading=Promise.all([fetchNext(),fetchNext()]).finally(()=>{this.stageAccentLoading=null;});
+  return this.stageAccentLoading;
+ }
+ destination(){
+  // A shared limiter protects the physical output when excerpts, ambience
+  // and effects peak together. Individual category gains remain independent.
+  if(!this.ctx.createDynamicsCompressor)return this.ctx.destination;
+  if(!this.outputLimiter){
+   const limiter=this.ctx.createDynamicsCompressor();
+   limiter.threshold.value=-3;limiter.knee.value=3;limiter.ratio.value=12;
+   limiter.attack.value=.003;limiter.release.value=.12;
+   limiter.connect(this.ctx.destination);this.outputLimiter=limiter;
+  }
+  return this.outputLimiter;
  }
  async applyOutput(id){
   if(typeof this.ctx?.setSinkId!=='function'){
@@ -117,7 +137,7 @@ export class SoundDesk {
   osc.frequency.value=660;gain.gain.setValueAtTime(0,now);
   gain.gain.linearRampToValueAtTime(.12,now+.03);
   gain.gain.linearRampToValueAtTime(0,now+.45);
-  osc.connect(gain);gain.connect(ctx.destination);
+  osc.connect(gain);gain.connect(this.destination());
   osc.onended=()=>{osc.disconnect();gain.disconnect();};
   osc.start(now);osc.stop(now+.46);
  }
@@ -135,6 +155,15 @@ export class SoundDesk {
    this.effects=level;
    if(this.effectGain)this.effectGain.gain.value=level;
   }
+ }
+ duckAmbience(){
+  const gain=this.lobbyVoice?.gain.gain;
+  if(!gain)return;
+  const now=this.ctx.currentTime;
+  gain.cancelAndHoldAtTime(now);
+  gain.linearRampToValueAtTime(this.ambience*.045,now+.08);
+  gain.linearRampToValueAtTime(this.ambience*.045,now+.75);
+  gain.linearRampToValueAtTime(this.ambience*.14,now+1.15);
  }
  setLobbyAmbience(active){
   if(!active){
@@ -155,14 +184,22 @@ export class SoundDesk {
   gain.gain.setValueAtTime(0,this.ctx.currentTime);
   gain.gain.linearRampToValueAtTime(this.ambience*.14,this.ctx.currentTime+.35);
   source.connect(gain);
-  gain.connect(this.ctx.destination);
+  gain.connect(this.destination());
   source.onended=()=>{source.disconnect();gain.disconnect();};
   source.start();
   this.lobbyVoice={source,gain};
  }
  prefetch(url){
-  if(!url||this.nextExcerpt?.url===url)return;
-  this.nextExcerpt={url,bytes:fetchExcerpt(url).catch(()=>null)};
+  if(!url){this.clearPrefetch();return;}
+  if(this.nextExcerpt?.url===url||this.loadingUrl===url)return;
+  this.clearPrefetch();
+  const controller=new AbortController();
+  this.nextExcerpt={url,controller,bytes:fetchExcerpt(url,controller.signal).catch(()=>null)};
+ }
+ clearPrefetch(){this.nextExcerpt?.controller.abort();this.nextExcerpt=null;}
+ resetExcerpt(){
+  this.generation++;this.loadController?.abort();this.loadingUrl=null;this.clearPrefetch();
+  this.stop();this.id=null;this.buffer=null;this.excerptAnalysis=null;
  }
  async decodeExcerpt(bytes){
   this.ctx??=new AudioContext();
@@ -172,11 +209,15 @@ export class SoundDesk {
   return {buffer,analysis:analyseExcerpt(buffer)};
  }
  async checkExcerpt(url){return (await this.decodeExcerpt(await fetchExcerpt(url))).analysis;}
- async load(q,blob,effect){const generation=++this.generation;await this.unlock();if(generation!==this.generation)return;this.stop();this.buffer=null;this.excerptAnalysis=null;this.id=q.id;this.offset=0;this.full=/^\/api\/music\/karaoke\//.test(q.audioUrl||'');this.fullStart=this.full?Math.max(0,Number(q.fullStart)||0):0;this.rate=effect==='fast'?1.35:effect==='slow'?.7:effect==='chipmunk'?1.8:1;
+ async load(q,blob,effect){const generation=++this.generation;this.loadController?.abort();const controller=this.loadController=new AbortController();this.loadingUrl=q.audioUrl;try{await this.unlock();if(generation!==this.generation)return;this.stop();this.buffer=null;this.excerptAnalysis=null;this.id=q.id;this.offset=0;this.full=/^\/api\/music\/karaoke\//.test(q.audioUrl||'');this.fullStart=this.full?Math.max(0,Number(q.fullStart)||0):0;this.rate=effect==='fast'?1.35:effect==='slow'?.7:effect==='chipmunk'?1.8:1;
   if(q.audioUrl){
    const prepared=this.nextExcerpt;
-   if(prepared?.url===q.audioUrl)this.nextExcerpt=null;
-   const bytes=await (prepared?.url===q.audioUrl?prepared.bytes:null)||await fetchExcerpt(q.audioUrl);
+   if(prepared?.url===q.audioUrl){
+    this.nextExcerpt=null;
+    controller.signal.addEventListener('abort',()=>prepared.controller.abort(),{once:true});
+   }else this.clearPrefetch();
+   const bytes=await (prepared?.url===q.audioUrl?prepared.bytes:null)||await fetchExcerpt(q.audioUrl,controller.signal);
+   if(generation!==this.generation)return;
    const {buffer,analysis}=this.full?{buffer:await this.ctx.decodeAudioData(bytes),analysis:{gain:1}}:await this.decodeExcerpt(bytes);
    if(generation!==this.generation)return;
    this.buffer=buffer;
@@ -186,6 +227,7 @@ export class SoundDesk {
   else if(q.notes){const sr=this.ctx.sampleRate,duration=q.notes.reduce((a,n)=>a+n[1],0)+.3;const b=this.ctx.createBuffer(1,Math.ceil(sr*duration),sr),d=b.getChannelData(0);let at=0;for(const [note,len] of q.notes){const hz=440*2**((note-69)/12);for(let i=0;i<len*sr;i++){const t=i/sr,e=Math.min(1,t/.012)*Math.exp(-t*3)*Math.min(1,(len-t)/.04);d[Math.floor(at*sr)+i]=Math.sin(2*Math.PI*hz*t)*e*.5+Math.sin(4*Math.PI*hz*t)*e*.1;}at+=len;}this.buffer=b;}
   else{this.buffer=null;return;}
   if(effect==='reverse'){const b=this.ctx.createBuffer(this.buffer.numberOfChannels,this.buffer.length,this.buffer.sampleRate);for(let c=0;c<b.numberOfChannels;c++)b.copyToChannel(this.buffer.getChannelData(c).slice().reverse(),c);this.buffer=b;}
+  }catch(error){if(generation===this.generation)throw error;}finally{if(generation===this.generation)this.loadingUrl=null;}
  }
  // Read the decoded excerpt envelope without connecting another audio node or changing playback.
  visualEnergy(){
@@ -203,7 +245,7 @@ export class SoundDesk {
   this.setLobbyAmbience(false);
   const s=this.ctx.createBufferSource(),g=this.ctx.createGain();
   s.buffer=this.buffer;s.loop=!this.full;s.playbackRate.value=this.rate;
-  g.gain.value=this.master*(this.excerptAnalysis?.gain??1);s.connect(g);g.connect(this.ctx.destination);
+  g.gain.value=this.master*(this.excerptAnalysis?.gain??1);s.connect(g);g.connect(this.destination());
   const position=this.full?this.fullStart+this.offset:this.offset%this.buffer.duration;
   if(position>=this.buffer.duration){s.disconnect();g.disconnect();return;}
   s.start(0,position);
@@ -228,11 +270,13 @@ export class SoundDesk {
  }}
  stop(){this.pause();this.offset=0;}
  jingle(type,{preview=false}={}){
-  if((this.muted&&!preview)||!this.ctx)return;
+  if((this.muted&&!preview)||!this.ctx||this.ctx.state==='suspended'||this.ctx.state==='closed')return;
+  if(type!=='wheel-tick'){const now=this.ctx.currentTime;if(this.lastCue?.type===type&&now-this.lastCue.time<.12)return;this.lastCue={type,time:now};}
+  this.duckAmbience();
   if(!this.effectGain){
    this.effectGain=this.ctx.createGain();
    this.effectGain.gain.value=this.effects;
-   this.effectGain.connect(this.ctx.destination);
+   this.effectGain.connect(this.destination());
   }
   const audience=stageAudience(type),buffered=this.stageAccents?.get(STAGE_AUDIENCE_FILE);
   if(audience&&buffered&&this.ctx.state==='running'){
@@ -261,14 +305,14 @@ export class SoundDesk {
   source.start(this.ctx.currentTime+offset);
  }
  stopAudience(){
-  this.audienceSource?.stop();
+  try{this.audienceSource?.stop();}catch{}
   this.audienceSource=null;
  }
  stopCartoucheur(){
   this.stopAudience();
   this.cartoucheurRoute?.abort();
-  this.cartoucheurRoute=null;
-  for(const source of this.cartoucheurSources||[])source.stop();
+  this.cartoucheurRoute=null;this.lastCue=null;
+  for(const source of this.cartoucheurSources||[]){try{source.stop();}catch{}}
   this.cartoucheurSources?.clear();
   // Scheduled jingles may outlive the route that started them.
   this.effectGain?.disconnect();
@@ -284,6 +328,8 @@ export class SoundDesk {
    const response=await fetch(url,{cache:'no-store',signal:AbortSignal.any([route,AbortSignal.timeout(15000)])});
    if(!response.ok)throw Error('Ce son personnalisé est indisponible.');
    const bytes=await response.arrayBuffer();
+   if(bytes.byteLength>10*1024*1024)throw Error('Ce son dépasse 10 Mo.');
+   if(route.aborted)return;
    try{buffer=await this.ctx.decodeAudioData(bytes);}
    catch{throw Error('Ce son est illisible. Essayez un fichier MP3, WAV ou OGG valide.');}
   }catch(error){
@@ -291,10 +337,11 @@ export class SoundDesk {
    throw error;
   }
   if(route.aborted||this.muted)return;
+  this.duckAmbience();
   if(!this.effectGain){
    this.effectGain=this.ctx.createGain();
    this.effectGain.gain.value=this.effects;
-   this.effectGain.connect(this.ctx.destination);
+   this.effectGain.connect(this.destination());
   }
   this.cartoucheurSources??=new Set();
   if(this.cartoucheurSources.size>=CARTOUCHEUR_VOICES){

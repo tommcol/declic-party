@@ -3255,3 +3255,6 @@ html.cartoucheur-portrait .cartoucheur-pages button{padding:.1em .55em;font-size
 .ty-full-show .alpine-common-verdict .tv-qcm-option{font-size:21px;}
 .ty-full-show .alpine-common-verdict .tv-qcm-result strong{font-size:28px;}
 .ty-full-show .alpine-common-verdict .tv-qcm-caption{font-size:17px!important;}
+
+/* In Eco the original painted scenery remains; avoid concurrent decorative sweeps. */
+.show-backdrop[data-quality="light"] :is(.show-artwork,.show-wash,.show-set-motion,.show-beam,.show-set-piece,.show-floor){animation:none!important;}

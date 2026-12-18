@@ -74,6 +74,7 @@ export function playShowCue(context,type,destination=context.destination){
    gain.gain.exponentialRampToValueAtTime(.0001,at+length);
    oscillator.connect(gain);
    gain.connect(destination);
+   oscillator.onended=()=>{oscillator.disconnect();gain.disconnect();};
    oscillator.start(at);
    oscillator.stop(at+length);
   }

@@ -73,7 +73,7 @@ export function showBackdrop() {
   </div>`;
 }
 
-export function updateShow(root, {role, game, wheel, ceremony, reduced, quality='spectacular', sound=null, now=Date.now()}) {
+export function updateShow(root, {role, game, wheel, ceremony, reduced, quality='spectacular', sound=null, now=Date.now(), silent=false}) {
   const scene=updateShowIdentity(root,{role,game,wheel,ceremony,reduced});
   let backdrop = root.previousElementSibling;
   if (!backdrop?.classList.contains('show-backdrop')) {
@@ -89,9 +89,9 @@ export function updateShow(root, {role, game, wheel, ceremony, reduced, quality=
   backdrop.dataset.showTheme = root.dataset.showTheme;
   backdrop.dataset.showPhase = root.dataset.showPhase;
   backdrop.classList.toggle('show-reduced', reduced);
-  updateStageMotion(backdrop,alpine?'alpine-preview':scene,game,now,reduced,quality,sound);
+  updateStageMotion(backdrop,alpine?'alpine-preview':scene,game,now,reduced,quality,sound,silent);
   const nextScene=alpine?'alpine-preview':scene;
-  if(reduced||backdrop.hidden)clearWorldTransition(backdrop);
+  if(reduced||backdrop.hidden||silent)clearWorldTransition(backdrop);
   else if(previousScene!==nextScene)playWorldTransition(backdrop,previousScene,nextScene,reduced);
 }
 
