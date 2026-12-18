@@ -334,6 +334,13 @@ export function openMusicLibrary(root, request, escape, options={}) {
  async function loadLibraryStatuses(){
   if(!summary.localAudio||libraryAnalysisReady)return;
   if(libraryStatusLoading)return libraryStatusLoading;
+  const tracks=browseTracksCache||[];
+  if(!tracks.some(libraryLocalId)){
+   libraryAnalysisReady=!tracks.some(track=>track.localFile);
+   libraryStatusAttempted=true;
+   if(root.querySelector('[data-browse-content]'))renderBrowser();
+   return;
+  }
   libraryStatusLoading=(async()=>{
    const pages=async(url,size,consume)=>{
     const first=await request(url+'0');first.tracks.forEach(consume);
