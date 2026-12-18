@@ -18,6 +18,8 @@ test('La comparaison ne coche ni données existantes ni changements de version',
  assert.equal(p.fields.find(f=>f.field==='originalYear').current,1990);
  assert.equal(versionFromDeezer('Chanson','Re-recorded','album'),'rerecorded');
  assert.equal(versionFromDeezer('Chanson (Remix)','',null),'remix');
+ const recovered=enrichmentProposal({title:'Chanson',artist:'Artiste',deezerId:'9'},{id:'9',title:'Chanson',artist:'Artiste',preview:'/api/music/preview/9'});
+ assert.equal(recovered.fields.find(f=>f.field==='deezerAssociation').selected,true);
 });
 
 test('API locale : liens, cache persistant, sélection, protection, album et restauration',async t=>{
@@ -38,7 +40,7 @@ test('API locale : liens, cache persistant, sélection, protection, album et res
   MUSIC_LIBRARY:{getByName:()=>new Proxy({}, {get:(_,key)=>(...args)=>call(lib=>lib[key](...args))})}};
  const call=fn=>storage.library('test',true,state=>fn(new MusicLibrary({storage:state},env)));
  const row=(id,title,extra={})=>({id,title,artist:'Groupe fictif',year:0,playlists:[],search:title.toLowerCase(),...extra});
- call(lib=>{lib.importState();return lib.writeImportState({tracks:[row('a','Titre test',{localId:'local-file',deezerAlbumId:'345'}),row('b','Autre titre',{deezerAlbumId:'345'}),row('c','Troisième titre',{deezerAlbumId:'345',artwork:'https://example.com/keep.jpg'}),row('d','Doublon',{deezerId:'999'}),row('e','Sans extrait',{deezerId:'777',hasPreview:true})],sources:[]},{tracks:[],sources:[]});});
+ call(lib=>{lib.importState();return lib.writeImportState({tracks:[row('a','Titre test',{localId:'local-file',deezerAlbumId:'345'}),row('b','Autre titre',{deezerAlbumId:'345'}),row('c','Troisième titre',{deezerAlbumId:'345',artwork:'https://example.com/keep.jpg'}),row('d','Doublon',{deezerId:'999'}),row('e','Sans extrait',{deezerId:'777',hasPreview:true}),row('f','Recherche audio',{deezerId:'1234'})],sources:[]},{tracks:[],sources:[]});});
  const cover='https://e-cdn-images.dzcdn.net/images/cover/test/250x250.jpg';
  let calls=0,temporary=false;
  globalThis.fetch=async input=>{
@@ -50,12 +52,16 @@ test('API locale : liens, cache persistant, sélection, protection, album et res
   if(u.pathname==='/album/345')return Response.json({id:345,artist:{name:'Groupe fictif'},release_date:'2005-04-03',record_type:'album',genres:{data:[{name:'Rock'}]}});
   const id=u.pathname.split('/').pop();
   if(id==='404')return Response.json({error:{code:800,type:'DataException'}});
-  return Response.json({id:Number(id),title:id==='777'?'Sans extrait':id==='999'?'Autre chanson':'Titre test',artist:{name:'Groupe fictif'},album:{id:345,title:'Album test',cover_medium:cover},isrc:'FRABC2600001',duration:180,preview:id==='777'?null:'https://cdns-preview-a.dzcdn.net/test.mp3'});
+  return Response.json({id:Number(id),title:id==='777'?'Sans extrait':id==='999'?'Autre chanson':id==='1234'?'Recherche audio':'Titre test',artist:{name:'Groupe fictif'},album:{id:345,title:'Album test',cover_medium:cover},isrc:'FRABC2600001',duration:180,preview:id==='777'?null:'https://cdns-preview-a.dzcdn.net/test.mp3'});
  };
  const request=async(data,status=200)=>{
   const response=await worker.fetch(new Request('http://localhost/api/library/deezer-enrichment',{method:'POST',headers:{Origin:'http://localhost',Authorization:'Bearer '+'a'.repeat(64),'Content-Type':'application/json'},body:JSON.stringify(data)}),env);
   assert.equal(response.status,status,await response.clone().text());return response.json();
  };
+ const audioRequest=async id=>worker.fetch(new Request('http://localhost/api/library/preview-match?id='+encodeURIComponent(id),{headers:{Authorization:'Bearer '+'a'.repeat(64)}}),env);
+ const audio=await audioRequest('f');assert.equal(audio.status,200,await audio.clone().text());assert.equal((await audio.json()).hit.preview,'/api/music/preview/1234');
+ const invalidAudio=await audioRequest('');assert.equal(invalidAudio.status,400);
+ const missingAudio=await audioRequest('fiche-inexistante');assert.equal(missingAudio.status,404);assert.equal((await missingAudio.json()).error,'Titre introuvable.');
  const inspect=(link,id='a',force=false)=>request({action:'inspect',id,link,force});
  const apply=(proposal,fields,id='a',confirmed=false,status=200,link='123')=>request({action:'apply',id,link,token:proposal.token,revision:proposal.revision,selected:fields,confirmed},status);
  assert.equal((await inspect('https://example.org/track/123')).status,'invalid');

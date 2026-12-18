@@ -635,6 +635,11 @@ async function libraryRoute(req,env,url){
    }
    catch(error){return json({error:'Recherche Deezer impossible : '+error.message},502);}
   }
+  if(url.pathname==='/api/library/preview-match'&&env.DECLIC_LOCAL==='true'){
+   const id=url.searchParams.get('id');if(!id||id.length>360)return json({error:'Titre invalide.'},400);
+   const item=await library.previewReference(id);if(!item)return json({error:'Titre introuvable.'},404);
+   try{return json(await libraryPreviewMatch(item));}catch{return json({error:'Deezer indisponible : réessayez plus tard.'},502);}
+  }
   if(url.pathname==='/api/library/previews'){
    const queries=url.searchParams.getAll('q');
    if(!queries.length||queries.length>8||queries.some(q=>q.length<2||q.length>180))return json({error:'Recherche invalide.'},400);
@@ -828,11 +833,6 @@ async function libraryRoute(req,env,url){
     const result=await library.saveMusicCorrection(data.id,{deezerAssociation:{id:hit.id,hasPreview:Boolean(hit.preview),explicit:hit.explicit,album:hit.album,albumId:hit.albumId,isrc:hit.isrc,releaseYear:hit.releaseYear,artwork:hit.artwork}},data.revision,null,'Deezer, association confirmée');
     return result.ok?json({hit,ok:true}):json(result,409);
    }catch(error){return json({error:error.message},400);}
-  }
-  if(req.method==='GET'&&url.pathname==='/api/library/preview-match'&&env.DECLIC_LOCAL==='true'){
-   const id=url.searchParams.get('id');if(!id||id.length>360)return json({error:'Titre invalide.'},400);
-   const item=await library.previewReference(id);if(!item)return json({error:'Titre introuvable.'},404);
-   try{return json(await libraryPreviewMatch(item));}catch{return json({error:'Deezer indisponible : réessayez plus tard.'},502);}
   }
   if(req.method==='POST'&&url.pathname==='/api/library/preview-retry'&&env.DECLIC_LOCAL==='true'){
    let data;try{data=JSON.parse(await boundedText(req,2048));}catch{return json({error:'Demande invalide.'},400);}

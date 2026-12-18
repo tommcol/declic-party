@@ -19,7 +19,7 @@ export function enrichmentProposal(track,hit){
   const protectedField=(track.protectedFields||[]).includes(field)||(field==='deezerAssociation'&&track.manualAudio)||(field==='artwork'&&track.manualArtwork)||(field==='originalYear'&&track.protectedFields?.includes('year'));
   const blocked=field==='deezerAssociation'&&!hit.preview&&track.preview&&!track.localFile;
   const changed=JSON.stringify(current)!==JSON.stringify(found)||field==='deezerAssociation'&&Boolean(hit.preview)!==Boolean(track.preview);
-  return {field,current,found:found??null,changed,protected:Boolean(protectedField),selectable:enrichmentPresent(found)&&!blocked,selected:enrichmentPresent(found)&&!blocked&&!warnings.length&&!protectedField&&(!enrichmentPresent(current)||(!changed&&field==='deezerAssociation')),status:hit.statuses?.[field]|| (enrichmentPresent(found)?'found':'missing')};
+  return {field,current,found:found??null,changed,protected:Boolean(protectedField),selectable:enrichmentPresent(found)&&!blocked,selected:enrichmentPresent(found)&&!blocked&&!warnings.length&&!protectedField&&(!enrichmentPresent(current)||field==='deezerAssociation'&&(!changed||current===found&&Boolean(hit.preview)&&!track.preview)),status:hit.statuses?.[field]|| (enrichmentPresent(found)?'found':'missing')};
  });
  return {fields,warnings};
 }

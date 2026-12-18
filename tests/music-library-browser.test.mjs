@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {MUSIC_ALPHABET, alphabetCounts, compareMusicLabels, filterMusicAlphabet, musicInitial, musicSearchMatches, musicSearchText, musicTrackMatchesFilters, musicTrackMissingFields, normalizeMusicLabel} from '../public/music-library-browser.js';
+import {MUSIC_ALPHABET, alphabetCounts, compareMusicLabels, filterMusicAlphabet, musicInitial, musicSearchMatches, musicSearchText, musicTrackMatchesFilters, musicTrackMissingFields, normalizeMusicLabel, musicCardSaveAction} from '../public/music-library-browser.js';
 
 test('alphabet is complete and counts accents, symbols, and numbers safely', () => {
   const rows = ['Édith Piaf', 'À cause', '123 chansons', '#Music', 'Björk', 'Жанна', ''].map(name => ({name}));
@@ -66,4 +66,14 @@ test('Les quatre groupes couvrent les huit onglets historiques sans doublon',()=
  assert.deepEqual([...panes].sort(),['album','analysis','audio','history','identity','playlists','screen','versions']);
  for(const pane of panes)assert.ok(musicCardGroup(pane).tabs.some(([key])=>key===pane));
  assert.equal(musicCardGroup('screen').id,'visuals');assert.equal(musicCardGroup('history').id,'info');
+});
+
+test('La sauvegarde de la fiche tient compte du lien et de la sélection Deezer',()=>{
+ const link='https://link.deezer.com/s/test',proposal={trackId:'a',link};
+ assert.equal(musicCardSaveAction('a',link,'',null),'manual-preview-inspect');
+ assert.equal(musicCardSaveAction('a',link,'',proposal),'manual-preview-confirm');
+ assert.equal(musicCardSaveAction('b',link,'',proposal),'manual-preview-inspect');
+ assert.equal(musicCardSaveAction('a','https://www.deezer.com/track/1','',proposal),'manual-preview-inspect');
+ assert.equal(musicCardSaveAction('a',link,link,null),'music-editor-save');
+ assert.equal(musicCardSaveAction('a','','',null),'music-editor-save');
 });

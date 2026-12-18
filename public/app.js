@@ -2826,7 +2826,7 @@ async function hostRequest(path,method='GET',data){
  const credential=read('declic.hostKey',null)??(navigator.locks?await navigator.locks.request('declic.hostKey',hostCredential):hostCredential());
  const response=await fetch(path,{
   method,headers:{Authorization:'Bearer '+credential,'Content-Type':'application/json'},
-  body:data===undefined?undefined:JSON.stringify(data),cache:'no-store',signal:AbortSignal.timeout(path.startsWith('/api/library/deezer-import')||path.startsWith('/api/library/assistant')||path.startsWith('/api/library/music-studio')||path.startsWith('/api/library/work-posters')||path.startsWith('/api/library/artwork')||path.startsWith('/api/library/music-resources')||path.startsWith('/api/library/verifications')||path.startsWith('/api/library/quality')||path.startsWith('/api/library/series')?180000:path.startsWith('/api/library/previews?')?25000:12000)
+  body:data===undefined?undefined:JSON.stringify(data),cache:'no-store',signal:AbortSignal.timeout(path.startsWith('/api/library/deezer-import')||path.startsWith('/api/library/assistant')||path.startsWith('/api/library/music-studio')||path.startsWith('/api/library/work-posters')||path.startsWith('/api/library/artwork')||path.startsWith('/api/library/music-resources')||path.startsWith('/api/library/verifications')||path.startsWith('/api/library/quality')||path.startsWith('/api/library/series')||path.startsWith('/api/library/deezer-enrichment')||path.startsWith('/api/library/preview-match')||path.startsWith('/api/library/version-previews')?180000:path.startsWith('/api/library/previews?')?25000:12000)
  });
  const result=await response.json();
  if(!response.ok)throw Object.assign(Error(result.error),{status:response.status});

@@ -112,3 +112,10 @@ export const musicCardGroups=[
  {id:'use',label:'Utilisation',tabs:[['playlists','Playlists'],['versions','Versions & reprises']]}
 ];
 export const musicCardGroup=pane=>musicCardGroups.find(g=>g.tabs.some(([id])=>id===pane))||musicCardGroups[0];
+
+// The sticky card action must target a pending Deezer proposal instead of the unrelated metadata form.
+export function musicCardSaveAction(id,link,savedLink,proposal){
+ if(proposal?.trackId===id&&proposal.link===link)return 'manual-preview-confirm';
+ if(link&&link!==savedLink)return 'manual-preview-inspect';
+ return 'music-editor-save';
+}
