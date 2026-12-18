@@ -234,13 +234,13 @@ async function automationRun(owner,task,allowed,env){
  }
  if(!allowed())return {};
  if(['analysis','analysis-advanced'].includes(task.kind)){
-  const advanced=task.kind==='analysis-advanced';
+  const advanced=task.advanced??(task.kind==='analysis-advanced'||task.libraryBatch?.analysis==='auto'&&Boolean((await env.musicAssistant?.studio('status',{}))?.advancedConfigured));
   if(!env.musicAssistant)throw Error('Analyse MP3 locale indisponible.');
   if(!task.targets){
    const playlists=task.scope==='all'||task.scope==='selection'?[]:task.settings?.playlists||[];
-   const localIds=task.scope==='selection'?await library.analysisTargets({ids:task.scopeIds}):playlists.length?await library.analysisTargets({playlists}):undefined;
+   const localIds=task.scope==='selection'?await library.analysisTargets({ids:task.scopeIds}):task.libraryBatch&&task.scope==='all'?await library.analysisTargets({}):playlists.length?await library.analysisTargets({playlists}):undefined;
    const {ids:targets}=await env.musicAssistant.studio('analysis-queue',{localIds,advanced});
-   return {targets,cursor:0,total:targets.length,done:targets.length===0,report:{analyzed:0,skipped:0,failed:0}};
+   return {targets,advanced,cursor:0,total:targets.length,done:targets.length===0,report:{analyzed:0,skipped:0,failed:0}};
   }
   const cursor=task.cursor||0;
   if(cursor>=task.targets.length)return {done:true};
@@ -253,7 +253,8 @@ async function automationRun(owner,task,allowed,env){
  }
  if(task.kind==='duplicates'){
   const {rows}=await library.qualitySnapshot();
-  const candidates=rows.filter(r=>r.duplicate).map(({id,title,artist})=>({id,title,artist}));
+  const selected=task.scope==='selection'?new Set(task.scopeIds):null;
+  const candidates=rows.filter(r=>r.duplicate&&(!selected||selected.has(r.id))).map(({id,title,artist})=>({id,title,artist}));
   return {done:true,report:{duplicates:candidates.length},items:candidates.slice(0,200)};
  }
  if(task.kind==='playlists'){
@@ -272,7 +273,7 @@ async function automationRun(owner,task,allowed,env){
  if(job?.automation?.taskId!==task.id){
   if(job&&!['done','stopped'].includes(job.status))return {paused:true,error:'Une vérification manuelle est déjà ouverte.'};
   const fields={audio:['audio'],images:['artwork','poster'],metadata:['identity','album','year','genre','identifiers'],classification:['classification'],verify:verificationFields}[task.kind];
-  const result=await library.verificationStart(task.mode,null,fields,null,{taskId:task.id,settings:task.settings});
+  const result=await library.verificationStart(task.mode,null,task.libraryBatch?.fields||fields,task.scope==='selection'?task.scopeIds:null,{taskId:task.id,settings:task.settings});
   if(result.error)throw Error(result.error);
   return {jobId:result.job.id,job:result.job,done:result.job.status==='done'};
  }
@@ -309,7 +310,7 @@ async function libraryRoute(req,env,url){
   try{
    if(req.method==='GET')return json({...env.musicAutomation.view(owner),history:await library.automationHistory()});
    if(req.method!=='POST'||req.headers.get('Origin')!==url.origin)return json({error:'Origine ou méthode refusée.'},403);
-   const data=JSON.parse(await boundedText(req,20000));
+   const data=JSON.parse(await boundedText(req,2*1024*1024));
    if(data.action==='undo'){
     if(env.musicAutomation.view(owner).evening||verificationBusy.size)return json({error:'Attendez la fin du traitement ou de la soirée.'},409);
     const result=await library.automationUndo(data.id);return json(result,result.error?409:200);
@@ -516,12 +517,16 @@ async function libraryRoute(req,env,url){
   try{
    if(req.method==='GET'){
     const action=url.searchParams.get('action')||'status';
-    if(!['status','list','export','advanced-status','sample','detect','similar'].includes(action))return json({error:'Action inconnue.'},400);
+    if(!['status','list','library-status','export','advanced-status','sample','detect','similar'].includes(action))return json({error:'Action inconnue.'},400);
     if(action==='detect'){
      const evening=await env.ROOMS.getByName('host:'+await digest(credential)).evening('GET',{});
      if((env.eveningActive?.()??Boolean(evening.body?.active)))return json({error:'Clôturez la soirée avant de vérifier le dossier MP3.'},409);
     }
     const result=await env.musicAssistant.studio(action,{offset:url.searchParams.get('offset')||0,localId:url.searchParams.get('localId')||''});
+    if(action==='library-status'){
+     const snapshot=await library.qualitySnapshot();
+     return json({...result,lyrics:env.musicAssistant.karaokeList().map(({localId,available,status})=>({localId,available,status})),quality:snapshot.rows.map(r=>({id:r.id,excerpt:r.excerpt,review:r.duplicate||r.classificationReview||r.workUnconfirmed||Object.values(r.records).some(v=>!['verified','manual','not-applicable'].includes(v.status))}))});
+    }
     if(action==='status'){
      const evening=await env.ROOMS.getByName('host:'+await digest(credential)).evening('GET',{});
      return json({...result,eveningActive:Boolean((env.eveningActive?.()??Boolean(evening.body?.active)))});

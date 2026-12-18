@@ -3748,7 +3748,7 @@ document.addEventListener('change',event=>{
 document.addEventListener('change',event=>{const input=event.target.closest('[data-cart-upload]');if(!input)return;void cartoucheurUpload(input.files?.[0],input.dataset.cartUpload);input.value='';});
 addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(!b||b.disabled)return;const act=b.dataset.action,v=b.dataset.value;
  if(act==='karaoke-studio'&&role==='host'){karaokeStudioInitial=v||null;view='karaoke-studio';render();return;}
- if(act==='karaoke-back'&&role==='host'){view='music-hub';render();return;}
+ if(act==='karaoke-back'&&role==='host'){libraryLaunch={initialSection:'library',playlist:'mix'};view='music-library';render();return;}
  if(act.startsWith('karaoke-')&&game?.karaoke){e.preventDefault();const k=game.karaoke;if(act==='karaoke-config'){const f=$('[data-karaoke-config]');if(!f)return;const data=Object.fromEntries(new FormData(f));send({type:act,config:{...data,enabled:f.elements.enabled.checked}});}else {if(act==='karaoke-start'&&v==='force'&&!confirm('Fermer définitivement les réponses et lancer le karaoké ?'))return;send({type:act,key:k.key,force:act==='karaoke-start'&&v==='force',until:v});}return;}
  try{
  if(role==='cartoucheur'&&act==='cartoucheur-connect'){await connectCartoucheurWithCode();return;}
@@ -3961,9 +3961,9 @@ addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(
  if(act==='retry-evening'){await loadEvening();return;}
  if(act==='resume-evening'){await resumeEvening();return;}
  if(act==='settings'){view='settings';render();return;}
- if(role==='host'&&act==='music-hub'){if(view==='music-library')return;musicHubReturn=view;view='music-hub';eveningPresence();await presenceTail;render();return;}
+ if(role==='host'&&act==='music-hub'){if(view==='music-library')return;musicHubReturn=view;viewBeforeLibrary=view;libraryLaunch={initialSection:'library',playlist:'mix'};view='music-library';eveningPresence();await presenceTail;render();return;}
  if(role==='host'&&act==='music-hub-back'){view=musicHubReturn||'home';render();return;}
- if(role==='host'&&act==='music-workspace-back'){view='music-hub';render();return;}
+ if(role==='host'&&act==='music-workspace-back'){libraryLaunch={initialSection:'library',playlist:'mix'};view='music-library';render();return;}
  if(role==='host'&&act==='music-section'&&v==='karaoke'){view='karaoke-studio';render();return;}
  if(role==='host'&&act==='music-tool-back'){view=musicToolReturn||'settings';render();return;}
  if(role==='host'&&act==='music-catalog-back'){view=catalogReturn||'music-hub';catalogReturn='';render();return;}

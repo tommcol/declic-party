@@ -14,10 +14,10 @@ export function createMusicAutomation(directory,{run,eveningActive,clock=Date.no
  const save=()=>{for(const p of Object.values(profiles)){const old=p.tasks.filter(t=>terminal.has(t.status)&&!(t.status==='cancelled'&&t.jobId&&!t.cleaned));const discard=new Set(old.slice(0,Math.max(0,old.length-100)).map(t=>t.id));p.tasks=p.tasks.filter(t=>!discard.has(t.id));}const tmp=path+'.tmp';writeFileSync(tmp,JSON.stringify(profiles),{mode:0o600});renameSync(tmp,path);};
  const profile=owner=>profiles[owner]??={settings:{...defaults},tasks:[],nextAt:0,paused:false};
  const validOwner=owner=>/^[a-f0-9]{64}$/.test(owner);
- function enqueue(p,kind,mode='missing',priority=50,scope=null,scopeIds=null){
+ function enqueue(p,kind,mode='missing',priority=50,scope=null,scopeIds=null,libraryBatch=null){
   if(!Object.hasOwn(automationGroups,kind))throw Error('Tâche inconnue.');
-  if(p.tasks.some(t=>t.kind===kind&&!terminal.has(t.status)))return;
-  p.tasks.push({id:randomUUID(),kind,mode,priority,status:'queued',created:clock(),settings:structuredClone(p.settings),...(scope?{scope}:{}),...(scopeIds?{scopeIds}:{})});
+  if(!libraryBatch&&p.tasks.some(t=>t.kind===kind&&!t.libraryBatch&&!terminal.has(t.status)))return;
+  p.tasks.push({id:randomUUID(),kind,mode,priority,status:'queued',created:clock(),settings:structuredClone(p.settings),...(scope?{scope}:{}),...(scopeIds?{scopeIds}:{}),...(libraryBatch?{libraryBatch}:{})});
  }
  function view(owner){const p=profile(owner);return {settings:p.settings,paused:p.paused,evening:eveningActive(),nextAt:p.nextAt,tasks:p.tasks.slice().reverse().map(({targets,scopeIds,...task})=>task)};}
  function command(owner,data){
@@ -27,6 +27,21 @@ export function createMusicAutomation(directory,{run,eveningActive,clock=Date.no
    const s=data.settings||{};
    if(!['manual','automatic','scheduled'].includes(s.mode)||!Number.isInteger(s.interval)||s.interval<1||s.interval>168||!Number.isInteger(s.high)||!Number.isInteger(s.probable)||s.high>100||s.probable<0||s.probable>=s.high||!Array.isArray(s.playlists)||s.playlists.length>100||s.playlists.some(x=>typeof x!=='string'||x.length>512))throw Error('Paramètres invalides.');
    p.settings={mode:s.mode,interval:s.interval,high:s.high,probable:s.probable,playlists:[...new Set(s.playlists)],analyzeNew:s.analyzeNew===true};p.nextAt=clock();
+  }else if(action==='enqueue-library'){
+   // An explicit library request is persisted in full before any worker starts.
+   const scope=data.scope;
+   if(!['all','selection'].includes(scope))throw Error('Périmètre invalide.');
+   const ids=scope==='selection'?data.ids:null;
+   if(scope==='selection'&&(!Array.isArray(ids)||!ids.length||ids.length>10000||ids.some(id=>typeof id!=='string'||id.length>180)))throw Error('Sélection invalide.');
+   const fields=data.fields||[];
+   if(!Array.isArray(fields)||fields.some(f=>!automationGroups.verify.includes(f))||(!fields.length&&!data.analysis&&!data.duplicates))throw Error('Traitement invalide.');
+   if(data.analysis&&!['basic','advanced','auto'].includes(data.analysis))throw Error('Analyse inconnue.');
+   const label=typeof data.label==='string'?data.label.slice(0,160):'Bibliothèque';
+   const batch={id:randomUUID(),label,fields:[...new Set(fields)],analysis:data.analysis||null};
+   const unique=ids?[...new Set(ids)]:null;
+   if(fields.length)enqueue(p,'verify','missing',80,scope,unique,batch);
+   if(data.analysis)enqueue(p,data.analysis==='advanced'?'analysis-advanced':'analysis','missing',60,scope,unique,batch);
+   if(data.duplicates)enqueue(p,'duplicates','missing',50,scope,unique,batch);
   }else if(action==='enqueue'){
    const kinds=data.kind==='all'?['verify','duplicates','playlists']:[data.kind];
    if(kinds.some(k=>!Object.hasOwn(automationGroups,k)))throw Error('Tâche inconnue.');

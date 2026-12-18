@@ -94,3 +94,8 @@ Ce premier passage n'est pas une revue exhaustive de tous les produits et forums
 - Retour depuis la fiche vers les résultats Deezer ou l'automatisation; accès aux ressources depuis À vérifier et aux traitements depuis Automatisation. Outils avancés repliés, raccourcis playlists et karaoké conservés. Live accessible depuis l'accueil.
 - Aucune migration de données, suppression de chanson, fusion automatique ou changement des règles de jeu. Aucun changement de Cloudflare.
 - Tests unitaires de couverture des rubriques et scénarios navigateur adaptés. Validation Batocera et tests de bout en bout à confirmer.
+
+
+## Bibliothèque centralisée — maquette validée
+
+Music Studio ouvre directement la bibliothèque. La recherche locale, les catégories, les titres incomplets et la fiche existante sont réunis. Les anciennes vues, les imports et les outils avancés restent accessibles depuis Réglages ou les commandes contextuelles. L’analyse peut viser un titre, une sélection, les résultats affichés, une catégorie/playlist ou le catalogue entier. La nouvelle commande `enqueue-library` enregistre les tâches de vérification, d’analyse audio et de doublons dans la file persistante déjà protégée pendant les soirées. Les corrections manuelles sont conservées. Le moteur approfondi est utilisé s’il est configuré. Les MP3 absents et les paroles nécessitant des droits et une synchronisation manuelle ne sont pas inventés; Karaoké reste accessible. L’analyse réelle sur Batocera et les parcours du navigateur doivent être validés sur l’installation locale.

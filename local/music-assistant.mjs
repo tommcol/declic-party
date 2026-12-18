@@ -481,6 +481,7 @@ export function createMusicAssistant(directory,options={}){
    }
    return {total:matches.length,tracks:matches.sort((a,b)=>a.distance-b.distance||a.title.localeCompare(b.title,'fr')).slice(0,12)};
   }
+  if(action==='library-status')return {tracks:all.map(row=>({id:row.localId,analysis:Boolean(store.get(row.fingerprint)?.profile&&store.get(row.fingerprint)?.detail),advanced:Boolean(store.get(row.fingerprint)?.structure)})),advancedConfigured:Boolean(advancedBinary)};
   if(action==='status'||action==='list'){
    const rows=all.filter(row=>hasAudio(row.localId));
    if(action==='status')return {configured:Boolean(root),indexed:rows.length,analyzed:rows.filter(row=>store.get(row.fingerprint)).length,stored:store.export().tracks.length,profiled:rows.filter(row=>store.get(row.fingerprint)?.profile).length,detailed:rows.filter(row=>store.get(row.fingerprint)?.detail).length,shareConfigured:Boolean(shareFile),advancedConfigured:Boolean(advancedBinary),identityConfigured:Boolean(identityClient),advancedAnalyzed:rows.filter(row=>store.get(row.fingerprint)?.structure).length,busy:busy()};
