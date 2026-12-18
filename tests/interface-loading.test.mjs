@@ -176,3 +176,29 @@ test('Un jeu annoncé ne charge que sa vue, les cinq autres parcours restent ind
  assert.equal(playerViewKey({phase:'lobby'},{target:'coverChoice'}),null);
  assert.equal(playerViewKey({phase:'playing'},{target:'artist'}),null);
 });
+
+test('La préparation régie isolée conserve le cache et refuse une sélection modifiée pendant la vérification',async()=>{
+ const {prepareBlind}=await import('../public/host-commands.js');
+ let key='A',release,checks=0;
+ const tracks=[{preview:'audio'}],questions=[{title:'Titre'}];
+ const ctx={config:{count:1,themes:[],catalogFrom:'explorer'},selectedPlaylists:[],catalogPool:{tracks},explicitPreference:false,
+  blindKey:()=>key,checkPreview:()=>{checks++;return new Promise(resolve=>{release=resolve;});},musicQuestions:()=>questions};
+ const pending=prepareBlind(ctx);
+ assert.equal(checks,1);
+ key='B';release();
+ await assert.rejects(pending,/sélection a changé/);
+ assert.equal(ctx.blindPreparation,undefined);
+ const retry=prepareBlind(ctx);release();
+ assert.equal(await retry,questions);
+ assert.equal(await prepareBlind(ctx),questions);
+ assert.equal(checks,2);
+});
+test('Les commandes de régie libèrent le verrou même après une erreur et conservent les substitutions audio',async()=>{
+ const {withBusy,verifyGameAudio}=await import('../public/host-commands.js');
+ let renders=0;
+ const ctx={busy:false,render:()=>renders++,toast:()=>{},questionPreview:q=>q.preview,desk:{checkExcerpt:async url=>{if(url==='bad')throw Error('offline');return {duration:30};}}};
+ await withBusy(ctx,async()=>{assert.equal(ctx.busy,true);throw Error('offline');});
+ assert.equal(ctx.busy,false);assert.equal(renders,2);assert.equal(ctx.catalogMessage,'offline');
+ const replacement={title:'B',preview:'good'};
+ assert.deepEqual(await verifyGameAudio(ctx,[{title:'A',preview:'bad'}],[replacement]),{questions:[replacement],substitutions:['A → B']});
+});

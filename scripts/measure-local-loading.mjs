@@ -54,7 +54,7 @@ async function graph(role){
      file==='/player-games.js'&&module===role+'.js'||
      file==='/app.js'&&(
      audio&&['qrcode.js','audio.js','show-sound.js'].includes(module)||
-     host&&['catalog.js','host-views.js'].includes(module)||
+     host&&['catalog.js','host-views.js','host-commands.js'].includes(module)||
      role!=='player'&&!role.startsWith('player-')&&module==='spectacle.js'||
      role==='cartoucheur'&&module==='cartoucheur-views.js'||
      role==='tv'&&['tv-views.js','show-events.js','show-finale.js','show-tv.js','show-broadcast.js'].includes(module)||

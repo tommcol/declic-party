@@ -126,3 +126,38 @@ Le formulaire atteint la plage indicative de 140–280 Ko bruts (217 351 o JS/CS
 
 ### Limites restantes
 Le formulaire atteint l'objectif initial, mais le moteur commun app.js fait encore environ 377 Ko et contient notamment des commandes/états de régie non indispensables à chaque joueur. Le découpage profond des gestionnaires de commandes partagés, les mesures navigateur et l'évaluation mémoire sur matériel réel restent nécessaires pour valider complètement l'objectif de légèreté en jeu. Le rendu Grand Soir, les règles et les sources sont conservés sans réécriture; aucune intervention Cloudflare.
+
+## Bloc 4 — séparation des commandes de préparation et bilan de clôture
+
+Base : 302fdfdbee010d5a703cf4f9ad75c84f004fcfb6.
+
+22 fonctions de préparation et lancement sont désormais dans `host-commands.js`, importé uniquement par la régie (et son espace Music Studio), parallèlement aux vues. Préparation et vérification des extraits/pochettes, constitution des sélections, choix de réserve, lancement USB/téléphone et changements de catalogue conservent leurs traitements et les mêmes références d'état, y compris au retour des requêtes asynchrones. Le moteur commun a diminué de 377 186 à 352 370 o. Les fonctions partagées et le protocole restent dans leur socle d'origine. Le module est inclus dans la distribution versionnée.
+
+### Comparatif final avant/après
+
+| Interface | JS brut final (o) | CSS brut final (o) | Requêtes avant / après | Transfert à froid avant / après (o) | À chaud final (o) |
+|---|---:|---:|---:|---:|---:|
+| Joueur : formulaire QR | 13 060 | 204 291 | 47 / 6 | 1 502 347 / 52 813 | 529 |
+| Joueur : moteur commun inclus | 506 818 | 204 291 | 47 / 28 | 1 502 347 / 191 160 | 529 |
+| Régie | 719 240 | 307 118 | 48 / 40 | 3 065 415 / 518 419 | 555 |
+| TV canvas | 699 711 | 298 420 | 48 / 42 | 3 065 415 / 512 548 | 535 |
+| Cartoucheur | 515 769 | 209 049 | 47 / 29 | 1 502 347 / 194 707 | 535 |
+| Studio bibliothèque | 1 044 499 | 307 118 | 47 / 48 | 1 502 347 / 361 045 | 555 |
+
+Le point d'entrée QR demeure à 217 351 o de JS/CSS bruts, dans la cible indicative. Le moteur chargé après interaction est à 711 109 o bruts, soit -52,6 % par rapport à la référence; -87,3 % de transfert HTML/JS/CSS. Le module de préparation ajoute une requête à la régie et à la bibliothèque, mais ne touche pas les smartphones. Les résultats sont issus du graphe des ressources HTTP, pas d'un navigateur réel; aucun changement au catalogue, aux sources médias, à la logique de jeu, aux décors ou aux animations.
+
+| Clients HTTP synthétiques | Requêtes | Erreurs | P95 (ms) | CPU client + serveur (ms) | Transfert (o) |
+|---:|---:|---:|---:|---:|---:|
+| 10 | 280 | 0 | 253 | 217 | 1 911 600 |
+| 50 | 1400 | 0 | 607 | 620 | 9 558 000 |
+| 100 | 2800 | 0 | 955 | 1167 | 19 116 000 |
+| 200 | 5600 | 0 | 1665 | 2197 | 38 232 000 |
+| 300 | 8400 | 0 | 2184 | 2813 | 57 348 000 |
+
+À 300 clients, la référence était 450 704 100 o, 14 100 requêtes, P95 5 066 ms et 6 566 ms CPU client + serveur : réduction du trafic de 87,3 %, P95 observé réduit de 56,9 %. Le dernier bloc améliore le poids, mais pas systématiquement la latence par rapport au bloc précédent. Les chiffres RSS sont trop sensibles aux allocations/GC pour conclure à une réduction mémoire. Démarrage du serveur mesuré à 332 ms dans cette exécution Node 24, non transposable au matériel de production.
+
+### Clôture et contrôle physique à prévoir
+
+Les tests ciblés incluent l'invalidation du cache de préparation lors d'un changement de sélection en cours de requête, le maintien du verrou jusqu'à la fin des traitements et sa libération après erreur, ainsi que le remplacement d'un extrait indisponible par une réserve. Le seuil de poids du parcours joueur complet n'est pas atteint : il reste du code et des styles communs à affiner si les mesures sur appareils le justifient. Ne pas risquer de casser les commandes de jeu ou les animations en poursuivant un découpage sans validation navigateur. Le développement est arrêté à ce palier de stabilité; les essais physiques avec Node 22/Batocera, anciens mobiles, QR, lecture média, Scale to Fit, Wi-Fi dégradé et TV restent à effectuer. FCP/TTI, mémoire réelle et intégrité visuelle des animations ne sont pas validés par les tests HTTP ou DOM simulé. Aucun déploiement Cloudflare.
+
+Suite finale sur Node 24.24 : 379 tests réussis, zéro échec (97,7 s). Les 16 tests ciblés d’interface ont également été relancés avec succès.

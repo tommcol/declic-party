@@ -51,10 +51,11 @@ const tvEntry=location.pathname==='/tv',cartoucheurEntry=location.pathname==='/c
 const audioEntry=hostEntry||tvEntry;
 // Independent role-specific modules start together, rather than one network
 // round trip at a time. A player does not request these optional modules.
-const [cartoucheurViews,tvViews,hostViews,hostCatalog,qrModule,audioModule,spectacleModule,tvModules,showSoundModule]=await Promise.all([
+const [cartoucheurViews,tvViews,hostViews,hostCommands,hostCatalog,qrModule,audioModule,spectacleModule,tvModules,showSoundModule]=await Promise.all([
  cartoucheurEntry?import('./cartoucheur-views.js'):null,
  tvEntry?import('./tv-views.js'):null,
  hostEntry?import('./host-views.js'):null,
+ hostEntry?import('./host-commands.js'):null,
  hostEntry?import('./catalog.js'):{},
  audioEntry?import('./qrcode.js'):null,
  audioEntry?import('./audio.js'):{},
@@ -62,6 +63,137 @@ const [cartoucheurViews,tvViews,hostViews,hostCatalog,qrModule,audioModule,spect
  tvEntry?Promise.all([import('./show-events.js'),import('./show-tv.js'),import('./show-finale.js'),import('./show-broadcast.js')]):null,
  audioEntry?import('./show-sound.js'):{}
 ]);
+
+// Live references preserve the single existing game/configuration state across awaits.
+const hostCommandContext=hostEntry?{
+ get BINGO_DRAW_SIZE(){return BINGO_DRAW_SIZE;},
+ get DEMO(){return DEMO;},
+ get MUSIC_GAMES(){return MUSIC_GAMES;},
+ get SPECIAL_TRACKS(){return SPECIAL_TRACKS;},
+ get activeEvening(){return activeEvening;},
+ set activeEvening(value){activeEvening=value;},
+ get apiJSON(){return apiJSON;},
+ get audioError(){return audioError;},
+ set audioError(value){audioError=value;},
+ get automaticChoicesAvailable(){return automaticChoicesAvailable;},
+ get availableGame(){return availableGame;},
+ get battleKey(){return battleKey;},
+ get battlePreparation(){return battlePreparation;},
+ set battlePreparation(value){battlePreparation=value;},
+ get blindKey(){return blindKey;},
+ get blindPreparation(){return blindPreparation;},
+ set blindPreparation(value){blindPreparation=value;},
+ get busy(){return busy;},
+ set busy(value){busy=value;},
+ get catalogMessage(){return catalogMessage;},
+ set catalogMessage(value){catalogMessage=value;},
+ get catalogPool(){return catalogPool;},
+ set catalogPool(value){catalogPool=value;},
+ get catalogResults(){return catalogResults;},
+ set catalogResults(value){catalogResults=value;},
+ get catalogSearchType(){return catalogSearchType;},
+ set catalogSearchType(value){catalogSearchType=value;},
+ get checkPreview(){return checkPreview;},
+ get checkVinylImage(){return checkVinylImage;},
+ get cinemaKey(){return cinemaKey;},
+ get cinemaPreparation(){return cinemaPreparation;},
+ set cinemaPreparation(value){cinemaPreparation=value;},
+ get completeCoverEntries(){return completeCoverEntries;},
+ get config(){return config;},
+ set config(value){config=value;},
+ get coverEntry(){return coverEntry;},
+ get coverPair(){return coverPair;},
+ get createGame(){return createGame;},
+ get desk(){return desk;},
+ get eveningRequest(){return eveningRequest;},
+ get eveningTotals(){return eveningTotals;},
+ get eveningUsage(){return eveningUsage;},
+ set eveningUsage(value){eveningUsage=value;},
+ get exactVinylArtwork(){return exactVinylArtwork;},
+ get explicitPreference(){return explicitPreference;},
+ set explicitPreference(value){explicitPreference=value;},
+ get fixedGameMusic(){return fixedGameMusic;},
+ get frenchScreenTitle(){return frenchScreenTitle;},
+ get game(){return game;},
+ set game(value){game=value;},
+ get getBlob(){return getBlob;},
+ get hostRequest(){return hostRequest;},
+ get isChronologyPlaylist(){return isChronologyPlaylist;},
+ get isCinema(){return isCinema;},
+ get isScreenSelection(){return isScreenSelection;},
+ get launchError(){return launchError;},
+ set launchError(value){launchError=value;},
+ get loadSpecialQuestions(){return loadSpecialQuestions;},
+ get loadThemes(){return loadThemes;},
+ get loadVinylArtworkPool(){return loadVinylArtworkPool;},
+ get matchSpecialTrack(){return matchSpecialTrack;},
+ get musicQuestions(){return musicQuestions;},
+ get musicalPreparationCount(){return musicalPreparationCount;},
+ get openHostRoom(){return openHostRoom;},
+ get openUSB(){return openUSB;},
+ get orientCoverEntries(){return orientCoverEntries;},
+ get persistPool(){return persistPool;},
+ get playlistGroups(){return playlistGroups;},
+ set playlistGroups(value){playlistGroups=value;},
+ get playlistIndex(){return playlistIndex;},
+ get playlistLoadedAt(){return playlistLoadedAt;},
+ set playlistLoadedAt(value){playlistLoadedAt=value;},
+ get playlistShowTheme(){return playlistShowTheme;},
+ get prepareBattle(){return prepareBattle;},
+ get prepareBlind(){return prepareBlind;},
+ get prepareCinema(){return prepareCinema;},
+ get prepareVinyl(){return prepareVinyl;},
+ get questionPreview(){return questionPreview;},
+ get queueUSB(){return queueUSB;},
+ get randomUUID(){return randomUUID;},
+ get recordLaunch(){return recordLaunch;},
+ get rehearsal(){return rehearsal;},
+ set rehearsal(value){rehearsal=value;},
+ get rehearsalCount(){return rehearsalCount;},
+ set rehearsalCount(value){rehearsalCount=value;},
+ get rehearsalRequest(){return rehearsalRequest;},
+ get render(){return render;},
+ get requestRoom(){return requestRoom;},
+ get resolvePlaylistSelection(){return resolvePlaylistSelection;},
+ get saveConfig(){return saveConfig;},
+ get saveGameSnapshot(){return saveGameSnapshot;},
+ get savePlaylistSelection(){return savePlaylistSelection;},
+ get screenChoiceWorks(){return screenChoiceWorks;},
+ get selectedPlaylists(){return selectedPlaylists;},
+ set selectedPlaylists(value){selectedPlaylists=value;},
+ get selectedQuestions(){return selectedQuestions;},
+ get sharedTeamsSelected(){return sharedTeamsSelected;},
+ get showAnimations(){return showAnimations;},
+ set showAnimations(value){showAnimations=value;},
+ get shuffle(){return shuffle;},
+ get soloMode(){return soloMode;},
+ set soloMode(value){soloMode=value;},
+ get specialEntry(){return specialEntry;},
+ get specialQuestions(){return specialQuestions;},
+ get timelineEntry(){return timelineEntry;},
+ get toast(){return toast;},
+ get uniqueMusicQuestions(){return uniqueMusicQuestions;},
+ get usbQueue(){return usbQueue;},
+ set usbQueue(value){usbQueue=value;},
+ get usbRevision(){return usbRevision;},
+ set usbRevision(value){usbRevision=value;},
+ get verifiedPlaylists(){return verifiedPlaylists;},
+ set verifiedPlaylists(value){verifiedPlaylists=value;},
+ get verifyGameAudio(){return verifyGameAudio;},
+ get view(){return view;},
+ set view(value){view=value;},
+ get vinylArtistProfile(){return vinylArtistProfile;},
+ get vinylArtworkPool(){return vinylArtworkPool;},
+ set vinylArtworkPool(value){vinylArtworkPool=value;},
+ get vinylImages(){return vinylImages;},
+ get vinylPreparation(){return vinylPreparation;},
+ set vinylPreparation(value){vinylPreparation=value;},
+ get vinylSelectionError(){return vinylSelectionError;},
+ get vinylSelectionKey(){return vinylSelectionKey;},
+ get wheelPrefs(){return wheelPrefs;},
+ get workKey(){return workKey;},
+ get write(){return write;},
+}:null;
 
 const cartoucheurViewContext=cartoucheurEntry?{
  get CARTOUCHEUR_BANKS(){return CARTOUCHEUR_BANKS;},
@@ -3057,41 +3189,8 @@ window.addEventListener('online',()=>{
 let vinylPreparation;
 const vinylImages=new Map();
 let vinylArtworkPool=[];
-async function loadVinylArtworkPool(){
- const {tracks}=await hostRequest('/api/library/candidates?playlist=mix');
- const available=tracks.filter(t=>(t.artwork||t.preview?.artwork)&&(config.explicit||!t.explicit));
- if(new Set(available.map(t=>t.artwork||t.preview?.artwork)).size<4){
-  try{const fallback=await apiJSON('/api/music/selection?themes=fr,pop,dance');available.push(...(fallback.tracks||[]).filter(t=>config.explicit||!t.explicit));}catch{}
- }
- // Mix the profiles instead of randomly filling the entire reserve with
- // one category. Within each profile, favor the selected playlists.
- const selected=new Set(selectedPlaylists);
- const byProfile=new Map();
- for(const track of shuffle(available)){
-  const profile=vinylArtistProfile(track);
-  if(!byProfile.has(profile))byProfile.set(profile,[]);
-  byProfile.get(profile).push(track);
- }
- const affinity=t=>(t.playlists||[]).filter(id=>selected.has(id)&&id!=='mix').length;
- const buckets=[...byProfile.values()].map(group=>group.sort((a,b)=>affinity(b)-affinity(a)));
- const rows=[];
- for(let index=0;rows.length<160&&buckets.some(group=>index<group.length);index++){
-  for(const group of buckets)if(group[index]&&rows.length<160)rows.push(group[index]);
- }
- const verified=[];
- const unique=()=>new Set(verified.map(t=>t.artwork.match(/\/images\/cover\/([^/]+)\//i)?.[1]||t.artwork)).size;
- const verify=async rows=>{for(let offset=0;offset<rows.length&&unique()<36;offset+=8){
-  const batch=await Promise.allSettled(rows.slice(offset,offset+8).map(async t=>{const artwork=t.artwork||t.preview?.artwork;await checkVinylImage(artwork);return {...t,artwork};}));
-  verified.push(...batch.filter(x=>x.status==='fulfilled').map(x=>x.value));
- }};
- await verify(rows);
- if(unique()<4){try{const fallback=await apiJSON('/api/music/selection?themes=fr,pop,dance');await verify((fallback.tracks||[]).filter(t=>config.explicit||!t.explicit).slice(0,80));}catch{}}
- return verified;
-}
-function vinylSelectionKey(){
- const imported=!selectedPlaylists.length&&config.catalogFrom==='explorer'?catalogPool.tracks.map(track=>track.id):[];
- return JSON.stringify([selectedPlaylists,imported,config.count,config.duration,config.difficulty,config.themes,explicitPreference,wheelPrefs.avoidSongs]);
-}
+async function loadVinylArtworkPool(...args){return hostCommands.loadVinylArtworkPool(hostCommandContext,...args);}
+function vinylSelectionKey(...args){return hostCommands.vinylSelectionKey(hostCommandContext,...args);}
 function checkVinylImage(url){
  if(typeof url!=='string'||!(/^https:\/\//i.test(url)||/^\/api\/music\/(?:card-artwork\/[a-f0-9]{64}\/|artwork\/)[a-f0-9]{64}\.jpg$/.test(url)))return Promise.reject(Error('Pochette indisponible.'));
  if(vinylImages.has(url))return vinylImages.get(url);
@@ -3110,240 +3209,22 @@ function checkVinylImage(url){
  vinylImages.set(url,pending);
  return pending;
 }
-async function exactVinylArtwork(track){
- if(track.manualArtwork&&track.artwork)return track.artwork;
- if(/^\/api\/music\/preview\/\d{1,20}$/.test(track.preview||'')){
-  const id=track.preview.split('/').at(-1);
-  const resolved=await apiJSON('/api/music/artwork/deezer/'+id);
-  if(resolved.providerId!==id||!resolved.artwork)throw Error('Pochette de cette édition introuvable.');
-  return resolved.artwork;
- }
- return track.artwork;
-}
-async function prepareVinyl(){
- const key=vinylSelectionKey();
- if(vinylPreparation?.key===key)return vinylPreparation.questions;
- vinylPreparation=undefined;
- vinylImages.clear();
- config.explicit=!explicitPreference;
- const count=Number(config.count)||10;
- try{vinylArtworkPool=await loadVinylArtworkPool();}catch{vinylArtworkPool=[];}
- const settings={...config,challenge:'coverChoice',count,artworkPool:vinylArtworkPool};
- let tracks;
- if(selectedPlaylists.length){
-  const index=playlistIndex();
-  await resolvePlaylistSelection(selectedPlaylists.map(id=>[id,index.get(id)?.name||verifiedPlaylists[id]?.name||id]));
-  tracks=catalogPool.tracks;
- }else{
-  if(!catalogPool.tracks.length||config.catalogFrom!=='explorer'&&catalogPool.themeKey!==config.themes.join(','))await loadThemes();
-  const candidates=catalogPool.tracks.filter(track=>track.preview&&(track.artwork||/^\/api\/music\/preview\/\d{1,20}$/.test(track.preview))&&(settings.explicit||!track.explicit));
-  tracks=[];
-  for(let offset=0;offset<candidates.length&&musicQuestions(tracks,settings).length<count;offset+=8){
-   const batch=await Promise.allSettled(candidates.slice(offset,offset+8).map(async track=>{
-    const artwork=await exactVinylArtwork(track);
-    await Promise.all([checkVinylImage(artwork),checkPreview(track.preview)]);
-    return {...track,artwork};
-   }));
-   tracks.push(...batch.filter(result=>result.status==='fulfilled').map(result=>result.value));
-  }
- }
- const questions=musicQuestions(tracks,settings);
- if(questions.length<count)throw vinylSelectionError(questions.length,count);
- if(key!==vinylSelectionKey())throw Error('La sélection a changé. Relancez la vérification.');
- vinylPreparation={key,questions};
- return questions;
-}
-function vinylSelectionError(playable,required){
- return Error(`Vinyl Factory : ${playable} / ${required} extraits jouables parmi les titres vérifiés. Il faut au moins quatre pochettes différentes. Changez de playlist ou réduisez le nombre de manches.`);
-}
+async function exactVinylArtwork(...args){return hostCommands.exactVinylArtwork(hostCommandContext,...args);}
+async function prepareVinyl(...args){return hostCommands.prepareVinyl(hostCommandContext,...args);}
+function vinylSelectionError(...args){return hostCommands.vinylSelectionError(hostCommandContext,...args);}
 let blindPreparation;
-function blindKey(){
- return JSON.stringify([selectedPlaylists,config.mode,config.input,config.challenge,config.count,config.duration,config.difficulty,config.settings.listening,config.themes,explicitPreference,wheelPrefs.avoidSongs]);
-}
-async function prepareBlind(){
- const key=blindKey();
- if(blindPreparation?.key===key)return blindPreparation.questions;
- config.explicit=!explicitPreference;
- let questions;
- if(selectedPlaylists.length){
-  const names=playlistIndex();
-  await resolvePlaylistSelection(selectedPlaylists.map(id=>[id,names.get(id)?.name||verifiedPlaylists[id]?.name||id]),{allowPartial:true});
-  questions=selectedQuestions();
- }else{
-  if(!catalogPool.tracks.length||config.catalogFrom!=='explorer'&&catalogPool.themeKey!==config.themes.join(','))await loadThemes();
-  const tracks=[],count=Number(config.count)||10;
-  const candidates=catalogPool.tracks.filter(track=>track.preview&&(config.explicit||!track.explicit));
-  for(let offset=0;offset<candidates.length&&tracks.length<count;offset+=8){
-   const batch=await Promise.allSettled(candidates.slice(offset,offset+8).map(async track=>{
-    await checkPreview(track.preview);
-    return track;
-   }));
-   tracks.push(...batch.filter(item=>item.status==='fulfilled').map(item=>item.value));
-  }
-  questions=musicQuestions(tracks,config);
- }
- if(key!==blindKey())throw Error('La sélection a changé. Relancez la vérification.');
- blindPreparation={key,questions};
- return questions;
-}
+function blindKey(...args){return hostCommands.blindKey(hostCommandContext,...args);}
+async function prepareBlind(...args){return hostCommands.prepareBlind(hostCommandContext,...args);}
 let cinemaPreparation;
 function isCinema(mode){return ['soundtrack','tvThemes','allSoundtracks'].includes(mode);}
 function workKey(value){return (value||'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^a-z0-9]/g,'');}
-function cinemaKey(){
- return JSON.stringify([selectedPlaylists,config.catalogFrom,config.soundtrackCategory,config.soundtrackChoices,config.count,config.duration,explicitPreference,wheelPrefs.avoidSongs]);
-}
-async function prepareCinema(){
- if(cinemaPreparation?.key===cinemaKey())return cinemaPreparation.questions;
- config.explicit=!explicitPreference;
- if(selectedPlaylists.length){
-  const names=playlistIndex();
-  await resolvePlaylistSelection(selectedPlaylists.map(id=>[id,names.get(id)?.name||id]),{allowPartial:true});
- }
- const key=cinemaKey();
- const questions=await loadSpecialQuestions(config.soundtrackCategory||'soundtrack',selectedPlaylists.length>0);
- if(key!==cinemaKey())throw Error('La sélection a changé. Relancez la vérification.');
- cinemaPreparation={key,questions};
- return questions;
-}
+function cinemaKey(...args){return hostCommands.cinemaKey(hostCommandContext,...args);}
+async function prepareCinema(...args){return hostCommands.prepareCinema(hostCommandContext,...args);}
 let battlePreparation;
-function battleKey(){
- return JSON.stringify([selectedPlaylists,config.coversDirection,config.count,config.duration,explicitPreference,wheelPrefs.avoidSongs]);
-}
-async function prepareBattle(){
- const key=battleKey();
- if(battlePreparation?.key===key)return battlePreparation.questions;
- config.explicit=!explicitPreference;
- if(selectedPlaylists.length){
-  const names=playlistIndex();
-  await resolvePlaylistSelection(selectedPlaylists.map(id=>[id,names.get(id)?.name||id]),{allowPartial:true});
- }
- const questions=await loadSpecialQuestions('coversQuiz',selectedPlaylists.length>0);
- if(key!==battleKey())throw Error('La sélection a changé. Relancez la vérification.');
- battlePreparation={key,questions};
- return questions;
-}
-async function verifyGameAudio(questions,reserves=[]){
- const chosen=[],unavailable=[],substitutions=[];
- const names=question=>question.title||question.prompt;
- async function available(q){
-  const preview=questionPreview(q);
-  if(preview){
-   const {duration}=await desk.checkExcerpt(preview);
-   if(q.kind==='lyrics'&&q.cutAt>=duration)throw Error('La coupure dépasse la durée de l’extrait.');
-   return;
-  }
-  if(q.mediaKey){if(await getBlob(q.mediaKey))return;throw Error('Fichier introuvable');}
-  if(['audio','lyrics'].includes(q.kind)&&!q.notes?.length)throw Error('Extrait introuvable');
- }
- for(let offset=0;offset<questions.length;offset+=6){
-  const batch=questions.slice(offset,offset+6);
-  const checks=await Promise.allSettled(batch.map(available));
-  for(const [index,q] of batch.entries()){
-   if(checks[index].status==='fulfilled'){chosen.push(q);continue;}
-   let replacement;
-   while(reserves.length&&!replacement){
-    const candidate=reserves.shift();
-    try{await available(candidate);replacement=candidate;}catch{}
-   }
-   if(replacement){chosen.push(replacement);substitutions.push(names(q)+' → '+names(replacement));}
-   else unavailable.push(names(q)+' ('+checks[index].reason.message+')');
-  }
- }
- if(unavailable.length)throw Error('Extraits indisponibles : '+unavailable.slice(0,5).join(' · ')+
-  (unavailable.length>5?` · + ${unavailable.length-5} autres`:'')+'. Ajustez la sélection ou réessayez.');
- return {questions:chosen,substitutions};
-}
-async function launch(verifiedDuos){if(busy)return;
- if(config.musicGame==='soundtrack'){toast('Cinéma musical est archivé. Choisissez un autre jeu et une playlist cinéma/TV.');return;}busy=true;launchError='';catalogMessage='';audioError='';render();
- try{
- try{const visuals=await hostRequest('/api/library/work-posters');(await import('./work-posters.js')).setWorkPosters(visuals.posters);}catch{/* Missing artwork must never stop playback. */}
- const blind=config.musicGame==='blind';
- const mountain=config.musicGame==='tyrolien';
- const demoMountain=mountain&&config.source==='demo'&&!selectedPlaylists.length;
- config.effect='normal';
- if(!demoMountain)config.source='catalog';
- if(config.challenge==='lyrics')config.challenge='title';
- config.explicit=!explicitPreference;
- const special=config.source==='catalog'&&Object.hasOwn(SPECIAL_TRACKS,config.musicGame)?config.musicGame:null;
- const chain=config.musicGame==='chain'&&config.source==='catalog'&&config.universe==='music';
- if(rehearsal.active&&soloMode==='humans'&&chain&&!rehearsalCount&&(game?.teams?.length||0)>0&&(game?.teams?.length||0)<3){const missing=3-game.teams.length;const {players}=await rehearsalRequest({type:'start',count:missing});rehearsalCount=players;toast('Maillon faible : '+players+' figurant(s) pour atteindre trois participants.');}
- const bingo=config.musicGame==='bingo'&&config.source==='catalog'&&config.universe==='music';
- const survival=config.musicGame==='survival'&&config.source==='catalog'&&config.universe==='music';
- const covers=config.musicGame==='covers'&&config.source==='catalog'&&config.universe==='music';
- if(game?.hostPlayer&&(config.mode!=='phone'||config.input==='buzzer'))throw Error('Pour jouer aussi, choisissez QCM ou réponses écrites sur téléphone, ou retirez votre rôle de joueur dans le salon.');
- if((chain||special||bingo||survival||covers)&&(config.mode!=='phone'||config.input!=='qcm'))throw Error('Ce jeu se joue en QCM sur téléphone.');
- if(covers)config.challenge='coverChoice';
- if(!blind&&!covers&&!['coversQuiz','soundtrack'].includes(special)&&!demoMountain&&selectedPlaylists.length){
-  playlistGroups=(await hostRequest('/api/library')).categories;playlistLoadedAt=Date.now();
-  const index=playlistIndex();
-  const choices=selectedPlaylists.map(id=>index.get(id)||verifiedPlaylists[id]).filter(Boolean).map(item=>[item.id,item.name]);
-  if(choices.length!==selectedPlaylists.length)throw Error('Une playlist sélectionnée est introuvable. Retirez-la puis réessayez.');
-  await resolvePlaylistSelection(choices);
- }
- if(!blind&&!covers&&!special&&config.source==='catalog'&&config.universe==='music'&&(!catalogPool.tracks.length||config.catalogFrom!=='explorer'&&catalogPool.themeKey!==config.themes.join(',')))await loadThemes();
- const selection=special==='soundtrack'?(config.soundtrackCategory||'soundtrack'):special;
- let qs=demoMountain?DEMO.filter(q=>q.kind==='audio').map(q=>({...q,title:q.answer,artist:q.id==='m2'?'Ludwig van Beethoven':'Traditionnel',titleAliases:q.aliases,target:'title'})):selection==='coversQuiz'?(verifiedDuos||await prepareBattle()):special==='soundtrack'?await prepareCinema():selection?await loadSpecialQuestions(selection,selectedPlaylists.length>0):covers?await prepareVinyl():blind?await prepareBlind():selectedQuestions();if(!qs.length)throw Error(covers?'Choisissez des titres issus d’au moins quatre albums différents.':config.challenge==='artistTitle'?'Il faut au moins 4 titres du même artiste pour ce défi. Recherchez un artiste dans Les musiques.':'Aucun contenu jouable dans cette sélection. Ajoutez des titres ou choisissez Découverte.');
- qs=uniqueMusicQuestions(qs);
- if(bingo){
-  if(qs.length<BINGO_DRAW_SIZE)throw Error('Choisissez au moins 40 chansons avec un extrait disponible.');
-  qs=qs.map(q=>({...q,prompt:q.target==='screenWork'?q.prompt:config.challenge==='artist'?'Qui interprète cet extrait ?':'Quel est le titre de cet extrait ?'}));
- }
- if(!special&&!bingo&&config.effect==='image'){qs=qs.filter(q=>q.kind==='image'||q.artwork);if(!qs.length)throw Error('Choisissez des questions avec une image ou des pochettes pour cet effet.');}
- const requested=special==='timeline'?Math.max(5,Number(config.timelineCount)||5)+1:bingo?BINGO_DRAW_SIZE:config.count;
- if(!verifiedDuos&&!mountain&&qs.length<requested)throw Error(`La sélection contient ${qs.length} question(s) pour ${requested} demandées. Ajoutez des titres ou réduisez le nombre de questions.`);
- const reserves=!special&&!bingo&&!covers&&!demoMountain?uniqueMusicQuestions([...qs,...musicQuestions(catalogPool.tracks,{...config,count:qs.length+16})]).slice(qs.length):[];
- const checked=await verifyGameAudio(qs,reserves);
- qs=checked.questions;
- if(checked.substitutions.length)toast('Extraits remplacés : '+checked.substitutions.slice(0,3).join(' · '));
- if(!availableGame(config.musicGame||'blind'))throw Error('Ce jeu nécessite des téléphones.');
- if(config.mode==='usb'){const keys=config.teams.map(t=>t.key.toLowerCase());if(keys.some(k=>!k.trim())||new Set(keys).size!==keys.length)throw Error('Attribuez une touche différente à chaque équipe.');if(config.teams.some(t=>!t.name.trim()))throw Error('Donnez un nom à chaque équipe.');}
- await desk.unlock();
- const questions=qs.map(q=>({...q,id:randomUUID(),duration:bingo||special==='timeline'?30:Math.min(q.audioUrl?30:90,Math.max(config.duration,q.kind==='lyrics'?q.cutAt+5:0)),target:q.target,artwork:q.artwork}));
- if(!activeEvening)throw Error('Créez une soirée depuis l’accueil.');
- const localQuestions=questions.flatMap(q=>{const localId=typeof q.trackId==='string'&&q.trackId.match(/^local-([a-f0-9]{32})$/)?.[1];return localId&&q.kind==='audio'?[{id:q.id,localId,target:q.target}]:[];});
- if(localQuestions.length){
-  try{
-   const difficulty=['easy','medium','balanced','hard'].includes(config.excerptDifficulty)?config.excerptDifficulty:config.difficulty||'balanced';
-   const {choices}=await hostRequest('/api/library/music-studio','POST',{action:'select',questions:localQuestions,difficulty,input:config.mode==='phone'?config.input:'buzzer'});
-   const starts=new Map(choices.map(c=>[c.id,c.start]));
-   for(const q of questions)if(starts.has(q.id)){
-    q.clipStart=starts.get(q.id);
-    q.audioUrl=questionPreview(q);
-   }
-  }catch(error){toast('Sélection variable indisponible : extraits habituels conservés. '+error.message);}
- }
- const showTheme=playlistShowTheme(config.source==='catalog'?(catalogPool.playlistIds||[]):[]);
- if(config.mode==='usb'){
-  const state=createGame(questions,config.teams,'usb','text',config.settings);
-  state.effect=config.effect;
-  state.musicGame=config.musicGame;
-  state.showAnimations=showAnimations;
-  state.showTheme=showTheme;
-  state.eveningTotals=game?.mode==='usb'?eveningTotals(game):{};
-  state.completedGames=game?.mode==='usb'?saveGameSnapshot(game):[];
-  state.playlist=selectedPlaylists.map(id=>playlistIndex().get(id)?.name||id);
-  queueUSB(state);openUSB(state);recordLaunch();return;
- }
- if(usbQueue.length)throw Error('Attendez la sauvegarde USB avant de changer de mode.');
- let timelineAnchor, timelineOpening;
- if(special==='timeline'){
-  if(questions.length<6)throw Error('Il faut au moins six chansons datées et jouables, dont une pour commencer.');
-  timelineOpening=questions.shift();
-  const {id,title,artist,year}=timelineOpening;
-  timelineAnchor={id,title,artist,year};
- }
- const clean=questions.map(({mediaKey,mediaType,notes,audioUrl,...q})=>q);
- const existing={room:activeEvening.code,token:activeEvening.token};
- const effect=bingo||special?'normal':config.effect;
- const data=await requestRoom({...existing,questions:clean,playlist:selectedPlaylists.map(id=>playlistIndex().get(id)?.name||id),mountain:mountain?{levels:Math.max(5,Math.min(9,Number(config.mountainLevels)||6)),bonuses:config.mountainAttacks!=='off',individual:config.participation==='individual'}:undefined,input:config.input,musicGame:config.musicGame,showAnimations,showTheme,teamPlay:sharedTeamsSelected(),randomTeamCount:sharedTeamsSelected()?game?.teamPlan?.groups.length||2:0,settings:{...config.settings,autoHost:config.settings.autoHost&&automaticChoicesAvailable(),survival,survivalSuddenDeath:survival,bingo,bingoQcm:bingo,chain,chainCycle:chain?6:undefined,timelineMode:timelineAnchor?(config.timelineMode||'collective'):undefined,timelineAnchor,listening:bingo||chain?'continuous':config.settings.listening},effect});
- if(activeEvening.usb?.state){
-  const {revision}=await eveningRequest('PUT',{code:activeEvening.code,revision:usbRevision,id:randomUUID(),state:null});
-  usbRevision=revision;activeEvening.usb={state:null,revision};
- }
- recordLaunch();
- openHostRoom(data,timelineOpening?[timelineOpening,...questions]:questions,effect,'studio');
- }catch(e){launchError=e.message||'Impossible de préparer la partie.';view='setup';}finally{busy=false;render();}
-}
+function battleKey(...args){return hostCommands.battleKey(hostCommandContext,...args);}
+async function prepareBattle(...args){return hostCommands.prepareBattle(hostCommandContext,...args);}
+async function verifyGameAudio(...args){return hostCommands.verifyGameAudio(hostCommandContext,...args);}
+async function launch(...args){return hostCommands.launch(hostCommandContext,...args);}
 let mountainRefresh=0;
 function receiveMountainAnswer(message){
  if(!game?.mountain||game.phase!=='playing'||message.questionId!==currentQ()?.id||message.revision<=game.revision)return;
@@ -4397,179 +4278,16 @@ function roundSummary(state){
 }
 function historyScreen(){return `<main class="library"><div class="row"><div><span class="eyebrow">CHAQUE DÉCLIC COMPTE</span><h1>Le bilan de la soirée.</h1></div><button class="btn ghost right" data-action="v2-return">Revenir au jeu</button><button class="btn primary" data-action="v2-export-results">Exporter le bilan</button></div><div class="results-leaders">${leaderboard()}</div>${game?.phase==='finished'?gameResultMarkup(game.eveningGameResult||(game.mode==='usb'?eveningGameResult(game):null)):''}${(game?.history||[]).map(h=>`<details class="round-history" open><summary><span class="step">${h.index+1}</span>${esc(h.question.title||h.question.answer)}${h.question.artist?' · '+esc(h.question.artist):''}</summary>${questionExplanation(h.question)}${h.results.map(t=>`<div class="history-team"><strong>${esc(t.name)}</strong><span>+${t.result.total||0} pts</span>${scoreBreakdown(t.result)}</div>`).join('')}</details>`).join('')||'<div class="empty">Le détail sera disponible après la première révélation.</div>'}</main>`;}
 function persistPool(){write('declic.musicPool',catalogPool);}
-async function prepareLibrarySelection(selection){
- if(busy||!selection.length)return;
- selectedPlaylists=[...new Set(selection.map(([id])=>id))];
- savePlaylistSelection();
- view='setup';
- render();
-}
-async function resolvePlaylistSelection(selection,{allowPartial=false}={}){
- if(config.musicGame==='timeline'&&selection.some(([id])=>isChronologyPlaylist(id)))throw Error('Choisissez une playlist couvrant plusieurs époques pour la frise.');
- const required=config.musicGame==='bingo'?BINGO_DRAW_SIZE:config.musicGame==='timeline'?Math.max(5,Number(config.timelineCount)||5)+1:Number(config.count)||10;
- const desired=['tyrolien','survival'].includes(config.musicGame)?musicalPreparationCount(config):required;
- const settings={...config,count:required,...(config.musicGame==='covers'?{challenge:'coverChoice',artworkPool:vinylArtworkPool}:{})};
- const params=new URLSearchParams(selection.map(([id])=>['playlist',id]));
- const {tracks:references}=await hostRequest('/api/library/candidates?'+params);
- const screenSelected=isScreenSelection(selection.map(([id])=>id));
- const screenMode=screenSelected&&!['covers','timeline','coversQuiz'].includes(settings.musicGame);
- const screenPlaylists=selection.map(([id])=>id);
- const screenOptions=screenChoiceWorks(references,selection.map(([id])=>id));
- const candidates=references.filter(candidate=>(!candidate.manualAudio||candidate.preview)&&Boolean(specialEntry(candidate))&&(!screenMode||candidate.work&&!candidate.workUnconfirmed));
- const choiceTitles=shuffle([...new Set(references.map(t=>t.title).filter(Boolean))]).slice(0,300);
- const choiceArtists=shuffle([...new Set(references.map(t=>t.artist).filter(Boolean))]).slice(0,300);
- if(screenMode&&screenOptions.length<4)throw Error('Cette sélection contient moins de quatre œuvres cinéma/TV identifiées. Choisissez une playlist plus large.');
- if(!allowPartial&&candidates.length<required)throw Error(`Cette sélection contient ${candidates.length} titre(s) compatible(s) pour ${required} nécessaires.`);
- const known=new Map(Object.values(verifiedPlaylists).flatMap(playlist=>playlist.tracks)
-  .filter(track=>track.referenceId).map(track=>[track.referenceId,track]));
- for(const candidate of candidates)if(candidate.preview)known.set(candidate.id,candidate.preview);else if(candidate.manualAudio)known.delete(candidate.id);
- const played=new Set(eveningUsage.songs.map(String));
- const alreadyHeard=(candidate,hit)=>Boolean(hit?.id&&played.has(String(hit.id))||candidate?.aliasAudioIds?.some(id=>played.has(String(id))));
- const fresh=[], heard=[];
- let failedBatches=0;
- const neededCovers=settings.musicGame==='coversQuiz'&&settings.coversDirection!=='cover'?Math.max(required,Math.min(candidates.length,required*2)):required;
- const enough=tracks=>settings.musicGame==='soundtrack'?new Set(tracks.map(track=>workKey(track.entry?.[2]))).size>=required:
-  settings.musicGame==='coversQuiz'?new Set(tracks.map(track=>track.entry?.map(workKey).join('|'))).size>=neededCovers:
-  settings.musicGame==='timeline'&&screenSelected?new Set(tracks.map(track=>workKey(track.entry?.[0]))).size>=required:tracks.length>=required&&(fixedGameMusic()||musicQuestions(tracks,settings).length>=required);
- const ordered=shuffle(candidates).sort((a,b)=>
-  Number(alreadyHeard(a,known.get(a.id)))-Number(alreadyHeard(b,known.get(b.id)))||
-  Number(known.has(b.id))-Number(known.has(a.id)));
- const limit=Math.min(ordered.length,Math.max(48,desired*3));
- const sufficientlyPrepared=tracks=>enough(tracks)&&(desired===required||musicQuestions(tracks,{...settings,count:desired}).length>=desired);
- for(let offset=0;offset<limit&&!sufficientlyPrepared(fresh);offset+=8){
-  const batch=ordered.slice(offset,offset+8);
-  const missing=batch.filter(candidate=>!known.has(candidate.id)&&(!candidate.versionType||candidate.versionType==='studio'));
-  const queries=new URLSearchParams(missing.map(({title,artist})=>['q',((settings.musicGame==='coversQuiz'?coverPair(title,artist)?.[4]||title:title)+' '+artist).slice(0,180)]));
-  const preview=missing.length?await hostRequest('/api/library/previews?'+queries):null;
-  if(preview){
-   failedBatches=preview.results.every(result=>result===null)?failedBatches+1:0;
-   if(failedBatches>=2)throw Error('Le fournisseur d’extraits est indisponible. Réessayez dans quelques instants.');
-  }
-  const matches=new Map(missing.map((candidate,index)=>[candidate.id,
-   matchSpecialTrack(preview?.results[index]||[],candidate.title,candidate.artist,settings.musicGame==='coversQuiz'?coverPair(candidate.title,candidate.artist)?.[4]:undefined,{exactArtist:settings.musicGame==='coversQuiz'})]));
-  const checked=await Promise.allSettled(batch.map(async candidate=>{
-   const hit=known.get(candidate.id)||matches.get(candidate.id);
-   if(!hit||!config.explicit&&hit.explicit)return null;
-   if(settings.musicGame==='coversQuiz'&&!matchSpecialTrack([hit],candidate.title,candidate.artist,coverPair(candidate.title,candidate.artist)?.[4],{exactArtist:true}))return null;
-   let artwork=(candidate.manualArtwork||candidate.sharedArtwork||candidate.artwork?.startsWith('/api/music/artwork/'))?candidate.artwork:hit.artwork||candidate.artwork;
-   if(settings.musicGame==='covers'&&!candidate.manualArtwork&&!candidate.sharedArtwork&&/^\/api\/music\/preview\/\d{1,20}$/.test(hit.preview)){
-    // Cached library artwork can refer to a different edition. Use the actual
-    // Deezer track played, not a title search or a possibly stale cover URL.
-    artwork=await exactVinylArtwork(hit);
-   }
-   if(settings.musicGame==='covers')await checkVinylImage(artwork);
-   if(artwork&&!candidate.artwork&&candidate.id)try{await hostRequest('/api/library/artwork','POST',{action:'remember',rows:[{id:candidate.id,url:artwork}]});}catch{}
-   await checkPreview(hit.preview);
-   return {...hit,artwork,workPoster:candidate.gameWorkPoster,workPosterSource:candidate.gameWorkPosterSource,manualArtwork:candidate.manualArtwork,referenceId:candidate.id,versionGroup:candidate.versionGroup,compositionMbid:candidate.compositionMbid,aliasAudioIds:candidate.aliasAudioIds,year:candidate.year,genre:candidate.genre,genres:candidate.genres,origins:candidate.origins,timelineWork:settings.musicGame==='timeline'&&screenSelected,work:candidate.work,workUnconfirmed:candidate.workUnconfirmed,screenSelection:screenMode,screenPlaylists:screenMode?screenPlaylists:undefined,screenOptions:screenMode?screenOptions:undefined,choiceTitles,choiceArtists,entry:specialEntry(candidate),confirmedCover:candidate.confirmedCover};
-  }));
-  for(const result of checked){
-   const track=result.status==='fulfilled'&&result.value;
-   if(track)(wheelPrefs.avoidSongs&&alreadyHeard(track,track)?heard:fresh).push(track);
-  }
- }
- const tracks=enough(fresh)?fresh:[...fresh,...heard];
- if(tracks!==fresh&&heard.length)toast('La sélection contient trop peu de titres inédits. Certains titres déjà joués pourront revenir.');
- if(!enough(tracks)&&settings.musicGame==='covers')throw vinylSelectionError(musicQuestions(tracks,settings).length,required);
- if(!enough(tracks)&&config.musicGame==='bingo'){
-  const playable=musicQuestions(tracks,settings).length;
-  throw Error(`Bingo : ${playable} / 40 ${config.challenge==='artist'?'artistes distincts':'titres distincts'} vérifiés dans cette recherche. Ajoutez une autre playlist ou relancez la recherche.`);
- }
- if(!allowPartial&&!enough(tracks))throw Error(limit<ordered.length?'Pas assez d’extraits vérifiés dans les titres testés. Réduisez le nombre de questions ou réessayez.':'Cette sélection ne contient pas assez d’extraits disponibles pour ce jeu.');
- const ids=selection.map(([id])=>id);
- const name=ids.length===1&&ids[0]==='mix'?'Toutes les musiques':selection.map(([,label])=>label).join(' + ');
- if(ids.length===1){
-  const id=ids[0];
-  const previous=verifiedPlaylists[id]?.tracks||[];
-  verifiedPlaylists[id]={id,name,tracks:[...new Map([...previous,...tracks].map(track=>[track.id,track])).values()].slice(-150)};
-  try{write('declic.verifiedPlaylists',verifiedPlaylists);}catch{/* Le cache reste disponible en mémoire. */}
- }
- catalogPool={name,tracks,themeKey:'',playlistIds:ids};
- config.catalogFrom='explorer';persistPool();saveConfig();
-}
-function musicCardCompatibility(candidate){
- const audio=candidate.preview?.preview;
- const cover=coverEntry(candidate.title,candidate.artist)||candidate.confirmedCover;
- return MUSIC_GAMES.map(([id,name])=>{
-  const missing=[];
-  if(!audio)missing.push('Source audio à associer');
-  if(id==='timeline'&&!timelineEntry(candidate,false))missing.push('Année du catalogue requise');
-  if(id==='coversQuiz'&&!cover)missing.push('Paire originale / reprise validée requise');
-  if(id==='covers'&&!candidate.artwork)missing.push('Pochette à associer');
-  return {id,name,missing,notes:id==='coversQuiz'?'La direction choisie et la disponibilité de l’autre enregistrement doivent être contrôlées.':id==='covers'?'La pochette et les trois propositions distinctes seront contrôlées à la préparation.':id==='timeline'?'Chronoscope nécessite aussi une sélection de dates adaptées.':'La disponibilité audio et la sélection complète sont vérifiées avant le jeu.'};
- });
-}
-function specialEntry(candidate){
- const {title,artist,year,work,workUnconfirmed,playlists}=candidate;
- switch(config.musicGame){
-  case 'timeline':return timelineEntry(candidate,isScreenSelection(selectedPlaylists));
-  case 'soundtrack':{
-   const category=config.soundtrackCategory||'soundtrack';
-   const tags=category==='soundtrack'?['films','disney']:category==='tvThemes'?['tv','series','shows','cartoons']:['films','disney','tv','series','shows','cartoons'];
-   return work&&!workUnconfirmed&&tags.some(tag=>playlists?.includes(tag))?[title,artist,frenchScreenTitle(work)]:null;
-  }
-  case 'coversQuiz':{
-   return coverEntry(title,artist)||(candidate.confirmedCover?[title,artist,candidate.confirmedCover.artist,candidate.confirmedCover.title,title]:null);
-  }
-  default:return [];
- }
-}
-async function completeCoverEntries(entries){
- const completed=[];
- let originals=new Map();
- if(entries.some(row=>row.track.confirmedCover))try{const data=await hostRequest('/api/library/candidates?playlist=mix');originals=new Map(data.tracks.map(t=>[t.id,t.preview]));}catch{}
- for(let offset=0;offset<entries.length;offset+=6){
-  const batch=entries.slice(offset,offset+6);
-  const queries=new URLSearchParams(batch.map(({entry})=>['q',((entry[3]||entry[0])+' '+entry[2]).slice(0,180)]));
-  let results=[];try{results=(await hostRequest('/api/library/previews?'+queries)).results||[];}catch{}
-  const checked=await Promise.all(batch.map(async (row,i)=>{const originalTrack=originals.get(row.track.confirmedCover?.originalId)||matchSpecialTrack(results[i]||[],row.entry[3]||row.entry[0],row.entry[2],undefined,{exactArtist:true});if(originalTrack&&(config.explicit||!originalTrack.explicit)){try{await checkPreview(originalTrack.preview);return {...row,originalTrack};}catch{}}return row;}));
-  completed.push(...checked);
- }
- return orientCoverEntries(completed,config.coversDirection);
-}
-async function loadSpecialQuestions(mode,fromLibrary=false){
- if(fromLibrary){
-  const count=mode==='timeline'?Math.max(5,Number(config.timelineCount)||5)+1:Number(config.count)||10;
-  let entries=catalogPool.tracks.map(track=>({track,entry:track.entry}));
-  if(mode==='coversQuiz')entries=await completeCoverEntries(entries);
-  return specialQuestions(mode,entries,{...config,count,screenOptions:isScreenSelection(selectedPlaylists)?catalogPool.tracks[0]?.screenOptions:undefined});
- }
- const entries=[];
- const selected=config.catalogFrom==='explorer'?catalogPool.tracks:[];
- if(mode==='timeline'&&selected.filter(track=>track.year>0).length>=6){
-  const entries=selected.filter(track=>track.year>0).map(track=>({track,entry:[track.title,track.artist,track.year]}));
-  return specialQuestions(mode,entries,{...config,count:Number(config.timelineCount||5)+1});
- }
- if(isCinema(mode)&&selected.length){
-  const checked=await Promise.allSettled(selected.filter(track=>(config.explicit||!track.explicit)&&specialEntry(track)).map(async track=>{
-   await checkPreview(track.preview);
-   return {track,entry:specialEntry(track)};
-  }));
-  return specialQuestions(mode,checked.filter(result=>result.status==='fulfilled').map(result=>result.value),config);
- }
- const source=mode==='allSoundtracks'?[...SPECIAL_TRACKS.soundtrack,...SPECIAL_TRACKS.tvThemes]:SPECIAL_TRACKS[mode];
- const distinct=mode==='allSoundtracks'?[...new Map(source.map(entry=>[entry[2],entry])).values()]:source;
- const seeds=shuffle(distinct);
- const needed=mode==='timeline'?Math.max(6,Number(config.timelineCount||5)+1):config.count;
- for(let i=0;i<seeds.length&&entries.length<(mode==='coversQuiz'&&config.coversDirection!=='cover'?needed*2:needed);i+=3){
-  const batch=await Promise.allSettled(seeds.slice(i,i+3).map(async entry=>{
-   const [title,artist,,alternateTitle,providerTitle]=entry;
-   const data=await apiJSON('/api/music/search?q='+encodeURIComponent((mode==='coversQuiz'?providerTitle||title:title)+' '+artist));
-   const track=matchSpecialTrack(data.tracks||[],title,artist,mode==='coversQuiz'?providerTitle:alternateTitle,{exactArtist:mode==='coversQuiz'});
-   if(track&&(mode==='coversQuiz'||isCinema(mode))){
-    if(!config.explicit&&track.explicit)return null;
-    await checkPreview(track.preview);
-   }
-   return track?{entry,track}:null;
-  }));
-  for(const item of batch)if(item.status==='fulfilled'&&item.value)entries.push(item.value);
- }
- if(!entries.length&&mode!=='coversQuiz'&&!isCinema(mode))throw Error('Aucun extrait de cette sélection n’est disponible sur Deezer pour le moment.');
- return specialQuestions(mode,mode==='coversQuiz'?await completeCoverEntries(entries):entries,{...config,count:needed});
-}
+async function prepareLibrarySelection(...args){return hostCommands.prepareLibrarySelection(hostCommandContext,...args);}
+async function resolvePlaylistSelection(...args){return hostCommands.resolvePlaylistSelection(hostCommandContext,...args);}
+function musicCardCompatibility(...args){return hostCommands.musicCardCompatibility(hostCommandContext,...args);}
+function specialEntry(...args){return hostCommands.specialEntry(hostCommandContext,...args);}
+async function completeCoverEntries(...args){return hostCommands.completeCoverEntries(hostCommandContext,...args);}
+async function loadSpecialQuestions(...args){return hostCommands.loadSpecialQuestions(hostCommandContext,...args);}
 async function apiJSON(path){const res=await fetch(path,{signal:AbortSignal.timeout(45000)});const data=await res.json();if(!res.ok)throw Error(data.error||'Le catalogue n’a pas répondu. Réessayez dans un instant.');return data;}
-async function loadThemes(){catalogMessage='Recherche des extraits disponibles…';render();const key=config.themes.join(','),data=await apiJSON('/api/music/selection?themes='+encodeURIComponent(key));catalogPool={name:data.name,tracks:data.tracks,themeKey:key};config.catalogFrom='themes';config.source='catalog';persistPool();saveConfig();catalogMessage=`${data.tracks.length} titres avec un extrait disponible. Les titres seront mélangés au lancement.`;}
-async function loadPlaylist(id){const data=await apiJSON('/api/music/playlist?id='+encodeURIComponent(id));if(!data.tracks.length)throw Error('Cette playlist ne contient pas d’extrait disponible. Essayez une autre sélection.');catalogPool={name:data.name,tracks:data.tracks,themeKey:''};config.catalogFrom='explorer';config.source='catalog';catalogResults={tracks:data.tracks,playlists:[]};catalogSearchType='tracks';persistPool();saveConfig();catalogMessage=`${data.tracks.length} titres jouables importés${data.limited?' parmi les 100 premiers de la playlist':''}.`;}
-async function withBusy(task){if(busy)return;busy=true;render();try{await task();}catch(e){catalogMessage=e.message||'Impossible de charger cette sélection.';toast(catalogMessage);}finally{busy=false;render();}}
+async function loadThemes(...args){return hostCommands.loadThemes(hostCommandContext,...args);}
+async function loadPlaylist(...args){return hostCommands.loadPlaylist(hostCommandContext,...args);}
+async function withBusy(...args){return hostCommands.withBusy(hostCommandContext,...args);}
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(!b||b.disabled)return;const act=b.dataset.action,v=b.dataset.value;
  if(view==='catalog'&&act!=='v2-preview'){desk?.stop();$('#catalog-player')?.classList.add('hidden');}
  if(act==='v3-buzz'){if(showAnimations&&game?.showAnimations!==false&&!matchMedia('(prefers-reduced-motion: reduce)').matches)navigator.vibrate?.(30);send({type:'buzz'});return;}
