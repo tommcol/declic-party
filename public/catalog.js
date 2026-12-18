@@ -1,9 +1,9 @@
 import {baseVersionTitle} from './music-versions.js';
 import {normalize,randomUUID,uniqueMusicQuestions} from './engine.js';
 import {lookupWorkPoster,workReleaseYear} from './work-posters.js';
-import {cleanScreenWorkTitle} from './screen-titles.js';
+import {CHALLENGES,isChronologyPlaylist,screenTitle} from './catalog-display.js';
+export {CHALLENGES,isChronologyPlaylist,screenTitle};
 export const THEMES=[['fr','🇫🇷','Variété française','Des classiques aux refrains récents'],['pop','🎸','Pop & rock','Les voix et les riffs incontournables'],['dance','🪩','Disco & dance','De quoi faire danser la salle'],['rap','🎤','Rap français','Flow, refrains et générations'],['eighties','📼','Les années 80','Une sélection de titres de cette décennie'],['family','🌈','En famille','Petits et grands dans la même équipe']];
-export const CHALLENGES=[['title','🎵','Le titre'],['artist','🎤','L’artiste'],['both','⚡','Titre + artiste'],['cover','🖼️','Pochette mystère'],['artistTitle','💿','Parmi ses titres'],['mix','🎲','Surprise !']];
 export function shuffle(values){const a=[...values];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
 export const cleanTitle=s=>baseVersionTitle(s).replace(/\s*\((?:.*?remaster.*?|.*?version.*?|.*?edition.*?)\)\s*/gi,' ').replace(/\s*-\s*(?:remaster|radio edit).*$/i,'').trim();
 // The year belongs to the recording listed here, not to a later reissue.
@@ -107,7 +107,6 @@ export function matchSpecialTrack(tracks,title,artist,alternateTitle,{exactArtis
  const artistKey=normalize(artist);
  return tracks.find(t=>t.preview&&titles.includes(normalize(cleanTitle(t.title)))&&(exactArtist?exactCoverArtist(t.artist,artist):normalize(t.artist).startsWith(artistKey)));
 }
-export function isChronologyPlaylist(id){return /^(?:year-|decade-)\d{4}$|^\d{4}$/.test(String(id));}
 export function timelineEntry(track,screen=false){
  if(screen){if(!track.work||track.workUnconfirmed)return null;const title=frenchScreenTitle(track.work),year=workReleaseYear(track.work)||workReleaseYear(title);return year?[title,cleanTitle(track.title)+' · '+track.artist,year]:null;}
  return Number.isInteger(track.year)&&track.year>=1900?[track.title,track.artist,track.year]:null;
@@ -137,7 +136,6 @@ export function orientCoverEntries(entries,direction='cover'){
  }
  return out;
 }
-export function screenTitle(value){return cleanScreenWorkTitle(value);}
 
 const frenchWorks={ladyandthetramp:'La Belle et le Clochard',thelionking:'Le Roi Lion',beautyandthebeast:'La Belle et la Bête',thelittlemermaid:'La Petite Sirène',tangled:'Raiponce',frozen:'La Reine des neiges',moana:'Vaiana, la légende du bout du monde',thejunglebook:'Le Livre de la jungle',snowwhiteandthesevendwarfs:'Blanche-Neige et les Sept Nains',sleepingbeauty:'La Belle au bois dormant',cinderella:'Cendrillon',despicableme:'Moi, moche et méchant',despicableme2:'Moi, moche et méchant 2',thearistocats:'Les Aristochats',thehunchbackofnotredame:'Le Bossu de Notre-Dame',theprincessandthefrog:'La Princesse et la Grenouille',theincredibles:'Les Indestructibles',findingnemo:'Le Monde de Nemo',findingdory:'Le Monde de Dory',ghostbusters:'SOS Fantômes',thebodyguard:'Bodyguard',backtothefuture:'Retour vers le futur',thepinkpanther:'La Panthère rose',thefreshprinceofbelair:'Le Prince de Bel-Air',thesimpsons:'Les Simpson'};
 export const SCREEN_PLAYLISTS=['cartoons','films','series','tv','shows','disney'];

@@ -1,7 +1,7 @@
 // Keep shared rules in their original cascade order. Only drop selectors whose
 // leading scope identifies an interface that /join cannot render. Preserve
 // unknown at-rules and mixed selector groups, including all animation keyframes.
-const exclusive=/^(?:#app\s*)?\[data-show-role=(?:"(?:tv|host)"|'(?:tv|host)'|(?:tv|host))\]|^(?:html\s*)?\.(?:tv-canvas|tv-display|tv-shell|show-backdrop|host-home|regie-studio|music-library)(?![\w-])/;
+const exclusive=/^(?:#app\s*)?\[data-show-role=(?:"(?:tv|host)"|'(?:tv|host)'|(?:tv|host))\]|^(?:html\s*)?\.(?:tv-canvas|tv-display|tv-shell|show-backdrop|host-home|regie-studio|music-library)(?![\w-])|^\.(?:regie-|music-library-|cartoucheur-)\w[\w-]*/;
 export function playerCSS(source){
  let result='',start=0,quote='',comment=false,paren=0,depth=0,open=-1;
  for(let i=0;i<source.length;i++){

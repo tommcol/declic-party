@@ -6,22 +6,30 @@ import {qcmVerdictForGame} from './qcm-verdict.js';
 import {ruleDemoSteps,gameRuleSummary,gameExample,recordingCredit} from './rule-demo.js';
 import {emptyMusicPool,compatiblePlaylistGroups as filterPlaylistGroups,requiredPlaylistSize,rouletteGameEligible,rouletteGameSettings} from './selection-plan.js';
 import {gameStatus,hostBack,liveGameWarning,afterGameState,roundStartKey,hostAutoStartAllowed,nextTimelineStartKey,isEveningRegieView} from './host-navigation.js';
-import {preloadStageMotion,normalizeLobbyPreview,playlistShowTheme,showRoundSummary,roundHighlights,vinylVoteCounts,showScene,showVenue,stageReaction,playTVEntrance,playTVVerdict,updateTVRound,updateLobbyArrivals,updateShow,reactAvatars,regieLiveInstruction} from './show.js';
+import {updateShowIdentity,normalizeLobbyPreview,playlistShowTheme,showRoundSummary,roundHighlights,vinylVoteCounts,showScene,showVenue,stageReaction,reactAvatars,regieLiveInstruction} from './show-shared.js';
 import {teamCards,teamGather,teamHost} from './team-ui.js';
 import {changeRoulette,rouletteView,rouletteAdvanceAt,wheelChoices,wheelSector,wheelTurn,roulettePresentation,wheelReel} from './roulette.js';
-import {tyrolienScreen,mountainPanel,mountainMoment,mountainExplanation,mountainReaction} from './tyrolien-ui.js';
-import {setWorkPosters} from './work-posters.js';
-import {THEMES,CHALLENGES,musicQuestions,shuffle,SPECIAL_TRACKS,matchSpecialTrack,specialQuestions,screenTitle,frenchScreenTitle,isScreenSelection,screenChoiceWorks,isChronologyPlaylist,timelineEntry,coverPair,coverEntry,orientCoverEntries,vinylArtistProfile} from './catalog.js';
+import {createDeferredModule} from './deferred-module.js';
+const tyrolienUI=createDeferredModule(()=>import('./tyrolien-ui.js'));
+import {CHALLENGES,screenTitle,isChronologyPlaylist} from './catalog-display.js';
+const hostEntry=!['/join','/tv','/cartoucheur'].includes(location.pathname);
+const {musicQuestions,shuffle,SPECIAL_TRACKS,matchSpecialTrack,specialQuestions,frenchScreenTitle,isScreenSelection,screenChoiceWorks,timelineEntry,coverPair,coverEntry,orientCoverEntries,vinylArtistProfile}=hostEntry?await import('./catalog.js'):{};
 import {randomUUID,createGame,applyAction,publicGame,DEMO,targets,gameSettings,isBuzzer,isProgressive,LISTEN_STEPS,audioRemaining,listeningLimit,roundOutcome,responseElapsed,roundStatistics,roundSuccessRates,bingoProgress,bingoGrandWinners,BINGO_CARD_SIZE,BINGO_DRAW_SIZE,competitionRanking,compareTimeline,eveningGameResult,eveningTotals,roundProgress,playedTrackIds,musicPerformance,eveningDistinctions,saveGameSnapshot} from './engine.js';
 // Only the régie and TV generate invitations; phones never need the QR encoder.
 const qrcode=['/join','/cartoucheur'].includes(location.pathname)?null:(await import('./qrcode.js')).default;
-import {SoundDesk,storeBlob,getBlob} from './audio.js';
+import {storeBlob,getBlob} from './media-store.js';
+const audioEntry=hostEntry||location.pathname==='/tv';
+const {SoundDesk}=audioEntry?await import('./audio.js'):{};
 import {normalizeShowCue,SHOW_EFFECTS,CARTOUCHEUR_BANKS,CARTOUCHEUR_SAMPLES,cartoucheurSampleUrl} from './spectacle.js';
-const tvModules=location.pathname==='/tv'?await Promise.all([import('./show-events.js'),preloadStageMotion()]):null;
-const triggerStageEvent=tvModules?.[0].triggerStageEvent||(()=>{});
-import {worldCue} from './show-sound.js';
-const {playFinale,clearFinale}=location.pathname==='/tv'?await import('./show-finale.js'):{playFinale:()=>false,clearFinale:()=>{}};
-import {rewardPlan,showBroadcastReward,clearBroadcastReward} from './show-broadcast.js';
+const tvEntry=location.pathname==='/tv';
+const tvModules=tvEntry?await Promise.all([import('./show-events.js'),import('./show-tv.js'),import('./show-finale.js'),import('./show-broadcast.js')]):null;
+if(tvModules)await tvModules[1].preloadStageMotion();
+const triggerStageEvent=tvModules?.[0].triggerStageEvent;
+const {playTVEntrance,playTVVerdict,updateTVRound,updateLobbyArrivals}=tvModules?.[1]||{};
+const updateShow=tvModules?.[1].updateShow||updateShowIdentity;
+const {playFinale,clearFinale}=tvModules?.[2]||{};
+const {rewardPlan,showBroadcastReward,clearBroadcastReward}=tvModules?.[3]||{};
+const {worldCue}=audioEntry?await import('./show-sound.js'):{};
 // The target is captured before import, so returning to another screen never mounts an obsolete tool.
 function loadTool(region,loader,mount){
  region.innerHTML='<p class="help" role="status">Chargement…</p>';
@@ -155,8 +163,8 @@ if(config.musicGame==='soundtrack'){
  config.challenge='title';
  write('declic.config',config);
 }
-const desk=new SoundDesk();
-desk.configureOutput(read('declic.audioOutput',null));
+const desk=SoundDesk?new SoundDesk():null;
+desk?.configureOutput(read('declic.audioOutput',null));
 let outputDevices=[];
 function audioOutputButton(){
  const preference=desk.outputPreference;
@@ -182,7 +190,7 @@ async function changeAudioOutput(id,label){
  render();await audioOutputDialog();
 }
 const mixLevels=read('declic.mixLevels',{});
-for(const [channel,level] of Object.entries(mixLevels))desk.setLevel(channel,level);
+for(const [channel,level] of Object.entries(mixLevels))desk?.setLevel(channel,level);
 let showAuto=read('declic.showAuto',false);
 let deskTab='participants', deskPlayerFilter='', deskPlayerPage=0;
 const deskScorePages={game:0,evening:0};
@@ -205,7 +213,7 @@ function arrivalSoundButton(){
 function lobbyAmbienceButton(){
  return `<button class="btn ghost" data-action="lobby-ambience" aria-pressed="${lobbyAmbience}">Ambiance du plateau · ${lobbyAmbience?'activée':'coupée'}</button>`;
 }
-desk.muted=read('declic.muted',false);
+if(desk)desk.muted=read('declic.muted',false);
 let activeEvening=null, eveningStatus='loading', changingEvening=false;
 let wheel=null,localWheel=null,wheelTimer=null,wheelCelebration=null;
 const wheelPrefs={avoidSongs:true,...read('declic.wheelFilters',{})};
@@ -271,7 +279,7 @@ const tvInstanceId=randomUUID();
 let tvAudioEnabled=false,tvAudioOwner=null,tvAudioReady=null;
 const tvAudioClips=new Map();let tvAudioRequestedId=null;
 addEventListener('pagehide',()=>{
- desk.stopCartoucheur();
+ desk?.stopCartoucheur();
  if(role==='tv'&&tvAudioEnabled)channel.postMessage({type:'tv-audio-owner',owner:null,previous:tvInstanceId});
 });
 let remoteEnergy=0,remoteEnergyAt=0;
@@ -349,7 +357,7 @@ function saveConfig(){
  }
 }
 function brand(){return '<button class="brand" data-action="home" aria-label="Déclic Party, accueil"><span>ϟ</span>Déclic Party</button>';}
-function header(){const deskActions=role==='host'&&['salon','setup','studio','history'].includes(view);return `<header class="topbar">${brand()}<nav class="nav" aria-label="Navigation principale"><button class="${['home','setup','studio'].includes(view)?'active':''}" data-action="home">Accueil</button><button class="${view==='catalog'?'active':''}" data-action="v2-catalog">Les musiques</button><button class="${view==='help'?'active':''}" data-action="help">Comment jouer</button></nav>${role==='host'&&!deskActions?'<div class="topbar-host-actions"><button class="btn ghost" data-action="app-back">← Retour</button><button class="btn ghost" data-action="screen">Écran TV</button><button class="btn ghost" data-action="cartoucheur-open">Cartoucheur</button></div>':''}</header>`;}
+function header(){if(role==='player')return '<header class="topbar">'+brand()+'<button class="btn ghost" data-action="v2-return">Revenir au jeu</button></header>';const deskActions=role==='host'&&['salon','setup','studio','history'].includes(view);return `<header class="topbar">${brand()}<nav class="nav" aria-label="Navigation principale"><button class="${['home','setup','studio'].includes(view)?'active':''}" data-action="home">Accueil</button><button class="${view==='catalog'?'active':''}" data-action="v2-catalog">Les musiques</button><button class="${view==='help'?'active':''}" data-action="help">Comment jouer</button></nav>${role==='host'&&!deskActions?'<div class="topbar-host-actions"><button class="btn ghost" data-action="app-back">← Retour</button><button class="btn ghost" data-action="screen">Écran TV</button><button class="btn ghost" data-action="cartoucheur-open">Cartoucheur</button></div>':''}</header>`;}
 function footer(){return '<footer class="footer"><span>De la musique et des déclics.</span><span>Déclic ! · Le studio de vos soirées · v0.5</span></footer>';}
 function savedMusicGame(key){
  const saved=read(key,null);
@@ -521,8 +529,27 @@ function beginPendingAnswer(details){
  },2200);
  return true;
 }
+function needsTyrolien(){return Boolean(game?.tyrolien||game?.mountain);}
+function warmTyrolien(){void tyrolienUI.load().catch(()=>{});}
+function renderTyrolienLoading(){
+ const root=$('#app');
+ const failed=tyrolienUI.status==='failed';
+ const key=failed?'failed':'loading';
+ if(root.dataset.tyrolienLoading===key&&root.firstElementChild?.classList.contains('phone-shell'))return;
+ root.dataset.tyrolienLoading=key;
+ root.dataset.showRole=role;
+ root.innerHTML='<main class="phone-shell"><p role="'+(failed?'alert':'status')+'">'+(failed?'Le Tyrolien n’a pas pu être chargé.':'Préparation du Tyrolien…')+'</p>'+(failed?'<button class="btn primary" data-action="reload-interface">Actualiser</button>':'')+'</main>';
+}
 function render(){
  eveningPresence();
+ if(game?.showPreview?.game==='tyrolien'||localLobbyPreview?.game==='tyrolien'||role==='host'&&view==='setup'&&config.musicGame==='tyrolien')warmTyrolien();
+ if(needsTyrolien()&&!tyrolienUI.value){
+  renderedWindow=roundWindow();
+  renderTyrolienLoading();
+  if(tyrolienUI.status!=='failed')void tyrolienUI.load().then(()=>{if(needsTyrolien())render();},()=>{if(needsTyrolien())renderTyrolienLoading();});
+  return;
+ }
+ delete $('#app').dataset.tyrolienLoading;
  if(role==='player'&&pressedAnswer&&pressedAnswer===(currentQ()?.id||'vote')&&roundWindow()==='open'){answerRenderDeferred=true;return;}
  renderedWindow=roundWindow();
  if(role==='host'){
@@ -612,7 +639,7 @@ function render(){
    return;
   }
  a.classList.toggle('party-interface',role!=='host'||view!=='home');
- if($('#catalog-player'))desk.stop();
+ if($('#catalog-player'))desk?.stop();
  if(role==='host'&&view==='music-hub'){
   if($('#official-music-hub'))return;
   a.innerHTML='<div class="shell"><main id="official-music-hub" class="music-library music-hub">'+musicHubMarkup()+'</main></div>';
@@ -689,8 +716,8 @@ function render(){
  if(game?.tyrolien&&(role!=='host'||view==='studio')&&!presentation){
   const form=$('#ty-start-form');
   if(form)tyrolienDraft={...tyrolienDraft,...Object.fromEntries(new FormData(form)),bonuses:form.elements.bonuses.checked};
-  const markup=tyrolienScreen(game.tyrolien,role,esc,invitationMarkup(),room,tyrolienDraft,game.teamPlan,role==='host'?teamAdmin()+previousTeamGames():'')+eveningRanking()+(role==='host'?'<div class="row"><button class="btn ghost" data-action="evening-salon">Retour au salon</button></div>'+(game.phase==='finished'?nextGameActions():''):'');
-  if(role==='host')renderDesk(a,markup);else a.innerHTML=markup;
+  const markup=tyrolienUI.value.tyrolienScreen(game.tyrolien,role,esc,invitationMarkup(),room,tyrolienDraft,game.teamPlan,role==='host'?teamAdmin()+previousTeamGames():'')+eveningRanking()+(role==='host'?'<div class="row"><button class="btn ghost" data-action="evening-salon">Retour au salon</button></div>'+(game.phase==='finished'?nextGameActions():''):'');
+  if(role==='host')renderDesk(a,markup);else replaceChanged(a,markup,'tyrolien-legacy');
   return;
  }
  if(role==='tv'){
@@ -1491,7 +1518,7 @@ function mountainStats(){
  ${row.average==null?'':`· ${(row.average/1000).toFixed(2)} s en moyenne`}</p>`).join('')}</details>`:'';
 }
 function mountainMarkup(){
- return mountainPanel(game,role,esc,showAnimations&&game.showAnimations!==false,roundNow());
+ return game?.mountain?tyrolienUI.value.mountainPanel(game,role,esc,showAnimations&&game.showAnimations!==false,roundNow()):'';
 }
 function showControlStatus(){
  const phase=game.phase;
@@ -1672,7 +1699,7 @@ function gameMicroCue(){
  const name=id=>game.teams.find(player=>player.id===id)?.name;
  const round=game.history?.at(-1);
  if(game.phase!=='reveal'||!round||round.question.id!==currentQ()?.id)return null;
- if(game.mountain)return mountainExplanation(game).join(' ')||null;
+ if(game.mountain)return tyrolienUI.value.mountainExplanation(game).join(' ')||null;
  if(game.settings?.bingo){
   const milestones=(round.bingoProgressions||[]).filter(row=>row.count>row.previous&&row.previous<3);
   if(!milestones.length)return null;
@@ -2583,7 +2610,7 @@ function personalPhoneScreen(){
  }
  return original;
 }
-function phoneScreen(){if(game?.settings?.survival)return survivalPhone(currentQ());if(game?.timelineMode)return timelinePhone();if(game?.settings?.bingo)return bingoPhone();const q=currentQ();if(['coversQuiz','soundtrack'].includes(q?.target)&&['ready','playing','paused','reveal'].includes(game.phase))return battlePhone(q);if(q?.target==='coverChoice'&&['ready','playing','paused','reveal'].includes(game.phase))return vinylPhone(q);const me=game?.teams?.find(t=>t.id===teamId),ph=game?.phase,r=game?.me||{},parts=r.parts||[],locked=game?.input==='qcm'?(r.attempts||0)>=(game.joker?.retry?2:1):(r.attempts||0)>=5||q&&targets(q).every(p=>parts.includes(p));if(!game)return '<main class="phone-shell"><div class="empty">Connexion à la partie…</div></main>';const draft=replyDraft[q?.id]||{}, mountainTeam=game.mountain?.teams.find(team=>team.id===game.mountain.team);return `<main class="phone-shell ${ph==='playing'?'phone-question':''}"><div class="row">${brand()}${phoneScore()}</div><span class="connection ${connected?'':'offline'}">${connected?'● Dans la partie':'○ Reconnexion en cours…'}</span>${mountainTeam?`<p class="ty-player-team ty-phone-banner" style="--team:${mountainTeam.color}">${esc(mountainTeam.icon)} ${esc(mountainTeam.name)} · ${mountainTeam.eliminated?'Hors course par équipes':`Palier ${mountainTeam.position}/${game.mountain.levels}`}</p>`:''}${game.mountain?mountainReaction(game,esc,game.showAnimations!==false,roundNow()):''}${mountainTeam?.eliminated&&ph!=='finished'?spectatorPointsLine():''}<section class="stage"><div class="stage-content">${ph==='lobby'?(game.showPreview?.stage==='rules'?`<span class="eyebrow">AVANT DE JOUER</span><h1>Les règles</h1><p class="help">${esc(gameRuleSummary(game.showPreview.game||game.musicGame))}</p>`:'<div class="big-emoji">🙌</div><h1>Vous êtes dans la place !</h1><p class="help">L’animateur lance la partie dès que tout le monde est prêt.</p>'):ph==='finished'?stage()+spectatorPointsLine():ph==='reveal'?`<span class="eyebrow">LA BONNE RÉPONSE</span><h2>${esc(targets(q)[0]==='answer'&&!['coverChoice','timeline'].includes(q.target)?q.answer:q.title||q.answer)}</h2>${q.target==='screenWork'?workVisual(q)+workCredit(q):`<p class="reveal-artist">${esc(q.artist||'')}</p>`}<div class="round-points">+${r.total||0} points${(game.settings?.chain&&me?.eliminated||mountainTeam?.eliminated&&game.mountain?.separateSpectatorPoints)?' hors compétition':game.settings?.chain&&r.correct&&game.index+1<game.total?' à risque':''}</div>${r.selectedChoice?`<p>Votre choix · ${esc(r.selectedChoice)}</p>`:''}${game.mountain?`<p>${r.correct?'Bonne réponse':r.attempts?'Réponse incorrecte':'Sans réponse'}</p>`:''}${scoreBreakdown(r)}${questionExplanation(q)}${recordingCreditMarkup(q)}`:ph==='ready'?'<div class="big-emoji">👀</div><h1>La suite arrive…</h1>':ph==='paused'?'<div class="big-emoji">Ⅱ</div><h1>Petite pause.</h1><p class="help">On reprend avec l’animateur.</p>':roundNow()<game.startAt?`<h1 class="countdown">${Math.max(1,Math.ceil((game.startAt-roundNow())/1000))}</h1><p class="help">À vos marques…</p>`:`<span class="eyebrow">QUESTION ${questionNumber()}</span><h1>${esc(q.prompt)}</h1>${q.displayArtist?`<div class="artist-cue">${esc(q.displayArtist)}</div>`:''}${(q.target==='cover'||game.effect==='image')&&q.artwork?`<img src="${esc(q.artwork)}" alt="Pochette mystère" data-mystery>`:''}${listeningMarkup()}${game.settings?.chain&&ph==='playing'?chainControls(me):''}${game.input==='buzzer'?buzzerPanel():me?.eliminated&&!game.settings?.chain?'<p class="help">Vous êtes éliminé. Vous pouvez suivre la partie.</p>':locked?(r.selectedChoice?`<p role="status">Réponse reçue · ${esc(r.selectedChoice)}</p>`:'<div class="big-emoji" aria-hidden="true">✉️</div><p class="help" role="status">Réponse enregistrée. Verdict à la révélation !</p>'):game.input==='qcm'?(q.target==='timeline'?timelineOptions(q):`<div class="options ${q.optionArtwork?'cover-options':''}">${q.options.map((o,i)=>`<button class="option" data-action="answer" data-value="${esc(o)}"><span class="letter">${'ABCDE'[i]}</span>${q.optionArtwork?`<img src="${esc(q.optionArtwork[i])}" alt="Pochette ${esc(o)}" width="160" height="160">`:esc(o)}</button>`).join('')}</div>`):q.musical?`<form id="answer-form" data-question="${esc(q?.id)}" class="music-reply">${targets(q).map(part=>`<label>${part==='title'?'Le titre':'L’artiste'} ${parts.includes(part)?'✓':''}<input name="${part}" aria-label="${part==='title'?'Titre':'Artiste'}" placeholder="${part==='title'?'Le titre du morceau…':'Le nom de l’artiste…'}" maxlength="180" value="${esc(draft[part]||'')}" ${parts.includes(part)?'disabled':''} autocomplete="off"></label>`).join('')}<button class="btn lime full" type="submit">Valider ma réponse →</button></form><p class="help">${parts.length?'✓ Réponse partielle validée. Continuez !':r.attempts?'Pas encore… Vous pouvez réessayer.':'Titre et artiste peuvent être validés séparément.'} · ${r.attempts||0}/5 essais</p>`:`<form id="answer-form" data-question="${esc(q?.id)}" class="textreply"><input name="answer" aria-label="Votre réponse" placeholder="Votre réponse…" value="${esc(draft.answer||'')}" maxlength="180" required autocomplete="off"><button class="btn lime" type="submit" aria-label="Valider ma réponse">→</button></form>`}${timerMarkup()}`}${game.settings?.survival&&Number.isInteger(me?.lives)?`<p class="help">${me.lives?'♥ '.repeat(me.lives).trim()+' · '+me.lives+' vie(s)':'Vous continuez pour le classement de la soirée.'}</p>`:''}${ph!=='playing'?chainControls(me):''}</div></section>${game.mountain?mountainMarkup():''}${mountainStats()}${jokerPanel()}${eveningRanking()}<div class="control" style="margin-top:20px"><span class="eyebrow">LE CLASSEMENT</span>${leaderboard()}${game.history?.length?'<button class="textbtn" data-action="v2-history">Le détail des manches →</button>':''}</div></main>`;}
+function phoneScreen(){if(game?.settings?.survival)return survivalPhone(currentQ());if(game?.timelineMode)return timelinePhone();if(game?.settings?.bingo)return bingoPhone();const q=currentQ();if(['coversQuiz','soundtrack'].includes(q?.target)&&['ready','playing','paused','reveal'].includes(game.phase))return battlePhone(q);if(q?.target==='coverChoice'&&['ready','playing','paused','reveal'].includes(game.phase))return vinylPhone(q);const me=game?.teams?.find(t=>t.id===teamId),ph=game?.phase,r=game?.me||{},parts=r.parts||[],locked=game?.input==='qcm'?(r.attempts||0)>=(game.joker?.retry?2:1):(r.attempts||0)>=5||q&&targets(q).every(p=>parts.includes(p));if(!game)return '<main class="phone-shell"><div class="empty">Connexion à la partie…</div></main>';const draft=replyDraft[q?.id]||{}, mountainTeam=game.mountain?.teams.find(team=>team.id===game.mountain.team);return `<main class="phone-shell ${ph==='playing'?'phone-question':''}"><div class="row">${brand()}${phoneScore()}</div><span class="connection ${connected?'':'offline'}">${connected?'● Dans la partie':'○ Reconnexion en cours…'}</span>${mountainTeam?`<p class="ty-player-team ty-phone-banner" style="--team:${mountainTeam.color}">${esc(mountainTeam.icon)} ${esc(mountainTeam.name)} · ${mountainTeam.eliminated?'Hors course par équipes':`Palier ${mountainTeam.position}/${game.mountain.levels}`}</p>`:''}${game.mountain?tyrolienUI.value.mountainReaction(game,esc,game.showAnimations!==false,roundNow()):''}${mountainTeam?.eliminated&&ph!=='finished'?spectatorPointsLine():''}<section class="stage"><div class="stage-content">${ph==='lobby'?(game.showPreview?.stage==='rules'?`<span class="eyebrow">AVANT DE JOUER</span><h1>Les règles</h1><p class="help">${esc(gameRuleSummary(game.showPreview.game||game.musicGame))}</p>`:'<div class="big-emoji">🙌</div><h1>Vous êtes dans la place !</h1><p class="help">L’animateur lance la partie dès que tout le monde est prêt.</p>'):ph==='finished'?stage()+spectatorPointsLine():ph==='reveal'?`<span class="eyebrow">LA BONNE RÉPONSE</span><h2>${esc(targets(q)[0]==='answer'&&!['coverChoice','timeline'].includes(q.target)?q.answer:q.title||q.answer)}</h2>${q.target==='screenWork'?workVisual(q)+workCredit(q):`<p class="reveal-artist">${esc(q.artist||'')}</p>`}<div class="round-points">+${r.total||0} points${(game.settings?.chain&&me?.eliminated||mountainTeam?.eliminated&&game.mountain?.separateSpectatorPoints)?' hors compétition':game.settings?.chain&&r.correct&&game.index+1<game.total?' à risque':''}</div>${r.selectedChoice?`<p>Votre choix · ${esc(r.selectedChoice)}</p>`:''}${game.mountain?`<p>${r.correct?'Bonne réponse':r.attempts?'Réponse incorrecte':'Sans réponse'}</p>`:''}${scoreBreakdown(r)}${questionExplanation(q)}${recordingCreditMarkup(q)}`:ph==='ready'?'<div class="big-emoji">👀</div><h1>La suite arrive…</h1>':ph==='paused'?'<div class="big-emoji">Ⅱ</div><h1>Petite pause.</h1><p class="help">On reprend avec l’animateur.</p>':roundNow()<game.startAt?`<h1 class="countdown">${Math.max(1,Math.ceil((game.startAt-roundNow())/1000))}</h1><p class="help">À vos marques…</p>`:`<span class="eyebrow">QUESTION ${questionNumber()}</span><h1>${esc(q.prompt)}</h1>${q.displayArtist?`<div class="artist-cue">${esc(q.displayArtist)}</div>`:''}${(q.target==='cover'||game.effect==='image')&&q.artwork?`<img src="${esc(q.artwork)}" alt="Pochette mystère" data-mystery>`:''}${listeningMarkup()}${game.settings?.chain&&ph==='playing'?chainControls(me):''}${game.input==='buzzer'?buzzerPanel():me?.eliminated&&!game.settings?.chain?'<p class="help">Vous êtes éliminé. Vous pouvez suivre la partie.</p>':locked?(r.selectedChoice?`<p role="status">Réponse reçue · ${esc(r.selectedChoice)}</p>`:'<div class="big-emoji" aria-hidden="true">✉️</div><p class="help" role="status">Réponse enregistrée. Verdict à la révélation !</p>'):game.input==='qcm'?(q.target==='timeline'?timelineOptions(q):`<div class="options ${q.optionArtwork?'cover-options':''}">${q.options.map((o,i)=>`<button class="option" data-action="answer" data-value="${esc(o)}"><span class="letter">${'ABCDE'[i]}</span>${q.optionArtwork?`<img src="${esc(q.optionArtwork[i])}" alt="Pochette ${esc(o)}" width="160" height="160">`:esc(o)}</button>`).join('')}</div>`):q.musical?`<form id="answer-form" data-question="${esc(q?.id)}" class="music-reply">${targets(q).map(part=>`<label>${part==='title'?'Le titre':'L’artiste'} ${parts.includes(part)?'✓':''}<input name="${part}" aria-label="${part==='title'?'Titre':'Artiste'}" placeholder="${part==='title'?'Le titre du morceau…':'Le nom de l’artiste…'}" maxlength="180" value="${esc(draft[part]||'')}" ${parts.includes(part)?'disabled':''} autocomplete="off"></label>`).join('')}<button class="btn lime full" type="submit">Valider ma réponse →</button></form><p class="help">${parts.length?'✓ Réponse partielle validée. Continuez !':r.attempts?'Pas encore… Vous pouvez réessayer.':'Titre et artiste peuvent être validés séparément.'} · ${r.attempts||0}/5 essais</p>`:`<form id="answer-form" data-question="${esc(q?.id)}" class="textreply"><input name="answer" aria-label="Votre réponse" placeholder="Votre réponse…" value="${esc(draft.answer||'')}" maxlength="180" required autocomplete="off"><button class="btn lime" type="submit" aria-label="Valider ma réponse">→</button></form>`}${timerMarkup()}`}${game.settings?.survival&&Number.isInteger(me?.lives)?`<p class="help">${me.lives?'♥ '.repeat(me.lives).trim()+' · '+me.lives+' vie(s)':'Vous continuez pour le classement de la soirée.'}</p>`:''}${ph!=='playing'?chainControls(me):''}</div></section>${game.mountain?mountainMarkup():''}${mountainStats()}${jokerPanel()}${eveningRanking()}<div class="control" style="margin-top:20px"><span class="eyebrow">LE CLASSEMENT</span>${leaderboard()}${game.history?.length?'<button class="textbtn" data-action="v2-history">Le détail des manches →</button>':''}</div></main>`;}
 function questionForm(q={}){const editing=!!q.id;modal(`<div class="top"><h2>${editing?'Modifier':'Créer'} une question</h2><button class="iconbtn" data-action="close-modal" aria-label="Fermer">×</button></div><form id="question-form" data-id="${esc(q.id||'')}"><div class="formgrid"><label>Type de défi<select name="kind"><option value="audio" ${q.kind==='audio'||!q.kind?'selected':''}>Extrait audio</option><option value="lyrics" ${q.kind==='lyrics'?'selected':''}>Paroles à compléter · audio avec coupure</option><option value="image" ${q.kind==='image'?'selected':''}>Image à deviner</option><option value="question" ${q.kind==='question'?'selected':''}>Question de musique</option></select></label><label class="wide">La question<input name="prompt" required maxlength="300" placeholder="Quel est le titre de cet extrait ?" value="${esc(q.prompt||'')}"></label><label class="wide">Coupure pour les paroles (secondes)<input name="cutAt" type="number" min="0.1" max="30" step="0.1" value="${q.cutAt||5}"><span class="mini">Type Paroles : lecture originale coupée ici, puis réponse orale, écrite ou QCM. Écrivez la phrase avec ___ dans la question. Ajoutez votre extrait chanté.</span></label><label class="wide">La bonne réponse<input name="answer" required maxlength="180" value="${esc(q.answer||'')}"></label><label>Titre musical (facultatif)<input name="title" value="${esc(q.title||'')}"></label><label>Artiste musical (facultatif)<input name="artist" value="${esc(q.artist||'')}"></label><label class="wide">Trois mauvaises réponses pour le QCM<textarea name="wrong" rows="3" required placeholder="Une réponse par ligne">${esc((q.options||[]).filter(o=>o!==q.answer).join('\n'))}</textarea></label><label class="wide">Autres réponses acceptées à l’écrit <span class="mini">(séparées par ;)</span><input name="aliases" value="${esc((q.aliases||[]).join('; '))}"></label><label>Durée (secondes)<input name="duration" type="number" min="5" max="90" value="${q.duration||30}" required></label><label>Points<input name="points" type="number" min="1" max="1000" value="${q.points||100}" required></label><label class="wide">Fichier audio ou image <span class="mini">· max. 30 Mo</span><input name="media" type="file" accept="audio/*,image/*"><span class="mini">${editing&&q.mediaKey?'Un fichier est déjà associé. Laissez vide pour le garder.':'Votre fichier reste sur ce PC.'}</span></label></div><button class="btn primary full" type="submit" style="margin-top:23px">Enregistrer la question</button></form>`);}
 function modal(html){
  closeModal();
@@ -2643,6 +2670,12 @@ function broadcastTV(){
 }
 let lastShowLeader=null;
 async function receive(){
+ if(needsTyrolien()&&!tyrolienUI.value){
+  const state=game;
+  renderTyrolienLoading();
+  try{await tyrolienUI.load();}catch{if(needsTyrolien())renderTyrolienLoading();return;}
+  if(game!==state)return;
+ }
  if(role==='host')view=afterGameState(view,game);
  if(role==='player'&&(game?.me?.attempts||game?.phase!=='playing'||pendingBingo&&pendingBingo.id!==currentQ()?.id))pendingBingo=undefined;
  if(pendingAnswer&&(pendingAnswer.id!==currentQ()?.id||game?.phase!=='playing'||(game.me?.attempts||0)>pendingAnswer.attempts))pendingAnswer=null;
@@ -2671,7 +2704,7 @@ async function receive(){
   if(role==='player'&&(ev.type==='podium'||ev.type==='correct'&&ev.team===teamId))celebrate();
   if(role==='host'){
    const milestone=game.settings?.bingo&&game.phase==='reveal'&&game.bingoMilestones?.some(m=>m.index===game.index);
-   const moment=game.mountain&&game.phase==='reveal'?mountainMoment(game):null;
+   const moment=game.mountain&&game.phase==='reveal'?tyrolienUI.value.mountainMoment(game):null;
    const atSummit=moment?.kind==='climb'&&game.mountain.teams.some(team=>team.id===moment.actor&&team.position===game.mountain.levels);
    const alpine=atSummit?'alpine-summit':['climb','fall','attack'].includes(moment?.kind)?'alpine-'+moment.kind:null;
    const cue=alpine|| (game.mountain?.winner&&game.phase==='reveal'||milestone?'podium':
@@ -3293,7 +3326,7 @@ async function verifyGameAudio(questions,reserves=[]){
 async function launch(verifiedDuos){if(busy)return;
  if(config.musicGame==='soundtrack'){toast('Cinéma musical est archivé. Choisissez un autre jeu et une playlist cinéma/TV.');return;}busy=true;launchError='';catalogMessage='';audioError='';render();
  try{
- try{const visuals=await hostRequest('/api/library/work-posters');setWorkPosters(visuals.posters);}catch{/* Missing artwork must never stop playback. */}
+ try{const visuals=await hostRequest('/api/library/work-posters');(await import('./work-posters.js')).setWorkPosters(visuals.posters);}catch{/* Missing artwork must never stop playback. */}
  const blind=config.musicGame==='blind';
  const mountain=config.musicGame==='tyrolien';
  const demoMountain=mountain&&config.source==='demo'&&!selectedPlaylists.length;
@@ -3802,13 +3835,13 @@ function rememberExcerpt(q){
 setInterval(()=>{
  const now=roundNow();
  const voteClock=$('[data-vote-clock]');
- if(voteClock&&wheel)voteClock.textContent=Math.max(0,Math.ceil((wheel.deadline-now)/1000))+' s';
+ if(voteClock&&wheel)setText(voteClock,Math.max(0,Math.ceil((wheel.deadline-now)/1000))+' s');
  if(role==='host'&&desk.source&&!tvAudioOwner)channel.postMessage({type:'show-energy',room,energy:desk.visualEnergy()});
  if(!game)return;const ph=game.phase;
  if(game.karaoke?.active){const k=game.karaoke;
   if(role==='tv')updateKaraokeTV($('#app'),k,now,esc,stageSound());
-  const clock=$('[data-karaoke-clock]');if(clock)clock.textContent=Math.max(0,Math.ceil((k.endAt-now)/1000))+' s';
-  if(((role==='host'&&!tvAudioOwner)||(role==='tv'&&tvAudioEnabled&&tvAudioOwner===tvInstanceId))&&audioReady&&desk.full&&desk.id===currentQ()?.id&&now<k.endAt){if(!desk.source)desk.play((k.endAt-now)/1000,k.position-k.clipStart+Math.max(0,now-k.startAt)/1000);desk.extendFull((k.endAt-now)/1000);}else if(now>=k.endAt&&desk.full)desk.pause();
+  const clock=$('[data-karaoke-clock]');if(clock)setText(clock,Math.max(0,Math.ceil((k.endAt-now)/1000))+' s');
+  if(((role==='host'&&!tvAudioOwner)||(role==='tv'&&tvAudioEnabled&&tvAudioOwner===tvInstanceId))&&audioReady&&desk.full&&desk.id===currentQ()?.id&&now<k.endAt){if(!desk.source)desk.play((k.endAt-now)/1000,k.position-k.clipStart+Math.max(0,now-k.startAt)/1000);desk.extendFull((k.endAt-now)/1000);}else if(now>=k.endAt&&desk?.full)desk.pause();
   return;
  }
  if(role==='tv'&&!wheel&&!ceremony)updateTVRound($('#app'),game,now);
@@ -3827,7 +3860,7 @@ setInterval(()=>{
  }else if(role==='host'&&ph==='ready'&&(game.mountain||game.settings?.autoHost||game.hostPlayer))void startStudioRound(true);
  if(game.tyrolien){
   const clock=$('[data-ty-clock]');
-  if(clock)clock.textContent=Math.max(0,Math.ceil((game.tyrolien.nextAt-now)/1000))+' s';
+  if(clock)setText(clock,Math.max(0,Math.ceil((game.tyrolien.nextAt-now)/1000))+' s');
   return;
  }
  if(role==='host'&&game.mountain&&ph==='reveal'){
@@ -3838,7 +3871,7 @@ setInterval(()=>{
  }
  const advance=$('[data-action="host-player-advance"]');if(advance)advance.disabled=now<Number(advance.dataset.notBefore||0);
  const mountainClock=$('[data-ty-clock]');
- if(mountainClock)mountainClock.textContent=Math.max(0,Math.ceil((game.nextAt-now)/1000))+' s';
+ if(mountainClock)setText(mountainClock,Math.max(0,Math.ceil((game.nextAt-now)/1000))+' s');
  if(role==='host'&&game.mode==='usb'&&ph==='reveal'&&game.nextAt&&now>=game.nextAt){send({type:'next'});return;}
  if(ph==='playing'){
   if(role==='host'&&now>=game.startAt&&now<game.endAt){const heard=currentQ()?.trackId;if(heard&&!eveningUsage.songs.includes(heard))rememberUsage('songs',[heard]);if(audioReady&&desk.id===currentQ()?.id||tvAudioOwner)rememberExcerpt(currentQ());}
@@ -3867,6 +3900,7 @@ document.addEventListener('change',event=>{
 document.addEventListener('change',event=>{const input=event.target.closest('[data-cart-upload]');if(!input)return;void cartoucheurUpload(input.files?.[0],input.dataset.cartUpload);input.value='';});
 addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(!b||b.disabled)return;const act=b.dataset.action,v=b.dataset.value;
  if(act==='karaoke-studio'&&role==='host'){karaokeStudioInitial=v||null;view='karaoke-studio';render();return;}
+ if(act==='reload-interface'){location.reload();return;}
  if(act==='karaoke-back'&&role==='host'){libraryLaunch={initialSection:'library',playlist:'mix'};view='music-library';render();return;}
  if(act.startsWith('karaoke-')&&game?.karaoke){e.preventDefault();const k=game.karaoke;if(act==='karaoke-config'){const f=$('[data-karaoke-config]');if(!f)return;const data=Object.fromEntries(new FormData(f));send({type:act,config:{...data,enabled:f.elements.enabled.checked}});}else {if(act==='karaoke-start'&&v==='force'&&!confirm('Fermer définitivement les réponses et lancer le karaoké ?'))return;send({type:act,key:k.key,force:act==='karaoke-start'&&v==='force',until:v});}return;}
  try{
@@ -4098,7 +4132,7 @@ addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(
  }
  if(role==='host'&&act==='work-posters'){musicToolReturn=view==='music-hub'?'music-hub':'settings';view='work-posters';render();return;}
  if(role==='host'&&act==='music-studio'){musicToolReturn=view==='music-hub'?'music-hub':'settings';view='music-studio';eveningPresence();await presenceTail;render();return;}
- if(act==='home'){if(role!=='host'&&game)return;if(role==='host'&&game&&gameStatus(game)==='empty')publishLobbyPreview('welcome');view='home';void loadEvening();return;}
+ if(act==='home'){if(role!=='host')return;if(role==='host'&&game&&gameStatus(game)==='empty')publishLobbyPreview('welcome');view='home';void loadEvening();return;}
  if(act==='library'||act==='help'){view=act;render();return;}
  if(act==='teams-config'){send({type:act,count:Number(v)});return;}
  if(act==='teams-mode'){send({type:act,mode:v});return;}
@@ -4607,14 +4641,15 @@ async function loadThemes(){catalogMessage='Recherche des extraits disponibles�
 async function loadPlaylist(id){const data=await apiJSON('/api/music/playlist?id='+encodeURIComponent(id));if(!data.tracks.length)throw Error('Cette playlist ne contient pas d’extrait disponible. Essayez une autre sélection.');catalogPool={name:data.name,tracks:data.tracks,themeKey:''};config.catalogFrom='explorer';config.source='catalog';catalogResults={tracks:data.tracks,playlists:[]};catalogSearchType='tracks';persistPool();saveConfig();catalogMessage=`${data.tracks.length} titres jouables importés${data.limited?' parmi les 100 premiers de la playlist':''}.`;}
 async function withBusy(task){if(busy)return;busy=true;render();try{await task();}catch(e){catalogMessage=e.message||'Impossible de charger cette sélection.';toast(catalogMessage);}finally{busy=false;render();}}
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(!b||b.disabled)return;const act=b.dataset.action,v=b.dataset.value;
- if(view==='catalog'&&act!=='v2-preview'){desk.stop();$('#catalog-player')?.classList.add('hidden');}
+ if(view==='catalog'&&act!=='v2-preview'){desk?.stop();$('#catalog-player')?.classList.add('hidden');}
  if(act==='v3-buzz'){if(showAnimations&&game?.showAnimations!==false&&!matchMedia('(prefers-reduced-motion: reduce)').matches)navigator.vibrate?.(30);send({type:'buzz'});return;}
- if(act==='v2-catalog'){catalogReturn='';view='catalog';render();}
- if(act==='music-library'){libraryLaunch={playlist:'mix'};if(view!=='music-library'&&!(view==='music-studio'&&musicToolReturn==='music-library'))viewBeforeLibrary=view==='music-studio'?'settings':view;view='music-library';render();}
+ if(act==='v2-catalog'&&role==='host'){catalogReturn='';view='catalog';render();}
+ if(act==='music-library'&&role==='host'){libraryLaunch={playlist:'mix'};if(view!=='music-library'&&!(view==='music-studio'&&musicToolReturn==='music-library'))viewBeforeLibrary=view==='music-studio'?'settings':view;view='music-library';render();}
  if(act==='library-back'){playlistGroups=null;view=viewBeforeLibrary;render();}
  if(act==='v2-return'){view=role==='player'?'phone':'studio';render();}
  if(act==='v2-history'){if(role==='host'&&game?.settings?.autoHost&&game.phase!=='finished')return;view='history';render();}
  if(act==='v2-export-results'){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({name:'Déclic !',date:new Date().toISOString(),teams:game.teams.map(({id,name,score})=>({id,name,score})),rounds:game.history},null,2)],{type:'application/json'}));a.download='declic-bilan.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);}
+ if(role!=='host')return;
  if(act==='v2-theme'){if(config.challenge==='lyrics')config.challenge='title';if(config.themes.includes(v)){if(config.themes.length===1){toast('Gardez au moins une ambiance.');return;}config.themes=config.themes.filter(id=>id!==v);}else{if(config.themes.length>=3){toast('Vous pouvez mélanger jusqu’à trois ambiances.');return;}config.themes.push(v);}config.catalogFrom='themes';config.source='catalog';saveConfig();render();}
  if(act==='v2-challenge'){config.challenge=v;if(v==='lyrics')config.source='custom';if(!(['bingo','survival','blind'].includes(config.musicGame)&&['title','artist',...(config.musicGame==='blind'?['both']:[])].includes(v)))config.musicGame=null;if(v==='both'&&config.mode==='phone')config.input='text';saveConfig();render();}
  if(act==='v2-load-themes')await withBusy(loadThemes);
@@ -4636,7 +4671,7 @@ document.addEventListener('submit',async e=>{const form=e.target;if(!['catalog-s
 
 function listeningMarkup(){const q=currentQ();if(!q||!['playing','paused','buzzed'].includes(game.phase))return '';if(isProgressive(game,q))return `<div class="listening-card"><strong>Écoute ${(game.listenStep||0)+1}/4 · ${LISTEN_STEPS[game.listenStep||0]} seconde(s)</strong><span>${[100,80,60,40][game.listenStep||0]} % des points de réponse</span><small data-listen-status></small></div>`;if(q.kind==='lyrics')return `<div class="listening-card"><strong>🎙️ La musique s’arrête… à vous de continuer !</strong><small data-listen-status></small></div>`;return '';}
 function buzzerPanel(){return `<button class="phone-buzzer" data-action="v3-buzz" data-buzz-button disabled>⚡ BUZZ !</button><p class="help" data-buzz-status>Attendez le signal…</p>`;}
-function updateBuzzer(){const button=$('[data-buzz-button]'),label=$('[data-buzz-status]');if(!button||!game)return;const now=roundNow(),blocked=game.blocked?.includes(teamId),wait=Math.ceil(((game.cooldowns?.[teamId]||0)-now)/1000),buzzed=game.phase==='buzzed',enabled=connected&&game.phase==='playing'&&now>=game.startAt&&now<game.endAt&&!blocked&&wait<=0;button.disabled=!enabled;label.textContent=buzzed?(game.buzz===teamId?'C’est à vous ! Répondez à voix haute.':(game.teams.find(t=>t.id===game.buzz)?.name||'Une équipe')+' a buzzé.'):blocked?'Votre équipe est bloquée pour cette question.':wait>0?'Rebuzz possible dans '+wait+' s.':enabled?'Appuyez puis donnez votre réponse à voix haute.':'Attendez le signal…';}
+function updateBuzzer(){const button=$('[data-buzz-button]'),label=$('[data-buzz-status]');if(!button||!game)return;const now=roundNow(),blocked=game.blocked?.includes(teamId),wait=Math.ceil(((game.cooldowns?.[teamId]||0)-now)/1000),buzzed=game.phase==='buzzed',enabled=connected&&game.phase==='playing'&&now>=game.startAt&&now<game.endAt&&!blocked&&wait<=0;if(button.disabled===enabled)button.disabled=!enabled;setText(label,buzzed?(game.buzz===teamId?'C’est à vous ! Répondez à voix haute.':(game.teams.find(t=>t.id===game.buzz)?.name||'Une équipe')+' a buzzé.'):blocked?'Votre équipe est bloquée pour cette question.':wait>0?'Rebuzz possible dans '+wait+' s.':enabled?'Appuyez puis donnez votre réponse à voix haute.':'Attendez le signal…');}
 
 function recordingCreditMarkup(q){
  const credit=recordingCredit(q);
@@ -4656,6 +4691,7 @@ const gameIcons={
 };
 function selectGame(v,publish=true){
   if(!availableGame(v))return;
+  if(v==='tyrolien')warmTyrolien();
   setupStep='rules';
   if(v==='timeline'){selectedPlaylists=selectedPlaylists.filter(id=>!isChronologyPlaylist(id));savePlaylistSelection();if(playlistCategory==='decades')playlistCategory='genres';}
   advancedOpen=false;customQuestionCount=false;

@@ -77,9 +77,9 @@ test('Distribution locale : routes, compression, révision, cache, médias et er
 
 test('Styles smartphone : conserve les groupes mixtes, le joueur et les animations',async()=>{
  const {playerCSS}=await import('../local/player-css.mjs');
- const css='/* x */ .tv-shell{a:b}.phone-shell,.tv-shell{a:c}@media(max-width:500px){#app[data-show-role="tv"] .stage{a:d}.phone-shell{a:e}}@keyframes test{from{opacity:0}to{opacity:1}}[data-show-role="player"] .stage{a:f}';
+ const css='/* x */ .tv-shell{a:b}.phone-shell,.tv-shell{a:c}@media(max-width:500px){#app[data-show-role="tv"] .stage{a:d}.phone-shell{a:e}.cartoucheur-grid{a:g}.regie-controls{a:h}.music-library-card{a:i}}@keyframes test{from{opacity:0}to{opacity:1}}[data-show-role="player"] .stage{a:f}';
  const result=playerCSS(css);
- assert.doesNotMatch(result,/a:b|a:d/);
+ assert.doesNotMatch(result,/a:b|a:d|a:g|a:h|a:i/);
  assert.match(result,/\.phone-shell,\.tv-shell\{a:c\}/);
  assert.match(result,/\.phone-shell\{a:e\}/);
  assert.match(result,/@keyframes test\{from\{opacity:0\}to\{opacity:1\}\}/);

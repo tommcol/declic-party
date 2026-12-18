@@ -1,4 +1,4 @@
-import {isChronologyPlaylist} from './catalog.js';
+import {isChronologyPlaylist} from './catalog-display.js';
 import {BINGO_DRAW_SIZE} from './engine.js';
 
 export function emptyMusicPool(){return {name:'',tracks:[],themeKey:'',playlistIds:[]};}
