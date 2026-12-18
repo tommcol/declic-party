@@ -35,7 +35,7 @@ fi
 echo "Déclic Party détecté, PID $old_pid"
 
 if [ -x "$service" ] && [ -r /var/run/declic_party.pid ] &&
-    [ "$(cat /var/run/declic_party.pid)" = "$old_pid" ] && "$service" status; then
+    "$service" status; then
     echo 'Relance via le service Batocera declic_party'
     "$service" stop
     "$service" start

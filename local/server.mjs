@@ -24,7 +24,7 @@ export function isLocalRecoveryPeer(address){
   return isIP(ip)===6&&(ip==='::1'||/^(?:fc|fd)[0-9a-f]{2}:|^fe[89ab][0-9a-f]:/.test(ip));
 }
 
-export function createLocalServer({worker, PartyRoom, MusicLibrary}, directory, rehearsal = {}) {
+export function createLocalServer({worker, PartyRoom, MusicLibrary}, directory, rehearsal = {}, maintenance = null) {
   const rooms=new Map();
   let closing=false;
   const upgrades=new WeakMap();
@@ -80,6 +80,7 @@ export function createLocalServer({worker, PartyRoom, MusicLibrary}, directory, 
             };
             clients.add(ws);
             client.on('message',(payload,binary)=>{
+              if(maintenance?.locked)return;
               const message=binary?payload:payload.toString();
               if(message===heartbeat?.request)ws.send(heartbeat.response);
               else {
@@ -114,7 +115,14 @@ export function createLocalServer({worker, PartyRoom, MusicLibrary}, directory, 
   }
 
   let eveningTail=Promise.resolve();
+  let requests=0;
+  const canMaintain=()=>!closing&&!requests&&!storage.hasOpenEvening()&&!musicAssistant.isProcessing?.()&&![...rooms.values()].some(entry=>entry.pending);
   const server=createServer(async(req,res)=>{
+    if(maintenance&&req.url?.startsWith('/api/system/update')){
+      if(await maintenance.handle(req,res))return;
+    }
+    if(maintenance?.locked){res.writeHead(503,{'Retry-After':'30'}).end();return;}
+    requests++;
     try {
       if(req.method==='GET'&&req.url?.split('?')[0]==='/api/tv/session'){
         const preferred=new URL(req.url,'http://localhost').searchParams.get('code');
@@ -231,11 +239,12 @@ export function createLocalServer({worker, PartyRoom, MusicLibrary}, directory, 
       reportError(error);
       if(!res.headersSent)res.writeHead(500);
       res.end();
-    }
+    } finally {requests--;}
   });
 
   // Route the handshake through the same origin, room and capacity checks as Cloudflare.
   server.on('upgrade',async(req,socket,head)=>{
+    if(maintenance?.locked){socket.destroy();return;}
     const onError=()=>socket.destroy();
     socket.on('error',onError);
     try {
@@ -254,7 +263,7 @@ export function createLocalServer({worker, PartyRoom, MusicLibrary}, directory, 
   });
 
   storage.restoreAlarms();
-  return {server, async close(){
+  return {server, canMaintain, async close(){
     closing=true;
     actors?.close();
     await automation.close();

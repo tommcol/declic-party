@@ -1,0 +1,40 @@
+name: Installateur Windows
+on:
+  push:
+    branches: [show-experience]
+    paths:
+      - installer/**
+      - .github/workflows/windows-installer.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  setup:
+    if: github.ref == 'refs/heads/show-experience'
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --omit=dev
+      - run: node --test tests/system-update.test.mjs tests/system-update-launcher.test.mjs
+      - name: Vérifier PowerShell
+        shell: pwsh
+        run: |
+          $tokens = $null; $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile("$pwd/installer/install-windows.ps1",[ref]$tokens,[ref]$errors) | Out-Null
+          if ($errors.Count) { throw ($errors | Out-String) }
+      - name: Compiler l'installateur
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $iscc)) { choco install innosetup -y --no-progress }
+          & $iscc installer/DeclicParty.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Declic-Party-Setup
+          path: installer/output/Declic-Party-Setup.exe
+          if-no-files-found: error

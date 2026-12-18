@@ -130,6 +130,9 @@ export function openStorage(directory, deliverAlarm) {
       }
       return {status:'active',code:item.code,usb:item.usb};
     },
+    hasOpenEvening(){
+      return Boolean(db.prepare("SELECT 1 FROM records WHERE actor LIKE 'host:%' AND key IN ('active','pending') LIMIT 1").get());
+    },
     eveningActive(){
       const codes=activeCodes(),now=Date.now();
       for(const [key,lease] of leases)if(lease.until<=now||!codes.has(lease.code))leases.delete(key);

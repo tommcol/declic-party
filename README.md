@@ -50,15 +50,17 @@ Ces chantiers ne constituent pas une garantie de disponibilité intégrale. L'ob
 
 ## Installation locale — Windows
 
+[Installateur Windows et maintenance sécurisée](docs/INSTALLATION-MAINTENANCE.md) — voir également les [exécutions GitHub Actions](https://github.com/tommcol/declic-party/actions/workflows/windows-installer.yml).
+
 Prérequis : Windows, [Node.js](https://nodejs.org/) 22.12 ou ultérieur (version LTS compatible recommandée), [Git](https://git-scm.com/) et un navigateur récent.
 
 Ouvrir l'invite de commandes Windows (cmd), puis :
 
 ```bat
-git clone https://github.com/tommcol/declic-party.git
+git clone -b show-experience https://github.com/tommcol/declic-party.git
 cd declic-party
 npm ci --omit=dev
-npm run dev
+node scripts/launcher.mjs --port 3000
 ```
 
 Ouvrir http://localhost:3000/ sur le PC animateur. Pour rejoindre depuis un smartphone, connecter les appareils au même réseau local, relever l'adresse IPv4 du PC avec `ipconfig`, puis ouvrir `http://ADRESSE-IP-DU-PC:3000/`. Autoriser Node.js sur le réseau privé dans le pare-feu Windows si nécessaire. Ne pas exposer le serveur directement à Internet.

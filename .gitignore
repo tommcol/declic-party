@@ -6,3 +6,7 @@ dist/
 
 .declic-local/
 .declic-local-repetition/
+
+.declic-local-failed-*/
+.declic-local-repetition-failed-*/
+installer/output/

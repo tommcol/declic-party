@@ -1,6 +1,7 @@
 import {fileURLToPath} from 'node:url';
 import {resolve} from 'node:path';
 import {buildLocal} from './build.mjs';
+import {createMaintenance} from './local/update.mjs';
 import {createLocalServer} from './local/server.mjs';
 
 const args=process.argv.slice(2);
@@ -37,17 +38,20 @@ const {default:worker,PartyRoom,MusicLibrary}=await import('./dist/local-worker.
 const runtime={worker,PartyRoom,MusicLibrary};
 const directory=process.env.DECLIC_DATA_DIR||fileURLToPath(new URL('.declic-local/',import.meta.url));
 const servers=[];
+const maintenance=createMaintenance({cwd:fileURLToPath(new URL('.',import.meta.url)),supervised:typeof process.send==='function',canStop:()=>servers.length===2&&servers.every(app=>app.canMaintain()),requestUpdate:target=>{process.send({type:'update',target},error=>{if(error)console.error(error);else void stop();});}});
 let stopping=false;
 async function stop(){
  if(stopping)return;
  stopping=true;
  await Promise.allSettled(servers.map(app=>app.close()));
+ if(process.connected)process.disconnect();
 }
 for(const signal of ['SIGTERM','SIGINT'])process.on(signal,()=>void stop());
+process.on('message',message=>{if(message?.type==='stop')void stop();});
 try{
  let practicePort;
  const rehearsalDirectory=resolve(directory)+'-repetition';
- const practice=createLocalServer(runtime,rehearsalDirectory,{active:true,livePort:port});
+ const practice=createLocalServer(runtime,rehearsalDirectory,{active:true,livePort:port},maintenance);
  servers.push(practice);
  try{await listen(practice.server,rehearsalPort);}
  catch(error){
@@ -56,10 +60,11 @@ try{
  }
  practicePort=practice.server.address().port;
  console.log('Déclic Party — solo et répétition sur http://0.0.0.0:'+practicePort);
- const live=createLocalServer(runtime,directory,{port:practicePort});
+ const live=createLocalServer(runtime,directory,{port:practicePort},maintenance);
  servers.push(live);
  await listen(live.server,port);
  console.log('Déclic Party — serveur local sur http://0.0.0.0:'+port);
+ if(process.connected)process.send({type:'ready'});
 }catch(error){
  console.error(error.message);
  process.exitCode=1;
