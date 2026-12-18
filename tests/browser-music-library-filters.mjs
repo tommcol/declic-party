@@ -22,7 +22,7 @@ const summary=${JSON.stringify(summary)}, tracks=${JSON.stringify(tracks)};
 window.bulkUpdates=[];window.fixtureTracks=tracks;window.posterRequests=0;
 document.addEventListener('declic-music-preview',event=>{window.lastCardPreview=event.detail;});
 const request=async(path,method,body)=>{if(path==='/api/library/correction'){window.bulkUpdates.push(body);const track=tracks.find(item=>item.id===body.id);if(track)track.playlists=[...track.playlists.filter(id=>!summary.manualMusicTags.includes(id)),...body.changes.tags];return {};}if(path.startsWith('/api/library/relations?'))return {result:{versions:[{title:'Version de test',artist:'Autre interprète',kind:'related'}]}};
-if(path.startsWith('/api/library/version-previews?')){const params=new URLSearchParams(path.split('?')[1]);if(params.get('title')!=='Version de test'||params.get('artist')!=='Autre interprète')throw Error('Recherche incomplète');return {matches:[{providerId:'321',title:'Version de test',artist:'Autre interprète',album:'Album comparaison',hasPreview:true}]};}if(path.startsWith('/api/library/track-card?')){const id=new URLSearchParams(path.split('?')[1]).get('id');return {track:tracks.find(item=>item.id===id),history:[],reviews:{},revision:'null',eveningActive:false,savedPlaylists:[]};}if(path==='/api/library/work-posters'){window.posterRequests++;return {posters:{auniquefilm:{url:'https://static.tvmaze.com/uploads/images/original_untouched/41/104565.jpg',source:'TVmaze · test',year:2018}}};}return path==='/api/library'?summary:path.startsWith('/api/library/tracks')?{tracks,total:tracks.length,next:null}:{};};
+if(path.startsWith('/api/library/discovery?')){const params=new URLSearchParams(path.split('?')[1]);if(params.get('mode')!=='link')throw Error('Mode lien attendu');return {rows:[{providerId:'123',id:'browse-1',title:tracks[0].title,artist:tracks[0].artist,status:'existing',hasPreview:true}],next:null,total:1};}if(path.startsWith('/api/library/version-previews?')){const params=new URLSearchParams(path.split('?')[1]);if(params.get('title')!=='Version de test'||params.get('artist')!=='Autre interprète')throw Error('Recherche incomplète');return {matches:[{providerId:'321',title:'Version de test',artist:'Autre interprète',album:'Album comparaison',hasPreview:true}]};}if(path.startsWith('/api/library/track-card?')){const id=new URLSearchParams(path.split('?')[1]).get('id');return {track:tracks.find(item=>item.id===id),history:[],reviews:{},revision:'null',eveningActive:false,savedPlaylists:[]};}if(path==='/api/library/work-posters'){window.posterRequests++;return {posters:{auniquefilm:{url:'https://static.tvmaze.com/uploads/images/original_untouched/41/104565.jpg',source:'TVmaze · test',year:2018}}};}return path==='/api/library'?summary:path.startsWith('/api/library/tracks')?{tracks,total:tracks.length,next:null}:{};};
 openMusicLibrary(document.querySelector('#root'),request,value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char])),{playlist:'mix',favorites:()=>[],isSelected:()=>false,select:()=>{},favorite:()=>{},invalidate:()=>{}});
 </script>`;
 const scaleTracks=Array.from({length:6000},(_,index)=>({id:'scale-'+index,title:`Titre ${index}`,artist:index%2?'Björk':'Édith Piaf',album:`Album ${Math.floor(index/10)}`,year:1960+index%67,genres:['pop'],genreLabels:['Pop'],origins:['intl'],originLabels:['International'],playlists:['mix'],localFile:index%4===0?'/music/'+index+'.mp3':null}));
@@ -38,7 +38,7 @@ const server=createServer(async(req,res)=>{
  const path=new URL(req.url,'http://localhost').pathname;
  if(path==='/') {res.writeHead(200,{'content-type':'text/html; charset=utf-8'});res.end(page);return;}
  if(path==='/scale') {res.writeHead(200,{'content-type':'text/html; charset=utf-8'});res.end(scalePage);return;}
- if(path==='/music-library.js'||path==='/music-library-browser.js'||path==='/music-card-artwork.js'||path==='/music-resources.js'||path==='/music-quality.js'||path==='/screen-titles.js'||path==='/music-smart.js'||path==='/music-series.js'||path==='/music-automation.js'){
+ if(path==='/music-library.js'||path==='/music-library-browser.js'||path==='/music-card-artwork.js'||path==='/music-resources.js'||path==='/music-quality.js'||path==='/screen-titles.js'||path==='/music-smart.js'||path==='/music-series.js'||path==='/music-automation.js'||path==='/music-analysis-detail.js'||path==='/music-versions.js'||path==='/music-live-curation.js'){
   res.writeHead(200,{'content-type':'text/javascript; charset=utf-8'});res.end(await readFile(join(root,'public',path.slice(1))));return;
  }
  if(path==='/catalog.js') {res.writeHead(200,{'content-type':'text/javascript; charset=utf-8'});res.end('export function knownCoverRelations(){return [];} export function coverEntry(){return null;} export function isChronologyPlaylist(){return false;} export function isScreenSelection(){return false;} export function timelineEntry(t){return t.year?[t.title,t.artist,t.year]:null;}');return;}
@@ -149,6 +149,17 @@ try{
  assert.notEqual(await tab.locator('.music-editor-header h2').textContent(),tracks[0].title);
  await tab.locator('[data-library="card-prev"]').click();
  assert.equal(await tab.locator('.music-editor-header h2').textContent(),tracks[0].title);
+ await tab.locator('[data-library="music-editor-back"]').click();
+ await tab.locator('[data-library="discover"]').click();
+ await tab.locator('[data-discovery-query]').fill('https://www.deezer.com/fr/track/123');
+ await tab.locator('[data-library="discover-search"]').click();
+ await tab.getByText('Déjà présent',{exact:false}).waitFor();
+ await tab.locator('[data-library="discover-card"][value="browse-1"]').click();
+ assert.equal(await tab.locator('.music-editor-header h2').textContent(),tracks[0].title);
+ assert.equal(await tab.locator('[data-library="editor-group"]').count(),4);
+ await tab.locator('[data-library="music-editor-back"]').click();
+ assert.equal(await tab.locator('[data-discovery-query]').inputValue(),'https://www.deezer.com/fr/track/123');
+ assert.equal(await tab.locator('[data-library="discover-card"][value="browse-1"]').count(),1);
  const scaleTab=await browser.newPage({viewport:{width:1440,height:900}});
  await scaleTab.goto(`http://127.0.0.1:${server.address().port}/scale`);
  const requestsBeforeBrowse=await scaleTab.evaluate(()=>window.scaleRequests);
