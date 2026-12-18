@@ -73,14 +73,19 @@ try{
   console.log(JSON.stringify({players:n,elapsedMs:Math.round(performance.now()-started),heartbeatBytes:b.bytesSent-a.bytesSent,syncBytes:c.bytesSent-b.bytesSent,heartbeatFullStates:b.fullStates-a.fullStates,queueMax:c.queueMax}));
  }
  const question={id:'network-round',universe:'music',kind:'question',prompt:'Instrument ?',answer:'Piano',options:['Piano','Guitare'],points:100,duration:25};
- await post('/api/rooms',{room:code,token,musicGame:'blind',questions:[question],input:'qcm'});
+ await post('/api/rooms',{room:code,token,musicGame:'blind',questions:[question],input:'qcm',randomTeamCount:2});
  host.send({type:'play'});
  await tv.wait(()=>tv.state.phase==='playing','round');
  await sleep(Math.max(0,tv.state.startAt-Date.now())+50);
  assert.ok(players.every(p=>p.patches>0),'différentiels reçus par les 300 joueurs');
  const target=players[0],playerId=target.session.id,requestId=crypto.randomUUID();
- target.send({type:'answer',questionId:question.id,answer:'Piano',requestId});
- await target.wait(()=>target.acks===1,'answer');
+ const responseStart=performance.now(),beforeAnswers=stats();
+ players.forEach((p,i)=>p.send({type:'answer',questionId:question.id,answer:'Piano',requestId:i===0?requestId:crypto.randomUUID()}));
+ await Promise.all(players.map((p,i)=>p.wait(()=>p.acks===1,'answer '+i)));
+ await host.wait(()=>Object.keys(host.state.answers||{}).length===300,'300 réponses régie');
+ const afterAnswers=stats();
+ console.log(JSON.stringify({answers:300,elapsedMs:Math.round(performance.now()-responseStart),bytes:afterAnswers.bytesSent-beforeAnswers.bytesSent,fullStates:afterAnswers.fullStates-beforeAnswers.fullStates,deltas:afterAnswers.deltas-beforeAnswers.deltas}));
+ const assignments=players.map(p=>p.state.myRandomTeam);
  target.send({type:'answer',questionId:question.id,answer:'Piano',requestId});
  target.send({type:'answer',questionId:'ancienne',answer:'Piano'});
  await sleep(100);
@@ -89,12 +94,15 @@ try{
  const resumed=await Promise.all(saved.map(s=>connect({type:'join',token:s.token,compactAnswer:true,deltaState:true})));
  assert.deepEqual(resumed.map(p=>p.session.id),saved.map(s=>s.id));
  assert.equal(resumed[0].state.me.attempts,1);
+ assert.deepEqual(resumed.map(p=>p.state.myRandomTeam),assignments);
+ assert.ok(resumed.every(p=>p.state.me.attempts===1));
  assert.equal(resumed[0].state.teams.find(p=>p.id===playerId).avatar,0);
  assert.equal(resumed[0].state.endAt,tv.state.endAt);
  assert.equal(host.state.teams.length,300);
  host.send({type:'reveal'});
  await host.wait(()=>host.state.phase==='reveal','reveal');
  assert.equal(host.state.history.at(-1).results.find(r=>r.id===playerId).result.attempts,1);
+ assert.ok(host.state.history.at(-1).results.every(r=>r.result.attempts===1&&r.result.correct));
  console.log(JSON.stringify({reconnected:resumed.length,diagnostics:stats(),score:host.state.teams.find(p=>p.id===playerId).score}));
  host.send({type:'stop'});
  await host.wait(()=>host.state.phase==='finished','finished');

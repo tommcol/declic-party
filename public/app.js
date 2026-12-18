@@ -2905,7 +2905,7 @@ function clearEvening(){
  ceremony=null;
  resetLocalLobbyPreview();
  clearTimeout(wheelTimer);wheel=null;localWheel=null;surprisePending=false;
- clearTimeout(reconnect);clearTimeout(usbRetry);
+ clearTimeout(reconnect);reconnect=null;clearTimeout(usbRetry);
  if(ws){ws.stopTimers?.();ws.onclose=null;ws.close();ws=null;}
  game=null;room=null;auth=null;connected=false;usbRevision=0;usbQueue=[];
  for(const key of ['declic.host','declic.localGame','declic.usbPending'])localStorage.removeItem(key);
@@ -3024,7 +3024,7 @@ async function resumeEvening(){
 }
 function openUSB(state){
  resetLocalLobbyPreview();
- clearTimeout(reconnect);
+ clearTimeout(reconnect);reconnect=null;
  if(ws){ws.stopTimers?.();ws.onclose=null;ws.close();ws=null;}
  room=activeEvening.code;auth={type:'host',token:activeEvening.token};
  game=state;desk.id=null;audioReady=false;view=gameStatus(state)==='empty'?'salon':'studio';
@@ -3395,7 +3395,7 @@ function receiveBingoAnswer(message){
 }
 function returnToJoin(message,keepCode=false){
  networkNotice('');
- clearTimeout(reconnect);
+ clearTimeout(reconnect);reconnect=null;
  clearPlayerSession(room);
  if(!keepCode)room=null;
  history.replaceState(null,'',room?'/join?code='+encodeURIComponent(room):'/join');
@@ -3414,7 +3414,7 @@ function restoreTVCeremony(state){
 }
 function leaveTVSession(){
  tvSessionEpoch++;
- clearTimeout(reconnect);
+ clearTimeout(reconnect);reconnect=null;
  if(ws){ws.stopTimers?.();ws.onclose=null;ws.onmessage=null;ws.close();ws=null;}
  connected=false;room=null;auth=null;game=null;wheel=null;ceremony=null;
  tvSessionCode=null;tvSessionMode=null;tvUSBRevision=null;
@@ -3476,8 +3476,7 @@ async function discoverTVSession(){
 }
 let reconnectAttempt=0,reconnectRoom=null;
 function scheduleReconnect(socket){
- if(ws!==socket||socket.superseded||!room||!auth)return;
- clearTimeout(reconnect);
+ if(ws!==socket||socket.superseded||!room||!auth||reconnect!==null)return;
  reconnect=setTimeout(()=>{
   reconnect=null;
   if(ws===socket&&room&&auth&&navigator.onLine!==false)connect();
@@ -3530,6 +3529,7 @@ function connect(){
   }
   if(stableAt!==null&&now-stableAt>=30000)reconnectAttempt=0;
   if(!force&&now<nextPing)return;
+  if(force&&now-lastReceived<250)return;
   pingSent=now;
   socket.send('ping:'+Math.round(now));
  };
@@ -3646,7 +3646,11 @@ function connect(){
    if(!['state','state-patch'].includes(message.type))return;
    const frame=receiveStateFrame(socket.stateCache,message);
    if(frame.ignored)return;
-   if(frame.resync){socket.requestState?.(true);return;}
+   if(frame.resync){
+    if(!socket.recoveringFrame){socket.recoveringFrame=true;socket.requestState?.(true);}
+    return;
+   }
+   if(message.type==='state')socket.recoveringFrame=false;
    socket.stateCache=frame.cache;
    message.state=frame.state;
    if(game?.mode==='phone'&&connected&&socket.stateReceived&&message.state.revision<game.revision)return;
@@ -3707,6 +3711,7 @@ function connect(){
    requestedAt=null;
    // A congested room is not evidence that the transport is dead.
    socket.probe(true);
+   if(socket.recoveringFrame&&ws===socket)socket.requestState(true);
   },12000);
  };
  socket.onclose=async event=>{
@@ -3740,6 +3745,7 @@ function connect(){
   }
   busy=false;
   if(playerConnection&&view==='join'){
+   networkNotice('');
    updateJoinForm('Connexion impossible. Vérifiez le Wi-Fi et réessayez.');
    return;
   }

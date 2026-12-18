@@ -90,10 +90,10 @@ export function createLocalServer({worker, PartyRoom, MusicLibrary}, directory, 
             let lastHeartbeat=0;
             const ws={
               send:data=>{
-                if(client.readyState!==client.OPEN)return;
+                if(client.readyState!==client.OPEN)return false;
                 // Do not let a slow/disconnected consumer exhaust server RAM.
                 metrics.bufferedMax=Math.max(metrics.bufferedMax,client.bufferedAmount);
-                if(client.bufferedAmount>4*1024*1024){metrics.errors++;client.terminate();return;}
+                if(client.bufferedAmount>4*1024*1024){metrics.errors++;client.terminate();return false;}
                 metrics.sent++;metrics.bytesSent+=Buffer.byteLength(data);
                 if(data.startsWith('{"type":"state"'))metrics.fullStates++;
                 else if(/^\{"type":"(?:state-patch|round-answer|mountain-answer|bingo-answer|karaoke-state|team-plan|presence)"/.test(data))metrics.deltas++;
