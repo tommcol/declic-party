@@ -1,3 +1,4 @@
+import {EffectQueue} from './av-runtime.js';
 import {playShowCue} from './show-audio.js';
 import {stageAccent,stageAudience,STAGE_ACCENT_FILES,STAGE_AUDIENCE_FILE} from './show-sound.js';
 
@@ -30,6 +31,11 @@ async function fetchExcerpt(url,signal){
  if(!full&&!/^\/api\/music\/(?:preview\/\d{1,20}|local\/[a-f0-9]{32}(?:\/\d{1,3})?)$/.test(url))throw Error('Source audio invalide');
  const response=await fetch(url,{signal:signal?AbortSignal.any([signal,AbortSignal.timeout(20000)]):AbortSignal.timeout(20000)});
  if(!response.ok||!response.body)throw Error('Cet extrait ne peut pas être chargé. Choisissez un autre titre.');
+ return readBoundedAudio(response,(full?24:8)*1024*1024,'Extrait trop volumineux');
+}
+
+async function readBoundedAudio(response,maxBytes,message){
+ if(!response.body)throw Error('Fichier audio vide.');
  const reader=response.body.getReader(),chunks=[];
  let size=0;
  try{
@@ -37,7 +43,7 @@ async function fetchExcerpt(url,signal){
    const {done,value}=await reader.read();
    if(done)break;
    size+=value.length;
-   if(size>(full?24:8)*1024*1024)throw Error('Extrait trop volumineux');
+   if(size>maxBytes)throw Error(message);
    chunks.push(value);
   }
  }finally{await reader.cancel().catch(()=>{});}
@@ -75,12 +81,25 @@ function analyseExcerpt(buffer) {
 }
 
 export class SoundDesk {
- constructor(){this.ctx=null;this.source=null;this.buffer=null;this.offset=0;this.started=0;this.rate=1;this.muted=false;this.master=.75;this.ambience=.5;this.effects=.7;this.id=null;this.generation=0;this.excerptAnalysis=null;}
+ constructor(){this.ctx=null;this.source=null;this.buffer=null;this.offset=0;this.started=0;this.rate=1;this.muted=false;this.master=.75;this.ambience=.5;this.effects=.7;this.id=null;this.generation=0;this.excerptAnalysis=null;this.effectQueue=new EffectQueue();}
  // A single Web Audio destination carries excerpts, ambience and jingles.
  configureOutput(preference){this.outputPreference=typeof preference?.id==='string'?preference:null;this.outputApplied=false;this.outputError='';}
+ watchContext(ctx){
+  if(this.watchedContext===ctx)return;
+  this.watchedContext=ctx;
+  ctx.addEventListener?.('statechange',()=>{
+   if(this.ctx!==ctx||ctx.state==='running')return;
+   // Cancel audible leftovers; playback can resume from the server clock.
+   this.pause();this.stopCartoucheur();this.setLobbyAmbience(false);
+  });
+ }
  async unlock(){
-  if(!this.ctx)this.ctx=new AudioContext();
-  if(this.ctx.state==='suspended')await this.ctx.resume();
+  if(!this.ctx||this.ctx.state==='closed'){
+   if(this.ctx){this.pause();this.lobbyVoice=null;this.outputLimiter=null;this.outputApplied=false;}
+   this.ctx=new AudioContext();
+  }
+  this.watchContext(this.ctx);
+  if(this.ctx.state==='suspended'||this.ctx.state==='interrupted')await this.ctx.resume();
   if(this.outputPreference&&!this.outputApplied){
    this.outputApplied=true;
    try{await this.applyOutput(this.outputPreference.id);}
@@ -124,8 +143,7 @@ export class SoundDesk {
   await this.ctx.setSinkId(id);
  }
  async selectOutput(id,label){
-  if(!this.ctx)this.ctx=new AudioContext();
-  if(this.ctx.state==='suspended')await this.ctx.resume();
+  await this.unlock();
   await this.applyOutput(id);
   this.outputPreference={id,label};
   this.outputApplied=true;
@@ -170,9 +188,8 @@ export class SoundDesk {
    if(!this.lobbyVoice)return;
    const {source,gain}=this.lobbyVoice;
    const now=this.ctx.currentTime;
-   gain.gain.cancelAndHoldAtTime(now);
-   gain.gain.linearRampToValueAtTime(0,now+.12);
-   source.stop(now+.12);
+   if(this.ctx.state==='closed'){try{source.disconnect();gain.disconnect();}catch{}}
+   else{gain.gain.cancelAndHoldAtTime(now);gain.gain.linearRampToValueAtTime(0,now+.12);try{source.stop(now+.12);}catch{}}
    this.lobbyVoice=null;
    return;
   }
@@ -240,7 +257,7 @@ export class SoundDesk {
   return Math.min(1,Math.sqrt(power/Math.max(1,count))*3.4);
  }
  play(limit=Infinity,elapsed){
-  if(!this.buffer||this.source||limit<=0)return;
+  if(!this.buffer||this.source||limit<=0||this.ctx?.state&&this.ctx.state!=='running')return;
   if(Number.isFinite(elapsed))this.offset=Math.max(0,elapsed)*this.rate;
   this.setLobbyAmbience(false);
   const s=this.ctx.createBufferSource(),g=this.ctx.createGain();
@@ -270,7 +287,7 @@ export class SoundDesk {
  }}
  stop(){this.pause();this.offset=0;}
  jingle(type,{preview=false}={}){
-  if((this.muted&&!preview)||!this.ctx||this.ctx.state==='suspended'||this.ctx.state==='closed')return;
+  if((this.muted&&!preview)||!this.ctx||this.ctx.state&&this.ctx.state!=='running')return;
   if(type!=='wheel-tick'){const now=this.ctx.currentTime;if(this.lastCue?.type===type&&now-this.lastCue.time<.12)return;this.lastCue={type,time:now};}
   this.duckAmbience();
   if(!this.effectGain){
@@ -322,13 +339,16 @@ export class SoundDesk {
   if(this.muted)return;
   this.cartoucheurRoute??=new AbortController();
   const route=this.cartoucheurRoute.signal;
+  return this.effectQueue.run(()=>this.playAssetNow(url,route),route);
+ }
+ async playAssetNow(url,route){
   let buffer;
   try{
    await this.unlock();
+   if(route.aborted||this.muted||this.ctx.state!=='running')return;
    const response=await fetch(url,{cache:'no-store',signal:AbortSignal.any([route,AbortSignal.timeout(15000)])});
    if(!response.ok)throw Error('Ce son personnalisé est indisponible.');
-   const bytes=await response.arrayBuffer();
-   if(bytes.byteLength>10*1024*1024)throw Error('Ce son dépasse 10 Mo.');
+   const bytes=await readBoundedAudio(response,10*1024*1024,'Ce son dépasse 10 Mo.');
    if(route.aborted)return;
    try{buffer=await this.ctx.decodeAudioData(bytes);}
    catch{throw Error('Ce son est illisible. Essayez un fichier MP3, WAV ou OGG valide.');}
@@ -336,7 +356,7 @@ export class SoundDesk {
    if(route.aborted)return;
    throw error;
   }
-  if(route.aborted||this.muted)return;
+  if(route.aborted||this.muted||this.ctx.state!=='running')return;
   this.duckAmbience();
   if(!this.effectGain){
    this.effectGain=this.ctx.createGain();

@@ -1,3 +1,4 @@
+import {StageFrameMeter} from './av-runtime.js';
 import {GRAPHICS_LEVELS,graphicsLevel,createCinemaRenderer,stageSignals,eventSignature} from './show-cinema.js';
 import {triggerStageEvent,stopStageEvent,clockStageCue} from './show-events.js';
 import {drawStageProps} from './show-props.js';
@@ -220,7 +221,7 @@ export function updateStageMotion(backdrop,scene,game,now,reduced,quality='spect
  let unit=units.get(backdrop);
  const enabled=Object.hasOwn(scenes,scene)&&!reduced&&!reduce?.matches&&!backdrop.hidden;
  if(!enabled){
-  delete backdrop.dataset.artworkLive;delete backdrop.dataset.propsWorld;delete backdrop.dataset.clockCue;
+  delete backdrop.dataset.artworkLive;delete backdrop.dataset.propsWorld;delete backdrop.dataset.clockCue;delete backdrop.dataset.renderFps;delete backdrop.dataset.renderP95;
   if(unit){unit.unlisten?.();unit.unlisten=null;cancelAnimationFrame(unit.frame);unit.frame=0;unit.canvas.hidden=true;if(unit.gpuCanvas)unit.gpuCanvas.hidden=true;if(unit.propsCanvas)unit.propsCanvas.hidden=true;unit.current=null;unit.gpu?.dispose();unit.gpu=null;unit.gpuCanvas?.remove();unit.gpuCanvas=null;unit.level=null;}
   stopStageEvent(backdrop);
   return;
@@ -230,7 +231,7 @@ export function updateStageMotion(backdrop,scene,game,now,reduced,quality='spect
   canvas.className='show-motion-plane';canvas.width=960;canvas.height=540;
   const context=canvas.getContext('2d');
   if(!context)return;
-  unit={canvas,context,frame:0,last:0,opened:0,verdict:0};
+  unit={canvas,context,frame:0,last:0,opened:0,verdict:0,meter:new StageFrameMeter()};
   units.set(backdrop,unit);backdrop.append(canvas);
   const props=document.createElement('canvas');props.className='show-props-plane';props.hidden=true;
   const propsContext=props.getContext('2d');
@@ -239,7 +240,7 @@ export function updateStageMotion(backdrop,scene,game,now,reduced,quality='spect
  if(!unit.unlisten){
   const resume=()=>{
    if(!unit.current||!unit.canvas.isConnected){unit.unlisten?.();unit.unlisten=null;return;}
-   if(document.hidden||reduce?.matches){cancelAnimationFrame(unit.frame);unit.frame=0;stopStageEvent(backdrop);return;}
+   if(document.hidden||reduce?.matches){cancelAnimationFrame(unit.frame);unit.frame=0;unit.meter.reset();delete backdrop.dataset.renderFps;delete backdrop.dataset.renderP95;stopStageEvent(backdrop);return;}
    if(!unit.frame){unit.last=0;unit.lastDraw=0;unit.frame=requestAnimationFrame(time=>paint(unit,time));}
   };
   document.addEventListener('visibilitychange',resume);
@@ -258,7 +259,7 @@ export function updateStageMotion(backdrop,scene,game,now,reduced,quality='spect
   }
   if(unit.gpuCanvas){unit.gpuCanvas.width=profile.width;unit.gpuCanvas.height=profile.height;}
   if(unit.propsCanvas){unit.propsCanvas.width=Math.min(profile.width,1280);unit.propsCanvas.height=Math.round(unit.propsCanvas.width*9/16);}
-  unit.lastProps=0;unit.slowFrames=0;unit.fastFrames=0;unit.last=0;unit.lastDraw=0;
+  unit.meter.reset();delete backdrop.dataset.renderFps;delete backdrop.dataset.renderP95;unit.lastProps=0;unit.slowFrames=0;unit.fastFrames=0;unit.last=0;unit.lastDraw=0;
  }
  backdrop.dataset.quality=level;backdrop.dataset.renderer=profile.gpu&&unit.gpu?'webgl':'canvas2d';
  if(!unit.gpu&&profile.gpu&&unit.canvas.width>1280){unit.canvas.width=1280;unit.canvas.height=720;}
@@ -345,6 +346,8 @@ function paint(unit,time){
    }
   }else{drawStageProps(c,propsArgs);unit.canvas.parentElement.dataset.propsWorld=state.scene;}
   if(intro)opening(c,state.scene,intro,a,b);
+  const metrics=unit.meter.frame(time);
+  if(metrics){const data=unit.canvas.parentElement.dataset;data.renderFps=String(metrics.fps);data.renderP95=String(metrics.p95);}
  }
  unit.frame=requestAnimationFrame(next=>paint(unit,next));
 }
