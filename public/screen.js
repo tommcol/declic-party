@@ -119,7 +119,10 @@ if (television && !scene) {
       app.style.setProperty('--scene-fit', scale < 1 ? 'scale(' + scale + ')' : 'none');
     }).observe(app);
   }
-  try{await import('./app.js');}
+  try{
+    if(url.pathname==='/join'){const {startPlayerEntry}=await import('./player-entry.js');await startPlayerEntry(app);}
+    else await import('./app.js');
+  }
   catch(error){
     console.error('Déclic Party : chargement impossible',error);
     const notice=document.createElement('main');notice.className='phone-shell';

@@ -32,7 +32,7 @@ function get(path,headers={}){
  });
 }
 async function graph(role){
- const root=({player:'/join?code=ABCD2345','player-tyrolien':'/join?code=ABCD2345',host:'/',tv:'/tv?canvas=1',cartoucheur:'/'+'cartoucheur',studio:'/'})[role];
+ const root=({player:'/join?code=ABCD2345','player-connected':'/join?code=ABCD2345','player-tyrolien':'/join?code=ABCD2345','player-bingo':'/join?code=ABCD2345','player-timeline':'/join?code=ABCD2345','player-survival':'/join?code=ABCD2345','player-battle':'/join?code=ABCD2345','player-vinyl':'/join?code=ABCD2345',host:'/',tv:'/tv?canvas=1',cartoucheur:'/'+'cartoucheur',studio:'/'})[role];
  const seen=new Map();
  async function visit(path){
   if(seen.has(path))return;
@@ -48,10 +48,16 @@ async function graph(role){
    for(const match of source.matchAll(/\bimport\(\s*(['"])((?:\.\.?\/|\/)[\w./-]+\.js(?:\?[^'"]*)?)\1/g)){
     const module=match[2].split('?')[0].split('/').at(-1);
     const host=['host','studio'].includes(role),audio=host||role==='tv';
-    if(file==='/screen.js'&&module==='app.js'||file==='/app.js'&&(
+    const playerRole=role.startsWith('player');
+    if(file==='/screen.js'&&(playerRole?module==='player-entry.js':module==='app.js')||
+     file==='/player-entry.js'&&role!=='player'&&module==='app.js'||
+     file==='/player-games.js'&&module===role+'.js'||
+     file==='/app.js'&&(
      audio&&['qrcode.js','audio.js','show-sound.js'].includes(module)||
-     host&&module==='catalog.js'||
-     role==='tv'&&['show-events.js','show-finale.js','show-tv.js','show-broadcast.js'].includes(module)||
+     host&&['catalog.js','host-views.js'].includes(module)||
+     role!=='player'&&!role.startsWith('player-')&&module==='spectacle.js'||
+     role==='cartoucheur'&&module==='cartoucheur-views.js'||
+     role==='tv'&&['tv-views.js','show-events.js','show-finale.js','show-tv.js','show-broadcast.js'].includes(module)||
      role==='player-tyrolien'&&module==='tyrolien-ui.js'||
      role==='studio'&&module==='music-library.js')||
      ['/show.js','/show-tv.js'].includes(file)&&role==='tv'&&module==='show-motion.js')await add(match[2]);
@@ -71,8 +77,8 @@ async function graph(role){
 try{
  const results={startup,interfaces:{}};
  let player;
- for(const role of ['player','player-tyrolien','host','tv','cartoucheur','studio']){
-  const measured=await graph(role);results.interfaces[role]=measured.result;if(role==='player')player=measured.values;
+ for(const role of ['player','player-connected','player-tyrolien','player-bingo','player-timeline','player-survival','player-battle','player-vinyl','host','tv','cartoucheur','studio']){
+  const measured=await graph(role);results.interfaces[role]=measured.result;if(role==='player-connected')player=measured.values;
  }
  if(process.argv.includes('--load')){
   results.load=[];

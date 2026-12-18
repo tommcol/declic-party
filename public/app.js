@@ -1,3 +1,5 @@
+import {patchPlayerMetadata} from './player-render.js';
+import {showAvatars,avatarBadge,joinScreen,readPlayerSession} from './player-entry-views.js';
 import {reconnectDelay,heartbeatDelay,clockSample,receiveStateFrame} from './realtime.js';
 import {GRAND_SOIR_LOGO,LOGO_ALT,shouldShowWaiting,waitingMarkup,tvInvitationMode} from './grand-soir-waiting.js';
 import {karaokeHostMarkup,karaokePlayerMarkup,karaokeTVMarkup,updateKaraokeTV} from './karaoke-ui.js';
@@ -11,25 +13,246 @@ import {teamCards,teamGather,teamHost} from './team-ui.js';
 import {changeRoulette,rouletteView,rouletteAdvanceAt,wheelChoices,wheelSector,wheelTurn,roulettePresentation,wheelReel} from './roulette.js';
 import {createDeferredModule} from './deferred-module.js';
 const tyrolienUI=createDeferredModule(()=>import('./tyrolien-ui.js'));
+import {createPlayerGames,playerViewKey,previewViewKey} from './player-games.js';
+const playerGames=createPlayerGames();
+const playerGameContext={
+ get battleDuo(){return battleDuo;},
+ get bingoGrandWinner(){return bingoGrandWinner;},
+ get bingoProgress(){return bingoProgress;},
+ get brand(){return brand;},
+ get cinemaReveal(){return cinemaReveal;},
+ get countdown(){return countdown;},
+ get currentQ(){return currentQ;},
+ get esc(){return esc;},
+ get eveningRanking(){return eveningRanking;},
+ get game(){return game;},
+ get jokerPanel(){return jokerPanel;},
+ get leaderboard(){return leaderboard;},
+ get mountainMarkup(){return mountainMarkup;},
+ get mountainStats(){return mountainStats;},
+ get pendingBingo(){return pendingBingo;},
+ get phoneScore(){return phoneScore;},
+ get roundNow(){return roundNow;},
+ get roundWindow(){return roundWindow;},
+ get scoreBreakdown(){return scoreBreakdown;},
+ get spectatorPointsLine(){return spectatorPointsLine;},
+ get survivalLives(){return survivalLives;},
+ get survivalOutcomeLabel(){return survivalOutcomeLabel;},
+ get survivalPlayers(){return survivalPlayers;},
+ get survivalRoundTitle(){return survivalRoundTitle;},
+ get teamId(){return teamId;},
+ get timelineList(){return timelineList;},
+ get timerMarkup(){return timerMarkup;},
+ get vinylGrid(){return vinylGrid;}
+};
 import {CHALLENGES,screenTitle,isChronologyPlaylist} from './catalog-display.js';
 const hostEntry=!['/join','/tv','/cartoucheur'].includes(location.pathname);
-const {musicQuestions,shuffle,SPECIAL_TRACKS,matchSpecialTrack,specialQuestions,frenchScreenTitle,isScreenSelection,screenChoiceWorks,timelineEntry,coverPair,coverEntry,orientCoverEntries,vinylArtistProfile}=hostEntry?await import('./catalog.js'):{};
+const tvEntry=location.pathname==='/tv',cartoucheurEntry=location.pathname==='/cartoucheur';
+const audioEntry=hostEntry||tvEntry;
+// Independent role-specific modules start together, rather than one network
+// round trip at a time. A player does not request these optional modules.
+const [cartoucheurViews,tvViews,hostViews,hostCatalog,qrModule,audioModule,spectacleModule,tvModules,showSoundModule]=await Promise.all([
+ cartoucheurEntry?import('./cartoucheur-views.js'):null,
+ tvEntry?import('./tv-views.js'):null,
+ hostEntry?import('./host-views.js'):null,
+ hostEntry?import('./catalog.js'):{},
+ audioEntry?import('./qrcode.js'):null,
+ audioEntry?import('./audio.js'):{},
+ location.pathname!=='/join'?import('./spectacle.js'):{},
+ tvEntry?Promise.all([import('./show-events.js'),import('./show-tv.js'),import('./show-finale.js'),import('./show-broadcast.js')]):null,
+ audioEntry?import('./show-sound.js'):{}
+]);
+
+const cartoucheurViewContext=cartoucheurEntry?{
+ get CARTOUCHEUR_BANKS(){return CARTOUCHEUR_BANKS;},
+ get CARTOUCHEUR_PAGE_SIZE(){return CARTOUCHEUR_PAGE_SIZE;},
+ get CARTOUCHEUR_SAMPLES(){return CARTOUCHEUR_SAMPLES;},
+ get cartoucheurAssets(){return cartoucheurAssets;},
+ get cartoucheurBank(){return cartoucheurBank;},
+ get cartoucheurBuiltins(){return cartoucheurBuiltins;},
+ get cartoucheurEdit(){return cartoucheurEdit;},
+ get cartoucheurLocal(){return cartoucheurLocal;},
+ get cartoucheurPage(){return cartoucheurPage;},
+ get cartoucheurPairingMarkup(){return cartoucheurPairingMarkup;},
+ get cartoucheurToken(){return cartoucheurToken;},
+ get connected(){return connected;},
+ get esc(){return esc;},
+ get room(){return room;}
+}:null;
+const tvViewContext=tvEntry?{
+ get BINGO_CARD_SIZE(){return BINGO_CARD_SIZE;},
+ get MUSIC_GAMES(){return MUSIC_GAMES;},
+ get avatarBadge(){return avatarBadge;},
+ get bingoAnnouncement(){return bingoAnnouncement;},
+ get brand(){return brand;},
+ get ceremony(){return ceremony;},
+ get compareTimeline(){return compareTimeline;},
+ get currentQ(){return currentQ;},
+ get esc(){return esc;},
+ get eveningRanking(){return eveningRanking;},
+ get game(){return game;},
+ get gameRuleSummary(){return gameRuleSummary;},
+ get icons(){return icons;},
+ get invitationMarkup(){return invitationMarkup;},
+ get lastTvRoot(){return lastTvRoot;},
+ get lobbyCast(){return lobbyCast;},
+ get lobbyScreen(){return lobbyScreen;},
+ get localLobbyPreview(){return localLobbyPreview;},
+ get mountainMarkup(){return mountainMarkup;},
+ get mountainStats(){return mountainStats;},
+ get qcmVerdictCaption(){return qcmVerdictCaption;},
+ get qcmVerdictForGame(){return qcmVerdictForGame;},
+ get recordingCreditMarkup(){return recordingCreditMarkup;},
+ get role(){return role;},
+ get room(){return room;},
+ get roundRecap(){return roundRecap;},
+ get roundWindow(){return roundWindow;},
+ get ruleDemoMarkup(){return ruleDemoMarkup;},
+ get scorebar(){return scorebar;},
+ get seconds(){return seconds;},
+ get showQuality(){return showQuality;},
+ get showVenue(){return showVenue;},
+ get sorted(){return sorted;},
+ get stage(){return stage;},
+ get survivalLives(){return survivalLives;},
+ get teamCards(){return teamCards;},
+ get tvAudioButton(){return tvAudioButton;},
+ get tvAudioEnabled(){return tvAudioEnabled;},
+ get tvAudioOwner(){return tvAudioOwner;},
+ get tvInstanceId(){return tvInstanceId;},
+ get tvInvitation(){return tvInvitation;},
+ get tvLobbyPresentation(){return tvLobbyPresentation;},
+ get tvQcmCards(){return tvQcmCards;},
+ get tvTeamCount(){return tvTeamCount;},
+ get tvTrackHeader(){return tvTrackHeader;},
+ get wheel(){return wheel;}
+}:null;
+// Live getters keep the existing single app state authoritative. Views receive a read-only snapshot on each invocation.
+const hostViewContext=hostEntry?{
+ get GRAND_SOIR_LOGO(){return GRAND_SOIR_LOGO;},
+ get LOGO_ALT(){return LOGO_ALT;},
+ get MUSIC_GAMES(){return MUSIC_GAMES;},
+ get SPECIAL_TRACKS(){return SPECIAL_TRACKS;},
+ get activeEvening(){return activeEvening;},
+ get advancedOpen(){return advancedOpen;},
+ get answerSetup(){return answerSetup;},
+ get arrivalSoundButton(){return arrivalSoundButton;},
+ get audioOutputButton(){return audioOutputButton;},
+ get auth(){return auth;},
+ get automaticChoicesAvailable(){return automaticChoicesAvailable;},
+ get availableGame(){return availableGame;},
+ get avatarBadge(){return avatarBadge;},
+ get battleKey(){return battleKey;},
+ get battlePreparation(){return battlePreparation;},
+ get battlePreparationStatus(){return battlePreparationStatus;},
+ get blindKey(){return blindKey;},
+ get blindModeLabel(){return blindModeLabel;},
+ get blindPreparation(){return blindPreparation;},
+ get blindPreparationStatus(){return blindPreparationStatus;},
+ get busy(){return busy;},
+ get catalogMessage(){return catalogMessage;},
+ get catalogPool(){return catalogPool;},
+ get catalogQuery(){return catalogQuery;},
+ get catalogResults(){return catalogResults;},
+ get catalogReturn(){return catalogReturn;},
+ get catalogSearchType(){return catalogSearchType;},
+ get categoryPlaylists(){return categoryPlaylists;},
+ get ceremony(){return ceremony;},
+ get changingEvening(){return changingEvening;},
+ get choiceButtons(){return choiceButtons;},
+ get cinemaKey(){return cinemaKey;},
+ get cinemaPreparation(){return cinemaPreparation;},
+ get cinemaPreparationStatus(){return cinemaPreparationStatus;},
+ get colors(){return colors;},
+ get config(){return config;},
+ get custom(){return custom;},
+ get customQuestionCount(){return customQuestionCount;},
+ get desk(){return desk;},
+ get esc(){return esc;},
+ get eveningSettings(){return eveningSettings;},
+ get eveningStatus(){return eveningStatus;},
+ get explicitPreference(){return explicitPreference;},
+ get favoritePlaylists(){return favoritePlaylists;},
+ get fixedGameMusic(){return fixedGameMusic;},
+ get game(){return game;},
+ get gameExample(){return gameExample;},
+ get gameRuleSummary(){return gameRuleSummary;},
+ get gameRules(){return gameRules;},
+ get generalSelectionSettings(){return generalSelectionSettings;},
+ get homeCard(){return homeCard;},
+ get homeIcon(){return homeIcon;},
+ get icons(){return icons;},
+ get inputSettings(){return inputSettings;},
+ get invitationMarkup(){return invitationMarkup;},
+ get invitationsOpen(){return invitationsOpen;},
+ get isChronologyPlaylist(){return isChronologyPlaylist;},
+ get launchError(){return launchError;},
+ get musicGameSettings(){return musicGameSettings;},
+ get musicGames(){return musicGames;},
+ get participationSetup(){return participationSetup;},
+ get playlistCategory(){return playlistCategory;},
+ get playlistGroups(){return playlistGroups;},
+ get playlistIndex(){return playlistIndex;},
+ get playlistLetter(){return playlistLetter;},
+ get playlistPage(){return playlistPage;},
+ get playlistResults(){return playlistResults;},
+ get playlistSearch(){return playlistSearch;},
+ get playlistSetup(){return playlistSetup;},
+ get playlistShowTheme(){return playlistShowTheme;},
+ get playlistTile(){return playlistTile;},
+ get preferredModes(){return preferredModes;},
+ get previousTeamGames(){return previousTeamGames;},
+ get questionSetup(){return questionSetup;},
+ get quickQuestionCounts(){return quickQuestionCounts;},
+ get recentPlaylists(){return recentPlaylists;},
+ get rehearsal(){return rehearsal;},
+ get rehearsalSize(){return rehearsalSize;},
+ get rehearsalSizes(){return rehearsalSizes;},
+ get rehearsalUrl(){return rehearsalUrl;},
+ get requiredPlaylistSize(){return requiredPlaylistSize;},
+ get room(){return room;},
+ get rouletteMarkup(){return rouletteMarkup;},
+ get savedMusicGame(){return savedMusicGame;},
+ get seconds(){return seconds;},
+ get selectedPlaylists(){return selectedPlaylists;},
+ get selectionControls(){return selectionControls;},
+ get selectionModes(){return selectionModes;},
+ get selectionPanel(){return selectionPanel;},
+ get setupAdvanced(){return setupAdvanced;},
+ get setupGameRules(){return setupGameRules;},
+ get setupStartConditions(){return setupStartConditions;},
+ get setupStep(){return setupStep;},
+ get sharedTeamsSelected(){return sharedTeamsSelected;},
+ get showAnimations(){return showAnimations;},
+ get showQuality(){return showQuality;},
+ get soloMode(){return soloMode;},
+ get supportsRandomTeams(){return supportsRandomTeams;},
+ get survivalLives(){return survivalLives;},
+ get teamAdmin(){return teamAdmin;},
+ get trackRow(){return trackRow;},
+ get verifiedPlaylists(){return verifiedPlaylists;},
+ get vinylPreparation(){return vinylPreparation;},
+ get vinylPreparationStatus(){return vinylPreparationStatus;},
+ get vinylSelectionKey(){return vinylSelectionKey;},
+ get wheel(){return wheel;},
+ get wheelGameSelection(){return wheelGameSelection;},
+ get wheelPrefs(){return wheelPrefs;},
+ get wheelSettings(){return wheelSettings;}
+}:null;
+const {musicQuestions,shuffle,SPECIAL_TRACKS,matchSpecialTrack,specialQuestions,frenchScreenTitle,isScreenSelection,screenChoiceWorks,timelineEntry,coverPair,coverEntry,orientCoverEntries,vinylArtistProfile}=hostCatalog;
 import {randomUUID,createGame,applyAction,publicGame,DEMO,targets,gameSettings,isBuzzer,isProgressive,LISTEN_STEPS,audioRemaining,listeningLimit,roundOutcome,responseElapsed,roundStatistics,roundSuccessRates,bingoProgress,bingoGrandWinners,BINGO_CARD_SIZE,BINGO_DRAW_SIZE,competitionRanking,compareTimeline,eveningGameResult,eveningTotals,roundProgress,playedTrackIds,musicPerformance,eveningDistinctions,saveGameSnapshot} from './engine.js';
 // Only the régie and TV generate invitations; phones never need the QR encoder.
-const qrcode=['/join','/cartoucheur'].includes(location.pathname)?null:(await import('./qrcode.js')).default;
+const qrcode=qrModule?.default||null;
 import {storeBlob,getBlob} from './media-store.js';
-const audioEntry=hostEntry||location.pathname==='/tv';
-const {SoundDesk}=audioEntry?await import('./audio.js'):{};
-import {normalizeShowCue,SHOW_EFFECTS,CARTOUCHEUR_BANKS,CARTOUCHEUR_SAMPLES,cartoucheurSampleUrl} from './spectacle.js';
-const tvEntry=location.pathname==='/tv';
-const tvModules=tvEntry?await Promise.all([import('./show-events.js'),import('./show-tv.js'),import('./show-finale.js'),import('./show-broadcast.js')]):null;
+const {SoundDesk}=audioModule;
+const {normalizeShowCue,SHOW_EFFECTS,CARTOUCHEUR_BANKS,CARTOUCHEUR_SAMPLES,cartoucheurSampleUrl}=spectacleModule;
 if(tvModules)await tvModules[1].preloadStageMotion();
 const triggerStageEvent=tvModules?.[0].triggerStageEvent;
 const {playTVEntrance,playTVVerdict,updateTVRound,updateLobbyArrivals}=tvModules?.[1]||{};
 const updateShow=tvModules?.[1].updateShow||updateShowIdentity;
 const {playFinale,clearFinale}=tvModules?.[2]||{};
 const {rewardPlan,showBroadcastReward,clearBroadcastReward}=tvModules?.[3]||{};
-const {worldCue}=audioEntry?await import('./show-sound.js'):{};
+const {worldCue}=showSoundModule;
 // The target is captured before import, so returning to another screen never mounts an obsolete tool.
 function loadTool(region,loader,mount){
  region.innerHTML='<p class="help" role="status">Chargement…</p>';
@@ -376,6 +599,8 @@ function roundWindow(now=roundNow()){
  return now<game.endAt?'open':'closed';
 }
 function acknowledgeQuestion(){
+ const needed=playerViewKey(game,currentQ());
+ if(role==='player'&&(needed&&!playerGames[needed].value||needsTyrolien()&&!tyrolienUI.value))return;
  const questionId=currentQ()?.id;
  if(role!=='player'||view!=='phone'||!questionId||!['open','closed'].includes(roundWindow())||
     ws?.readyState!==WebSocket.OPEN||ws.displayedQuestion===questionId)return;
@@ -390,32 +615,8 @@ const CARTOUCHEUR_PAGE_SIZE=8;
 let cartoucheurBank='standard',cartoucheurPage=0;
 let cartoucheurAssets=[],cartoucheurEdit=false,cartoucheurLocal=false,cartoucheurToken='';
 const cartoucheurBuiltins={sound:[['applause','Applaudissements'],['suspense','Suspense'],['celebration','Célébration'],['vinyl','Vinyle'],['arrival','Entrée'],['streak','Série'],['tie','Égalité'],['final','Final']],visual:[['spotlight','Projecteur'],['opening','Ouverture'],['reveal','Révélation'],['suspense','Suspense'],['celebration','Célébration']]};
-function cartoucheurPairingMarkup(){return `<main class="cartoucheur-shell cartoucheur-pair-shell"><header class="cartoucheur-head"><div class="cartoucheur-brand"><span class="cartoucheur-mark">DP</span><div><small>DÉCLIC PARTY · LE GRAND SOIR</small><h1>Cartoucheur</h1></div></div></header><section class="cartoucheur-pair-card"><p class="cartoucheur-eyebrow">COMMANDE SUR TABLETTE</p><h2>Associer cette tablette</h2><p>Recopiez le code unique affiché dans la régie. L’adresse de cette page peut rester dans vos favoris.</p><label>Code cartoucheur<input id="cartoucheur-code" inputmode="text" autocomplete="off" maxlength="19" placeholder="Ex. ABCD2345-KLMNPQRST2"></label><button class="btn primary full" data-action="cartoucheur-connect">Associer la tablette</button><p class="cartoucheur-pair-status" role="status" aria-live="polite"></p></section><div class="cartoucheur-toast" aria-live="polite"></div></main>`;}
-function cartoucheurMarkup(){
- if(!cartoucheurLocal&&(!room||!cartoucheurToken))return cartoucheurPairingMarkup();
- const sounds=cartoucheurAssets.filter(x=>x.kind==='sound'),visuals=cartoucheurAssets.filter(x=>x.kind==='visual');
- const assetButton=(asset,kind)=>`<button class="cartoucheur-button cartoucheur-custom" data-action="cartoucheur-fire" data-kind="${kind}" data-id="${esc(asset.id)}" title="${esc(asset.name)}">${kind==='visual'&&asset.url?`<img src="${esc(asset.url)}" alt="">`:''}<span>${esc(asset.name)}</span>${cartoucheurEdit?`<i data-action="cartoucheur-remove" data-value="${esc(asset.id)}" aria-label="Supprimer">×</i>`:''}</button>`;
- const soundsInBank=cartoucheurBank==='standard'?cartoucheurBuiltins.sound:Object.entries(CARTOUCHEUR_SAMPLES)
-  .filter(([,sample])=>(sample[2]||'kenney')===cartoucheurBank).map(([cue,[label]])=>[cue,label]);
- const pageCount=Math.ceil(soundsInBank.length/CARTOUCHEUR_PAGE_SIZE);
- const pageStart=cartoucheurPage*CARTOUCHEUR_PAGE_SIZE;
- const bankPage=soundsInBank.slice(pageStart,pageStart+CARTOUCHEUR_PAGE_SIZE);
- const bankNav=pageCount>1?`<nav class="cartoucheur-pages" aria-label="Pages de la banque sonore">
-  <button class="cartoucheur-tool" data-action="cartoucheur-page" data-value="-1" aria-label="Page précédente" ${cartoucheurPage===0?'disabled':''}>‹</button>
-  <span aria-live="polite">${cartoucheurPage+1} / ${pageCount}</span>
-  <button class="cartoucheur-tool" data-action="cartoucheur-page" data-value="1" aria-label="Page suivante" ${cartoucheurPage+1>=pageCount?'disabled':''}>›</button>
- </nav>`:'';
- const built=kind=>(kind==='sound'?bankPage:cartoucheurBuiltins.visual).map(([value,label])=>`<button class="cartoucheur-button" data-action="cartoucheur-fire" data-kind="${kind}" data-value="${value}"><span class="cartoucheur-icon">${kind==='sound'?'♪':'✦'}</span><span>${label}</span></button>`).join('');
- return `<main class="cartoucheur-shell">
-  <header class="cartoucheur-head"><div class="cartoucheur-brand"><span class="cartoucheur-mark">DP</span><div><small>DÉCLIC PARTY · LE GRAND SOIR</small><h1>Cartoucheur</h1></div></div><div class="cartoucheur-tools"><span class="cartoucheur-status">${cartoucheurLocal?'Ordinateur de régie':connected?'Connecté à la soirée':'Connexion…'}</span><button class="cartoucheur-tool" data-action="cartoucheur-edit" aria-pressed="${cartoucheurEdit}">${cartoucheurEdit?'Terminer':'Modifier'}</button><button class="cartoucheur-tool" data-action="cartoucheur-fullscreen">⛶</button></div></header>
-  <div class="cartoucheur-layout">
-   <section class="cartoucheur-section sound"><div class="cartoucheur-section-head"><div><small>01 · À ENTENDRE</small><h2>Effets sonores</h2></div><select class="cartoucheur-bank" aria-label="Banque sonore">
-    ${Object.entries(CARTOUCHEUR_BANKS).map(([id,label])=>`<option value="${id}"${cartoucheurBank===id?' selected':''}>${label}</option>`).join('')}
-   </select><label class="cartoucheur-add">＋ Ajouter un son<input type="file" accept="audio/mpeg,audio/wav,audio/ogg,.mp3,.wav,.ogg" data-cart-upload="sound"></label></div><div class="cartoucheur-grid">${built('sound')}${sounds.map(a=>assetButton(a,'sound')).join('')}</div><footer class="cartoucheur-note"><span>Le son suit la sortie choisie dans la régie.</span>${bankNav}</footer></section>
-   <div class="cartoucheur-divider"></div>
-   <section class="cartoucheur-section visual"><div class="cartoucheur-section-head"><div><small>02 · À VOIR</small><h2>Effets visuels</h2></div><label class="cartoucheur-add">＋ Ajouter un visuel<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" data-cart-upload="visual"></label></div><div class="cartoucheur-grid">${built('visual')}${visuals.map(a=>assetButton(a,'visual')).join('')}</div><p class="cartoucheur-note">Les visuels apparaissent sur l’écran TV.</p></section>
-  </div><div class="cartoucheur-toast" aria-live="polite"></div></main>`;
-}
+function cartoucheurPairingMarkup(...args){return cartoucheurViews.cartoucheurPairingMarkup(cartoucheurViewContext,...args);}
+function cartoucheurMarkup(...args){return cartoucheurViews.cartoucheurMarkup(cartoucheurViewContext,...args);}
 function replaceChanged(root,markup,key){if(root._lastStableKey===key&&root._lastStableMarkup===markup&&root.firstElementChild===root._lastStableChild)return;root.innerHTML=markup;root._lastStableKey=key;root._lastStableMarkup=markup;root._lastStableChild=root.firstElementChild;}
 function renderCartoucheur(root){replaceChanged(root,cartoucheurMarkup(),'cartoucheur');}
 let cartoucheurToastTimer;
@@ -540,8 +741,20 @@ function renderTyrolienLoading(){
  root.dataset.showRole=role;
  root.innerHTML='<main class="phone-shell"><p role="'+(failed?'alert':'status')+'">'+(failed?'Le Tyrolien n’a pas pu être chargé.':'Préparation du Tyrolien…')+'</p>'+(failed?'<button class="btn primary" data-action="reload-interface">Actualiser</button>':'')+'</main>';
 }
+function warmPlayerGame(key){
+ const module=key&&playerGames[key];
+ if(!module||module.status!=='idle')return;
+ void module.load().then(finish,finish);
+ function finish(){
+  if(role==='player'&&view==='phone'&&playerViewKey(game,currentQ())===key)render();
+ }
+}
 function render(){
  eveningPresence();
+ if(role==='player'){
+  warmPlayerGame(previewViewKey(game?.showPreview?.game||game?.musicGame));
+  warmPlayerGame(playerViewKey(game,currentQ()));
+ }
  if(game?.showPreview?.game==='tyrolien'||localLobbyPreview?.game==='tyrolien'||role==='host'&&view==='setup'&&config.musicGame==='tyrolien')warmTyrolien();
  if(needsTyrolien()&&!tyrolienUI.value){
   renderedWindow=roundWindow();
@@ -763,13 +976,31 @@ function render(){
   }
   return;
  }
- if(view==='join'){a.innerHTML=joinScreen();return;}
+ if(view==='join'){
+  // The lightweight QR entry already has the exact same form: keep its inputs,
+  // focus, and open avatar details when the live engine takes over.
+  if(a.dataset.joinEntry==='ready'&&a.querySelector('#join-form'))delete a.dataset.joinEntry;
+  else a.innerHTML=joinScreen(room,joinMessage);
+  return;
+ }
  if(role==='player'&&view!=='history'){
+  const needed=playerViewKey(game,currentQ()),module=needed&&playerGames[needed];
+  if(module&&!module.value){
+   const failed=module.status==='failed';
+   const markup='<main class="phone-shell"><p role="'+(failed?'alert':'status')+'">'+(failed?'Impossible de charger ce jeu.':'Préparation du jeu…')+'</p>'+(failed?'<button class="btn primary" data-action="reload-interface">Actualiser</button>':'')+'</main>';
+   replaceChanged(a,markup,'player-game-'+needed);
+   return;
+  }
   const previousDetails=new Map([...a.querySelectorAll('[data-personal-detail]')].map(node=>[node.dataset.personalDetail,node.open]));
    const markup=personalPhoneScreen().replace(/<section class="stage(?: [^"]*)?">/,stage=>phoneRoundBanner()+stage)
    .replace('</main>',karaokePlayerMarkup(game?.karaoke)+hostPlayerCommands()+'</main>');
-  if(a._lastPhoneMarkup===markup&&a.firstElementChild?.classList.contains('phone-shell'))return;
+  const sameChild=a.firstElementChild&&a.firstElementChild===a._lastPhoneChild;
   const roundKey=JSON.stringify([game?.gameId,game?.index,currentQ()?.id]);
+  if(sameChild&&a._lastPhoneMarkup===markup)return;
+  if(sameChild&&a.phoneRoundKey===roundKey&&patchPlayerMetadata(a,a._lastPhoneMarkup,markup)){
+   a._lastPhoneMarkup=markup;
+   return;
+  }
   const input=a.querySelector('#answer-form input:focus');
   const writing=input&&a.phoneRoundKey===roundKey?{
    name:input.name,start:input.selectionStart,end:input.selectionEnd,direction:input.selectionDirection
@@ -778,6 +1009,7 @@ function render(){
   const scroll=a.phoneRoundKey===roundKey?{x:window.scrollX,y:window.scrollY}:null;
   a.innerHTML=markup;
   a._lastPhoneMarkup=markup;
+  a._lastPhoneChild=a.firstElementChild;
   for(const node of a.querySelectorAll('[data-personal-detail]'))if(previousDetails.has(node.dataset.personalDetail))node.open=previousDetails.get(node.dataset.personalDetail);
   a.phoneRoundKey=roundKey;
   paintPendingAnswer(a);
@@ -871,14 +1103,7 @@ function tvTrackHeader(q,label='',classes=''){
  const extra=['screenWork','soundtrack'].includes(q.target)&&q.answer!==q.title?q.answer:'';
  return '<header class="common-tv-track '+classes+'">'+(label?'<span class="eyebrow">'+esc(label)+'</span>':'')+'<h1>'+esc(tvTrackTitle(q))+'</h1><p>'+tvTrackCredit(q)+'</p>'+(extra?'<small>Réponse · '+esc(extra)+'</small>':'')+'</header>';
 }
-function bingoTVVerdict(q,total){
- const announcement=bingoAnnouncement();
- return `<span class="counter">${game.index+1} / ${total}</span><div class="stage-content bingo-tv-verdict"${announcement?' data-bingo-milestone':''}>
-  ${tvTrackHeader(q,'Studio 54 · Le tirage','bingo-verdict-track')}
-  ${announcement}
-  <div class="bingo-verdict-statistics">${tvQcmCards(q,'reveal')}${roundRecap({includeBingo:false})}${recordingCreditMarkup(q)}</div>
- </div>`;
-}
+function bingoTVVerdict(...args){return tvViews.bingoTVVerdict(tvViewContext,...args);}
 function showRoundAwards(){
  if(role!=='tv'||game.mountain||game.tyrolien||game.timelineMode||game.settings?.timelineMode)return '';
  const awards=(game.history?.at(-1)?.results||[]).filter(row=>row.result.total>0);
@@ -907,27 +1132,7 @@ function roundRecap({includeBingo=true}={}){
 function grandSoirWelcome(){
  return '<div class="stage-content grand-welcome"><span class="eyebrow">DÉCLIC PARTY PRÉSENTE</span><h1>Grand Soir</h1><p>Le plateau ouvre ses portes</p></div>';
 }
-function tvGamePodium(){
- const timeline=game.timelineMode||game.settings?.timelineMode;
- const ranked=sorted().filter(player=>!player.eliminated).sort(timeline?compareTimeline:(a,b)=>b.score-a.score);
- let rank=0;
- const medals=ranked.flatMap((player,index)=>{
-  const previous=ranked[index-1];
-  if(!previous||(timeline?compareTimeline(previous,player)!==0:previous.score!==player.score))rank=index+1;
-  return rank<=3?[{player,rank}]:[];
- });
- const winners=medals.filter(row=>row.rank===1);
- const rounds=game.historyCount??game.history?.length??0;
- const title=({blind:'Podium du Grand Studio',soundtrack:'Le podium du Ciné Palace',coversQuiz:'Le podium des Reprises',covers:'Le podium de Vinyl Factory',timeline:'Le podium du Chronoscope'})[game.musicGame]||'Les champions du déclic !';
- return `<div class="stage-content game-ceremony-content"><span class="eyebrow">${esc(showVenue(game))}</span><h1>${title}</h1>
- ${winners.length>1?'<p class="game-ceremony-tie">Première place ex æquo</p>':''}
- <div class="podium game-ceremony-podium" data-medal-count="${Math.min(6,medals.length)}">${medals.slice(0,6).map(({player,rank})=>`
-  <div data-medal-rank="${rank}"><span class="game-medal-rank" aria-label="Place ${rank}">${rank}</span>
-   <strong>${avatarBadge(player)} ${esc(player.name)}</strong><span>${player.score} points</span>
-   ${timeline&&Number.isFinite(player.timelineElapsed)?`<small>${seconds(player.timelineElapsed)} · temps cumulé</small>`:''}</div>`).join('')}</div>
- ${medals.length>6?`<p>${medals.length} participants sur le podium, ex æquo compris</p>`:''}
- <p class="game-ceremony-rounds">${rounds} ${rounds===1?'manche terminée':'manches terminées'}</p></div>`;
-}
+function tvGamePodium(...args){return tvViews.tvGamePodium(tvViewContext,...args);}
 function stage(){if(!game)return grandSoirWelcome();const q=currentQ(),phase=game.phase,total=game.total||game.questions?.length||0;
  if(role==='tv'&&phase==='finished'&&game.finishReason==='interrupted')return `<div class="stage-content game-ceremony-content"><span class="eyebrow">${esc(showVenue(game))}</span><h1>Partie interrompue</h1></div>`;
  if(phase==='finished'&&game.settings?.bingo){
@@ -996,36 +1201,12 @@ function survivalPlayers(){
  const answered=outcomes?outcomes.filter(result=>result.answered).length:active.filter(player=>answers.includes(player.id)).length;
  return {active,answers,answered,eligible:outcomes?.length??active.length,outcomes};
 }
-function tvGameProp(){
- if(game.settings?.bingo){
-  const total=game.total||game.questions?.length||BINGO_CARD_SIZE;
-  const completed=game.historyCount??game.history?.length??0;
-  const lamps=total;
-  return `<div class="bingo-live-draw"><span>Tirage ${Math.min(total,game.index+1)} / ${total}</span>
-   <div class="bingo-live-lamps" style="--bingo-live-columns:${Math.min(lamps,8)}" aria-hidden="true">${Array.from({length:lamps},(_,index)=>
-    `<i data-lamp="${index<completed?'played':index===game.index?'live':'waiting'}"></i>`
-   ).join('')}</div></div>`;
- }
- if(game.settings?.chain){
-  const {atRisk,secured}=game.audienceRound||{};
-  return `<div class="chain-tv-stakes">
-   <div data-chain-at-risk><span>À risque</span><strong>${Number.isFinite(atRisk)?atRisk+' pts':'—'}</strong></div>
-   <div class="chain-live-links" data-tension="${atRisk>0}" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-   <div data-chain-bank><span>Sécurisés sur la manche</span><strong>${Number.isFinite(secured)?secured+' pts':'—'}</strong></div>
-  </div>`;
- }
- return '';
-}
+function tvGameProp(...args){return tvViews.tvGameProp(tvViewContext,...args);}
 function survivalLives(player){
  const lives=player.lives??game.settings.survivalLives??3;
  return lives?`<span class="arena-lives" aria-label="${lives} ${lives===1?'vie':'vies'}">${'♥ '.repeat(lives).trim()}</span>`:'<span>Hors course</span>';
 }
-function arenaTVLives(player){
- const lives=player.eliminated?0:player.lives??game.settings.survivalLives??3;
- const slots=Math.max(lives,game.settings.survivalLives??3);
- return `<span class="arena-lives" aria-label="${lives?lives+(lives===1?' vie':' vies'):'Hors course'}">${Array.from({length:slots},(_,index)=>
-  `<i class="arena-life-lamp" data-lit="${index<lives}" aria-hidden="true"></i>`).join('')}</span>`;
-}
+function arenaTVLives(...args){return tvViews.arenaTVLives(tvViewContext,...args);}
 function survivalOutcomeLabel(outcome){
  if(!outcome)return '';
  const status=outcome.tiebreak?'Éliminé au départage':game.survivalRound?.replay?'Repart avec une vie':survivalStatuses[outcome.status];
@@ -1072,30 +1253,7 @@ function survivalStage(q,phase,total){
  ${phase==='playing'?`${role==='tv'?'':`<p>${answered} / ${eligible} réponses</p>`}${timerMarkup()}`:''}
  </div>`;
 }
-function survivalPhone(q){
- const phase=game.phase,me=game.teams.find(player=>player.id===teamId);
- const {active,outcomes}=survivalPlayers(),outcome=outcomes?.find(result=>result.id===teamId);
- const r=game.me||{},reveal=phase==='reveal',finished=phase==='finished';
- const now=roundNow(),canAnswer=phase==='playing'&&now>=game.startAt&&now<game.endAt&&!r.attempts;
- const playing=phase==='playing'||phase==='paused';
- const headline=finished?'Votre bilan':reveal?survivalRoundTitle(q):phase==='paused'?'En pause':phase==='playing'?q?.prompt||'À vous de jouer':phase==='ready'?'Prochain extrait':'Entrez dans l’arène';
- const successes=(game.history||[]).filter(round=>round.results?.some(row=>row.id===teamId&&row.result.correct)).length;
- const verdict=outcome?survivalOutcomeLabel(outcome):reveal&&me?.eliminated&&r.attempts?(r.correct?'Bonne réponse hors classement':'Réponse incorrecte'):
-  !reveal&&r.attempts?`Réponse enregistrée${r.selectedChoice?' · '+esc(r.selectedChoice):''}.`:'';
- return `<main class="phone-shell arena-phone"><div class="row">${brand()}${phoneScore()}</div>
- <section class="stage"><div class="stage-content arena-stage"><span class="eyebrow">Dernier survivant</span><h1>${esc(headline)}</h1>
- <div class="arena-personal">${me?survivalLives(me):''}<span>${active.length} en lice</span></div>
- ${game.joker?.shield&&!me?.eliminated?'<p>Bouclier actif</p>':''}
- ${me?.eliminated&&playing?'<p>Vous pouvez répondre hors classement.</p>':''}
- ${playing?timerMarkup():''}
- ${canAnswer?`<div class="options">${(q?.options||[]).map(option=>`<button type="button" class="option" data-action="answer" data-value="${esc(option)}">${esc(option)}</button>`).join('')}</div>`:''}
- ${verdict?`<p role="status">${verdict}</p>`:''}${reveal&&r.selectedChoice?`<p>Votre réponse · ${esc(r.selectedChoice)}</p>`:''}
- ${reveal&&q?`<p>${esc(me?.eliminated?survivalRoundTitle(q):q.target==='artist'?q.title:q.artist)}</p>${r.attempts?`<div class="round-points">+${r.total||0} points</div>${scoreBreakdown(r)}`:''}`:''}
- ${finished?`${spectatorPointsLine()}<p>${successes} ${successes===1?'bonne réponse':'bonnes réponses'} · ${me?.score||0} points</p>
- <p>${game.survivalWinner===teamId?'Vous êtes le dernier survivant.':me?.eliminated?'Hors course':active.length>1?'Plusieurs joueurs terminent encore en lice.':'Partie terminée'}</p>`:''}
- </div></section>${!me?.eliminated?jokerPanel():''}${eveningRanking()}
- <details class="control"><summary>Classement</summary>${leaderboard()}</details></main>`;
-}
+function survivalPhone(...args){return playerGames.survival.value.view(playerGameContext,...args);}
 function blindModeLabel(mode,input){
  return mode==='usb'?'Buzzers USB':input==='buzzer'?'Buzzer sur téléphone':input==='text'?'Réponses écrites':'QCM sur téléphone';
 }
@@ -1113,15 +1271,7 @@ function blindReveal(q){
 function qcmVerdictCaption(stats){
  return `${stats.votes} vote(s) identifié(s) sur ${stats.total} participant(s) en jeu · ${stats.absent} sans réponse${stats.unknown?' · '+stats.unknown+' choix non conservé(s)':''}`;
 }
-function tvQcmCards(q,phase=game.phase){
- if(role!=='tv'||game.mode!=='phone'||game.input!=='qcm'||game.settings?.bingo&&!game.settings?.bingoQcm||game.timelineMode||game.settings?.timelineMode||q?.target==='coverChoice'||!q?.options?.length)return '';
- const revealed=phase==='reveal';
- if(!revealed&&!(phase==='playing'&&roundWindow()==='open'))return '';
- const stats=revealed?qcmVerdictForGame(game,q):null;
- if(revealed&&!stats)return '';
- const choices=stats?.choices||q.options.map((option,i)=>({option,letter:String.fromCharCode(65+i)}));
- return `<section class="tv-qcm-panel" data-qcm-verdict="${revealed}" aria-label="${revealed?'Répartition des réponses':'Propositions'}"><div class="tv-qcm-grid">${choices.map(row=>`<div class="tv-qcm-card" data-choice="${row.letter}" ${revealed?`data-correct="${row.correct}" data-votes="${row.count}"`:''}><span class="tv-qcm-letter">${row.letter}</span><strong class="tv-qcm-option">${esc(row.option)}</strong>${revealed?`<span class="tv-qcm-result"><strong>${row.count}</strong><small>${row.percent} %</small></span><i class="tv-qcm-meter" aria-hidden="true" style="--qcm-fill:${row.percent/100}"></i>${row.correct?'<span class="tv-qcm-correct">✓ Bonne réponse</span>':''}`:''}</div>`).join('')}</div>${stats?`<p class="tv-qcm-caption">${qcmVerdictCaption(stats)} · % des votes identifiés</p>`:''}</section>`;
-}
+function tvQcmCards(...args){if(role!=='tv')return '';return tvViews.tvQcmCards(tvViewContext,...args);}
 function blindAnswerBreakdown(q){
  const round=game.history?.at(-1);
  if(!round?.results.length)return '';
@@ -1175,18 +1325,7 @@ function workCredit(q){return `<p class="cinema-credit">${esc(q.title||'')} · $
 function cinemaReveal(q){
  return role==='tv'?`<div class="cinema-reveal">${tvTrackHeader(q,'L’œuvre à retrouver')}${workVisual(q)}</div>`:`<div class="cinema-reveal"><small>L’œuvre à retrouver</small><h1>${esc(q.answer)}</h1>${workVisual(q)}<p class="cinema-credit">${esc(screenTitle(q.title))} · ${esc(q.artist)}${Number.isInteger(q.year)?` · Enregistrement : ${q.year}`:''}</p></div>`;
 }
-function battlePhone(q){
- const {phase}=game,r=game.me||{},now=roundNow(),reveal=phase==='reveal';
- const active=phase==='playing'&&now>=game.startAt&&now<game.endAt;
- const canAnswer=active&&(r.attempts||0)<(game.joker?.retry?2:1);
- return `<main class="phone-shell battle-phone"><div class="row">${brand()}${phoneScore()}</div><section class="stage"><div class="stage-content">
- <span class="eyebrow">${q.target==='soundtrack'?'Ciné Palace':'Battle Stage'}</span>${reveal&&q.target==='soundtrack'?cinemaReveal(q):`<h1>${reveal?esc(q.title):phase==='paused'?'En pause':esc(q.prompt)}</h1>`}
- ${reveal?(q.target==='soundtrack'?'':battleDuo(q)):timerMarkup()}
- ${canAnswer?`<div class="options">${q.options.map(option=>`<button class="option" data-action="answer" data-value="${esc(option)}">${esc(option)}</button>`).join('')}</div>`:''}
- ${r.selectedArtist?`<p role="status">Votre choix · ${esc(r.selectedArtist)}${reveal?(r.correct?' · Bonne réponse':' · Réponse incorrecte'):' · Réponse reçue'}</p>`:reveal?'<p>Sans réponse</p>':''}
- ${reveal?`<p>+${r.total||0} points</p>${scoreBreakdown(r)}`:''}
- </div></section>${jokerPanel()}${eveningRanking()}<details class="control"><summary>Classement</summary>${leaderboard()}</details></main>`;
-}
+function battlePhone(...args){return playerGames.battle.value.view(playerGameContext,...args);}
 function vinylGrid(q,phase,{selected,canAnswer=false,host=false,counts}={}){
  const voting=phase==='reveal'&&counts;
  const stats=role==='tv'&&phase==='reveal'?qcmVerdictForGame(game,q):null;
@@ -1214,21 +1353,7 @@ function vinylStage(q,phase,total){
  ${reveal&&role==='tv'&&qcmVerdictForGame(game,q)?`<p class="tv-qcm-caption">${qcmVerdictCaption(qcmVerdictForGame(game,q))} · % des votes identifiés</p>`:''}${reveal?roundRecap():phase==='playing'?timerMarkup():''}
  </div>`;
 }
-function vinylPhone(q){
- const phase=game.phase,r=game.me||{},reveal=phase==='reveal';
- const now=roundNow(),playing=phase==='playing'&&now>=game.startAt&&now<game.endAt;
- const canAnswer=playing&&(r.attempts||0)<(game.joker?.retry?2:1);
- const feedback=reveal?(r.correct?'Bonne réponse':r.attempts?'Réponse incorrecte':'Sans réponse'):
-  r.attempts?(canAnswer?'Seconde chance : choisissez une pochette.':'Réponse reçue.'):'';
- return `<main class="phone-shell vinyl-phone"><div class="row">${brand()}${phoneScore()}</div>
- <section class="stage"><div class="stage-content vinyl-stage" data-vinyl-phase="${phase}">
- <span class="eyebrow">Vinyl Factory</span><h1>${reveal?esc(q.title||q.answer):phase==='paused'?'En pause':phase==='ready'?'Prochain extrait':esc(q.prompt)}</h1>
- ${reveal?`<p class="reveal-artist">${esc(q.artist||'')}</p>`:timerMarkup()}
- ${reveal||phase==='playing'&&roundWindow()==='open'?vinylGrid(q,phase,{selected:r.selectedCover,canAnswer}):''}
- ${feedback?`<p role="status">${feedback}</p>`:''}${reveal?`<div class="round-points">+${r.total||0} points</div>${scoreBreakdown(r)}`:''}
- </div></section>${jokerPanel()}${eveningRanking()}
- <details class="control"><summary>Classement</summary>${leaderboard()}${game.history?.length?'<button class="textbtn" data-action="v2-history">Le détail des manches →</button>':''}</details></main>`;
-}
+function vinylPhone(...args){return playerGames.vinyl.value.view(playerGameContext,...args);}
 let ceremonyDisplay;
 function publishCeremony(open,display='podium'){
  if(game?.mode==='usb'){
@@ -1320,10 +1445,7 @@ function eveningRanking({expanded}={}){
  return `<details class="control" ${(expanded??(podium&&['paused','finished'].includes(game.phase)))?'open':''}><summary>Classement de la soirée</summary>
  <div${role==='host'&&view==='studio'?' data-desk-score-list="evening"':''}>${rows.map((row,index)=>`<div class="leaderrow"><span>${row.rank??index+1}</span><span>${esc(row.name)}</span><span>${row.correct}/${row.played} bonnes · ${row.played?Math.round(100*row.correct/row.played):0} %</span><strong>${row.points} pts</strong></div>`).join('')}</div></details>${gameResultMarkup(detail)}`;
 }
-function tvTeamCards(plan){
- const groups=plan.groups.slice(0,12);
- return teamCards({...plan,groups},'tv',null,esc)+tvTeamCount(groups.length,plan.groups.length);
-}
+function tvTeamCards(...args){return tvViews.tvTeamCards(tvViewContext,...args);}
 function tvTeamCount(visible,total){
  return visible<total?`<p class="tv-team-count">${visible} équipes affichées sur ${total}</p>`:'';
 }
@@ -1934,6 +2056,7 @@ function publishShowCue(effect,{title,detail,distribution}={}){
  else toast('Attendez la reconnexion à la salle.');
 }
 function receiveShowCue(message){
+ if(role!=='host'&&role!=='tv')return;
  const cue=normalizeShowCue(message);
  if(!cue)return;
  if(role==='host'){
@@ -2155,156 +2278,16 @@ function showTVReaction(reaction){
   {boxShadow:'inset 0 0 0 transparent'}
  ],{duration:950,easing:'ease-out'});
 }
-function tvAudioButton(){
- if(role!=='tv')return '';
- const enabled=tvAudioEnabled&&tvAudioOwner===tvInstanceId;
- return `<button class="btn ghost tv-quality-toggle" data-action="tv-quality" title="Modifier la qualité graphique de cet écran">${{light:'Léger',standard:'Standard',spectacular:'Spectacle'}[showQuality]}</button><button class="btn ghost tv-audio-toggle" data-action="tv-audio" aria-pressed="${enabled}">${enabled?'Son TV activé · désactiver':'Activer et tester le son TV'}</button>`;
-}
-function tvLobbyPresentation(){
- const phase=game?.phase;
- if(!game||['lobby','finished'].includes(phase)){
-  const preview=room?game?.showPreview:localLobbyPreview;
-  if(preview)return preview;
-  if(!game||phase==='lobby'&&!currentQ()&&!game?.mountain)return {stage:'welcome'};
- }
- if(phase==='paused'&&!game.mountain&&!game.tyrolien)return {stage:'break'};
- return null;
-}
-function tvInvitation(){
- if(!room||game?.mode!=='phone')return '';
- const count=game.teams?.length??game.tyrolien?.participants?.length??0;
- return `<aside class="show-tv-invite" aria-label="Rejoindre la soirée">${invitationMarkup(room,true)}
-  <span>${count} inscrit${count===1?'':'s'}</span></aside>`;
-}
+function tvAudioButton(...args){if(role!=='tv')return '';return tvViews.tvAudioButton(tvViewContext,...args);}
+function tvLobbyPresentation(...args){return tvViews.tvLobbyPresentation(tvViewContext,...args);}
+function tvInvitation(...args){return tvViews.tvInvitation(tvViewContext,...args);}
 // The canvas-level overlay survives changes of game markup, including karaoke and Tyrolien.
-function syncTVInvitation(root,mode){
- const existing=document.querySelector('[data-tv-join-overlay]');
- root.toggleAttribute('data-waiting-invite',mode==='waiting');
- if(!mode){existing?.remove();return;}
- const markup=invitationMarkup(room,true);
- if(!existing||existing.dataset.code!==room){
-  existing?.remove();
-  const panel=document.createElement('aside');
-  panel.dataset.tvJoinOverlay=mode;panel.dataset.code=room;
-  panel.setAttribute('aria-label','Rejoindre la soirée');
-  panel.innerHTML='<span class="tv-join-heading">Rejoignez la soirée</span>'+markup;
-  document.body.append(panel);
- }else existing.dataset.tvJoinOverlay=mode;
-}
-function lobbyCast(){
- const players=game?.teams||[];
- const recent=players.slice(-6);
- return recent.length?`<div class="lobby-cast" aria-label="Participants">
-  ${recent.map((player,index)=>`<div class="lobby-portrait"><span class="lobby-medallion">${avatarBadge(player)||
-   `<span class="lobby-fallback" aria-hidden="true">${icons[index]}</span>`}</span><strong>${esc(player.name)}</strong></div>`).join('')}
-  ${players.length>recent.length?`<span class="lobby-more">+ ${players.length-recent.length}</span>`:''}
- </div>`:'';
-}
-function lobbyScreen(presentation){
- const {stage:moment,game:gameId}=presentation;
- const selected=MUSIC_GAMES.find(([id])=>id===gameId);
- const title=moment==='welcome'?'Le Grand Soir':moment==='break'?'Entracte':moment==='cast'?'Les participants':selected?.[1];
- const detail=moment==='break'?'La manche reprend au signal de la régie.':
-  moment==='world'?showVenue({musicGame:gameId,phase:'ready',showPreview:presentation}):'';
- const rules=moment==='rules'?gameRuleSummary(gameId):'';
- const count=game?.teams?.length||0;
- return `<main class="lobby-tv" data-lobby-moment="${moment==='rules'?'world':moment}" data-lobby-arrivals="${moment==='welcome'&&count>0}" data-rules="${moment==='rules'}">
-  <div class="lobby-tv-actions">${tvAudioButton()}<button class="btn lobby-tv-fullscreen" data-action="fullscreen">⛶ Plein écran</button></div>
-  <div class="lobby-tv-title">${moment==='welcome'?'<span class="eyebrow">DÉCLIC PARTY</span>':''}
-   <h1>${esc(title)}</h1>${detail&&detail.trim().toLocaleLowerCase('fr')!==String(title||'').trim().toLocaleLowerCase('fr')?`<p>${esc(detail)}</p>`:''}
-   ${moment==='cast'?`<p>${count} participant${count===1?'':'s'}</p>`:''}</div>${rules?`<div class="lobby-rule-block"><span class="lobby-rule-label">PRINCIPE DU JEU</span><p class="lobby-rule-summary">${esc(rules)}</p>${ruleDemoMarkup(gameId)}</div>`:''}
-  ${!['world','rules'].includes(moment)?lobbyCast():''}
-  ${['welcome','cast'].includes(moment)&&game?.phase==='lobby'?tvInvitation():''}
- </main>`;
-}
+function syncTVInvitation(...args){return tvViews.syncTVInvitation(tvViewContext,...args);}
+function lobbyCast(...args){return tvViews.lobbyCast(tvViewContext,...args);}
+function lobbyScreen(...args){return tvViews.lobbyScreen(tvViewContext,...args);}
 // Keep the actual map attached to the document during updates of the same verdict.
-function patchAlpineMarkup(root,markup,oldMap){
- const template=document.createElement('template');template.innerHTML=markup;
- const fresh=template.content.querySelector('.ty-live-map');
- if(!fresh||oldMap.dataset.mapKey!==fresh.dataset.mapKey||root.firstElementChild!==lastTvRoot)return false;
- let old=oldMap,next=fresh;
- while(old.parentElement&&next.parentElement){
-  const parent=old.parentElement,replacement=next.parentElement;
-  if(parent.tagName!==replacement.tagName)return false;
-  const sides=(node)=>{const children=[...node.parentElement.children],i=children.indexOf(node);return [children.slice(0,i),children.slice(i+1)];};
-  const [before,after]=sides(old),[newBefore,newAfter]=sides(next);
-  if(before.map(n=>n.outerHTML).join('')!==newBefore.map(n=>n.outerHTML).join('')){before.forEach(n=>n.remove());for(const node of newBefore)parent.insertBefore(node,old);}
-  if(after.map(n=>n.outerHTML).join('')!==newAfter.map(n=>n.outerHTML).join('')){after.forEach(n=>n.remove());parent.append(...newAfter);}
-  old=parent;next=replacement;
- }
- return old===root.firstElementChild;
-}
-function tvScreen(){
- const presentation=tvLobbyPresentation();
- if(presentation)return lobbyScreen(presentation);
- const live=game?.phase==='playing';
- const alpine=game?.mountain?.teams?.length&&['playing','ready','reveal','paused','buzzed','finished'].includes(game.phase);
- const finished=game?.phase==='finished';
- const alpineFinal=alpine&&finished;
- const scores=mountainStats()+scorebar()+eveningRanking({expanded:finished?false:undefined});
- const finalScores=finished?`<details class="game-ceremony-scores" data-game="${esc(game.gameId||game.musicGame)}">
-  <summary>Classements</summary><section><h2>Classement de la partie</h2>${scores}</section></details>`:'';
-
- return `<main class="tv-shell${alpine?' ty-full-show':''}${finished?' tv-game-ceremony':''}" data-ty-phase="${esc(game?.phase)}"><div class="row tv-toolbar">${brand()}<span class="right show-venue">GRAND SOIR · ${showVenue(game,wheel,ceremony)}</span><button class="btn" data-action="fullscreen">⛶ Plein écran</button>${tvAudioButton()}</div>${live?'<aside class="tv-live-round" aria-label="Suivi de la manche" data-tv-live-round></aside>':''}<section class="stage ${game?.mountain?'mountain-stage':''} ${game?.phase==='playing'?'playing':''}">${game?.mountain?mountainMarkup():''}${alpineFinal?'':stage()}
- ${game?.phase==='lobby'?tvInvitation():''}</section>${finished?finalScores:alpine?`<details class="ty-live-individual"><summary>Classements et statistiques</summary><div>${scores}</div></details>`:scores}</main>`;
-}
-const avatarCollections=[
- ['Les icônes du studio',[
-  ['🪩','Boule disco'],['📼','Cassette'],['🔊','Enceinte'],['🎸','Guitare'],
-  ['🎙️','Micro'],['🎧','Casque'],['📻','Radio'],['🎹','Clavier']
- ]],
- ['Les instruments',[
-  ['🥁','Batterie'],['🎷','Saxophone'],['🎺','Trompette'],['🎻','Violon'],
-  ['🪗','Accordéon'],['🪕','Banjo'],['🪘','Congas'],['🪇','Maracas']
- ]],
- ['Les stars du festival',[
-  ['🕺','Danseur disco'],['💃','Danseuse de salsa'],['🤖','Robot DJ'],['👽','DJ cosmique'],
-  ['🦄','Licorne pop'],['🦊','Renard rock'],['🐙','Poulpe percussionniste'],['🦜','Perroquet tropical']
- ]],
- ['Les coulisses du cinéma',[
-  ['🎬','Clap'],['📽️','Projecteur'],['🍿','Pop-corn'],['🎭','Masques'],
-  ['🎞️','Pellicule'],['🎩','Magicien'],['👻','Fantôme'],['🕵️','Détective']
- ]],
- ['Les effets de scène',[
-  ['⚡','Éclair'],['🔥','Flamme'],['🚀','Fusée'],['🌈','Arc-en-ciel'],
-  ['⭐','Étoile'],['🛸','Soucoupe'],['🎆','Feu d’artifice'],['🎉','Canon à confettis']
- ]]
-];
-const showAvatars=avatarCollections.flatMap(([collection,avatars],group)=>
- avatars.map(([icon,name])=>({icon,name,group}))
-);
-function avatarBadge(player){
- const avatar=showAvatars[player?.avatar];
- return avatar?`<span class="show-avatar" data-avatar="${player.avatar}" data-collection="${avatar.group}"${player.id?` data-avatar-player="${esc(player.id)}"`:''} role="img" aria-label="${avatar.name}">${avatar.icon}</span>`:'';
-}
-function avatarPicker(){
- return `<fieldset class="avatar-picker"><legend>Votre avatar · 40 choix</legend>
-   <label><input type="radio" name="avatar" value="random" checked><span>Au hasard</span></label>
-   ${avatarCollections.map(([name],group)=>`<details ${group===0?'open':''}>
-    <summary>${name}</summary><div class="avatar-grid">
-    ${showAvatars.map((avatar,index)=>avatar.group===group?
-     `<label><input type="radio" name="avatar" value="${index}" aria-label="${avatar.name}"><span>${avatarBadge({avatar:index})}<small>${avatar.name}</small></span></label>`:'').join('')}
-    </div></details>`).join('')}
- </fieldset>`;
-}
-function joinScreen(){
- return `<main class="phone-shell player-entry">
-  <div class="brand"><span aria-hidden="true">ϟ</span>Déclic Party</div>
-  <section class="joincard">
-   <h1>Rejoindre la soirée</h1>
-   <form id="join-form" aria-describedby="join-message">
-    <p id="join-message" role="status" aria-atomic="true">${esc(joinMessage)}</p>
-    <label class="field-label" for="join-code">Code de la soirée</label>
-    <input id="join-code" name="code" required minlength="8" maxlength="8" autocapitalize="characters" spellcheck="false" placeholder="EX. ABCD2345" value="${esc(room||'')}" autocomplete="off">
-    <label class="field-label" for="join-name">Pseudo affiché sur la TV</label>
-    <input id="join-name" name="name" required maxlength="24" placeholder="Ex. Renard rock" autocomplete="nickname">
-    <details class="join-avatars"><summary>Choisir un avatar</summary>${avatarPicker()}</details>
-    <button class="btn primary full" type="submit">Rejoindre la soirée →</button>
-   </form>
-  </section>
-  <p class="caption">Le son est diffusé dans la salle.</p>
- </main>`;
-}
+function patchAlpineMarkup(...args){return tvViews.patchAlpineMarkup(tvViewContext,...args);}
+function tvScreen(...args){return tvViews.tvScreen(tvViewContext,...args);}
 function updateJoinForm(message='',focus){
  joinMessage=message;
  const form=$('#join-form');
@@ -2350,24 +2333,7 @@ function jokerPanel(){
  `<small>Joker · ${joker.correct}/4 bonnes de suite · ${joker.fastest}/2 premières places</small>`}
  </aside>`;
 }
-function timelinePhone(){
- const phase=game.phase,q=currentQ(),result=game.timelineResult;
- const now=roundNow();
- const canAnswer=phase==='playing'&&now>=game.startAt&&now<game.endAt&&!game.me?.attempts;
- const collective=game.timelineMode==='collective';
- const label=collective?'Frise collective':'Frise individuelle';
- const feedback=game.me?.attempts
-  ?(game.me.correct?'✓ Bien placé !':'✗ Placement incorrect')
-  :'Sans réponse';
- return `<main class="phone-shell ${phase==='playing'?'phone-question phone-timeline':''}"><div class="row">${brand()}<span class="phone-game-label">${label}</span>${phoneScore({showPoints:phase==='finished'})}</div><section class="stage"><div class="stage-content">
- <h1>${phase==='lobby'?'En attente de l’animateur':phase==='paused'?'Pause':phase==='reveal'?esc(q.title)+' · '+q.year:phase==='finished'?'Votre frise finale':q?.prompt||'Placez la chanson'}</h1>
- ${phase==='playing'&&game.me?.attempts?'<p role="status">Réponse enregistrée.</p>':''}
- ${phase==='reveal'?`<p>${esc(q.artist||'')}</p><p role="status" class="timeline-verdict ${game.me?.correct?'is-correct':'is-wrong'}">${feedback}</p>`:''}
- ${phase==='finished'&&game.timelineReview?.length?`<ol class="timeline-review">${game.timelineReview.map(song=>`<li data-status="${song.status}"><strong>${song.status==='reference'?'◆':song.status==='correct'?'✓':'✗'} ${song.year} · ${esc(song.title)}</strong><small>${esc(song.artist||'')}${song.status==='reference'?' · Référence':''}</small></li>`).join('')}</ol>`:timelineList(game.timelineCards,canAnswer?game.timelineSlots:[])}
- ${phase==='playing'?timerMarkup():''}
- ${result?`<p>Votre place · ${result.rank}</p><p>${result.correct} bonnes réponses sur ${result.total} · ${result.total?Math.round(100*result.correct/result.total)+' %':'—'}</p>`:''}
- </div></section>${game.mountain?mountainMarkup():''}${mountainStats()}${jokerPanel()}${eveningRanking()}</main>`;
-}
+function timelinePhone(...args){return playerGames.timeline.value.view(playerGameContext,...args);}
 function chronoscopeTVVerdict(q){
  const cards=game.timelineCards||[];
  const placed=cards.findIndex(card=>card.id===q.id);
@@ -2424,43 +2390,7 @@ function timelineOptions(q){
  return `<ol class="music-timeline">${q.options.map((position,i)=>`<li><button class="option" data-action="answer" data-value="${esc(position)}">Placer ici</button>${i<3?`<p>${esc(q.timeline[i])}</p>`:''}</li>`).join('')}</ol>`;
 }
 let pendingBingo;
-function bingoPhone(){
- const card=game.bingoCard,q=currentQ(),phase=game.phase;
- const now=roundNow();
- const countdown=phase==='playing'&&now<game.startAt;
- const closed=phase==='playing'&&now>=game.endAt;
- const sending=Boolean(pendingBingo&&pendingBingo.id===q?.id);
- const selected=game.me?.selectedSong||(sending&&pendingBingo.song);
- const modern=game.settings.bingoQcm===true;
- const canMark=!modern&&phase==='playing'&&!countdown&&!closed&&!game.me?.attempts&&!selected;
- const canAnswer=modern&&phase==='playing'&&!countdown&&!closed&&!game.me?.attempts;
- const target=game.settings.bingoTarget==='screenWork'?'work':game.settings.bingoTarget==='artist'?'artist':'title';
- const progress=card&&bingoProgress(card);
- const ownProgress=phase==='reveal'&&game.bingoProgressions?.find(p=>p.id===teamId);
- const personal=game.bingoFinal?.find(row=>row.id===teamId);
- const fastest=game.bingoFastest?.includes(teamId);
- const combo=game.teams.find(player=>player.id===teamId)?.streak>=3&&game.me?.correct;
- return `<main class="phone-shell bingo-phone ${phase==='playing'?'phone-question':''}"><div class="row">${brand()}<span class="phone-game-label">Bingo musical</span>${phoneScore()}</div>
- <section class="stage"><div class="stage-content">${phase==='finished'?`<h1>Mon bilan Bingo</h1><p>${personal?.correct||0} bonnes réponses · ${progress?.total||0} combinaisons</p>
-  <p>${game.teams.find(player=>player.id===teamId)?.score||0} points</p>
-  ${bingoGrandWinner()}`:!card?'<h1>En attente du tirage</h1>':`
- <h1>${countdown?'À vos marques…':phase==='reveal'?esc(q.target==='screenWork'?q.answer:q.title):phase==='paused'?'Pause':modern?esc(q?.prompt||'Prochain extrait'):target==='artist'?'Choisis l’artiste':'Choisis le titre'}</h1>
- <p class="help" role="status">${phase==='reveal'?esc(q.artist):game.me?.attempts?'Réponse enregistrée.':sending?'Envoi en cours…':closed?'Tirage clos. Attendez la révélation.':modern?'Répondez au QCM, même si le morceau ne figure pas sur votre carton.':'Si le morceau ne figure pas sur votre grille, attendez le tirage suivant.'}</p>
- ${phase==='playing'?timerMarkup():''}
- ${canAnswer?`<div class="options bingo-qcm">${(q.options||[]).map((option,i)=>`<button class="option" data-action="answer" data-value="${esc(option)}"><span class="letter">${'ABCD'[i]}</span>${esc(option)}</button>`).join('')}</div>`:''}${modern&&game.me?.selectedChoice?`<p role="status">Votre réponse · ${esc(game.me.selectedChoice)}</p>`:''}${modern&&phase==='reveal'?`<p class="timeline-verdict ${game.me?.correct?'is-correct':'is-wrong'}">${game.me?.correct?'✓ Bonne réponse':game.me?.attempts?'✗ Mauvaise réponse':'Sans réponse'}</p>`:''}
- <p>${card.marked.length===card.card.length?'Grille complète':`${card.marked.length} / ${card.card.length} cases`} · ${progress.rows} ligne(s) · ${progress.columns} colonne(s)</p>
- <div class="bingo-card ${card.card.length===9?'bingo-card-legacy':''}">${card.card.map(song=>{
-  const active=selected===song.id;
-  const marked=card.marked.includes(song.id);
-  const result=phase==='reveal'&&active?(game.me?.correct?'correct':'wrong'):'';
-  const status=result||(phase==='reveal'&&q.id===song.id?'revealed':marked?'marked':active?'selected':'available');
-  const icon={selected:'🔒',correct:'✓',wrong:'×',revealed:'✓',marked:'✓'}[status];
-  return `<button class="option bingo-${status} ${progress.cells.includes(song.id)?'bingo-complete':''}" aria-pressed="${active||marked}" data-action="bingo-mark" data-value="${esc(song.id)}" ${canMark&&!marked?'':'disabled'}>${icon?`<span aria-hidden="true">${icon}</span>`:''}<strong>${esc(song[target]||song.title)}</strong></button>`;
- }).join('')}</div>
- ${phase==='reveal'?`<p role="status">${!card.card.some(song=>song.id===q.id)?modern&&game.me?.correct?'Titre absent de votre carton · +20 pts':'Ce morceau ne figurait pas sur votre grille.':!game.me?.attempts?'Non trouvé · case cochée automatiquement':game.me.correct?'Bonne réponse ✓':'Réponse incorrecte · case cochée automatiquement'}</p><p class="round-points">+${game.me?.total||0} points</p>
- ${fastest?'<span class="bingo-honour">L’Éclair</span>':''}${combo?'<span class="bingo-honour">Combo</span>':''}`:''}
- ${ownProgress?`<p class="bingo-congrats">Bravo ! ${ownProgress.count} combinaison(s) complète(s)</p>`:''}`}</div></section>${eveningRanking()}</main>`;
-}
+function bingoPhone(...args){return playerGames.bingo.value.view(playerGameContext,...args);}
 function chainTVVerdict(q){
  const vote=chainVotePanel();
  if(vote)return `<div class="stage-content chain-verdict-tv" data-chain-focus="vote"><span class="eyebrow">Maillon faible · Vote</span>${vote}</div>`;
@@ -2569,7 +2499,7 @@ function phoneRoundBanner(){
 function phoneScore({showPoints=true}={}){
  const me=game?.teams?.find(t=>t.id===teamId);
  const team=game?.randomTeams?.find(group=>group.id===game.myRandomTeam)||game?.mountain?.teams.find(group=>group.id===game.mountain.team);
- return `<span class="phone-score">${avatarBadge(me)} <strong>${esc(me?.name||'Mon score')}</strong>${game?.hostPlayer===teamId?' · Animateur':''}${showPoints?` · ${me?.score||0} pts`:''}${team?`<br>${esc(team.icon||'')} ${esc(team.name)} ${Number.isFinite(team.score)?'· '+team.score+' pts':''}`:''}</span>`;
+ return `<span class="phone-score">${avatarBadge(me)} <strong>${esc(me?.name||'Mon score')}</strong>${game?.hostPlayer===teamId?' · Animateur':''}${showPoints?`<span data-player-points> · ${me?.score||0} pts</span>`:''}${team?`<br>${esc(team.icon||'')} ${esc(team.name)} ${Number.isFinite(team.score)?'· '+team.score+' pts':''}`:''}</span>`;
 }
 function spectatorPointsLine(){
  return Number.isFinite(game.spectatorPoints)?`<p>Points hors compétition · <strong>${game.spectatorPoints}</strong></p>`:'';
@@ -2610,7 +2540,7 @@ function personalPhoneScreen(){
  }
  return original;
 }
-function phoneScreen(){if(game?.settings?.survival)return survivalPhone(currentQ());if(game?.timelineMode)return timelinePhone();if(game?.settings?.bingo)return bingoPhone();const q=currentQ();if(['coversQuiz','soundtrack'].includes(q?.target)&&['ready','playing','paused','reveal'].includes(game.phase))return battlePhone(q);if(q?.target==='coverChoice'&&['ready','playing','paused','reveal'].includes(game.phase))return vinylPhone(q);const me=game?.teams?.find(t=>t.id===teamId),ph=game?.phase,r=game?.me||{},parts=r.parts||[],locked=game?.input==='qcm'?(r.attempts||0)>=(game.joker?.retry?2:1):(r.attempts||0)>=5||q&&targets(q).every(p=>parts.includes(p));if(!game)return '<main class="phone-shell"><div class="empty">Connexion à la partie…</div></main>';const draft=replyDraft[q?.id]||{}, mountainTeam=game.mountain?.teams.find(team=>team.id===game.mountain.team);return `<main class="phone-shell ${ph==='playing'?'phone-question':''}"><div class="row">${brand()}${phoneScore()}</div><span class="connection ${connected?'':'offline'}">${connected?'● Dans la partie':'○ Reconnexion en cours…'}</span>${mountainTeam?`<p class="ty-player-team ty-phone-banner" style="--team:${mountainTeam.color}">${esc(mountainTeam.icon)} ${esc(mountainTeam.name)} · ${mountainTeam.eliminated?'Hors course par équipes':`Palier ${mountainTeam.position}/${game.mountain.levels}`}</p>`:''}${game.mountain?tyrolienUI.value.mountainReaction(game,esc,game.showAnimations!==false,roundNow()):''}${mountainTeam?.eliminated&&ph!=='finished'?spectatorPointsLine():''}<section class="stage"><div class="stage-content">${ph==='lobby'?(game.showPreview?.stage==='rules'?`<span class="eyebrow">AVANT DE JOUER</span><h1>Les règles</h1><p class="help">${esc(gameRuleSummary(game.showPreview.game||game.musicGame))}</p>`:'<div class="big-emoji">🙌</div><h1>Vous êtes dans la place !</h1><p class="help">L’animateur lance la partie dès que tout le monde est prêt.</p>'):ph==='finished'?stage()+spectatorPointsLine():ph==='reveal'?`<span class="eyebrow">LA BONNE RÉPONSE</span><h2>${esc(targets(q)[0]==='answer'&&!['coverChoice','timeline'].includes(q.target)?q.answer:q.title||q.answer)}</h2>${q.target==='screenWork'?workVisual(q)+workCredit(q):`<p class="reveal-artist">${esc(q.artist||'')}</p>`}<div class="round-points">+${r.total||0} points${(game.settings?.chain&&me?.eliminated||mountainTeam?.eliminated&&game.mountain?.separateSpectatorPoints)?' hors compétition':game.settings?.chain&&r.correct&&game.index+1<game.total?' à risque':''}</div>${r.selectedChoice?`<p>Votre choix · ${esc(r.selectedChoice)}</p>`:''}${game.mountain?`<p>${r.correct?'Bonne réponse':r.attempts?'Réponse incorrecte':'Sans réponse'}</p>`:''}${scoreBreakdown(r)}${questionExplanation(q)}${recordingCreditMarkup(q)}`:ph==='ready'?'<div class="big-emoji">👀</div><h1>La suite arrive…</h1>':ph==='paused'?'<div class="big-emoji">Ⅱ</div><h1>Petite pause.</h1><p class="help">On reprend avec l’animateur.</p>':roundNow()<game.startAt?`<h1 class="countdown">${Math.max(1,Math.ceil((game.startAt-roundNow())/1000))}</h1><p class="help">À vos marques…</p>`:`<span class="eyebrow">QUESTION ${questionNumber()}</span><h1>${esc(q.prompt)}</h1>${q.displayArtist?`<div class="artist-cue">${esc(q.displayArtist)}</div>`:''}${(q.target==='cover'||game.effect==='image')&&q.artwork?`<img src="${esc(q.artwork)}" alt="Pochette mystère" data-mystery>`:''}${listeningMarkup()}${game.settings?.chain&&ph==='playing'?chainControls(me):''}${game.input==='buzzer'?buzzerPanel():me?.eliminated&&!game.settings?.chain?'<p class="help">Vous êtes éliminé. Vous pouvez suivre la partie.</p>':locked?(r.selectedChoice?`<p role="status">Réponse reçue · ${esc(r.selectedChoice)}</p>`:'<div class="big-emoji" aria-hidden="true">✉️</div><p class="help" role="status">Réponse enregistrée. Verdict à la révélation !</p>'):game.input==='qcm'?(q.target==='timeline'?timelineOptions(q):`<div class="options ${q.optionArtwork?'cover-options':''}">${q.options.map((o,i)=>`<button class="option" data-action="answer" data-value="${esc(o)}"><span class="letter">${'ABCDE'[i]}</span>${q.optionArtwork?`<img src="${esc(q.optionArtwork[i])}" alt="Pochette ${esc(o)}" width="160" height="160">`:esc(o)}</button>`).join('')}</div>`):q.musical?`<form id="answer-form" data-question="${esc(q?.id)}" class="music-reply">${targets(q).map(part=>`<label>${part==='title'?'Le titre':'L’artiste'} ${parts.includes(part)?'✓':''}<input name="${part}" aria-label="${part==='title'?'Titre':'Artiste'}" placeholder="${part==='title'?'Le titre du morceau…':'Le nom de l’artiste…'}" maxlength="180" value="${esc(draft[part]||'')}" ${parts.includes(part)?'disabled':''} autocomplete="off"></label>`).join('')}<button class="btn lime full" type="submit">Valider ma réponse →</button></form><p class="help">${parts.length?'✓ Réponse partielle validée. Continuez !':r.attempts?'Pas encore… Vous pouvez réessayer.':'Titre et artiste peuvent être validés séparément.'} · ${r.attempts||0}/5 essais</p>`:`<form id="answer-form" data-question="${esc(q?.id)}" class="textreply"><input name="answer" aria-label="Votre réponse" placeholder="Votre réponse…" value="${esc(draft.answer||'')}" maxlength="180" required autocomplete="off"><button class="btn lime" type="submit" aria-label="Valider ma réponse">→</button></form>`}${timerMarkup()}`}${game.settings?.survival&&Number.isInteger(me?.lives)?`<p class="help">${me.lives?'♥ '.repeat(me.lives).trim()+' · '+me.lives+' vie(s)':'Vous continuez pour le classement de la soirée.'}</p>`:''}${ph!=='playing'?chainControls(me):''}</div></section>${game.mountain?mountainMarkup():''}${mountainStats()}${jokerPanel()}${eveningRanking()}<div class="control" style="margin-top:20px"><span class="eyebrow">LE CLASSEMENT</span>${leaderboard()}${game.history?.length?'<button class="textbtn" data-action="v2-history">Le détail des manches →</button>':''}</div></main>`;}
+function phoneScreen(){if(game?.settings?.survival)return survivalPhone(currentQ());if(game?.timelineMode)return timelinePhone();if(game?.settings?.bingo)return bingoPhone();const q=currentQ();if(['coversQuiz','soundtrack'].includes(q?.target)&&['ready','playing','paused','reveal'].includes(game.phase))return battlePhone(q);if(q?.target==='coverChoice'&&['ready','playing','paused','reveal'].includes(game.phase))return vinylPhone(q);const me=game?.teams?.find(t=>t.id===teamId),ph=game?.phase,r=game?.me||{},parts=r.parts||[],locked=game?.input==='qcm'?(r.attempts||0)>=(game.joker?.retry?2:1):(r.attempts||0)>=5||q&&targets(q).every(p=>parts.includes(p));if(!game)return '<main class="phone-shell"><div class="empty">Connexion à la partie…</div></main>';const draft=replyDraft[q?.id]||{}, mountainTeam=game.mountain?.teams.find(team=>team.id===game.mountain.team);return `<main class="phone-shell ${ph==='playing'?'phone-question':''}"><div class="row">${brand()}${phoneScore()}</div><span data-player-connection class="connection ${connected?'':'offline'}">${connected?'● Dans la partie':'○ Reconnexion en cours…'}</span>${mountainTeam?`<p class="ty-player-team ty-phone-banner" style="--team:${mountainTeam.color}">${esc(mountainTeam.icon)} ${esc(mountainTeam.name)} · ${mountainTeam.eliminated?'Hors course par équipes':`Palier ${mountainTeam.position}/${game.mountain.levels}`}</p>`:''}${game.mountain?tyrolienUI.value.mountainReaction(game,esc,game.showAnimations!==false,roundNow()):''}${mountainTeam?.eliminated&&ph!=='finished'?spectatorPointsLine():''}<section class="stage"><div class="stage-content">${ph==='lobby'?(game.showPreview?.stage==='rules'?`<span class="eyebrow">AVANT DE JOUER</span><h1>Les règles</h1><p class="help">${esc(gameRuleSummary(game.showPreview.game||game.musicGame))}</p>`:'<div class="big-emoji">🙌</div><h1>Vous êtes dans la place !</h1><p class="help">L’animateur lance la partie dès que tout le monde est prêt.</p>'):ph==='finished'?stage()+spectatorPointsLine():ph==='reveal'?`<span class="eyebrow">LA BONNE RÉPONSE</span><h2>${esc(targets(q)[0]==='answer'&&!['coverChoice','timeline'].includes(q.target)?q.answer:q.title||q.answer)}</h2>${q.target==='screenWork'?workVisual(q)+workCredit(q):`<p class="reveal-artist">${esc(q.artist||'')}</p>`}<div class="round-points">+${r.total||0} points${(game.settings?.chain&&me?.eliminated||mountainTeam?.eliminated&&game.mountain?.separateSpectatorPoints)?' hors compétition':game.settings?.chain&&r.correct&&game.index+1<game.total?' à risque':''}</div>${r.selectedChoice?`<p>Votre choix · ${esc(r.selectedChoice)}</p>`:''}${game.mountain?`<p>${r.correct?'Bonne réponse':r.attempts?'Réponse incorrecte':'Sans réponse'}</p>`:''}${scoreBreakdown(r)}${questionExplanation(q)}${recordingCreditMarkup(q)}`:ph==='ready'?'<div class="big-emoji">👀</div><h1>La suite arrive…</h1>':ph==='paused'?'<div class="big-emoji">Ⅱ</div><h1>Petite pause.</h1><p class="help">On reprend avec l’animateur.</p>':roundNow()<game.startAt?`<h1 class="countdown">${Math.max(1,Math.ceil((game.startAt-roundNow())/1000))}</h1><p class="help">À vos marques…</p>`:`<span class="eyebrow">QUESTION ${questionNumber()}</span><h1>${esc(q.prompt)}</h1>${q.displayArtist?`<div class="artist-cue">${esc(q.displayArtist)}</div>`:''}${(q.target==='cover'||game.effect==='image')&&q.artwork?`<img src="${esc(q.artwork)}" alt="Pochette mystère" data-mystery>`:''}${listeningMarkup()}${game.settings?.chain&&ph==='playing'?chainControls(me):''}${game.input==='buzzer'?buzzerPanel():me?.eliminated&&!game.settings?.chain?'<p class="help">Vous êtes éliminé. Vous pouvez suivre la partie.</p>':locked?(r.selectedChoice?`<p role="status">Réponse reçue · ${esc(r.selectedChoice)}</p>`:'<div class="big-emoji" aria-hidden="true">✉️</div><p class="help" role="status">Réponse enregistrée. Verdict à la révélation !</p>'):game.input==='qcm'?(q.target==='timeline'?timelineOptions(q):`<div class="options ${q.optionArtwork?'cover-options':''}">${q.options.map((o,i)=>`<button class="option" data-action="answer" data-value="${esc(o)}"><span class="letter">${'ABCDE'[i]}</span>${q.optionArtwork?`<img src="${esc(q.optionArtwork[i])}" alt="Pochette ${esc(o)}" width="160" height="160">`:esc(o)}</button>`).join('')}</div>`):q.musical?`<form id="answer-form" data-question="${esc(q?.id)}" class="music-reply">${targets(q).map(part=>`<label>${part==='title'?'Le titre':'L’artiste'} ${parts.includes(part)?'✓':''}<input name="${part}" aria-label="${part==='title'?'Titre':'Artiste'}" placeholder="${part==='title'?'Le titre du morceau…':'Le nom de l’artiste…'}" maxlength="180" value="${esc(draft[part]||'')}" ${parts.includes(part)?'disabled':''} autocomplete="off"></label>`).join('')}<button class="btn lime full" type="submit">Valider ma réponse →</button></form><p class="help">${parts.length?'✓ Réponse partielle validée. Continuez !':r.attempts?'Pas encore… Vous pouvez réessayer.':'Titre et artiste peuvent être validés séparément.'} · ${r.attempts||0}/5 essais</p>`:`<form id="answer-form" data-question="${esc(q?.id)}" class="textreply"><input name="answer" aria-label="Votre réponse" placeholder="Votre réponse…" value="${esc(draft.answer||'')}" maxlength="180" required autocomplete="off"><button class="btn lime" type="submit" aria-label="Valider ma réponse">→</button></form>`}${timerMarkup()}`}${game.settings?.survival&&Number.isInteger(me?.lives)?`<p class="help">${me.lives?'♥ '.repeat(me.lives).trim()+' · '+me.lives+' vie(s)':'Vous continuez pour le classement de la soirée.'}</p>`:''}${ph!=='playing'?chainControls(me):''}</div></section>${game.mountain?mountainMarkup():''}${mountainStats()}${jokerPanel()}${eveningRanking()}<div class="control" style="margin-top:20px"><span class="eyebrow">LE CLASSEMENT</span>${leaderboard()}${game.history?.length?'<button class="textbtn" data-action="v2-history">Le détail des manches →</button>':''}</div></main>`;}
 function questionForm(q={}){const editing=!!q.id;modal(`<div class="top"><h2>${editing?'Modifier':'Créer'} une question</h2><button class="iconbtn" data-action="close-modal" aria-label="Fermer">×</button></div><form id="question-form" data-id="${esc(q.id||'')}"><div class="formgrid"><label>Type de défi<select name="kind"><option value="audio" ${q.kind==='audio'||!q.kind?'selected':''}>Extrait audio</option><option value="lyrics" ${q.kind==='lyrics'?'selected':''}>Paroles à compléter · audio avec coupure</option><option value="image" ${q.kind==='image'?'selected':''}>Image à deviner</option><option value="question" ${q.kind==='question'?'selected':''}>Question de musique</option></select></label><label class="wide">La question<input name="prompt" required maxlength="300" placeholder="Quel est le titre de cet extrait ?" value="${esc(q.prompt||'')}"></label><label class="wide">Coupure pour les paroles (secondes)<input name="cutAt" type="number" min="0.1" max="30" step="0.1" value="${q.cutAt||5}"><span class="mini">Type Paroles : lecture originale coupée ici, puis réponse orale, écrite ou QCM. Écrivez la phrase avec ___ dans la question. Ajoutez votre extrait chanté.</span></label><label class="wide">La bonne réponse<input name="answer" required maxlength="180" value="${esc(q.answer||'')}"></label><label>Titre musical (facultatif)<input name="title" value="${esc(q.title||'')}"></label><label>Artiste musical (facultatif)<input name="artist" value="${esc(q.artist||'')}"></label><label class="wide">Trois mauvaises réponses pour le QCM<textarea name="wrong" rows="3" required placeholder="Une réponse par ligne">${esc((q.options||[]).filter(o=>o!==q.answer).join('\n'))}</textarea></label><label class="wide">Autres réponses acceptées à l’écrit <span class="mini">(séparées par ;)</span><input name="aliases" value="${esc((q.aliases||[]).join('; '))}"></label><label>Durée (secondes)<input name="duration" type="number" min="5" max="90" value="${q.duration||30}" required></label><label>Points<input name="points" type="number" min="1" max="1000" value="${q.points||100}" required></label><label class="wide">Fichier audio ou image <span class="mini">· max. 30 Mo</span><input name="media" type="file" accept="audio/*,image/*"><span class="mini">${editing&&q.mediaKey?'Un fichier est déjà associé. Laissez vide pour le garder.':'Votre fichier reste sur ce PC.'}</span></label></div><button class="btn primary full" type="submit" style="margin-top:23px">Enregistrer la question</button></form>`);}
 function modal(html){
  closeModal();
@@ -4444,8 +4374,8 @@ document.addEventListener('keydown',e=>{
  if(role!=='host'||view!=='studio'||game?.mode!=='usb'||e.repeat||e.target.closest('input,textarea,select')||$('.dialog'))return;
  const t=game.teams.find(t=>t.key.toLowerCase()===e.key.toLowerCase());if(!t)return;e.preventDefault();if(game.phase==='lobby'){toast(t.name+' : buzzer reconnu !');void desk.unlock().then(()=>desk.jingle('buzz'));return;}send({type:'buzz',team:t.id});
 });
-function catalogScreen(){return `<main class="library">${catalogReturn?'<button class="btn ghost" data-action="music-catalog-back">← Retour à Music Studio / bibliothèque</button>':''}<div class="row"><div><span class="eyebrow">LA BOÎTE À TUBES</span><h1>Trouvez les sons de votre soirée.</h1><p class="help">Recherche de titres et de playlists Deezer. Les extraits sont écoutés à la demande.</p></div><div class="row"><button class="btn primary" data-action="v2-use-catalog">Utiliser ma sélection →</button></div></div><form id="catalog-search" class="catalog-search"><input name="query" placeholder="Un artiste, un titre…" aria-label="Rechercher des musiques" value="${esc(catalogQuery)}" minlength="2" required maxlength="120"><select name="type" aria-label="Type de recherche"><option value="tracks" ${catalogSearchType==='tracks'?'selected':''}>Titres</option><option value="playlists" ${catalogSearchType==='playlists'?'selected':''}>Playlists</option></select><button class="btn primary" ${busy?'disabled':''}>Rechercher</button></form><form id="playlist-import" class="playlist-import"><label for="playlist-url">Ou collez le lien d’une playlist Deezer publique</label><div class="row"><input id="playlist-url" name="url" placeholder="https://www.deezer.com/fr/playlist/…" required><button class="btn ghost" ${busy?'disabled':''}>Importer</button></div></form>${catalogMessage?`<div class="catalog-message" role="status">${esc(catalogMessage)}</div>`:''}<div class="catalog-meta"><strong>${esc(catalogPool.name||'Ma sélection')} · ${catalogPool.tracks.length} titre(s)</strong><div class="row"><button class="textbtn" data-action="v2-add-all" ${!catalogResults.tracks?.length?'disabled':''}>＋ Tous les résultats</button><button class="textbtn" data-action="v2-clear-pool" ${!catalogPool.tracks.length?'disabled':''}>Vider la sélection</button></div></div><div id="catalog-player" class="callout hidden" role="status"><span></span> <button class="btn ghost" data-action="v2-stop-preview">■ Arrêter l’écoute</button></div><div class="track-list">${(catalogSearchType==='playlists'?(catalogResults.playlists||[]):(catalogResults.tracks||[])).map(t=>catalogSearchType==='playlists'?`<article class="track-row"><img src="${esc(t.artwork||'')}" alt="" loading="lazy"><div><strong>${esc(t.title)}</strong><small>${esc(t.author||'')} · ${t.tracks||'?'} titres</small></div><button class="btn ghost" data-action="v2-playlist" data-value="${esc(t.id)}">Importer</button></article>`:trackRow(t)).join('')}</div>${!catalogResults.tracks?.length&&!catalogResults.playlists?.length?'<div class="empty">Recherchez un artiste ou chargez vos thèmes depuis le studio.<br>Votre sélection est conservée dans ce navigateur.</div>':''}${catalogPool.tracks.length?`<div class="sectiontitle"><h2>Dans votre sélection</h2><span class="badge">${catalogPool.tracks.length} TITRES</span></div><div class="track-list">${catalogPool.tracks.map(t=>trackRow(t,true)).join('')}</div>`:''}<div class="callout">La connexion musicale active est Deezer. Spotify et Apple Music ne sont pas connectés dans cette version. Les fichiers audio personnels restent disponibles dans « Mes questions ».</div></main>`;}
-function trackRow(t,inPool=false){const added=catalogPool.tracks.some(v=>v.id===t.id);return `<article class="track-row"><img src="${esc(t.artwork||'')}" alt="" loading="lazy"><div><strong>${esc(t.title)}</strong><small>${esc(t.artist)} ${t.explicit?'<b class="explicit">E</b>':''}</small><a href="${esc(t.link)}" target="_blank" rel="noopener noreferrer">Sur Deezer ↗</a></div><button class="btn ghost" data-action="v2-preview" data-value="${esc(t.id)}" aria-label="Écouter ${esc(t.title)}">▶</button><button class="btn ${inPool?'ghost':added?'good':'primary'}" data-action="${inPool?'v2-remove-track':'v2-add-track'}" data-value="${esc(t.id)}" ${!inPool&&added?'disabled':''}>${inPool?'Retirer':added?'✓ Ajouté':'＋ Ajouter'}</button></article>`;}
+function catalogScreen(...args){return hostViews.catalogScreen(hostViewContext,...args);}
+function trackRow(...args){return hostViews.trackRow(hostViewContext,...args);}
 function scoreBreakdown(r){const labels={title:'Titre',artist:'Artiste',answer:'Réponse',speed:'Rapidité',streak:'Série',joker:'Joker',bingoLine:'Bonus ligne/colonne'};return `<div class="score-breakdown">${Object.entries(r.breakdown||{}).filter(([,v])=>v>0).map(([id,v])=>`<span>${labels[id]} <b>+${v}</b></span>`).join('')}</div>`;}
 function gameResultMarkup(result){
  if(!result)return '';
@@ -4961,11 +4891,7 @@ function rouletteMarkup(){
 function availableGame(id){
  return MUSIC_GAMES.some(([key])=>key===id)&&(config.mode==='phone'||id==='blind')&&!(rehearsal.active&&soloMode==='alone'&&['chain','survival','tyrolien'].includes(id));
 }
-function musicGames(){
- return `<section id="music-games"><h1 data-setup-heading tabindex="-1">On joue à quoi ?</h1>${rehearsal.active&&soloMode?`<p class="help">${soloMode==='alone'?'Solo individuel : cinq jeux. Pour les trois jeux compétitifs, choisissez le mode avec adversaires depuis l’accueil.':soloMode==='humans'?'Répétition avec vos téléphones : rejoignez la soirée avec le code.':'Solo avec trois adversaires virtuels : les huit jeux sont disponibles.'}</p>`:''}<div class="game-picker-grid">${MUSIC_GAMES.filter(([id])=>availableGame(id)).map(([id,name,description])=>
- `<button class="game-picker-card" data-action="music-game" data-value="${id}" aria-pressed="${config.musicGame===id}">
- <span class="game-picker-icon">${homeIcon(id)}</span><strong>${name}</strong><small>${description}</small></button>`).join('')}<button class="game-picker-card" data-action="selection-panel" data-value="game" aria-expanded="${selectionPanel==='game'}"><span class="game-picker-icon">🎲</span><strong>Roulette / Vote</strong></button><button class="game-picker-card" data-action="surprise-total"><span class="game-picker-icon">✨</span><strong>Surprise totale</strong></button></div>${selectionPanel==='game'?selectionControls('game'):''}</section>`;
-}
+function musicGames(...args){return hostViews.musicGames(hostViewContext,...args);}
 function invitationMarkup(code=room,linked=false){
  if(!code||!qrcode)return '';
  const destination='/join?'+new URLSearchParams({code});
@@ -4992,13 +4918,7 @@ const homeIcons={
 function homeIcon(name){
  return `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${homeIcons[name]??gameIcons[name]}</svg>`;
 }
-function homeCard(action,icon,label,detail='',{prominent=false,disabled=false}={}){
- return `<button type="button" class="host-card${prominent?' host-card-primary':''}" ${action?`data-action="${action}"`:''} ${disabled?'disabled':''}>
-  <span class="host-card-icon">${homeIcon(icon)}</span>
-  <span><strong>${label}</strong>${detail?`<small>${detail}</small>`:''}</span>
-  ${disabled?'':`<span class="host-card-arrow">${homeIcon('arrow')}</span>`}
- </button>`;
-}
+function homeCard(...args){return hostViews.homeCard(hostViewContext,...args);}
 const rehearsalSizes=[1,2,3,10,20,30,50,100,200,300];
 let rehearsal={};
 let rehearsalSize=3,rehearsalReconnecting=false,rehearsalCount=0;
@@ -5083,82 +5003,10 @@ function rehearsalControls(){
  <button class="btn ghost" data-action="rehearsal-reconnect" ${rehearsalReconnecting?'disabled':''}>Reconnexion d’un figurant</button>
  ${joker?'<button class="btn ghost" data-action="rehearsal-joker">Jouer un joker de figurant</button>':''}</div>`;
 }
-function home(){
- const active=activeEvening||savedMusicGame('declic.localGame');
- const ready=eveningStatus==='ready'&&!changingEvening;
- const status=changingEvening?'updating':ready&&active?'active':eveningStatus;
- const statusText={
-  updating:'Mise à jour de la soirée…',
-  loading:'Récupération de la soirée…',
-  error:'Impossible de vérifier la soirée active',
-  active:'Soirée récupérable',
-  ready:'Aucune soirée active'
- }[status];
- return `<div class="host-home">
-  <header class="host-top">
-   <div class="host-brand"><div><strong>RÉGIE</strong><small>LE GRAND SOIR</small></div></div>
-   <div class="host-tools">
-    <span class="host-status" data-status="${status}" role="status">${statusText}</span>
-    ${status==='error'?'<button type="button" class="host-link" data-action="retry-evening">Réessayer</button>':''}
-    <button type="button" class="host-tv" data-action="screen">${homeIcon('screen')} Écran TV</button>
-    <button type="button" class="host-tv" data-action="cartoucheur-open">Cartoucheur</button>
-   </div>
-  </header>
-  <main class="host-main">
-   <section class="host-welcome" aria-labelledby="host-title">
-    <img class="host-official-logo" src="${GRAND_SOIR_LOGO}" alt="${LOGO_ALT}" width="1671" height="941">
-    <h1 id="host-title">Que la fête commence !</h1>
-    <p>PC pour animer, TV pour regarder, téléphone pour jouer.</p>
-   </section>
-   <div class="host-actions">
-    ${active?homeCard('resume-evening','play','Reprendre la soirée','Participants et scores conservés',{prominent:true,disabled:!ready}):''}
-    ${homeCard('create-evening','plus',active?'Abandonner la soirée et en créer une nouvelle':'Créer une nouvelle soirée',active?'Confirmation nécessaire':'Choisir le premier jeu',{prominent:true,disabled:!ready})}
-   </div>
-   ${rehearsal.active?
-   `<a class="btn ghost" href="${esc(rehearsalUrl(rehearsal.livePort))}">Retour à la vraie soirée</a>
-    <section class="control" aria-label="Jouer en solo"><h2>Jouer en solo / tester les jeux</h2><p>Ouvrez votre écran joueur depuis la régie. Les résultats restent dans l’espace d’essai, séparé des soirées.</p><div class="row"><button class="btn primary" data-action="solo-start" data-value="bots" ${ready?'':'disabled'}>Jouer avec 3 adversaires virtuels · 8 jeux</button><button class="btn ghost" data-action="solo-start" data-value="alone" ${ready?'':'disabled'}>Jouer seul · 5 jeux</button><button class="btn primary" data-action="solo-start" data-value="humans" ${ready?'':'disabled'}>Répéter avec vos téléphones</button></div><p class="mini">Les figurants répondent et votent automatiquement. La régie reste disponible pour tester les commandes.</p></section>
-    <section class="control" aria-label="Répétition avec figurants">
-     <label for="rehearsal-players">Nombre de joueurs fictifs</label>
-     <select id="rehearsal-players" ${ready?'':'disabled'}>${rehearsalSizes.map(count=>`<option value="${count}" ${count===rehearsalSize?'selected':''}>${count} joueurs</option>`).join('')}</select>
-     <button class="btn primary" data-action="rehearsal-start" ${ready?'':'disabled'}>Répéter le Blind test</button>
-     <button class="btn ghost" data-action="rehearsal-start" data-value="choose" ${ready?'':'disabled'}>Choisir un autre jeu à répéter</button>
-     ${changingEvening?`<p role="status" data-rehearsal-progress>Connexion de ${rehearsalSize} figurants…</p>`:''}
-    </section>`:
-   rehearsal.port?`<div class="host-actions">${homeCard('solo-open','play','Jouer en solo / tester','Huit jeux avec adversaires virtuels · espace séparé')}</div>`:''}
-   <div class="host-secondary">
-    ${homeCard('music-hub','music','Déclic Music Studio','Bibliothèque, imports et analyses',{disabled:changingEvening})}
-    ${homeCard('settings','gear','Paramètres et outils','Motion Studio et réglages',{disabled:changingEvening})}
-   </div>
-  </main>
-  <footer class="host-join">
-   <span>Vous êtes participant ? <a class="host-link" href="/join">Rejoindre une soirée ${homeIcon('arrow')}</a></span>
-  </footer>
- </div>`;
-}
-function musicHubMarkup(){
- const spaces=[['library','Ma bibliothèque','Titres, artistes, albums, œuvres et fiches musicales.'],['playlists','Mes playlists','Parcourir les sélections et préparer celles des jeux.'],['live','Live & Concerts','Préparer les concerts et versions live.'],['discover','Ajouter des titres','Rechercher sur Deezer et compléter les fiches existantes.'],['review','À vérifier','Ouvrir les listes réelles de corrections et de ressources manquantes.'],['karaoke','Paroles & Karaoké','Préparer les paroles synchronisées de vos MP3.'],['games','Mes jeux','Consulter les huit jeux musicaux et leur préparation.'],['automation','Automatisation','Suivre les traitements, planifier et accéder aux outils avancés.']];
- const stats=[['references','Références actives','library'],['local','MP3 locaux','automation'],['verified','Extraits vérifiés auparavant','artwork'],['missingArtwork','Pochettes manquantes','review'],['years','Années à examiner','review'],['duplicates','Doublons à examiner','review']];
- return '<button class="btn ghost" data-action="music-hub-back">← Retour</button><span class="eyebrow">DÉCLIC PARTY · PRÉPARATION MUSICALE</span><h1>Music Studio</h1><p>Votre bibliothèque, vos playlists et les outils de préparation réunis au même endroit.</p><div class="music-dashboard-grid" data-music-dashboard role="group" aria-label="État réel de la bibliothèque">'+stats.map(([id,label,target])=>'<button type="button" class="music-dashboard-stat" data-action="music-section" data-value="'+target+'"><strong data-music-stat="'+id+'">—</strong><span>'+label+' · ouvrir</span></button>').join('')+'</div><div class="music-hub-grid">'+spaces.map(([id,title,detail])=>'<button type="button" class="music-hub-card" data-action="music-section" data-value="'+id+'"><strong>'+title+'</strong><span>'+detail+'</span><span aria-hidden="true">Ouvrir →</span></button>').join('')+'</div><p class="mini" data-music-hub-summary role="status">Lecture de l’inventaire réel…</p>';
-}
-function musicWorkspaceMarkup(workspace){
- const back='<button class="btn ghost" data-action="music-workspace-back">← Retour à Music Studio</button>';
- if(workspace==='games'){
-  return back+'<span class="eyebrow">ESPACE DE PRÉPARATION</span><h1>Mes jeux</h1><p>Les jeux actifs de Déclic Party partagent la bibliothèque musicale. Aucun score de préparation n’est affiché : les liens précis entre chaque jeu, ses ressources et ses anomalies ne sont pas encore calculés par les données disponibles.</p><div class="music-game-grid">'+MUSIC_GAMES.map(([id,name,description])=>'<article class="music-game-card"><strong>'+esc(name)+'</strong><p>'+esc(description)+'</p><small>État détaillé des ressources : à établir depuis des critères réels.</small></article>').join('')+'</div><button class="btn primary" data-action="music-section" data-value="playlists">Parcourir les playlists</button>';
- }
- const tools=[['automation-assistant','Assistant musical automatique','File persistante, planification et rapports de vérification.'],['analysis','Analyse des MP3','Indexation, analyse et transfert de résultats depuis un ordinateur déporté.'],['import','Importer une playlist Deezer','Examiner puis confirmer l’import et la synchronisation d’une playlist.'],['artwork','Pochettes et extraits','Rechercher ou vérifier les ressources déjà prises en charge.'],['posters','Affiches des œuvres','Ouvrir l’outil existant de gestion des affiches.'],['classification','Classification musicale','Utiliser le transfert de classification existant.'],['selection','Sélection Deezer pour jouer','Préparer une sélection sans l’importer dans la bibliothèque.']];
- return back+'<span class="eyebrow">OUTILS TECHNIQUES</span><h1>Automatisation</h1><p>Les traitements existants sont regroupés ici pour garder les espaces musicaux simples.</p><div class="music-hub-grid">'+tools.map(([id,title,detail])=>'<button type="button" class="music-hub-card" data-action="music-section" data-value="'+id+'"><strong>'+title+'</strong><span>'+detail+'</span><span aria-hidden="true">Ouvrir →</span></button>').join('')+'</div>';
-}
-function settingsScreen(){
- return `<main class="library"><h1>Paramètres et outils</h1>
-  <div class="host-secondary">
-   <a class="btn ghost" href="/motion-studio/" target="_blank" rel="noopener">Motion Studio · Animations et décors ↗</a><a class="btn ghost" href="/tyrolien-3d.html" target="_blank" rel="noopener">Tyrolien · Essai 3D Three.js ↗</a>
-  </div>
-  <h2>Audio et animations</h2>
-  <label class="field-label">Qualité graphique TV<select data-show-quality>${[['spectacular','Spectaculaire · GPU 1080p'],['standard','Standard · GPU 720p'],['light','Légère · Canvas 2D']].map(([id,name])=>`<option value="${id}" ${showQuality===id?'selected':''}>${name}</option>`).join('')}</select></label><p class="mini">Calcul graphique dans le navigateur de la TV, indépendant du serveur. Secours Canvas 2D automatique.</p>
-  ${audioOutputButton()}${arrivalSoundButton()}<button class="btn ghost" data-action="sound" aria-pressed="${!desk.muted}">${desk.muted?'♪ Jingles coupés':'♫ Jingles actifs'}</button>
-  <button class="btn ghost" data-action="cartoucheur-open">Cartoucheur</button>
- </main>`;
-}
+function home(...args){return hostViews.home(hostViewContext,...args);}
+function musicHubMarkup(...args){return hostViews.musicHubMarkup(hostViewContext,...args);}
+function musicWorkspaceMarkup(...args){return hostViews.musicWorkspaceMarkup(hostViewContext,...args);}
+function settingsScreen(...args){return hostViews.settingsScreen(hostViewContext,...args);}
 function automaticChoicesAvailable(){
  return config.mode==='phone'&&['qcm','text'].includes(config.input)&&
   config.settings.listening!=='progressive'&&
@@ -5169,82 +5017,16 @@ function ruleDemoMarkup(id){
  const steps=ruleDemoSteps(id);if(!steps.length)return '';
  return `<section class="rule-demo" data-rule-demo="${esc(id)}" aria-label="Exemple fictif, sans effet sur la partie"><span class="rule-demo-label">DÉMONSTRATION · EXEMPLE FICTIF</span><div class="rule-demo-steps">${steps.map(([title,detail,icon],i)=>`<article class="rule-demo-step" data-step="${i+1}"><span class="rule-demo-symbol" aria-hidden="true">${esc(icon)}</span><strong>${i+1}. ${esc(title)}</strong><small>${esc(detail)}</small></article>`).join('')}</div></section>`;
 }
-function setupGameRules(){
- const description=MUSIC_GAMES.find(([id])=>id===config.musicGame)?.[2];
- return `<p>${esc(description)}</p><p>${esc(gameRuleSummary(config.musicGame))}</p><p><strong>Exemple :</strong> ${esc(gameExample(config.musicGame).replace(/^Exemple : /,''))}</p>${setupStartConditions()}`;
-}
+function setupGameRules(...args){return hostViews.setupGameRules(hostViewContext,...args);}
 
-function setupScreen(){
- const invite=room&&auth?.type==='host'&&config.mode==='phone';
- const fixedMusic=fixedGameMusic();
- return `<main class="game-setup" id="multiplayer" data-step="${setupStep}">
- <ol class="desk-steps" aria-label="Préparation du jeu">
-  ${[['game','Jeu'],['rules','Mode et règles'],['music','Playlist'],['cast','Participants']].map(([step,label])=>
-   `<li ${step===setupStep?'aria-current="step"':''}><button type="button" class="setup-step-link" data-action="setup-step" data-value="${step}">${label}</button></li>`).join('')}
- </ol>
- <details class="qcard" id="setup-invitations" ${invitationsOpen?'open':''}><summary>Paramètres de la soirée${invite?' et invitations':''}</summary>
- <button class="btn ghost" data-action="toggle-show" aria-pressed="${showAnimations}">${showAnimations?'Animations actives':'Animations coupées'}</button>
- ${eveningSettings()}${generalSelectionSettings()}${invite?`<div class="divider"></div>${invitationMarkup()}<div class="row"><button class="btn ghost" data-action="copy-link">Copier le lien</button><button class="btn ghost" data-action="screen">Écran public</button></div><p class="mini">${game?.teams?.length||game?.tyrolien?.participants?.length||0} participant(s)</p>`:''}
- </details>
- ${setupStep==='game'?musicGames():''}
- ${setupStep==='rules'?`<section class="qcard show-rules"><h2 data-setup-heading tabindex="-1">Mode et règles · ${esc(MUSIC_GAMES.find(([id])=>id===config.musicGame)?.[1]||'Blind test')}</h2>
- ${setupGameRules()}
- ${fixedMusic?musicGameSettings():''}
- ${config.musicGame==='blind'?`<p>${blindModeLabel(config.mode,config.input)}</p>${config.mode==='phone'?inputSettings():''}`:''}
- ${questionSetup()}
- ${participationSetup()}
- ${answerSetup()}
- ${config.musicGame==='blind'&&config.mode==='phone'&&config.input==='qcm'?'<p>Pour chercher le titre et l’artiste ensemble, choisissez les réponses écrites ou le buzzer.</p>':''}
- <fieldset class="setup-choices auto-choice"><legend>Qui mène la partie ?</legend>
- ${automaticChoicesAvailable()?`<label><input type="checkbox" data-setting="autoHost" ${config.settings.autoHost?'checked':''}> Mode automatique · je joue aussi</label><p class="help">Après le lancement, les manches s’enchaînent. Les réponses restent masquées sur l’écran animateur. Rejoins la soirée avec ton téléphone.</p>`:'<p class="help">Ce mode nécessite un jeu compatible sur téléphone, avec réponses écrites ou QCM.</p>'}
- </fieldset>
- ${config.musicGame==='tyrolien'?`<div class="two-fields"><label>Paliers<select data-config="mountainLevels">${[5,6,7,8,9].map(n=>`<option value="${n}" ${n===Math.max(5,Math.min(9,Number(config.mountainLevels)||6))?'selected':''}>${n} paliers</option>`).join('')}</select></label><label>Attaques<select data-config="mountainAttacks"><option value="on">Activées</option><option value="off" ${config.mountainAttacks==='off'?'selected':''}>Désactivées</option></select></label></div>`:''}
- <details class="settings-details" id="advanced-setup" ${advancedOpen?'open':''}><summary>Réglages avancés</summary>${setupAdvanced(fixedMusic)}</details>
- <button class="btn primary" data-action="setup-step" data-value="music">Choisir la musique →</button></section>`:''}
- ${setupStep==='music'?`<section class="setup-music">
- 
- <h2 data-setup-heading tabindex="-1">On écoute quoi ?</h2>
- ${config.musicGame==='tyrolien'?choiceButtons('Source musicale','source',[['catalog','Playlists'],['demo','Découverte musicale']],config.source):''}
- ${config.musicGame==='tyrolien'&&config.source==='demo'?'<p>Mélodies de découverte de Déclic Party.</p>':playlistSetup()}
- <div class="row setup-launch-actions"><button class="btn primary" data-action="launch" ${busy?'disabled':''}>${busy?'Préparation du jeu…':'Démarrer le jeu →'}</button><button class="btn ghost" data-action="setup-step" data-value="cast">Vérifier les participants</button></div>${launchError?`<p role="alert">${esc(launchError)}</p>`:''}</section>`:''}
- ${setupStep==='cast'?`<section class="qcard setup-launch">
- <h2 data-setup-heading tabindex="-1">Participants</h2>
- <div class="row show-cast">${(config.mode==='phone'?game?.teams||[]:config.teams).map(team=>`<span>${avatarBadge(team)} ${esc(team.name)}</span>`).join('')||'<p>En attente des joueurs.</p>'}</div>
- ${config.mode==='phone'&&(sharedTeamsSelected()||config.musicGame==='tyrolien'||game?.teamPlan)?teamAdmin()+previousTeamGames():''}
- ${game?.phase==='finished'?`<button class="textbtn" data-action="ceremony">${ceremony?'Fermer le podium de la soirée':'Afficher le podium de la soirée'}</button>`:''}
- ${battlePreparationStatus()}${cinemaPreparationStatus()}${blindPreparationStatus()}${config.musicGame==='covers'?vinylPreparationStatus():catalogMessage?`<p role="status">${esc(catalogMessage)}</p>`:''}
- <p class="mini">${esc(MUSIC_GAMES.find(([id])=>id===config.musicGame)?.[1]||'Jeu à choisir')} · ${esc(selectedPlaylists.map(id=>playlistIndex().get(id)?.name||verifiedPlaylists[id]?.name).filter(Boolean).join(', ')||(fixedMusic?'Sélection du jeu':'Ambiances par défaut'))}</p>
- ${setupStartConditions()}
- ${launchError?`<p role="alert">${esc(launchError)}</p>`:''}
- <button class="btn primary full" data-action="launch" ${busy?'disabled':''}>${busy?'Vérification des extraits…':'Préparer le jeu'}</button>
- </section>`:''}${wheel?`<div class="setup-roulette-overlay">${rouletteMarkup()}</div>`:''}</main>`;
-}
+function setupScreen(...args){return hostViews.setupScreen(hostViewContext,...args);}
 document.addEventListener('toggle',event=>{
  if(!event.target.isConnected)return;
  if(event.target.id==='advanced-setup')advancedOpen=event.target.open;
  if(event.target.id==='setup-invitations')invitationsOpen=event.target.open;
 },true);
-function generalSelectionSettings(){
- return `<div class="setup-options">
- <label class="checkboxline"><input type="checkbox" data-wheel-setting="explicit" ${explicitPreference?'checked':''}> Exclure les titres explicites</label>
- <label class="checkboxline"><input type="checkbox" data-wheel-filter="avoidSongs" ${wheelPrefs.avoidSongs?'checked':''}> Éviter les chansons déjà entendues</label>
- <label class="field-label">Durée du vote (secondes)<input type="number" min="5" max="60" value="${Number(wheelSettings.seconds)||15}" data-wheel-setting="seconds"></label>
- <label class="checkboxline"><input type="checkbox" data-wheel-setting="animation" ${wheelSettings.animation?'checked':''}> Animer les roulettes</label></div>`;
-}
-function selectionControls(kind){
- const players=config.mode==='usb'?config.teams:game?.roulettePlayers||[];
- return `<div class="selection-controls qcard">
- <div class="row">${selectionModes.map(([id,name])=>`<button class="btn ghost" data-action="selection-mode" data-kind="${kind}" data-value="${id}" aria-pressed="${preferredModes[kind]===id}">${name}</button>`).join('')}
- ${preferredModes[kind]!=='manual'?`<button class="btn primary" data-action="roulette-${kind}" data-value="${preferredModes[kind]}">Lancer le choix du jeu</button>`:''}</div>
- ${kind==='game'?`<details><summary>Choix du tirage ou du vote</summary>
- <p class="mini">Sans sélection, tous les jeux compatibles participent.</p><div class="setup-options">
- ${MUSIC_GAMES.filter(([id])=>availableGame(id)).map(([id,name])=>`<label class="checkboxline"><input type="checkbox" data-wheel-game="${id}" ${wheelGameSelection.includes(id)?'checked':''}> ${name}</label>`).join('')}</div></details>`:'<p class="mini">Coche les playlists pour limiter la sélection.</p>'}
- <details><summary>Préférences de ce choix</summary>
- <label class="field-label">Qui arrête la roue ?<select data-wheel-setting="player">
- <option value="">Un joueur au hasard</option><option value="host" ${wheelSettings.player==='host'?'selected':''}>L’animateur</option>
- ${players.map(({id,name})=>`<option value="${esc(id)}" ${wheelSettings.player===id?'selected':''}>${esc(name)}</option>`).join('')}</select></label>
- </details></div>`;
-}
+function generalSelectionSettings(...args){return hostViews.generalSelectionSettings(hostViewContext,...args);}
+function selectionControls(...args){return hostViews.selectionControls(hostViewContext,...args);}
 document.addEventListener('change',event=>{
  const field=event.target;
  const {wheelFilter,wheelGame,wheelSetting}=field.dataset;
@@ -5258,157 +5040,37 @@ document.addEventListener('change',event=>{
   write('declic.wheelGames',wheelGameSelection);
  }
 });
-function categoryPlaylists(){
- const entries=playlistIndex();
- if(playlistCategory==='favorites')return favoritePlaylists.map(id=>entries.get(id)).filter(Boolean);
- if(playlistCategory==='recent')return recentPlaylists.map(id=>entries.get(id)).filter(Boolean);
- return playlistGroups?.find(group=>group.id===playlistCategory)?.playlists||[];
-}
+function categoryPlaylists(...args){return hostViews.categoryPlaylists(hostViewContext,...args);}
 
-function vinylPreparationStatus(){
- if(config.musicGame!=='covers')return '';
- const prepared=vinylPreparation?.key===vinylSelectionKey()?vinylPreparation.questions.length:0;
- return `<div class="vinyl-preparation"><p role="status">${prepared?`${prepared} extraits jouables · 4 pochettes vérifiées par manche`:busy?'Vérification des extraits et des pochettes…':esc(catalogMessage)||'Vérifiez les extraits et les pochettes de cette sélection.'}</p>
- <button class="btn ghost" data-action="vinyl-check" ${busy?'disabled':''}>Vérifier la sélection</button></div>`;
-}
-function blindPreparationStatus(){
- if(config.musicGame!=='blind')return '';
- const count=blindPreparation?.key===blindKey()?blindPreparation.questions.length:null;
- return `<div class="blind-preparation"><p role="status">${busy?'Vérification des extraits…':count===null?'Vérifiez les extraits de la sélection.':`${count} / ${config.count} extraits jouables`}</p><button class="btn ghost" data-action="blind-check" ${busy?'disabled':''}>Vérifier les extraits</button></div>`;
-}
-function cinemaPreparationStatus(){
- if(config.musicGame!=='soundtrack')return '';
- const count=cinemaPreparation?.key===cinemaKey()?cinemaPreparation.questions.length:null;
- return `<div class="cinema-preparation"><p role="status">${busy?'Vérification des œuvres…':count===null?esc(catalogMessage)||'Vérifiez les œuvres de la sélection.':`${count} / ${config.count} œuvres distinctes avec extrait vérifié`}</p><button class="btn ghost" data-action="cinema-check" ${busy?'disabled':''}>Vérifier les œuvres</button></div>`;
-}
-function battlePreparationStatus(){
- if(config.musicGame!=='coversQuiz')return '';
- const prepared=battlePreparation?.key===battleKey()?battlePreparation.questions.length:null;
- const shortage=prepared!==null&&prepared<config.count;
- return `<div class="battle-preparation"><p role="status">${busy?'Vérification des duos…':prepared!==null?`${prepared} / ${config.count} duos avec extrait vérifié`:esc(catalogMessage)||'Vérifiez les duos dans le sens choisi.'}</p><div class="row">
- <button class="btn ghost" data-action="battle-check" ${busy?'disabled':''}>Vérifier les duos</button>
- ${shortage&&!busy?`${prepared>0?`<button class="btn primary" data-action="battle-play-verified">Jouer avec ${prepared===1?'le duo vérifié':`les ${prepared} duos vérifiés`}</button>`:''}
- ${setupStep==='cast'?'<button class="btn ghost" data-action="setup-step" data-value="music">Ajouter des playlists</button>':''}`:''}</div></div>`;
-}
-function playlistSetup(){
- const mode=preferredModes.playlist;
- const emptySelection={
-  manual:config.catalogFrom==='explorer'&&catalogPool.tracks.length
-   ?'La sélection importée sera utilisée.' : 'Les ambiances par défaut seront utilisées.',
-  automatic:'Le jukebox tire directement une playlist compatible parmi toute la bibliothèque.',
-  participatory:'Le joueur désigné arrête le jukebox pour choisir une playlist compatible.',
-  vote:'Les participants votent pour une catégorie, puis pour une playlist compatible.'
- }[mode];
- const entries=playlistIndex();
- const chosen=selectedPlaylists.map(id=>({id,name:id==='mix'?'Toutes les musiques':entries.get(id)?.name||verifiedPlaylists[id]?.name||id}));
- const categories=[...(playlistGroups||[]).filter(group=>config.musicGame!=='timeline'||group.id!=='decades'),{id:'favorites',name:'Favoris',icon:'★'},{id:'recent',name:'Récentes',icon:'◷'}];
- return `<div class="row playlist-modes">${selectionModes.map(([id,name])=>`<button class="btn ghost" data-action="selection-mode" data-kind="playlist" data-value="${id}" aria-pressed="${preferredModes.playlist===id}">${name}</button>`).join('')}
- ${preferredModes.playlist!=='manual'?`<button class="btn primary" data-action="roulette-playlist" data-value="${preferredModes.playlist}">Lancer le choix musical</button>`:''}
- ${!chosen.length&&['automatic','participatory'].includes(mode)?`<button class="btn ghost" data-action="roulette-playlist-category" data-value="${mode}">Tirer par catégorie</button>`:''}</div>
- <div class="playlist-selected"><div class="row playlist-selected-header"><strong>Playlists sélectionnées · ${chosen.length}</strong>
- ${chosen.length>1&&mode==='manual'?'<small>Les catégories différentes se croisent.</small>':''}
- ${chosen.length?'<button class="textbtn" data-action="playlist-clear">Tout retirer</button>':''}</div>
- <div class="row">${chosen.map(({id,name})=>`<button class="playlist-chip" data-action="playlist-toggle" data-value="${esc(id)}" aria-label="Retirer ${esc(name)}"><span>${esc(name)}</span><span aria-hidden="true">×</span></button>`).join('')||`<p class="mini">${emptySelection}</p>`}</div></div>
- <button class="btn primary" data-action="playlist-filters">Créer une playlist par filtres</button>
- <label class="field-label">Rechercher une playlist<input id="setup-playlist-search" type="search" value="${esc(playlistSearch)}"></label>
- <div class="playlist-tabs" aria-label="Catégories musicales">${categories.map(({id,name,icon})=>`<button class="btn ghost" data-action="playlist-category" data-value="${id}" aria-pressed="${id===playlistCategory&&!playlistSearch}"><span aria-hidden="true">${esc(icon)}</span><span>${esc(name)}</span></button>`).join('')}</div>
- <button class="textbtn" data-action="playlist-open" data-value="mix">Consulter toutes les musiques</button>
- ${vinylPreparationStatus()}${battlePreparationStatus()}${cinemaPreparationStatus()}${blindPreparationStatus()}${config.musicGame==='blind'&&catalogMessage?`<p role="status">${esc(catalogMessage)}</p>`:''}<div id="setup-playlist-results">${playlistResults()}</div>`;
-}
-function playlistTile(item){
- const pressed=selectedPlaylists.includes(item.id), favorite=favoritePlaylists.includes(item.id);
- const minimum=requiredPlaylistSize(config);
- const short=item.references<minimum;
- return `<div class="playlist-choice" data-cover-theme="${playlistShowTheme([item.id])}"><button class="theme-card playlist-tile ${pressed?'active':''}" data-action="playlist-toggle" data-value="${esc(item.id)}" aria-pressed="${pressed}">
- <span class="playlist-icon" aria-hidden="true">${esc(item.icon)}</span><strong>${esc(item.name)}</strong>
- <small>${item.references} titres au catalogue${short?` · ${minimum} requis pour le tirage`:''}</small></button>
- <button class="btn ghost playlist-add" data-action="playlist-open" data-value="${esc(item.id)}" aria-label="Consulter ${esc(item.name)}">Consulter</button>
- ${verifiedPlaylists[item.id]?.tracks.length?`<small>${verifiedPlaylists[item.id].tracks.length} extraits vérifiés</small>`:''}
- <button class="iconbtn playlist-star" data-action="playlist-favorite" data-value="${esc(item.id)}" aria-label="Favori · ${esc(item.name)}" aria-pressed="${favorite}">${favorite?'★':'☆'}</button></div>`;
-}
-function playlistResults(){
- if(!playlistGroups)return '<p>Chargement des playlists…</p>';
- if(!playlistGroups.length)return '<button class="btn ghost" data-action="playlist-reload">Réessayer de charger les playlists</button>';
- const normalize=value=>value.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
- const words=normalize(playlistSearch).split(' ').filter(Boolean);
- const letter=item=>normalize(item.name).charAt(0).toUpperCase();
- const alphabetical=!words.length&&playlistCategory==='artists';
- const items=words.length?playlistGroups.flatMap(group=>group.playlists.filter(item=>
-  words.every(word=>normalize([group.name,item.name,item.id].join(' ')).includes(word)))):categoryPlaylists();
- const letters=alphabetical?[...new Set(items.map(letter))].sort():[];
- const required=config.musicGame==='tyrolien'?1:requiredPlaylistSize(config);
- const browsingCatalogue=alphabetical||words.length>0;
- const matches=(alphabetical&&playlistLetter?items.filter(item=>letter(item)===playlistLetter):items)
-  .filter(item=>config.musicGame!=='timeline'||!isChronologyPlaylist(item.id))
-  .filter(item=>item.references==null||item.references>=required||browsingCatalogue&&item.references>0||selectedPlaylists.includes(item.id));
- if(alphabetical)matches.sort((a,b)=>a.name.localeCompare(b.name,'fr'));
- const size=36;
- const page=Math.min(playlistPage,Math.max(0,Math.ceil(matches.length/size)-1));
- return `${letters.length?`<div class="playlist-tabs" aria-label="Filtrer les artistes par initiale">${['',...letters].map(value=>`<button class="btn ghost" data-action="playlist-letter" data-value="${value}" aria-pressed="${value===playlistLetter}">${value||'Tous'}</button>`).join('')}</div>`:''}
- ${matches.length?`<div class="playlist-quick">${matches.slice(page*size,(page+1)*size).map(playlistTile).join('')}</div>`:'<p>Aucune playlist trouvée.</p>'}
- ${matches.length>size?`<div class="row"><button class="textbtn" data-action="playlist-page" data-value="-1" ${page===0?'disabled':''}>Précédent</button><span>${page+1} / ${Math.ceil(matches.length/size)}</span><button class="textbtn" data-action="playlist-page" data-value="1" ${(page+1)*size>=matches.length?'disabled':''}>Suivant</button></div>`:''}`;
-}
+function vinylPreparationStatus(...args){return hostViews.vinylPreparationStatus(hostViewContext,...args);}
+function blindPreparationStatus(...args){return hostViews.blindPreparationStatus(hostViewContext,...args);}
+function cinemaPreparationStatus(...args){return hostViews.cinemaPreparationStatus(hostViewContext,...args);}
+function battlePreparationStatus(...args){return hostViews.battlePreparationStatus(hostViewContext,...args);}
+function playlistSetup(...args){return hostViews.playlistSetup(hostViewContext,...args);}
+function playlistTile(...args){return hostViews.playlistTile(hostViewContext,...args);}
+function playlistResults(...args){return hostViews.playlistResults(hostViewContext,...args);}
 document.addEventListener('input',event=>{
  if(event.target.id!=='setup-playlist-search')return;
  playlistSearch=event.target.value;
  playlistPage=0;
  $('#setup-playlist-results').innerHTML=playlistResults();
 });
-function questionSetup(){
- if(['bingo','tyrolien'].includes(config.musicGame))return config.musicGame==='bingo'?'<p>40 extraits · grille personnelle 4 × 4</p>':'';
- const timeline=config.musicGame==='timeline', key=timeline?'timelineCount':'count';
- const count=Number(config[key])||5;
- const max=timeline?SPECIAL_TRACKS.timeline.length-1:100;
- const custom=customQuestionCount||!quickQuestionCounts.includes(count);
- return `<h3>Combien de questions ?</h3><div class="question-picks">${quickQuestionCounts.filter(n=>n<=max).map(n=>`<button class="btn ghost" data-action="question-count" data-value="${n}" aria-pressed="${!custom&&n===count}">${n}</button>`).join('')}
- <button class="btn ghost" data-action="question-count" data-value="custom" aria-pressed="${custom}">Personnalisé</button></div>
- ${custom?`<label class="field-label">Nombre de questions<input type="number" min="5" max="${max}" value="${count}" data-config="${key}"></label>`:''}`;
-}
-function setupAdvanced(fixedMusic){
- const flexible=!config.musicGame||['blind','tyrolien'].includes(config.musicGame);
- return `${!fixedMusic?`<button class="textbtn" data-action="v2-catalog">Recherche et import musical</button>`:''}
- ${config.musicGame==='soundtrack'?`<label class="field-label">Propositions<select data-config="soundtrackChoices">${[2,3,4,5].map(n=>`<option value="${n}" ${n===Number(config.soundtrackChoices||4)?'selected':''}>${n}</option>`).join('')}</select></label>`:''}
- ${flexible&&config.mode==='phone'&&config.musicGame!=='blind'?inputSettings():''}${gameRules(flexible,fixedMusic)}`;
-}
+function questionSetup(...args){return hostViews.questionSetup(hostViewContext,...args);}
+function setupAdvanced(...args){return hostViews.setupAdvanced(hostViewContext,...args);}
 function supportsRandomTeams(){
  return config.mode==='phone'&&config.input!=='buzzer'&&['blind','covers','coversQuiz','soundtrack'].includes(config.musicGame);
 }
 function sharedTeamsSelected(){
  return config.musicGame==='tyrolien'?config.participation!=='individual':supportsRandomTeams()&&['team','random'].includes(config.participation);
 }
-function choiceButtons(label,key,choices,value){
- return `<fieldset class="setup-choices"><legend>${label}</legend><div class="row">${choices.map(([id,name])=>`<button class="btn ghost" data-action="setup-choice" data-key="${key}" data-value="${id}" aria-pressed="${String(value)===String(id)}">${name}</button>`).join('')}</div></fieldset>`;
-}
-function participationSetup(){
- if(config.musicGame==='tyrolien')return choiceButtons('Participants','participation',[['individual','Individuel · 2 à 6 joueurs'],['team','En équipes · 2 à 6 équipes']],config.participation==='individual'?'individual':'team');
- if(config.musicGame==='survival')return '<p>En individuel</p>';
- if(config.musicGame==='chain')return '<p>QCM sur téléphone · trois joueurs et quatre extraits minimum.</p>';
- if(config.musicGame==='bingo')return '<p>En individuel · une grille par téléphone</p>';
- if(config.mode==='usb')return '<p>En équipes · buzzers USB</p>';
- const supported=supportsRandomTeams();
- const choices=[['individual','Individuel'],['team','En équipes']];
- if(supported)choices.push(['shared-device','Un téléphone par équipe']);
- const selected=config.participation==='random'?'team':config.participation||'individual';
- return choiceButtons('Participants','participation',choices,selected)+
- (sharedTeamsSelected()?'<p class="mini">Un téléphone par joueur.</p>':selected==='team'||selected==='shared-device'?'<p class="mini">Un téléphone par équipe.</p>':'');
-}
-function answerSetup(){
- if(config.musicGame==='tyrolien'&&config.source==='demo')return '';
- const blind=!config.musicGame||['blind','tyrolien'].includes(config.musicGame);
- if(!blind&&!['bingo','survival'].includes(config.musicGame))return '';
- const options=[['title','Le titre'],['artist','L’artiste'],...(blind&&(config.musicGame!=='blind'||config.mode==='usb'||config.input!=='qcm')?[['both','Les deux']]:[])];
- return choiceButtons('Que faut-il retrouver ?','challenge',options,config.challenge);
-}
-function musicGameSettings(){
- if(config.musicGame==='timeline')return choiceButtons('Type de frise','timelineMode',[['collective','Collective'],['individual','Individuelle']],config.timelineMode||'collective');
- if(config.musicGame==='soundtrack')return choiceButtons('Extraits','soundtrackCategory',[['soundtrack','Films et séries'],['tvThemes','Génériques TV'],['allSoundtracks','Les deux']],config.soundtrackCategory||'soundtrack');
- if(config.musicGame==='coversQuiz')return choiceButtons('Version diffusée','coversDirection',[['cover','La reprise'],['original','L’original'],['mixed','Mélangé']],config.coversDirection||'cover');
- return '';
-}
+function choiceButtons(...args){return hostViews.choiceButtons(hostViewContext,...args);}
+function participationSetup(...args){return hostViews.participationSetup(hostViewContext,...args);}
+function answerSetup(...args){return hostViews.answerSetup(hostViewContext,...args);}
+function musicGameSettings(...args){return hostViews.musicGameSettings(hostViewContext,...args);}
 
-function eveningSettings(){return `<div class="segmented"><button data-action="mode" data-value="usb" class="${config.mode==='usb'?'active':''}">◉ Buzzers USB</button><button data-action="mode" data-value="phone" class="${config.mode==='phone'?'active':''}">▯ Téléphones</button></div><p class="help">${config.mode==='usb'?'Les équipes buzzent. Vous validez leurs réponses.':'Les participants rejoignent la soirée avec un code.'}</p>${config.mode==='phone'?'':`<span class="field-label">Les équipes · touches personnalisables</span>${config.teams.map((t,i)=>`<div class="teamrow"><span class="avatar" style="--team:${colors[i]}">${icons[i]}</span><input aria-label="Nom de l’équipe ${i+1}" data-team="${i}" value="${esc(t.name)}" maxlength="24"><input class="customkey" aria-label="Touche de l’équipe ${i+1}" data-key="${i}" value="${esc(t.key)}" maxlength="1"><button class="iconbtn" aria-label="Retirer l’équipe ${i+1}" data-action="remove-team" data-value="${i}" ${config.teams.length<=2?'disabled':''}>×</button></div>`).join('')}<button class="textbtn" data-action="add-team" ${config.teams.length>=10?'disabled':''}>＋ Ajouter une équipe</button>`}`;}
-function inputSettings(){return `<label class="field-label" for="inputmode">Réponse sur téléphone</label><select id="inputmode">${config.musicGame==='tyrolien'?'':`<option value="buzzer" ${config.input==='buzzer'?'selected':''}>Buzzer · réponse orale</option>`}<option value="qcm" ${config.input==='qcm'?'selected':''}>QCM · 4 choix</option><option value="text" ${config.input==='text'?'selected':''}>Écrit · titre et artiste séparés</option></select>`;}
-function gameRules(flexible,fixedMusic){return `${config.musicGame==='survival'?'<label class="field-label">Vies au départ<input type="number" min="1" max="5" data-setting="survivalLives" value="'+config.settings.survivalLives+'"></label>':''}${fixedMusic||['bingo','progressive','chain'].includes(config.musicGame)?'':`<label class="field-label">Écoute<select aria-label="Écoute" data-setting="listening"><option value="continuous" ${config.settings.listening!=='progressive'?'selected':''}>Extrait continu</option><option value="progressive" ${config.settings.listening==='progressive'?'selected':''}>Progressive · 1, 2, 5 puis 10 s</option></select></label><p class="mini">En progressif : 100 %, 80 %, 60 %, 40 % des points de réponse. Pas de bonus de rapidité. Seuls les défis audio utilisent ces paliers.</p>`}${['timeline','bingo'].includes(config.musicGame)?'':`<div class="two-fields"><label>Durée<select data-config="duration">${[10,15,20,30].map(n=>`<option value="${n}" ${config.duration===n?'selected':''}>${n} s</option>`).join('')}</select></label></div>`}<label class="field-label" for="difficulty">Sélection des titres</label><select id="difficulty" data-config="difficulty"><option value="easy" ${config.difficulty==='easy'?'selected':''}>Les plus populaires</option><option value="balanced" ${config.difficulty==='balanced'?'selected':''}>Un mélange équilibré</option><option value="hard" ${config.difficulty==='hard'?'selected':''}>Des titres moins connus</option></select><label class="field-label">Difficulté des extraits MP3 analysés<select data-config="excerptDifficulty">${[['auto','Suivre la difficulté des titres'],['easy','Facile (estimée)'],['balanced','Variée'],['hard','Difficile (estimée)']].map(([id,name])=>`<option value="${id}" ${(config.excerptDifficulty||'auto')===id?'selected':''}>${name}</option>`).join('')}</select></label><details class="settings-details"><summary>⚙ Points et déroulement</summary><label class="checkboxline"><input type="checkbox" data-setting="jokers" ${config.settings.jokers?'checked':''}> Activer les jokers de ce jeu</label><div class="two-fields"><label>Points titre<input type="number" min="1" max="1000" data-setting="titlePoints" value="${config.settings.titlePoints}"></label><label>Points artiste<input type="number" min="1" max="1000" data-setting="artistPoints" value="${config.settings.artistPoints}"></label></div><label class="checkboxline"><input type="checkbox" data-setting="speed" ${config.settings.speed?'checked':''}> Bonus de rapidité · jusqu’à 50 pts</label><label class="checkboxline"><input type="checkbox" data-setting="streak" ${config.settings.streak?'checked':''}> Bonus de série · jusqu’à 50 pts</label>${config.mode==='usb'||config.input==='buzzer'?`<label class="field-label">Après une mauvaise réponse<select data-setting="rebuzz">${[['round','Bloqué pour cette question'],['none','Rebuzz immédiat'],['3','Rebuzz après 3 secondes'],['5','Rebuzz après 5 secondes'],['10','Rebuzz après 10 secondes']].map(([id,name])=>`<option value="${id}" ${config.settings.rebuzz===id?'selected':''}>${name}</option>`).join('')}</select></label><label class="field-label">Reprise de la musique<select data-setting="resume"><option value="auto" ${config.settings.resume==='auto'?'selected':''}>Automatique après validation</option><option value="manual" ${config.settings.resume==='manual'?'selected':''}>Manuelle · je garde la main</option></select></label>`:''}<label class="checkboxline"><input type="checkbox" data-setting="autoNext" ${config.settings.autoNext?'checked':''}> Passer automatiquement à la question suivante</label>${config.settings.autoNext?`<label class="field-label">Délai avant la question suivante (secondes)<input type="number" min="3" max="60" data-setting="autoNextSeconds" value="${config.settings.autoNextSeconds}"></label>`:''}</details>`;}
+function eveningSettings(...args){return hostViews.eveningSettings(hostViewContext,...args);}
+function inputSettings(...args){return hostViews.inputSettings(hostViewContext,...args);}
+function gameRules(...args){return hostViews.gameRules(hostViewContext,...args);}
 
 const params=new URLSearchParams(location.search);
 if(location.pathname==='/cartoucheur'){
@@ -5439,15 +5101,6 @@ else if(location.pathname==='/join'){
  room=/^[A-Z2-9]{8}$/.test(code)?code:null;
  const saved=readPlayerSession(room);
  if(saved){view='phone';teamId=saved.id;auth={type:'join',token:saved.token};connect();}
-}
-function readPlayerSession(code){
- if(!code)return null;
- const key='declic.player.'+code;
- let saved=read(key,null);
- if(!saved){
-  try{saved=JSON.parse(sessionStorage.getItem(key));}catch{}
- }
- return typeof saved?.id==='string'&&typeof saved?.token==='string'?saved:null;
 }
 function savePlayerSession(code,session){
  const key='declic.player.'+code;

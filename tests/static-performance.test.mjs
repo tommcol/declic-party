@@ -30,6 +30,8 @@ test('Distribution locale : routes, compression, révision, cache, médias et er
  assert.match(home.body.toString(),/host-home.css/);
  for(const page of [join,cart])assert.doesNotMatch(page.body.toString(),/host-home.css|grand-soir-waiting.css|system-update.js/);
  assert.match(tv.body.toString(),/grand-soir-waiting.css/);
+ assert.match(cart.body.toString(),/cartoucheur-style.css/);
+ assert.match(join.body.toString(),/player-style.css/);
  const rev=join.body.toString().match(/screen\.js\?v=([a-f0-9]+)/)[1];
  const screen=await raw(origin,'/screen.js?v='+rev);
  assert.match(screen.body.toString(),new RegExp("import\\('./app.js\\?v="+rev));
@@ -84,4 +86,7 @@ test('Styles smartphone : conserve les groupes mixtes, le joueur et les animatio
  assert.match(result,/\.phone-shell\{a:e\}/);
  assert.match(result,/@keyframes test\{from\{opacity:0\}to\{opacity:1\}\}/);
  assert.match(result,/a:f/);
+ const cart=playerCSS(css,'cartoucheur');
+ assert.match(cart,/a:g/);
+ assert.doesNotMatch(cart,/a:h|a:i|a:f/);
 });

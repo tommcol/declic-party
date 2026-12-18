@@ -1,5 +1,5 @@
 import {createHash} from 'node:crypto';
-import {playerCSS} from './player-css.mjs';
+import {playerCSS,interfaceCSSRevision} from './player-css.mjs';
 import {gzipSync,brotliCompressSync,constants} from 'node:zlib';
 
 // Built once per worker revision, shared by live and rehearsal servers.
@@ -16,7 +16,10 @@ function withRevision(source,revision){
 }
 function indexFor(source,path,revision){
  if(path!=='/')source=source.replace('<script type="module" src="/system-update.js"></script>','').replace('<link rel="stylesheet" href="/host-home.css">','');
- if(path==='/join')source=source.replace('href="/style.css"','href="/player-style.css"').replace('href="/show.css"','href="/player-show.css"');
+ if(path==='/join'||path==='/cartoucheur'){
+  const scope=path==='/join'?'player':'cartoucheur';
+  source=source.replace('href="/style.css"','href="/'+scope+'-style.css"').replace('href="/show.css"','href="/'+scope+'-show.css"');
+ }
  if(path==='/join'||path==='/cartoucheur')source=source.replace('<link rel="stylesheet" href="/grand-soir-waiting.css">','');
  source=source.replace('<div id="app"></div>','<div id="app"><main class="phone-shell"><p role="status">Déclic Party · Connexion… <a href="">Actualiser</a></p></main></div>');
  return source.replace(/((?:src|href)=")(\/[\w.-]+\.(?:js|css))"/g,(_,prefix,file)=>prefix+file+'?v='+revision+'"');
@@ -28,7 +31,7 @@ function prepare(assets){
  let cached=builds.get(assets);if(cached)return cached;
  const revisionHash=createHash('sha256');
  for(const [path,asset] of Object.entries(assets))revisionHash.update(path).update(asset.type).update(asset.body);
- const revision=revisionHash.update(playerCSS.toString()).update(indexFor.toString()).update(withRevision.toString()).digest('hex').slice(0,20);
+ const revision=revisionHash.update(interfaceCSSRevision).update(indexFor.toString()).update(withRevision.toString()).digest('hex').slice(0,20);
  const entries=new Map();
  function add(path,asset,source){
   const bytes=asset.base64?Buffer.from(asset.body,'base64'):Buffer.from(source??asset.body);
@@ -49,7 +52,7 @@ function prepare(assets){
   }
   add(path,asset,path.endsWith('.js')?withRevision(asset.body,revision):undefined);
  }
- for(const file of ['style.css','show.css'])add('/player-'+file,assets['/'+file],playerCSS(assets['/'+file].body));
+ for(const scope of ['player','cartoucheur'])for(const file of ['style.css','show.css'])add('/'+scope+'-'+file,assets['/'+file],playerCSS(assets['/'+file].body,scope));
  for(const path of [...routes,'/index.html'])add(path,assets['/index.html'],indexFor(assets['/index.html'].body,path==='/'||path==='/index.html'?'/':path,revision));
  cached={revision,entries};builds.set(assets,cached);return cached;
 }
