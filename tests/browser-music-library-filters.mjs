@@ -29,8 +29,16 @@ const scaleTracks=Array.from({length:6000},(_,index)=>({id:'scale-'+index,title:
 const scalePage=`<!doctype html><meta charset="utf-8"><div id="root"></div><script type="module">
 import {openMusicLibrary} from '/music-library.js';
 const summary=${JSON.stringify({...summary,total:6000,references:6000})}, tracks=${JSON.stringify(scaleTracks)};
-window.scaleRequests=0;
-const request=async(path)=>{if(path==='/api/library')return summary;window.scaleRequests++;const offset=Number(new URLSearchParams(path.split('?')[1]).get('offset')||0),next=offset+500;return {tracks:tracks.slice(offset,next),total:tracks.length,next:next<tracks.length?next:null};};
+window.scaleRequests=0;window.scaleStatusRequests=[];
+const request=async(path)=>{
+ if(path==='/api/library')return summary;
+ if(path==='/api/library/automation?compact=1'){window.scaleStatusRequests.push(path);return {tasks:[]};}
+ if(path==='/api/library/music-studio?action=library-status'){window.scaleStatusRequests.push(path);return {tracks:[],quality:[],lyrics:[]};}
+ if(!path.startsWith('/api/library/tracks?'))throw Error('Requête imprévue : '+path);
+ window.scaleRequests++;
+ const offset=Number(new URLSearchParams(path.split('?')[1]).get('offset')||0),next=offset+500;
+ return {tracks:tracks.slice(offset,next),total:tracks.length,next:next<tracks.length?next:null};
+};
 const escape=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 openMusicLibrary(document.querySelector('#root'),request,escape,{playlist:'mix',favorites:()=>[],isSelected:()=>false,select:()=>{},favorite:()=>{},invalidate:()=>{}});
 </script>`;
@@ -51,7 +59,25 @@ try{
  browser=await chromium.launch({args:['--disable-gpu'],executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE||undefined});
  const tab=await browser.newPage({viewport:{width:1440,height:900}});
  await tab.goto(`http://127.0.0.1:${server.address().port}/`);
- await tab.locator('[data-library="browse-mode"][value="titles"]').click();
+ // Music Studio now folds advanced controls. Open them as a user would,
+ // preserving the same behavioural assertions rather than forcing hidden inputs.
+ const openPanel=async panel=>{
+  await panel.waitFor({state:'attached'});
+  if(!await panel.evaluate(el=>el.open))await panel.locator(':scope > summary').click();
+ };
+ const openFilters=()=>openPanel(tab.locator('details.music-library-filter-panel').filter({hasText:'Filtres avancés'}));
+ const openActions=()=>openPanel(tab.locator('details.music-compact-advanced-actions'));
+ const chooseBrowse=async mode=>{
+  const traditional=tab.locator('[data-library="browse-mode"][value="'+mode+'"]');
+  if(await traditional.isVisible())await traditional.click();
+  else{
+   await openPanel(tab.locator('details.music-compact-browse'));
+   await tab.locator('details.music-compact-browse [data-library="library-chip"][value="'+(mode==='titles'?'all':mode)+'"]').click();
+  }
+ };
+
+ await chooseBrowse('titles');
+ await openFilters();
  await tab.locator('[data-library="browse-filter"][data-filter="genre"]').waitFor();
  await tab.locator('[data-library="browse-filter"][data-filter="artist"]').selectOption('Lady Gaga');
  await tab.locator('[data-library="browse-filter"][data-filter="album"]').selectOption('A Star Is Born');
@@ -68,13 +94,17 @@ try{
  assert.equal(await sort.locator('option[value="popularity"]').count(),1);
  await sort.selectOption('difficulty');
  assert.equal(await tab.locator('.music-library-tracks li strong').first().textContent(),'A Star Is Born (Shallow)');
- await tab.locator('.music-library-filter-panel').nth(1).locator('summary').click();
+ await openPanel(tab.locator('details.music-library-filter-panel').filter({hasText:'Colonnes visibles'}));
+ await tab.locator('[data-library="browse-column"][value="genre"]').check();
+ assert.ok(await tab.locator('.browse-column-genre').count()>0);
  await tab.locator('[data-library="browse-column"][value="genre"]').uncheck();
  assert.equal(await tab.locator('.browse-column-genre').count(),0);
- assert.ok(JSON.parse(await tab.evaluate(()=>localStorage.getItem('declic.musicLibraryColumns'))).includes('artist'));
+ assert.ok(JSON.parse(await tab.evaluate(()=>localStorage.getItem('declic.musicLibraryCompactColumns'))).includes('artist'));
+ await openFilters();
  await tab.locator('[data-library="browse-filter-clear"]').click();
  await tab.locator('[data-library="browse-select"][value="browse-1"]').check();
  await tab.locator('[data-library="browse-select"][value="browse-2"]').check();
+ await openActions();
  await tab.locator('[data-library="browse-review"]').click();
  assert.equal(await tab.locator('[aria-label="Préparation des vérifications"] [data-review-track]').count(),2);
  assert.match(await tab.locator('[data-review-track="browse-2"]').textContent(),/MP3 local · Extrait · Pochette/);
@@ -83,6 +113,7 @@ try{
  await tab.locator('[data-library="browse-compare"]').click();
  assert.equal(await tab.locator('[aria-label="Comparaison des références"] tbody tr').count(),10);
  await tab.locator('[data-library="browse-compare-close"]').click();
+ await openActions();
  await tab.locator('[data-library="browse-bulk-playlist"]').selectOption('fr');
  tab.once('dialog',dialog=>dialog.accept());
  await tab.locator('[data-library="browse-bulk-add"]').click();
@@ -95,6 +126,7 @@ try{
  await tab.evaluate(()=>{window.bulkUpdates=[];});
  await tab.locator('[data-library="browse-select"][value="browse-1"]').check();
  await tab.locator('[data-library="browse-select"][value="browse-2"]').check();
+ await openActions();
  await tab.locator('[data-library="browse-bulk-playlist"]').selectOption('fr');
  tab.once('dialog',dialog=>dialog.accept());
  await tab.locator('[data-library="browse-bulk-remove"]').click();
@@ -104,12 +136,12 @@ try{
   {id:'browse-2',action:'save',changes:{tags:[]}}
  ]);
  assert.equal(await tab.locator('.music-library-tracks li').count(),3);
- await tab.locator('[data-library="browse-mode"][value="playlists"]').click();
+ await chooseBrowse('playlists');
  const custom=tab.locator('.library-card').filter({hasText:'Mes classiques'});
  const playlistText=await custom.textContent();
  assert.match(playlistText,/1 chanson/);assert.match(playlistText,/0 exploitables/);assert.match(playlistText,/0 extraits/);assert.match(playlistText,/0 MP3/);assert.match(playlistText,/1 ressources audio manquantes/);assert.match(playlistText,/Deezer/);
  await tab.evaluate(()=>{window.fixtureTracks[0].work='The Test Film';window.fixtureTracks[0].playlists.push('films');window.fixtureTracks[1].work='The Test Film';window.fixtureTracks[1].playlists.push('series');window.fixtureTracks[2].work='A Unique Film';window.fixtureTracks[2].playlists.push('films');});
- await tab.locator('[data-library="browse-mode"][value="works"]').click();
+ await chooseBrowse('works');
  assert.equal(await tab.locator('.library-card button[data-library="browse-open"]').count(),3);
  assert.equal(await tab.locator('.library-card').filter({hasText:'The Test Film'}).count(),2);
  assert.equal(await tab.locator('[data-work-poster]').count(),1);
@@ -119,9 +151,10 @@ try{
  assert.match(await tab.locator('[data-browse-content]').textContent(),/Affiche disponible/);
  assert.equal(await tab.evaluate(()=>window.posterRequests),1);
  await tab.locator('[data-library="browse-back"]').click();
- await tab.locator('[data-library="browse-mode"][value="works"]').click();
+ await chooseBrowse('works');
  assert.equal(await tab.evaluate(()=>window.posterRequests),1);
- await tab.locator('[data-library="browse-mode"][value="titles"]').click();
+ await chooseBrowse('titles');
+ await openFilters();
  const artistFilter=tab.locator('[data-library="browse-filter"][data-filter="artist"]');
  await artistFilter.selectOption('Lady Gaga');
  await tab.locator('[data-library="edit-music"][value="browse-1"]').click();
@@ -142,6 +175,7 @@ try{
  await tab.locator('[data-library="music-editor-back"]').click();
  assert.equal(await artistFilter.inputValue(),'Lady Gaga');
  assert.equal(await tab.locator('.music-library-tracks li').count(),1);
+ await openFilters();
  await tab.locator('[data-library="browse-filter-clear"]').click();
  await tab.locator('[data-library="browse-sort"]').selectOption('title');
  await tab.locator('[data-library="edit-music"][value="browse-1"]').click();
@@ -150,7 +184,8 @@ try{
  await tab.locator('[data-library="card-prev"]').click();
  assert.equal(await tab.locator('.music-editor-header h2').textContent(),tracks[0].title);
  await tab.locator('[data-library="music-editor-back"]').click();
- await tab.locator('[data-library="discover"]').click();
+ await tab.locator('[data-library="library-add"]').click();
+ await tab.locator('[data-library-add] [data-library="discover"]').click();
  await tab.locator('[data-discovery-query]').fill('https://www.deezer.com/fr/track/123');
  await tab.locator('[data-library="discover-search"]').click();
  await tab.getByText('Déjà présent',{exact:false}).waitFor();
@@ -170,6 +205,11 @@ try{
  assert.equal(await scaleTab.locator('.music-library-tracks li').count(),40);
  assert.match(await scaleTab.locator('[data-browse-content]').textContent(),/6\s?000 titre\(s\)/);
  assert.equal(await scaleTab.evaluate(()=>window.scaleRequests)-requestsBeforeBrowse,12);
+ // Two distinct compact endpoints are no longer mistaken for catalogue pages.
+ const statusPaths=await scaleTab.evaluate(()=>window.scaleStatusRequests);
+ assert.equal(statusPaths.filter(path=>path==='/api/library/music-studio?action=library-status').length,1);
+ assert.ok(statusPaths.includes('/api/library/automation?compact=1'));
+
  assert.ok(elapsed<8000,`6,000 references should load and render under 8 seconds (took ${elapsed} ms)`);
  await scaleTab.close();
  console.log('Music Studio : filtres, tris, colonnes, comparaison, actions groupées, playlists et affiches d’œuvres vérifiés dans Chromium.');

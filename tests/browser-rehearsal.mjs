@@ -311,7 +311,8 @@ try {
    await tabTo(selector);
    await host.keyboard.press(key);
   }
-  await activate('.setup-step-link[data-value="rules"]');
+  await activate('.setup-step-link[data-value="game"]');
+  await activate('.game-picker-card[data-action="music-game"][data-value="tyrolien"]');
   await activate('.show-rules [data-action="setup-choice"][data-key="participation"][data-value="team"]','Space');
   await activate('.show-rules [data-action="setup-step"][data-value="music"]');
   await activate(`.playlist-chip[data-value="${playlist}"]`,'Space');
