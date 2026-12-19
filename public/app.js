@@ -848,7 +848,7 @@ async function cartoucheurLoadAssets(){
 function cartoucheurFire(kind,value,id){
  if(!cartoucheurGate.accept(JSON.stringify([kind,value,id])))return;
  if(cartoucheurLocal){if(kind==='sound'){const asset=id?cartoucheurAssets.find(x=>x.id===id):null;channel.postMessage({type:'cartoucheur-local-fire',kind,cue:id?undefined:value,assetId:id||undefined,url:asset?.url});}else if(id){const a=cartoucheurAssets.find(x=>x.id===id);channel.postMessage({type:'cartoucheur-visual',name:a?.name||'Visuel',url:a?.url});}else channel.postMessage({type:'spectacle',effect:value,visualOnly:true});}
- else {if(connected&&ws?.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type:'cartoucheur-fire',kind,...(id?{assetId:id}:kind==='sound'?{cue:value}:{effect:value})}));else cartoucheurToast('La liaison avec la régie n’est pas disponible.');}
+ else {if(connected&&ws?.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type:'cartoucheur-fire',requestId:randomUUID(),kind,...(id?{assetId:id}:kind==='sound'?{cue:value}:{effect:value})}));else cartoucheurToast('La liaison avec la régie n’est pas disponible.');}
 }
 async function cartoucheurUpload(file,kind){
  if(!file)return;if(file.size>10*1024*1024){cartoucheurToast('Fichier limité à 10 Mo.');return;}
@@ -938,6 +938,7 @@ function warmPlayerGame(key){
 }
 function render(){
  eveningPresence();
+ if(role==='host'&&['salon','setup'].includes(view)&&activeEvening&&!activeEvening.locked&&!preflightPending&&(preflightRoom!==activeEvening.code||Date.now()-preflightAt>30000))void refreshPreflight();
  if(role==='player'){
   warmPlayerGame(previewViewKey(game?.showPreview?.game||game?.musicGame));
   warmPlayerGame(playerViewKey(game,currentQ()));
@@ -1214,7 +1215,7 @@ function render(){
   }
   return;
  }
- const openRegieDetails=['.regie-extra','.show-regie-stats','.regie-exit','.regie-round-details']
+ const openRegieDetails=['.evening-preflight','.regie-extra','.show-regie-stats','.regie-exit','.regie-round-details']
   .filter(selector=>a.querySelector(selector)?.open);
  const focusedSetupButton=a.querySelector('.game-setup button[data-action]:focus-visible');
  const priorSetupStep=a.querySelector('.game-setup')?.dataset.step;
@@ -1222,6 +1223,7 @@ function render(){
  if(role==='host'&&['salon','setup','studio','history'].includes(view)){
   let markup=view==='salon'?eveningSalon():view==='setup'?setupScreen():view==='history'?historyScreen():game?.hostPlayer?hostPlayerStudio():studio();
   if(view==='studio'&&game?.mode==='phone'&&game.karaoke){const panel=karaokeHostMarkup(game.karaoke,game.phase);if(game.karaoke.active)markup='<main class="studio regie-studio">'+panel+'</main>';else if(markup.includes('class="control regie-controls"'))markup=markup.replace('<section class="control regie-controls">','<section class="control regie-controls">'+panel);else markup=markup.replace(/<main[^>]*>/,m=>m+panel);}
+  if(['salon','setup'].includes(view))markup=markup.replace(/<main[^>]*>/,m=>m+preflightMarkup());
   renderDesk(a,markup);
  }else{
   a.innerHTML=`<div class="shell">${header()}${view==='catalog'?catalogScreen():view==='history'?historyScreen():view==='library'?library():view==='help'?help():view==='settings'?settingsScreen():studio()}${footer()}</div>`;
@@ -1746,6 +1748,34 @@ function timelineControls(phase){
  return answered===game.teams.length&&answered>0
   ?'<button class="btn primary full" data-action="reveal">Tout le monde a répondu · Révéler</button>':'';
 }
+let preflightRows=[],preflightRoom=null,preflightAt=0,preflightPending=false,preflightError='',lastDeskCommand=null,preflightAudioTest=null,preflightAudioConfirmed=null;
+async function refreshPreflight(){
+ if(preflightPending)return;
+ preflightPending=true;preflightAt=Date.now();preflightRoom=activeEvening?.code;preflightError='';
+ try{const result=await hostRequest('/api/local/preflight');preflightRows=result.rows||[];}
+ catch(error){preflightRows=[];preflightError=error.message||'Diagnostic serveur indisponible.';}
+ finally{preflightPending=false;if(['salon','setup'].includes(view))render();}
+}
+function preflightMarkup(){
+ const rows=[...preflightRows];
+ const add=(label,status,detail)=>rows.push({label,status,detail});
+ if(preflightError)add('Diagnostic serveur','red',preflightError);
+ else if(!preflightRows.length)add('Serveur','orange','Vérification en cours.');
+ const phone=game?.mode!=='usb'&&config.mode!=='usb';
+ if(phone){
+  add('WebSocket',connected?'green':'orange',connected?'Régie synchronisée.':'Connexion en attente.');
+  add('Invitation',qrcode&&(room||activeEvening?.code)?'green':'orange',qrcode&&(room||activeEvening?.code)?'QR et code générables. Testez le lien sur un téléphone.':'Code ou QR indisponible.');
+  const tv=game?.network?.tv||0;
+  add('Écrans TV',tv?'green':'orange',tv?tv+' écran(s) connecté(s).':'Aucun écran détecté : ouvrez Écran TV.');
+ }
+ const output=tvAudioOwner?'tv:'+tvAudioOwner:'host:'+(desk.outputPreference?.id||'default');
+ const audioOK=preflightAudioConfirmed===output&&desk.ctx?.state==='running'&&!desk.outputError;
+ add('Sortie audio',audioError||desk.outputError?'red':audioOK?'green':'orange',audioError||desk.outputError?'Vérifiez la sortie et réessayez.':audioOK?'Son confirmé par la régie.':tvAudioOwner?'Sortie TV active : vérifiez le son sur la TV.':desk.ctx?.state==='running'?'Audio activé ; confirmez à l’oreille.':'Test sonore nécessaire.');
+ const selection=selectedPlaylists.length;
+ if(view==='setup')add('Playlists et extraits','orange',selection?selection+' playlist(s) sélectionnée(s). Vérification des titres, extraits et visuels au lancement.':'Choisissez la musique ; les extraits seront vérifiés au lancement.');
+ const red=rows.filter(row=>row.status==='red').length,orange=rows.filter(row=>row.status==='orange').length;
+ return `<details class="qcard evening-preflight"><summary>Vérification avant la soirée · ${red?'🔴 '+red+' problème(s)':orange?'🟠 '+orange+' point(s) à vérifier':'🟢 Opérationnel'}</summary><ul>${rows.map(row=>`<li><strong>${row.status==='green'?'🟢':row.status==='red'?'🔴':'🟠'} ${esc(row.label)}</strong> · ${esc(row.detail)}</li>`).join('')}</ul><div class="row"><button class="btn ghost" data-action="preflight-refresh" ${preflightPending?'disabled':''}>Revérifier</button><button class="btn ghost" data-action="preflight-audio">Tester le son</button>${preflightAudioTest===output&&!audioOK?'<button class="btn ghost" data-action="preflight-audio-confirm">Son entendu</button>':''}<button class="btn ghost" data-action="screen">Ouvrir la TV</button></div></details>`;
+}
 function eveningSalon(){
  const status=gameStatus(game),code=room||activeEvening?.code;
  const title=game?.tyrolien?'Le Tyrolien':MUSIC_GAMES.find(([id])=>id===game?.musicGame)?.[1]||'Jeu musical';
@@ -1832,7 +1862,7 @@ function showControlStatus(){
  const phase=game.phase;
  const venue=showVenue(game,wheel,ceremony);
  const statuses={lobby:'Accueil',ready:'Prêt à lancer',playing:'Manche en cours',paused:'Entracte',buzzed:'Buzz',reveal:'Révélation',finished:'Résultats'};
- return `<div class="show-control-status"><span class="eyebrow">À L’ANTENNE</span><strong>${venue}</strong><span>${statuses[phase]||''}</span></div>`;
+ return `<div class="show-control-status"><span class="eyebrow">À L’ANTENNE</span><strong>${venue}</strong><span>${statuses[phase]||''}</span>${game.mode==='phone'?'<span>'+(!connected?'🔴 Connexion perdue':game.network?.tv?'🟢 '+game.network.tv+' TV':'🟠 TV non détectée')+'</span>':''}<span>${audioError?'🔴 Audio indisponible':tvAudioOwner?'Sortie TV':desk.ctx?.state==='running'?'Audio régie activé':'🟠 Audio à activer'}</span></div>`;
 }
 function roundExitControls(phase, question){
  const active=!['lobby','finished'].includes(phase);
@@ -1939,7 +1969,7 @@ function renderDesk(root,markup){
  if(spectacle.parentElement!==spectacleParent)spectacleParent.append(spectacle);
  content.parentElement.dataset.view=view;
  if(content.dataset.view!==view||content.deskMarkup!==markup){
-  const openPanels=['.automatic-rescue','.regie-exit','.regie-round-details','.regie-game-stats','#setup-invitations','details:has([data-desk-score-list="evening"])']
+  const openPanels=['.evening-preflight','.automatic-rescue','.regie-exit','.regie-round-details','.regie-game-stats','#setup-invitations','details:has([data-desk-score-list="evening"])']
    .filter(selector=>content.querySelector(selector)?.open||supplement.querySelector(selector)?.open);
   const focusedCommand=content.querySelector('button:is([data-action="pause"],[data-action="resume"],[data-action="restart-round"],[data-action="cancel-round"],[data-action="skip"]):focus');
   const search=content.querySelector('#setup-playlist-search:focus');
@@ -2978,7 +3008,15 @@ async function playTyrolienClip(){
   desk.play(desk.buffer?.duration||0);
  }
 }
-function send(action){if(action.type==='answer'&&game?.mode==='phone')action.requestId=randomUUID();if(['answer','joker','buzz','listen-more','judge','bingo-mark','chain-bank','chain-vote','ty-vote','host-player-advance'].includes(action.type)||game?.mountain&&['next','skip','reveal','pause','resume'].includes(action.type))action.questionId=currentQ()?.id;if(game?.mode==='phone'){if(!ws||ws.readyState!==WebSocket.OPEN||role==='player'&&!connected){toast('Connexion interrompue. Attendez la reconnexion.');return;}ws.send(JSON.stringify(action));}else{const next=action.type==='leave-game'?returnToLobby(game,game.phase==='finished'?eveningTotals(game):game.eveningTotals):applyAction(game,action);if(next!==game){game=next;if(next.mode==='usb')queueUSB(next);if(action.type==='leave-game'){desk.stop();desk.id=null;}void receive();}}}
+function send(action){
+ const guarded=role==='host'&&game&&(/^(?:play|pause|resume|reveal|next|timeline-next|stop|skip|cancel-round|restart-round|leave-game|listen-more|judge|adjust|ty-(?:start|pause|resume|next|reveal|stop))$/.test(action.type));
+ if(guarded){
+  const key=JSON.stringify([action.type,action.value,action.team,action.part,action.delta]);
+  if(lastDeskCommand?.key===key&&performance.now()-lastDeskCommand.at<500)return;
+  lastDeskCommand={key,at:performance.now()};
+  action.expected={gameId:game.gameId,index:game.index,phase:game.phase,chainVote:Boolean(game.chainVote),mountainPhase:game.mountain?.phase||null,tyrolienPhase:game.tyrolien?.phase||null,tyrolienRound:game.tyrolien?.round,question:currentQ()?.id||null,listenStep:game.listenStep||0};
+ }
+ if(action.type==='answer'&&game?.mode==='phone')action.requestId=randomUUID();if(['answer','joker','buzz','listen-more','judge','bingo-mark','chain-bank','chain-vote','ty-vote','host-player-advance'].includes(action.type)||game?.mountain&&['next','skip','reveal','pause','resume'].includes(action.type))action.questionId=currentQ()?.id;if(game?.mode==='phone'){if(!ws||ws.readyState!==WebSocket.OPEN||(role==='player'||role==='host')&&!connected){toast('Connexion interrompue. Attendez la reconnexion.');return;}ws.send(JSON.stringify(action));}else{const next=action.type==='leave-game'?returnToLobby(game,game.phase==='finished'?eveningTotals(game):game.eveningTotals):applyAction(game,action);if(next!==game){game=next;if(next.mode==='usb')queueUSB(next);if(action.type==='leave-game'){desk.stop();desk.id=null;}void receive();}}}
 async function requestRoom(payload){
  const response=await fetch('/api/rooms',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),signal:AbortSignal.timeout(12000)});
  const data=await response.json();
@@ -3133,7 +3171,14 @@ async function authorizeSavedEvening(){
  const code=activeEvening.code,legacy=read('declic.host',{});
  const claim={recover:code,...(legacy.room===code?{roomToken:legacy.token}:{})};
  try{
-  const result=await eveningRequest('POST',claim);
+  let result;
+  try{result=await eveningRequest('POST',claim);}
+  catch(error){
+   if(error.status!==403)throw error;
+   const recoveryCode=window.prompt('Saisissez le code de régie affiché dans la console du serveur Déclic Party (code de configuration distante).');
+   if(!recoveryCode)return false;
+   result=await eveningRequest('POST',{...claim,recoveryCode:recoveryCode.trim()});
+  }
   activeEvening=result.active;usbRevision=activeEvening.usb?.revision||0;useEveningHistory();
   return true;
  }catch(error){toast(error.message);return false;}
@@ -3985,6 +4030,15 @@ addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(
  if(act==='cancel-evening'){document.querySelector('.evening-dialog')?.close();return;}
  if(act==='confirm-evening'||act==='confirm-end'){await changeEvening(act==='confirm-end',v==='reuse');return;}
  if(act==='retry-evening'){await loadEvening();return;}
+ if(act==='preflight-refresh'&&role==='host'){void refreshPreflight();render();return;}
+ if(act==='preflight-audio'&&role==='host'){
+  if(gameStatus(game)==='active'&&!['lobby','finished'].includes(game?.phase)){toast('Terminez la manche avant de tester le son.');return;}
+  if(tvAudioOwner){toast('Sortie TV active : utilisez le test sonore sur l’écran TV.');return;}
+  try{await desk.unlock();await desk.testOutput();preflightAudioTest='host:'+(desk.outputPreference?.id||'default');preflightAudioConfirmed=null;toast('Test sonore lancé : confirmez que vous avez entendu le son.');}
+  catch(error){toast(error.message||'Sortie audio indisponible.');}
+  render();return;
+ }
+ if(act==='preflight-audio-confirm'&&role==='host'&&preflightAudioTest){preflightAudioConfirmed=preflightAudioTest;render();return;}
  if(act==='resume-evening'){await resumeEvening();return;}
  if(act==='settings'){view='settings';render();return;}
  if(role==='host'&&act==='music-hub'){if(view==='music-library')return;musicHubReturn=view;viewBeforeLibrary=view;libraryLaunch={initialSection:'library',playlist:'mix'};view='music-library';eveningPresence();await presenceTail;render();return;}

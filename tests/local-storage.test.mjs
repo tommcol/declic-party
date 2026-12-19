@@ -112,3 +112,17 @@ test('Les anciennes soirées multiples sont proposées successivement sans suppr
   assert.equal(store.eveningAuthorized(old,caller),false);
  }finally{store.close();await rm(directory,{force:true,recursive:true});}
 });
+
+
+test('La perte de régie ne libère pas les traitements secondaires pendant une manche',async()=>{
+ const directory=await mkdtemp(join(tmpdir(),'declic-live-priority-'));
+ const store=openStorage(directory,()=>{}),code='ABCDEFGH';
+ try{
+  store.room('host:'+'a'.repeat(64)).put('active',{code});
+  store.room(code).put('room',{phase:'playing'});
+  store.checkWritable();
+  assert.equal(store.eveningActive(),true);
+  store.room(code).put('room',{phase:'finished'});
+  assert.equal(store.eveningActive(),false);
+ }finally{store.close();await rm(directory,{force:true,recursive:true});}
+});

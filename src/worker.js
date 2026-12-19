@@ -81,13 +81,13 @@ async function eveningRoute(req,env,url){
   if(method==='POST'&&Object.hasOwn(data,'recover')){
    if(!saved?.body.active||data.recover!==saved.body.active.code)return json({error:'La soirée a changé. Rechargez l’accueil.'},409);
    const knownToken=hostToken(data.roomToken)&&data.roomToken===saved.body.active.token;
-   if(!authorized&&!knownToken&&!env.eveningRecoveryAuthorized?.())return json({error:'La récupération de cette soirée est réservée au réseau local.'},403);
+   if(!authorized&&!knownToken&&!env.eveningRecoveryAuthorized?.(data.recoveryCode))return json({error:'Code de régie requis pour récupérer cette soirée depuis un autre appareil.'},403);
    env.authorizeEvening(owner,caller);
    return json({active:saved.body.active});
   }
   if(!authorized){
    if(method==='GET'&&!data.history&&!data.archive)return json({active:saved?.body.active?{code:saved.body.active.code,locked:true}:null});
-   if(method!=='GET')return json({error:'Autorisez cette régie à récupérer la soirée avant de continuer.'},403);
+   return json({error:'Autorisez cette régie à récupérer la soirée avant de continuer.'},403);
   }
  }
  if(method==='POST'&&Object.hasOwn(data,'activity')){
@@ -921,8 +921,7 @@ export default {
    if(req.method==='POST'&&url.pathname==='/api/rooms'){
     if(req.headers.get('Origin')!==url.origin)return json({error:'Origine refusée'},403);
     if(Number(req.headers.get('Content-Length'))>150000)return json({error:'Partie trop volumineuse'},413);
-    const text=await boundedText(req,150000);if(text.length>150000)return json({error:'Partie trop volumineuse'},413);
-    const data=JSON.parse(text);
+    let data;try{data=JSON.parse(await boundedText(req,150000));}catch{return json({error:'Demande de jeu invalide ou trop volumineuse.'},400);}
     if(!validCode(data?.room)||!hostToken(data.token))return json({error:'Accès animateur refusé.'},403);
     const retired=retiredGameMessage(data.musicGame);if(retired)return json({error:retired},400);
     const mountain=data.musicGame==='tyrolien';
@@ -1552,6 +1551,7 @@ export class PartyRoom extends DurableObject {
    ws.serializeAttachment(a);
    if(a.count>12)throw Error('Trop de demandes');
    const m=JSON.parse(msg);
+   if(!m||typeof m!=='object'||Array.isArray(m)||typeof m.type!=='string')throw Error('Commande invalide.');
    const now=a.role==='player'?receivedAt:Date.now();
    if(m.type==='cartoucheur-host'||m.type==='cartoucheur'){
     const session=await this.ctx.storage.get('cartoucheur');
@@ -1570,7 +1570,12 @@ export class PartyRoom extends DurableObject {
     const session=await this.ctx.storage.get('cartoucheur');
     if(!session||session.expires<=now)throw Error('Cartoucheur expiré.');
     if(m.type!=='cartoucheur-fire')throw Error('Action cartoucheur invalide.');
-    const ack=delivered=>this.send(ws,{type:'cartoucheur-fired',kind:m.kind,delivered});
+    const id=typeof m.requestId==='string'&&/^[a-zA-Z0-9-]{1,64}$/.test(m.requestId)?m.requestId:null;
+    if(id&&a.lastCartoucheur?.id===id){this.send(ws,{type:'cartoucheur-fired',kind:m.kind,delivered:a.lastCartoucheur.delivered});return;}
+    const ack=delivered=>{
+     if(id){a.lastCartoucheur={id,delivered};ws.serializeAttachment(a);}
+     this.send(ws,{type:'cartoucheur-fired',kind:m.kind,delivered});
+    };
     const sockets=this.ctx.getWebSockets();
     const sound=command=>{
      // A single audio destination. The legacy bridge remains available to older tabs.
@@ -1622,6 +1627,14 @@ export class PartyRoom extends DurableObject {
    if(!playerAnswer){
     s=await this.ctx.storage.get('room');
     if(!s||s.expires<now)throw Error('Partie expirée');
+   }
+   if(a.role==='host'&&m.expected){
+    const expected=m.expected;
+    const stale=s.tyrolien?expected.tyrolienPhase!==s.tyrolien.phase||expected.tyrolienRound!==s.tyrolien.round:
+     expected.gameId!==s.gameId||expected.index!==s.index||expected.phase!==s.phase||expected.chainVote!==Boolean(s.chainVote)||expected.mountainPhase!==(s.mountain?.phase||null)||Object.hasOwn(expected,'question')&&expected.question!==(s.questions?.[s.index]?.id||null)||Object.hasOwn(expected,'listenStep')&&expected.listenStep!==(s.listenStep||0);
+    if(stale){
+     this.sendState(ws,s,a);throw Error('La partie a évolué. Vérifiez la régie avant de relancer la commande.');
+    }
    }
    if(m.type==='host'){if(hash!==s.hostHash)throw Error('Accès animateur refusé');a.role='host';ws.serializeAttachment(a);this.sendState(ws,s,a);return;}
    if(m.type==='tv'){a.role='tv';ws.serializeAttachment(a);this.sendState(ws,s,a);this.publishPresence(s);return;}
@@ -1820,7 +1833,8 @@ export class PartyRoom extends DurableObject {
    if(result.changed&&s.phase==='reveal')await this.recordKaraoke(s);
    if(m.type==='answer')this.send(ws,{type:'received',questionId:m.questionId,accepted:result.changed&&!!(s.answers[a.team]||s.spectatorAnswers?.[a.team])});
    if(!result.changed){
-    if(m.type==='answer'||m.type==='bingo-mark'||m.type==='ty-vote')this.sendState(ws,s,a);
+    if(m.type==='answer'||m.type==='bingo-mark'||m.type==='ty-vote'||m.expected)this.sendState(ws,s,a);
+    if(a.role==='host'&&m.expected)throw Error('Commande indisponible dans cet état de la partie.');
     return;
    }
    if(karaokeActive(s))this.broadcast(s);

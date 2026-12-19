@@ -9,6 +9,7 @@ export function openStorage(directory, deliverAlarm) {
   const db=new DatabaseSync(join(directory,'rooms.sqlite'));
   db.exec(`
     PRAGMA journal_mode=WAL;
+    PRAGMA synchronous=FULL;
     CREATE TABLE IF NOT EXISTS records (
       actor TEXT, key TEXT, value BLOB NOT NULL, PRIMARY KEY (actor,key)
     );
@@ -70,6 +71,12 @@ export function openStorage(directory, deliverAlarm) {
   const activeRows=()=>db.prepare("SELECT actor,value FROM records WHERE actor LIKE 'host:%' AND key='active'").all();
   const activeCodes=()=>new Set(activeRows().map(row=>deserialize(row.value)?.code));
   return {
+    checkWritable(){
+      // Roll back the probe; never modify a saved evening.
+      db.exec('BEGIN IMMEDIATE');
+      try{write.run('system:preflight','probe',serialize(Date.now()));}
+      finally{db.exec('ROLLBACK');}
+    },
     musicHistory(owner){
       // Smart playlists may use this evening's actual answers, never old evenings.
       const selected=this.eveningOwner(owner);
@@ -136,7 +143,14 @@ export function openStorage(directory, deliverAlarm) {
     eveningActive(){
       const codes=activeCodes(),now=Date.now();
       for(const [key,lease] of leases)if(lease.until<=now||!codes.has(lease.code))leases.delete(key);
-      return leases.size>0;
+      if(leases.size>0)return true;
+      // A lost browser lease does not end a running game.
+      for(const row of activeRows()){
+        const active=deserialize(row.value);
+        const checkpoint=active?.usb?.state||this.room(active.code).get('room');
+        if(checkpoint&&['ready','playing','paused','buzzed','reveal','listen','answer','vote','result'].includes(checkpoint.tyrolien?.phase||checkpoint.phase))return true;
+      }
+      return false;
     },
     restoreAlarms(){
       for(const {actor,at} of alarms.iterate())arm(actor,at);

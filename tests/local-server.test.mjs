@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
+import {connect as tcpConnect} from 'node:net';
 import {cp, mkdtemp, rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -94,6 +95,21 @@ test('Le serveur Node synchronise une manche et reprend ses données et alarmes 
  assert.deepEqual(await request('/api/evening'),{active:null});
  const {active}=await request('/api/evening','POST',{expected:null,id:crypto.randomUUID()});
  const {code,token}=active;
+ const diagnostic=await request('/api/local/preflight');
+ assert.ok(diagnostic.rows.some(row=>row.id==='save'&&row.status==='green'));
+ assert.ok(diagnostic.rows.some(row=>row.id==='jingles'&&row.status==='green'));
+ assert.equal((await fetch(origin+'/api/local/preflight')).status,403);
+ assert.equal((await fetch(origin+'/api/local/preflight',{headers:{authorization:'Bearer '+'b'.repeat(64)}})).status,403);
+ assert.equal((await fetch(origin+'/api/rooms',{method:'POST',headers:{origin,'content-type':'application/json'},body:'{'})).status,400);
+ async function rawHTTP(raw){
+  const socket=tcpConnect(app.server.address().port,'127.0.0.1');
+  let result='';socket.setEncoding('utf8');socket.on('data',data=>result+=data);
+  await once(socket,'connect');socket.write(raw);await once(socket,'end');socket.destroy();return result;
+ }
+ assert.match(await rawHTTP('GET //bad HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n'),/^HTTP\/1.1 400/);
+ assert.match(await rawHTTP('GET / HTTP/1.1\r\nHost: bad/host\r\nConnection: close\r\n\r\n'),/^HTTP\/1.1 400/);
+ assert.match(await rawHTTP('GET / HTTP/1.1\r\nBad Header\r\n\r\n'),/^HTTP\/1.1 400/);
+ assert.equal((await fetch(origin+'/api/health')).status,200);
  assert.equal((await request('/api/library/music-studio?action=status')).eveningActive,true);
  const blocked=await fetch(origin+'/api/library/music-studio',{method:'POST',headers:{origin,authorization,'content-type':'application/json'},body:JSON.stringify({action:'analyze',offset:0})});
  assert.equal(blocked.status,409);
@@ -255,7 +271,12 @@ test('Le serveur Node synchronise une manche et reprend ses données et alarmes 
  const prepared=await host.waitFor(m=>m.state?.questions?.[0]?.id===question.id);
  assert.deepEqual(prepared.state.playlist,[selection.result.name]);
  assert.ok(sessions.every(session=>prepared.state.teams.some(player=>player.id===session.id)));
- host.send({type:'play'});
+ const expected={gameId:prepared.state.gameId,index:prepared.state.index,phase:prepared.state.phase,chainVote:false,mountainPhase:null,tyrolienPhase:null};
+ players[0].send({type:'play',expected});
+ await players[0].waitFor(m=>m.type==='error');
+ host.send({type:'play',expected});
+ host.send({type:'play',expected});
+ await host.waitFor(m=>m.type==='error'&&m.message.includes('évolué'));
  const playing=await phase(tv,'playing');
  assert.equal(playing.question.answer,undefined);
  assert.equal(playing.teams.find(team=>team.id===sessions[0].id).avatar,39);

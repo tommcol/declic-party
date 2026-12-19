@@ -137,8 +137,8 @@ export function setupScreen(context,...args){
  const fixedMusic=fixedGameMusic();
  return `<main class="game-setup" id="multiplayer" data-step="${setupStep}">
  <ol class="desk-steps" aria-label="Préparation du jeu">
-  ${[['game','Jeu'],['rules','Mode et règles'],['music','Playlist'],['cast','Participants']].map(([step,label])=>
-   `<li ${step===setupStep?'aria-current="step"':''}><button type="button" class="setup-step-link" data-action="setup-step" data-value="${step}">${label}</button></li>`).join('')}
+  ${[['game','Jeu et règles'],['music','Playlists'],['cast','Lancer']].map(([step,label])=>
+   `<li ${step===setupStep||step==='game'&&setupStep==='rules'?'aria-current="step"':''}><button type="button" class="setup-step-link" data-action="setup-step" data-value="${step}">${label}</button></li>`).join('')}
  </ol>
  <details class="qcard" id="setup-invitations" ${invitationsOpen?'open':''}><summary>Paramètres de la soirée${invite?' et invitations':''}</summary>
  <button class="btn ghost" data-action="toggle-show" aria-pressed="${showAnimations}">${showAnimations?'Animations actives':'Animations coupées'}</button>

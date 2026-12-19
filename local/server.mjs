@@ -12,7 +12,9 @@ import {createMusicAutomation} from './music-automation.mjs';
 import {createMusicAssistant} from './music-assistant.mjs';
 import {createMusicResources} from './music-resources.mjs';
 import {createWorkPosterService} from './work-posters.mjs';
-import {readFileSync,createReadStream} from 'node:fs';
+import {readFileSync,createReadStream,statfsSync} from 'node:fs';
+import {freemem,totalmem,loadavg,availableParallelism} from 'node:os';
+import {CARTOUCHEUR_SAMPLES,cartoucheurSampleUrl} from '../public/spectacle.js';
 
 // Trust the actual connection, never a forwarded header or browser-provided Host.
 export function isLocalRecoveryPeer(address){
@@ -157,7 +159,11 @@ export function createLocalServer({worker, PartyRoom, MusicLibrary}, directory, 
   let eveningTail=Promise.resolve();
   let requests=0;
   const canMaintain=()=>!closing&&!requests&&!storage.hasOpenEvening()&&!musicAssistant.isProcessing?.()&&![...rooms.values()].some(entry=>entry.pending);
-  const server=createServer(async(req,res)=>{
+  const server=createServer({requestTimeout:30000,headersTimeout:10000},async(req,res)=>{
+    // Validate before static handling or any URL-dependent API dispatch.
+    try{requestURL(req);}catch{res.writeHead(400,{'Content-Type':'application/json','Cache-Control':'no-store','Connection':'close'}).end(JSON.stringify({error:'Requête HTTP invalide.'}));return;}
+    if(['CONNECT','TRACE','TRACK'].includes(req.method)){res.writeHead(405,{'Connection':'close'}).end();return;}
+
     if(maintenance&&req.url?.startsWith('/api/system/update')){
       if(await maintenance.handle(req,res))return;
     }
@@ -165,6 +171,31 @@ export function createLocalServer({worker, PartyRoom, MusicLibrary}, directory, 
     requests++;
     try {
       if(staticResponse(req,res))return;
+      if(req.method==='GET'&&req.url==='/api/local/preflight'){
+        const request=asRequest(req);
+        const verification=await worker.fetch(new Request(new URL('/api/evening',request.url),{headers:{authorization:request.headers.get('authorization')||''}}),env);
+        const profile=await verification.json();
+        if(!verification.ok||!profile.active||profile.active.locked){res.writeHead(403,{'Cache-Control':'no-store','Content-Type':'application/json'}).end(JSON.stringify({error:'Accès régie requis.'}));return;}
+        const rows=[];
+        const add=(id,label,status,detail)=>rows.push({id,label,status,detail});
+        add('server','Serveur','green','Réponse HTTP reçue.');
+        const available=await env.ROOMS.getByName(profile.active.code).roomAvailable();
+        add('invitation','Code de connexion',available?'green':'red',available?'Le salon répond au serveur.':'Salon introuvable : reconnectez la soirée.');
+
+        try{
+          const disk=statfsSync(directory),free=Number(disk.bavail)*Number(disk.bsize);
+          add('disk','Stockage',free<64*1024**2?'red':free<512*1024**2?'orange':'green',Math.floor(free/1024**2)+' Mo libres.');
+        }catch{add('disk','Stockage','red','Stockage inaccessible. Vérifiez le disque.');}
+        try{storage.checkWritable();add('save','Sauvegarde','green','Écriture SQLite vérifiée.');}
+        catch{add('save','Sauvegarde','red','Écriture impossible. Vérifiez le disque et les permissions.');}
+        const memory=freemem(),load=loadavg()[0],cores=availableParallelism();
+        add('resources','Ressources',memory<256*1024**2||load>cores*1.5?'orange':'green',Math.round(memory/1024**2)+' Mo libres sur '+Math.round(totalmem()/1024**2)+' Mo · charge '+load.toFixed(1)+' / '+cores+' cœurs.');
+        const missing=Object.keys(CARTOUCHEUR_SAMPLES).filter(cue=>!worker.localAssets?.[cartoucheurSampleUrl(cue)]).length;
+        add('jingles','Jingles et effets',missing?'orange':'green',missing?missing+' fichier(s) manquant(s).':'Banque de sons intégrée présente.');
+        add('background','Music Studio',musicAssistant.isProcessing?.()?'orange':'green',musicAssistant.isProcessing?.()?'Traitement en cours : attendez sa fin.':'Aucun traitement MP3 en cours.');
+        res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'}).end(JSON.stringify({rows}));
+        return;
+      }
       if(req.method==='GET'&&req.url?.split('?')[0]==='/api/tv/session'){
         const preferred=new URL(req.url,'http://localhost').searchParams.get('code');
         const session=storage.tvSession(preferred);
@@ -269,7 +300,7 @@ export function createLocalServer({worker, PartyRoom, MusicLibrary}, directory, 
       }
       const request=asRequest(req);
       const loopback=['127.0.0.1','::1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress)&&['localhost','127.0.0.1','[::1]'].includes(new URL(request.url).hostname);
-      const dispatch=()=>worker.fetch(request,{...env,musicFolderAuthorized:code=>loopback||folderAuthorized(code),eveningRecoveryAuthorized:()=>isLocalRecoveryPeer(req.socket.remoteAddress)});
+      const dispatch=()=>worker.fetch(request,{...env,musicFolderAuthorized:code=>loopback||folderAuthorized(code),eveningRecoveryAuthorized:code=>loopback||isLocalRecoveryPeer(req.socket.remoteAddress)&&folderAuthorized(code)});
       // Serialize lifecycle operations across host profiles, not just within one room.
       const response=await (new URL(request.url).pathname==='/api/evening'?(eveningTail=eveningTail.catch(()=>{}).then(dispatch)):dispatch());
       res.writeHead(response.status,Object.fromEntries(response.headers));
@@ -283,6 +314,10 @@ export function createLocalServer({worker, PartyRoom, MusicLibrary}, directory, 
     } finally {requests--;}
   });
 
+  server.on('clientError',(error,socket)=>{
+    if(!socket.destroyed&&socket.writable)socket.end('HTTP/1.1 '+(error.code==='HPE_HEADER_OVERFLOW'?'431 Request Header Fields Too Large':'400 Bad Request')+'\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
+    else socket.destroy();
+  });
   // Route the handshake through the same origin, room and capacity checks as Cloudflare.
   server.on('upgrade',async(req,socket,head)=>{
     if(maintenance?.locked){socket.destroy();return;}
@@ -317,11 +352,14 @@ export function createLocalServer({worker, PartyRoom, MusicLibrary}, directory, 
   }};
 }
 
+function requestURL(req){
+  const host=req.headers.host;
+  if(typeof host!=='string'||!host||/[\s\\/@?#]/.test(host))throw Error('Hôte invalide');
+  if(typeof req.url!=='string'||!req.url.startsWith('/')||req.url.startsWith('//')||/[\\#\x00-\x20\x7f]/.test(req.url)||/%(?![0-9a-f]{2})/i.test(req.url))throw Error('Adresse invalide');
+  return new URL('http://'+host+req.url);
+}
 function asRequest(req) {
-  const origin=new URL('http://'+req.headers.host);
-  if(!req.url.startsWith('/')||req.url.startsWith('//'))throw Error('Adresse invalide');
-  // Concatenation keeps the request on its HTTP origin.
-  const url=new URL(origin.origin+req.url);
+  const url=requestURL(req);
   const hasBody=!['GET','HEAD'].includes(req.method);
   return new Request(url,{
     method:req.method,headers:req.headers,
