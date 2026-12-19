@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
-import {mkdtemp,rm} from 'node:fs/promises';
+import {mkdtemp,rm,readFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {chromium} from 'playwright';
@@ -36,6 +36,17 @@ try{
  const key=await page.evaluate(()=>JSON.parse(localStorage.getItem('declic.hostKey')));
  const api=async(path='/api/evening')=>(await fetch(origin+path,{headers:{Authorization:'Bearer '+key}})).json();
  const initial=(await api()).active.code;
+ const downloaded=page.waitForEvent('download');
+ await diagnostic.locator('[data-action="diagnostic-download"]').click();
+ const download=await downloaded;
+ assert.equal(download.suggestedFilename(),'declic-diagnostic.json');
+ const report=JSON.parse(await readFile(await download.path(),'utf8'));
+ assert.equal(report.schema,1);
+ assert.equal(report.interface.online,true);
+ assert.equal(typeof report.interface.errors.script,'number');
+ assert.equal(JSON.stringify(report).includes(initial),false);
+ assert.equal(JSON.stringify(report).includes(key),false);
+
  assert.equal((await api('/api/library/music-studio?action=status')).eveningActive,true);
  const other=await browser.newPage({viewport:{width:1440,height:1000}});
  other.setDefaultTimeout(10000);other.on('pageerror',e=>errors.push(e.message));

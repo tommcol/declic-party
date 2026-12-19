@@ -22,10 +22,10 @@ jobs:
       - name: Installer FFmpeg pour les tests audio réels
         run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - run: npm ci --omit=dev
-      - name: Vérifier les règles du jeu
-        run: npm test
-      - name: Vérifier la compilation du serveur local
-        run: node --input-type=module -e "import { buildLocal } from './build.mjs'; await buildLocal();"
+      - name: Vérifier syntaxe, compilation et non-régression
+        run: npm run check
+      - name: Auditer les dépendances du serveur local
+        run: npm run audit:local
 
   tv-browser:
     if: github.ref_name == 'show-experience' || github.base_ref == 'show-experience'

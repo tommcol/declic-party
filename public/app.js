@@ -1,3 +1,5 @@
+import {createInterfaceDiagnostics,diagnosticDownload} from './diagnostic-report.js';
+const interfaceDiagnostics=createInterfaceDiagnostics(window);
 import {PresentationRecovery,VisualWarmup,questionVisuals,publicStageVisuals,CueGate,AudioLease} from './av-runtime.js';
 import {patchPlayerMetadata} from './player-render.js';
 import {showAvatars,avatarBadge,joinScreen,readPlayerSession} from './player-entry-views.js';
@@ -1807,7 +1809,7 @@ function preflightMarkup(){
   else add('Playlists et extraits','orange',selection?'Analyse de la sélection en attente.':'Choisissez la musique ; les extraits seront vérifiés au lancement.');
  }
  const red=rows.filter(row=>row.status==='red').length,orange=rows.filter(row=>row.status==='orange').length;
- return `<details class="qcard evening-preflight"><summary>Vérification avant la soirée · ${red?'🔴 '+red+' problème(s)':orange?'🟠 '+orange+' point(s) à vérifier':'🟢 Opérationnel'}</summary><ul>${rows.map(row=>`<li><strong>${row.status==='green'?'🟢':row.status==='red'?'🔴':'🟠'} ${esc(row.label)}</strong> · ${esc(row.detail)}</li>`).join('')}</ul><div class="row"><button class="btn ghost" data-action="preflight-refresh" ${preflightPending?'disabled':''}>Revérifier</button><button class="btn ghost" data-action="preflight-audio">Tester le son</button>${preflightAudioTest===output&&!audioOK?'<button class="btn ghost" data-action="preflight-audio-confirm">Son entendu</button>':''}<button class="btn ghost" data-action="screen">Ouvrir la TV</button></div></details>`;
+ return `<details class="qcard evening-preflight"><summary>Vérification avant la soirée · ${red?'🔴 '+red+' problème(s)':orange?'🟠 '+orange+' point(s) à vérifier':'🟢 Opérationnel'}</summary><ul>${rows.map(row=>`<li><strong>${row.status==='green'?'🟢':row.status==='red'?'🔴':'🟠'} ${esc(row.label)}</strong> · ${esc(row.detail)}</li>`).join('')}</ul><div class="row"><button class="btn ghost" data-action="preflight-refresh" ${preflightPending?'disabled':''}>Revérifier</button><button class="btn ghost" data-action="preflight-audio">Tester le son</button>${preflightAudioTest===output&&!audioOK?'<button class="btn ghost" data-action="preflight-audio-confirm">Son entendu</button>':''}<button class="btn ghost" data-action="screen">Ouvrir la TV</button><button class="btn ghost" data-action="diagnostic-download">Télécharger le diagnostic</button></div></details>`;
 }
 function eveningSalon(){
  const status=gameStatus(game),code=room||activeEvening?.code;
@@ -4063,6 +4065,14 @@ addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(
  if(act==='cancel-evening'){document.querySelector('.evening-dialog')?.close();return;}
  if(act==='confirm-evening'||act==='confirm-end'){await changeEvening(act==='confirm-end',v==='reuse');return;}
  if(act==='retry-evening'){await loadEvening();return;}
+ if(act==='diagnostic-download'&&role==='host'){
+  try{
+   const report=await hostRequest('/api/local/diagnostic');
+   diagnosticDownload({...report,interface:{errors:interfaceDiagnostics(),online:navigator.onLine,websocket:connected,tvCount:game?.network?.tv||0,audioProblem:Boolean(audioError||desk.outputError),audioConfirmed:Boolean(preflightAudioConfirmed),selectionChecks:musicPreflightRows.map(({label,status})=>({label,status}))}});
+   toast('Rapport de diagnostic téléchargé.');
+  }catch{toast('Diagnostic indisponible : vérifiez la connexion à la régie.');}
+  return;
+ }
  if(act==='preflight-refresh'&&role==='host'){musicPreflightKey='';void refreshPreflight();render();return;}
  if(act==='preflight-audio'&&role==='host'){
   if(gameStatus(game)==='active'&&!['lobby','finished'].includes(game?.phase)){toast('Terminez la manche avant de tester le son.');return;}

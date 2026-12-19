@@ -103,6 +103,12 @@ test('Le serveur Node synchronise une manche et reprend ses données et alarmes 
  assert.ok(diagnostic.rows.some(row=>row.id==='jingles'&&row.status==='green'));
  assert.equal((await fetch(origin+'/api/local/preflight')).status,403);
  assert.equal((await fetch(origin+'/api/local/preflight',{headers:{authorization:'Bearer '+'b'.repeat(64)}})).status,403);
+ const report=await request('/api/local/diagnostic');
+ assert.equal(report.schema,1);
+ assert.equal(report.counts['server-start'],1);
+ assert.doesNotMatch(JSON.stringify(report),new RegExp(code+'|'+token));
+ assert.equal((await fetch(origin+'/api/local/diagnostic')).status,403);
+ assert.equal((await fetch(origin+'/api/local/diagnostic',{headers:{authorization:'Bearer '+'b'.repeat(64)}})).status,403);
  assert.equal((await fetch(origin+'/api/rooms',{method:'POST',headers:{origin,'content-type':'application/json'},body:'{'})).status,400);
  async function rawHTTP(raw){
   const socket=tcpConnect(app.server.address().port,'127.0.0.1');
@@ -120,6 +126,15 @@ test('Le serveur Node synchronise une manche et reprend ses données et alarmes 
  const available=await fetch(origin+roomPath);
  assert.equal(available.status,204);
  assert.equal(available.headers.get('cache-control'),'no-store');
+ const flooding=new WebSocket(origin.replace('http:','ws:')+roomPath,{origin});
+ flooding.on('error',()=>{});
+ await once(flooding,'open');
+ const closed=once(flooding,'close');
+ for(let i=0;i<80;i++)flooding.send('{"type":"sync-state"}');
+ await closed;
+ assert.ok((await request('/api/local/diagnostic')).counts['network-overload']>=1);
+ assert.equal((await fetch(origin+roomPath)).status,204);
+
  const pairedResponse=await fetch(origin+'/api/cartoucheur/pair',{
   method:'POST',headers:{origin,authorization,'content-type':'application/json'},
   body:JSON.stringify({room:code,roomToken:token})

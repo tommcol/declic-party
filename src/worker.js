@@ -16,8 +16,10 @@ import {MusicLibrary,libraryRouteParams} from './library.js';
 export {MusicLibrary};
 import {musicRoute,libraryPreviews,deezerLibraryPlaylist,deezerLibraryMetadata,deezerDiscovery,deezerDiscoveryTrack,libraryPreviewMatch,resolveManualDeezerTrack,deezerVersionPreviews,resolveDeezerPlaylist} from './catalog.js';
 import {ASSETS} from './assets.generated.js';
-async function boundedText(req,max){const reader=req.body?.getReader();if(!reader)return '';const chunks=[];let size=0;try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>max){await reader.cancel();throw Error('Partie trop volumineuse');}chunks.push(value);}}finally{reader.releaseLock();}const bytes=new Uint8Array(size);let at=0;for(const c of chunks){bytes.set(c,at);at+=c.byteLength;}return new TextDecoder().decode(bytes);}
-async function boundedBytes(req,max){
+async function boundedText(req,max){
+ return new TextDecoder().decode(await boundedBytes(req,max,'Partie trop volumineuse'));
+}
+async function boundedBytes(req,max,message='Fichier trop volumineux'){
  const reader=req.body?.getReader();
  if(!reader)return new Uint8Array();
  const chunks=[];let size=0;
@@ -26,7 +28,7 @@ async function boundedBytes(req,max){
    const {done,value}=await reader.read();
    if(done)break;
    size+=value.byteLength;
-   if(size>max){await reader.cancel();throw Error('Fichier trop volumineux');}
+   if(size>max){await reader.cancel();throw Error(message);}
    chunks.push(value);
   }
  }finally{reader.releaseLock();}
@@ -998,7 +1000,7 @@ export default {
    const asset=ASSETS[path];if(!asset)return new Response('Introuvable',{status:404});
    const body=req.method==='HEAD'?null:asset.base64?Uint8Array.from(atob(asset.body), char=>char.charCodeAt(0)):asset.body;
    return new Response(body,{headers:{'Content-Type':asset.type,'Cache-Control':env.DECLIC_LOCAL==='true'?'no-store':'no-cache','X-Content-Type-Options':'nosniff','Referrer-Policy':'same-origin','Permissions-Policy':'camera=(), microphone=(), geolocation=()','Content-Security-Policy':"default-src 'self'; script-src 'self'"+(asset.scriptHashes?.length?' '+asset.scriptHashes.join(' '):'')+"; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https://*.dzcdn.net https://*.deezer.com https://www.originalfilmart.com https://printedoriginals.com https://static.tvmaze.com https://image.tmdb.org https://upload.wikimedia.org"+(env.DECLIC_LOCAL==='true'?' https:':'')+"; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'self'; base-uri 'self'; form-action 'self'"}});
-  }catch(e){console.error(JSON.stringify({event:'request_error',message:e.message}));return json({error:'Impossible de traiter cette demande.'},500);}
+  }catch(e){if(!env.recordDiagnostic)console.error(JSON.stringify({event:'request_error'}));return json({error:'Impossible de traiter cette demande.'},500);}
  }
 };
 export class PartyRoom extends DurableObject {
@@ -1858,7 +1860,7 @@ export class PartyRoom extends DurableObject {
     this.queueLiveObservers(s);
    }
    else this.broadcast(s,['answer','joker'].includes(m.type)?a.team:undefined);
-  }catch(e){this.send(ws,{type:'error',message:e.message,code:e.code==='player-session-missing'?e.code:undefined});}
+  }catch(e){this.env.recordDiagnostic?.('game-error');this.send(ws,{type:'error',message:e.message,code:e.code==='player-session-missing'?e.code:undefined});}
  }
  async updateTyrolien(action,identity,now){
   return this.ctx.storage.transaction(async tx=>{

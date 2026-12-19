@@ -1,3 +1,4 @@
+import {byteRange} from './http.mjs';
 import {createHash} from 'node:crypto';
 import {playerCSS,interfaceCSSRevision} from './player-css.mjs';
 import {gzipSync,brotliCompressSync,constants} from 'node:zlib';
@@ -68,13 +69,6 @@ function chooseEncoding(header,variants){
  return ['br','gzip','identity'].filter(name=>variants[name]&&quality(name)>0).sort((a,b)=>quality(b)-quality(a))[0];
 }
 function matchesETag(value,etag){return String(value||'').split(',').some(tag=>tag.trim()==='*'||tag.trim().replace(/^W\//,'')===etag);}
-function byteRange(header,length){
- const match=/^bytes=(\d*)-(\d*)$/.exec(header);
- if(!match||!length||(!match[1]&&!match[2]))return null;
- let start=match[1]?Number(match[1]):Math.max(0,length-Number(match[2]));
- let end=match[1]&&match[2]?Math.min(length-1,Number(match[2])):length-1;
- return Number.isSafeInteger(start)&&Number.isSafeInteger(end)&&start>=0&&start<=end&&start<length?{start,end}:null;
-}
 export function createStaticResponder(assets){
  if(!assets)return ()=>false;
  const {entries,revision}=prepare(assets);

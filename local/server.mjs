@@ -1,6 +1,8 @@
 import {createServer} from 'node:http';
 import {createStaticResponder} from './static.mjs';
-import {isIP} from 'node:net';
+import {asRequest,requestURL,byteRange,isLocalRecoveryPeer} from './http.mjs';
+import {createDiagnostics} from './diagnostics.mjs';
+export {isLocalRecoveryPeer} from './http.mjs';
 import {publicGame,competitionRanking,eveningTotals} from '../public/engine.js';
 import {randomBytes,timingSafeEqual} from 'node:crypto';
 import {Readable} from 'node:stream';
@@ -16,20 +18,12 @@ import {readFileSync,createReadStream,statfsSync} from 'node:fs';
 import {freemem,totalmem,loadavg,availableParallelism} from 'node:os';
 import {CARTOUCHEUR_SAMPLES,cartoucheurSampleUrl} from '../public/spectacle.js';
 
-// Trust the actual connection, never a forwarded header or browser-provided Host.
-export function isLocalRecoveryPeer(address){
-  if(typeof address!=='string')return false;
-  const ip=address.toLowerCase().replace(/^::ffff:/,'');
-  if(isIP(ip)===4){
-    const [a,b]=ip.split('.').map(Number);
-    return a===127||a===10||a===192&&b===168||a===172&&b>=16&&b<=31||a===169&&b===254;
-  }
-  return isIP(ip)===6&&(ip==='::1'||/^(?:fc|fd)[0-9a-f]{2}:|^fe[89ab][0-9a-f]:/.test(ip));
-}
-
 export function createLocalServer({worker, PartyRoom, MusicLibrary}, directory, rehearsal = {}, maintenance = null) {
   const staticResponse=createStaticResponder(worker.localAssets);
   const rooms=new Map();
+  const diagnostics=createDiagnostics();
+  diagnostics.record('server-start');
+  const reportError=()=>diagnostics.record('http-error');
   let closing=false;
   const upgrades=new WeakMap();
   const sockets=new WebSocketServer({noServer:true,maxPayload:80000});
@@ -53,6 +47,7 @@ export function createLocalServer({worker, PartyRoom, MusicLibrary}, directory, 
   const folderAuthorized=code=>typeof code==='string'&&Buffer.byteLength(code)===Buffer.byteLength(folderCode)&&timingSafeEqual(Buffer.from(code),Buffer.from(folderCode));
   const env={
     musicAssistant,workPosters,musicResources,
+    recordDiagnostic:code=>diagnostics.record(code),
     DECLIC_LOCAL:'true',
     eveningActive:()=>storage.eveningActive()||musicAssistant.priorityPending(),
     eveningActivity:(...args)=>storage.activity(...args),
@@ -91,13 +86,13 @@ export function createLocalServer({worker, PartyRoom, MusicLibrary}, directory, 
             let attachment={role:'guest',last:0,count:0};
             liveness.set(client,true);
             client.on('pong',()=>liveness.set(client,true));
-            let lastHeartbeat=0;
+            let lastHeartbeat=0,pendingMessages=0;
             const ws={
               send:data=>{
                 if(client.readyState!==client.OPEN)return false;
                 // Do not let a slow/disconnected consumer exhaust server RAM.
                 metrics.bufferedMax=Math.max(metrics.bufferedMax,client.bufferedAmount);
-                if(client.bufferedAmount>4*1024*1024){metrics.errors++;client.terminate();return false;}
+                if(client.bufferedAmount>4*1024*1024){metrics.errors++;diagnostics.record('network-overload');client.terminate();return false;}
                 metrics.sent++;metrics.bytesSent+=Buffer.byteLength(data);
                 if(data.startsWith('{"type":"state"'))metrics.fullStates++;
                 else if(/^\{"type":"(?:state-patch|round-answer|mountain-answer|bingo-answer|karaoke-state|team-plan|presence)"/.test(data))metrics.deltas++;
@@ -120,11 +115,17 @@ export function createLocalServer({worker, PartyRoom, MusicLibrary}, directory, 
                 if(now-lastHeartbeat>=250){lastHeartbeat=now;metrics.heartbeats++;ws.send('pong:'+message.slice(5)+':'+now);}
               }
               else {
+                if(pendingMessages>=24){
+                  metrics.errors++;diagnostics.record('network-overload');
+                  client.terminate();return;
+                }
+                pendingMessages++;
                 const receivedAt=Date.now();
-                runRoom(name,room=>room.webSocketMessage(ws,message,receivedAt)).catch(reportError);
+                runRoom(name,room=>room.webSocketMessage(ws,message,receivedAt))
+                  .catch(()=>diagnostics.record('game-error')).finally(()=>pendingMessages--);
               }
             });
-            client.on('error',()=>{metrics.errors++;runRoom(name,room=>room.webSocketError(ws)).catch(reportError);});
+            client.on('error',()=>{metrics.errors++;diagnostics.record('network-error');runRoom(name,room=>room.webSocketError(ws)).catch(reportError);});
             client.on('close',()=>{
               clients.delete(ws);
               if(!closing&&client.readyState===client.CLOSED&&liveness.get(client)===false)metrics.errors++;
@@ -161,7 +162,7 @@ export function createLocalServer({worker, PartyRoom, MusicLibrary}, directory, 
   const canMaintain=()=>!closing&&!requests&&!storage.hasOpenEvening()&&!musicAssistant.isProcessing?.()&&![...rooms.values()].some(entry=>entry.pending);
   const server=createServer({requestTimeout:30000,headersTimeout:10000},async(req,res)=>{
     // Validate before static handling or any URL-dependent API dispatch.
-    try{requestURL(req);}catch{res.writeHead(400,{'Content-Type':'application/json','Cache-Control':'no-store','Connection':'close'}).end(JSON.stringify({error:'Requête HTTP invalide.'}));return;}
+    try{requestURL(req);}catch{diagnostics.record('http-invalid');res.writeHead(400,{'Content-Type':'application/json','Cache-Control':'no-store','Connection':'close'}).end(JSON.stringify({error:'Requête HTTP invalide.'}));return;}
     if(['CONNECT','TRACE','TRACK'].includes(req.method)){res.writeHead(405,{'Connection':'close'}).end();return;}
 
     if(maintenance&&req.url?.startsWith('/api/system/update')){
@@ -169,13 +170,23 @@ export function createLocalServer({worker, PartyRoom, MusicLibrary}, directory, 
     }
     if(maintenance?.locked){res.writeHead(503,{'Retry-After':'30'}).end();return;}
     requests++;
+    res.once('finish',()=>{
+      if(res.statusCode>=500)diagnostics.record('http-error');
+      else if([400,403,405,413,429].includes(res.statusCode))diagnostics.record('http-rejected');
+      else if(res.statusCode===404&&req.url?.startsWith('/api/music/'))diagnostics.record('media-missing');
+    });
     try {
       if(staticResponse(req,res))return;
-      if(req.method==='GET'&&req.url==='/api/local/preflight'){
+      if(req.method==='GET'&&['/api/local/preflight','/api/local/diagnostic'].includes(req.url)){
         const request=asRequest(req);
         const verification=await worker.fetch(new Request(new URL('/api/evening',request.url),{headers:{authorization:request.headers.get('authorization')||''}}),env);
         const profile=await verification.json();
         if(!verification.ok||!profile.active||profile.active.locked){res.writeHead(403,{'Cache-Control':'no-store','Content-Type':'application/json'}).end(JSON.stringify({error:'Accès régie requis.'}));return;}
+        if(req.url==='/api/local/diagnostic'){
+          const report=diagnostics.report([...rooms.values()].map(entry=>entry.snapshot()),{rehearsal:!!rehearsal.active});
+          res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}).end(JSON.stringify(report));
+          return;
+        }
         const rows=[];
         const add=(id,label,status,detail)=>rows.push({id,label,status,detail});
         add('server','Serveur','green','Réponse HTTP reçue.');
@@ -187,10 +198,11 @@ export function createLocalServer({worker, PartyRoom, MusicLibrary}, directory, 
           add('disk','Stockage',free<64*1024**2?'red':free<512*1024**2?'orange':'green',Math.floor(free/1024**2)+' Mo libres.');
         }catch{add('disk','Stockage','red','Stockage inaccessible. Vérifiez le disque.');}
         try{storage.checkWritable();add('save','Sauvegarde','green','Écriture SQLite vérifiée.');}
-        catch{add('save','Sauvegarde','red','Écriture impossible. Vérifiez le disque et les permissions.');}
+        catch{diagnostics.record('storage-error');add('save','Sauvegarde','red','Écriture impossible. Vérifiez le disque et les permissions.');}
         const memory=freemem(),load=loadavg()[0],cores=availableParallelism();
         add('resources','Ressources',memory<256*1024**2||load>cores*1.5?'orange':'green',Math.round(memory/1024**2)+' Mo libres sur '+Math.round(totalmem()/1024**2)+' Mo · charge '+load.toFixed(1)+' / '+cores+' cœurs.');
         const missing=Object.keys(CARTOUCHEUR_SAMPLES).filter(cue=>!worker.localAssets?.[cartoucheurSampleUrl(cue)]).length;
+        if(missing)diagnostics.record('resource-missing');
         add('jingles','Jingles et effets',missing?'orange':'green',missing?missing+' fichier(s) manquant(s).':'Banque de sons intégrée présente.');
         add('background','Music Studio',musicAssistant.isProcessing?.()?'orange':'green',musicAssistant.isProcessing?.()?'Traitement en cours : attendez sa fin.':'Aucun traitement MP3 en cours.');
         res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'}).end(JSON.stringify({rows}));
@@ -279,10 +291,9 @@ export function createLocalServer({worker, PartyRoom, MusicLibrary}, directory, 
           const {actual,size}=await musicAssistant.karaoke.resolveTicket(karaokeMedia[1]);
           let start=0,end=size-1,status=200;
           if(req.headers.range){
-            const r=req.headers.range.match(/^bytes=(\d*)-(\d*)$/);
-            if(!r||(!r[1]&&!r[2])){res.writeHead(416,{'Content-Range':'bytes */'+size}).end();return;}
-            if(!r[1])start=Math.max(0,size-Number(r[2]));else {start=Number(r[1]);if(r[2])end=Math.min(end,Number(r[2]));}
-            if(!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||start>end||start>=size){res.writeHead(416,{'Content-Range':'bytes */'+size}).end();return;}
+            const range=byteRange(req.headers.range,size);
+            if(!range){res.writeHead(416,{'Content-Range':'bytes */'+size}).end();return;}
+            ({start,end}=range);
             status=206;
           }
           res.writeHead(status,{'Content-Type':'audio/mpeg','Content-Length':end-start+1,'Accept-Ranges':'bytes','Cache-Control':'no-store','X-Content-Type-Options':'nosniff',...(status===206?{'Content-Range':`bytes ${start}-${end}/${size}`}:{})});
@@ -308,13 +319,13 @@ export function createLocalServer({worker, PartyRoom, MusicLibrary}, directory, 
       else res.end();
     } catch(error) {
       if(res.destroyed)return;
-      reportError(error);
       if(!res.headersSent)res.writeHead(500);
       res.end();
     } finally {requests--;}
   });
 
   server.on('clientError',(error,socket)=>{
+    diagnostics.record('http-invalid');
     if(!socket.destroyed&&socket.writable)socket.end('HTTP/1.1 '+(error.code==='HPE_HEADER_OVERFLOW'?'431 Request Header Fields Too Large':'400 Bad Request')+'\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
     else socket.destroy();
   });
@@ -351,23 +362,4 @@ export function createLocalServer({worker, PartyRoom, MusicLibrary}, directory, 
     storage.close();
   }};
 }
-
-function requestURL(req){
-  const host=req.headers.host;
-  if(typeof host!=='string'||!host||/[\s\\/@?#]/.test(host))throw Error('Hôte invalide');
-  if(typeof req.url!=='string'||!req.url.startsWith('/')||req.url.startsWith('//')||/[\\#\x00-\x20\x7f]/.test(req.url)||/%(?![0-9a-f]{2})/i.test(req.url))throw Error('Adresse invalide');
-  return new URL('http://'+host+req.url);
-}
-function asRequest(req) {
-  const url=requestURL(req);
-  const hasBody=!['GET','HEAD'].includes(req.method);
-  return new Request(url,{
-    method:req.method,headers:req.headers,
-    ...(hasBody?{body:Readable.toWeb(req),duplex:'half'}:{})
-  });
-}
-
-function reportError(error){console.error('Serveur local Déclic Party :',error.message);}
-
-
 

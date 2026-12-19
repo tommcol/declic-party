@@ -16,7 +16,7 @@ Déclic Party est un projet indépendant francophone de jeux musicaux pour les s
 
 <p align="center"><img src="public/grand-soir.webp" alt="Univers artistique Grand Soir" width="850"></p>
 
-[Identité visuelle et écran TV d’attente](docs/IDENTITE-GRAND-SOIR.md)
+[Identité visuelle et écran TV d’attente](docs/IDENTITE-GRAND-SOIR.md) · [Architecture et maintenance](docs/ARCHITECTURE.md) · [Consignes de développement](AGENTS.md)
 
 ## Les jeux du projet
 
