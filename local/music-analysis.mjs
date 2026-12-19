@@ -135,13 +135,16 @@ export function acousticDistance(a,b){
  if(a.bpm!==null&&b.bpm!==null)terms.push([.20,Math.min(1,Math.abs(Math.log2(a.bpm/b.bpm)))]);
  return terms.reduce((s,[weight,value])=>s+weight*value,0)/terms.reduce((s,[weight])=>s+weight,0);
 }
-export async function analyzeFile(path,fingerprint,{fpcalcBinary='fpcalc'}={}){
+export async function analyzeFile(path,fingerprint,{fpcalcBinary='fpcalc',signal}={}){
+ signal?.throwIfAborted();
  const before=await stat(path);
  const hash=fingerprint||await fileFingerprint(path);
- const {stdout}=await run('ffmpeg',['-nostdin','-v','error','-i',path,'-t',String(MAX_SECONDS+1),'-vn','-ac','1','-ar',String(RATE),'-f','s16le','pipe:1'],{encoding:'buffer',timeout:120000,maxBuffer:RATE*2*(MAX_SECONDS+2)});
+ const {stdout}=await run('ffmpeg',['-nostdin','-v','error','-i',path,'-t',String(MAX_SECONDS+1),'-vn','-ac','1','-ar',String(RATE),'-f','s16le','pipe:1'],{encoding:'buffer',timeout:120000,maxBuffer:RATE*2*(MAX_SECONDS+2),signal});
  if(stdout.length>RATE*2*MAX_SECONDS)throw Error('MP3 de plus de 15 minutes : analyse non prise en charge.');
+ signal?.throwIfAborted();
  const frames=audioFrames(stdout);
- const detail={...buildDetail(frames),acousticFingerprint:await acousticFingerprint(path,fpcalcBinary),quality:await audioQuality(path)};
+ const detail={...buildDetail(frames),acousticFingerprint:await acousticFingerprint(path,fpcalcBinary,signal),quality:await audioQuality(path,signal)};
+ signal?.throwIfAborted();
  const after=await stat(path);
  if(before.size!==after.size||before.mtimeMs!==after.mtimeMs)throw Error('Fichier modifié pendant l’analyse.');
  const candidates=extractCandidates(frames);

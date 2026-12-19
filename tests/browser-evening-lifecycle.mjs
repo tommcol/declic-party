@@ -27,6 +27,12 @@ try{
  assert.equal(centered,true);
  await page.locator('[data-action="create-evening"]:enabled').click();
  await page.locator('#music-games').waitFor();
+ const diagnostic=page.locator('.evening-preflight');
+ await diagnostic.locator('summary').click();
+ await diagnostic.getByText('Écriture SQLite vérifiée.',{exact:false}).waitFor();
+ assert.equal(await page.locator('.desk-steps li').count(),3);
+ await diagnostic.locator('[data-action="preflight-refresh"]').click();
+ await diagnostic.getByText('Écriture SQLite vérifiée.',{exact:false}).waitFor();
  const key=await page.evaluate(()=>JSON.parse(localStorage.getItem('declic.hostKey')));
  const api=async(path='/api/evening')=>(await fetch(origin+path,{headers:{Authorization:'Bearer '+key}})).json();
  const initial=(await api()).active.code;

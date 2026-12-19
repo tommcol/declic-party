@@ -33,26 +33,29 @@ export function buildDetail(frames){
  return {version:DETAIL_VERSION,at:new Date().toISOString(),waveform,silences,acousticStart:frames.findIndex(f=>f.energy>=floor),manual:[],rejected:[],sections:[],key:estimateKey(frames)};
 }
 // Optional acoustic fingerprint. SHA-256 remains the only automatic exact-match key.
-export async function acousticFingerprint(path,binary='fpcalc'){
+export async function acousticFingerprint(path,binary='fpcalc',signal){
+ signal?.throwIfAborted();
  try{
-  const {stdout}=await run(binary,['-json','-length','120',path],{timeout:25000,maxBuffer:160000,windowsHide:true});
+  const {stdout}=await run(binary,['-json','-length','120',path],{timeout:25000,maxBuffer:160000,windowsHide:true,signal});
   const result=JSON.parse(stdout);
   return typeof result.fingerprint==='string'&&/^[A-Za-z0-9_=-]{16,16000}$/.test(result.fingerprint)?result.fingerprint:null;
  }catch{
+  signal?.throwIfAborted();
   // FFmpeg compiled with libchromaprint can produce the same type of identity
   // locally even when fpcalc is not separately installed.
   try{
-   const {stdout}=await run('ffmpeg',['-nostdin','-v','error','-i',path,'-t','120','-map','0:a:0','-vn','-ac','2','-ar','44100','-f','chromaprint','-fp_format','base64','pipe:1'],{timeout:25000,maxBuffer:160000,windowsHide:true});
+   const {stdout}=await run('ffmpeg',['-nostdin','-v','error','-i',path,'-t','120','-map','0:a:0','-vn','-ac','2','-ar','44100','-f','chromaprint','-fp_format','base64','pipe:1'],{timeout:25000,maxBuffer:160000,windowsHide:true,signal});
    const fingerprint=stdout.trim();return /^[A-Za-z0-9_=-]{16,16000}$/.test(fingerprint)?fingerprint:null;
-  }catch{return null;}
+  }catch{signal?.throwIfAborted();return null;}
  }
 }
-export async function audioQuality(path){
+export async function audioQuality(path,signal){
+ signal?.throwIfAborted();
  try{
-  const {stdout}=await run('ffprobe',['-v','error','-select_streams','a:0','-show_entries','stream=codec_name,sample_rate,channels,bit_rate:format=duration,bit_rate','-of','json',path],{timeout:8000,maxBuffer:64000,windowsHide:true});
+  const {stdout}=await run('ffprobe',['-v','error','-select_streams','a:0','-show_entries','stream=codec_name,sample_rate,channels,bit_rate:format=duration,bit_rate','-of','json',path],{timeout:8000,maxBuffer:64000,windowsHide:true,signal});
   const p=JSON.parse(stdout),s=p.streams?.[0]||{};
   return {codec:String(s.codec_name||'').slice(0,40),sampleRate:Number(s.sample_rate)||0,channels:Number(s.channels)||0,bitrate:Number(s.bit_rate||p.format?.bit_rate)||0};
- }catch{return null;}
+ }catch{signal?.throwIfAborted();return null;}
 }
 export function normalizeClip(raw,duration){
  if(!Number.isInteger(duration)||!raw||!clipKinds.includes(raw.kind)||!Number.isInteger(raw.start)||!Number.isInteger(raw.duration)||raw.start<0||raw.duration<1||raw.duration>30||raw.start+raw.duration>duration)return null;

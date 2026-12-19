@@ -40,7 +40,7 @@ export function attachStructure(analysis,raw){
  });
  return {...analysis,structure,candidates};
 }
-export async function analyzeStructure(path,binary,{device='cpu',model='harmonix-all',runner=run}={}){
+export async function analyzeStructure(path,binary,{device='cpu',model='harmonix-all',runner=run,signal}={}){
  if(!binary)throw Error('Moteur All-In-One non configuré.');
  if(!/^harmonix-(?:all|fold[0-9]+)$/.test(model))throw Error('Modèle All-In-One non pris en charge.');
  if(!['cpu','cuda'].includes(device))throw Error('Périphérique All-In-One non pris en charge.');
@@ -48,7 +48,7 @@ export async function analyzeStructure(path,binary,{device='cpu',model='harmonix
  try{
   const actual=resolve(path),executable=binary.includes('/')||binary.includes('\\')?resolve(binary):binary;
   // Unique working directory prevents colliding outputs or leaving demixed stems in the music folder.
-  await runner(executable,['-d',device,'-o',folder,'--model',model,actual],{cwd:folder,timeout:15*60*1000,maxBuffer:2*1024*1024,windowsHide:true});
+  await runner(executable,['-d',device,'-o',folder,'--model',model,actual],{cwd:folder,timeout:15*60*1000,maxBuffer:2*1024*1024,windowsHide:true,...(signal?{signal}:{})});
   const output=join(folder,parse(basename(actual)).name+'.json');
   if((await stat(output)).size>2*1024*1024)throw Error('Résultat All-In-One trop volumineux.');
   return JSON.parse(await readFile(output,'utf8'));

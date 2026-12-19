@@ -1,4 +1,4 @@
-import {mkdtemp, mkdir, rm, copyFile, appendFile} from 'node:fs/promises';
+import {mkdtemp, mkdir, rm, copyFile, appendFile, writeFile, access} from 'node:fs/promises';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {execFileSync} from 'node:child_process';
@@ -150,4 +150,58 @@ test('Détection des MP3 nouveaux, modifiés et supprimés sans recalcul acousti
  const changes=await assistant.studio('detect');
  assert.equal(changes.removed,1);assert.equal(changes.added,1);
  assert.equal((await assistant.studio('status')).analyzed,0);
+});
+
+test('Priorité soirée : un lot indexation suspendu peut reprendre sans perdre ses MP3',async t=>{
+ try{execFileSync('ffmpeg',['-version'],{stdio:'ignore'});execFileSync('ffprobe',['-version'],{stdio:'ignore'});}
+ catch{if(process.env.CI)throw Error('FFmpeg obligatoire');t.skip('FFmpeg non installé');return;}
+ const dir=await mkdtemp(join(tmpdir(),'declic-priority-'));t.after(()=>rm(dir,{recursive:true,force:true}));
+ const root=join(dir,'MP3');await mkdir(root);
+ const file=join(root,'exemple.mp3');
+ execFileSync('ffmpeg',['-nostdin','-v','error','-f','lavfi','-i','sine=frequency=440:duration=2','-metadata','title=Exemple','-metadata','artist=Artiste','-y',file]);
+ const assistant=createMusicAssistant(join(dir,'state'),{root});
+ assert.equal(await assistant.beginEveningPriority(),true);
+ assert.equal(assistant.priorityPending(),true);
+ const paused=await assistant.scan();
+ assert.equal(paused.paused,true);assert.equal(paused.next,0);assert.equal(paused.tracks.length,0);
+ assistant.endEveningPriority();
+ const resumed=await assistant.scan(paused.next);
+ assert.equal(resumed.tracks.length,1);assert.equal(resumed.next,null);
+ assert.ok(assistant.hasAudio(resumed.tracks[0].localId));
+ assert.equal(await assistant.beginEveningPriority(),true);
+ const analysis=await assistant.studio('analyze',{offset:0});
+ assert.equal(analysis.paused,true);assert.equal(analysis.next,0);
+ assistant.endEveningPriority();
+});
+
+
+test('Priorité soirée : un moteur avancé en cours est interrompu et son résultat partiel conservé',async t=>{
+ if(process.platform==='win32'){t.skip('Le faux exécutable de ce test utilise un shell POSIX.');return;}
+ try{execFileSync('ffmpeg',['-version'],{stdio:'ignore'});execFileSync('ffprobe',['-version'],{stdio:'ignore'});}
+ catch{if(process.env.CI)throw Error('FFmpeg obligatoire');t.skip('FFmpeg non installé');return;}
+ const dir=await mkdtemp(join(tmpdir(),'declic-priority-advanced-'));t.after(()=>rm(dir,{recursive:true,force:true}));
+ const root=join(dir,'MP3');await mkdir(root);
+ const file=join(root,'exemple.mp3'),marker=join(dir,'started'),binary=join(dir,'fake-model');
+ execFileSync('ffmpeg',['-nostdin','-v','error','-f','lavfi','-i','sine=frequency=440:duration=45','-metadata','title=Exemple','-metadata','artist=Artiste','-y',file]);
+ await writeFile(binary,'#!/bin/sh\nprintf started > '+JSON.stringify(marker)+'\nexec sleep 30\n',{mode:0o700});
+ const assistant=createMusicAssistant(join(dir,'state'),{root,advancedBinary:binary});
+ await assistant.scan();
+ const job=await assistant.studio('advanced-start',{offset:0});
+ const deadline=Date.now()+15000;
+ for(;;){
+  try{await access(marker);break;}catch{}
+  const status=await assistant.studio('advanced-status');
+  assert.equal(status.state,'running',JSON.stringify(status));
+  assert.ok(Date.now()<deadline,'le sous-processus de test ne démarre pas');
+  await new Promise(resolve=>setTimeout(resolve,30));
+ }
+ assert.equal(await assistant.beginEveningPriority(),true);
+ const status=await assistant.studio('advanced-status');
+ assert.equal(status.id,job.id);
+ assert.equal(status.state,'done');
+ assert.equal(status.result.paused,true);
+ assert.equal(status.result.next,0);
+ assert.equal((await assistant.studio('status')).analyzed,1,'résultat léger sauvegardé');
+ assistant.endEveningPriority();
+ assert.equal(assistant.isProcessing(),false);
 });

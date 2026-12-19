@@ -13,3 +13,8 @@
 
 ## Contrôles à poursuivre
 Le contrôle sonore physique, la qualité du Wi-Fi, chaque écran et les coupures électriques réelles exigent le matériel. Le diagnostic ne prétend pas les certifier automatiquement. Les tests navigateur sont distincts des tests Node. Avant utilisation réelle, lancer une répétition et vérifier le comportement du nouveau panneau et de la reprise à distance.
+
+## Complément — diagnostic musical et mise en pause
+- Dans l'étape playlists/participants, la régie calcule la compatibilité des titres sélectionnés, les MP3 accessibles, les sources connues, les pochettes et les affiches. Elle teste au plus deux sources audio ; le contrôle de lecture exhaustif reste celui de la préparation réelle du jeu. Le résultat est invalidé si la sélection change.
+- Une demande de création/reprise réserve la priorité à la soirée avant de démarrer. Les analyses FFmpeg et All-In-One reçoivent un signal d'interruption ; la dernière analyse complète ou légère déjà enregistrée est conservée. L'indexation termine le fichier en cours et conserve le curseur. L'automatisation ne comptabilise pas un titre interrompu comme terminé et retrouve sa file après la soirée.
+- Une écriture ou opération non interruptible déjà en cours dispose d'un court délai de cinq secondes pour finir ; si elle reste active, la régie propose de réessayer au lieu de risquer une incohérence. Les traitements manuels suspendus restent relançables, sans recalcul des résultats déjà enregistrés.

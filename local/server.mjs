@@ -44,7 +44,7 @@ export function createLocalServer({worker, PartyRoom, MusicLibrary}, directory, 
   nativeHeartbeat.unref();
   const storage=openStorage(directory,(name,deliver)=>runRoom(name,room=>deliver(()=>room.alarm())));
   const actors=rehearsal.active?rehearsalPlayers(storage.room('rehearsal-actors')):null;
-  const musicAssistant=createMusicAssistant(directory);
+  const musicAssistant=createMusicAssistant(directory,{eveningActive:()=>storage.eveningActive()});
   const musicResources=createMusicResources(directory);
   let posterSeed={};try{posterSeed=JSON.parse(readFileSync(new URL('../public/work-posters-seed.json',import.meta.url),'utf8'));}catch{}
   const workPosters=createWorkPosterService(directory,{seed:posterSeed});
@@ -54,7 +54,7 @@ export function createLocalServer({worker, PartyRoom, MusicLibrary}, directory, 
   const env={
     musicAssistant,workPosters,musicResources,
     DECLIC_LOCAL:'true',
-    eveningActive:()=>storage.eveningActive(),
+    eveningActive:()=>storage.eveningActive()||musicAssistant.priorityPending(),
     eveningActivity:(...args)=>storage.activity(...args),
     eveningOwner:owner=>storage.eveningOwner(owner),
     eveningAuthorized:(owner,caller)=>storage.eveningAuthorized(owner,caller),
@@ -68,7 +68,7 @@ export function createLocalServer({worker, PartyRoom, MusicLibrary}, directory, 
     })}
   };
 
-  const automation=createMusicAutomation(directory,{enabled:!rehearsal.active,eveningActive:()=>storage.eveningActive()?'session-active':musicAssistant.isProcessing?.()?'local-processing':false,run:(owner,task,allowed)=>worker.automationRun(owner,task,allowed,env)});
+  const automation=createMusicAutomation(directory,{enabled:!rehearsal.active,eveningActive:()=>storage.eveningActive()||musicAssistant.priorityPending()?'session-active':musicAssistant.isProcessing?.()?'local-processing':false,run:(owner,task,allowed)=>worker.automationRun(owner,task,allowed,env)});
   if(!rehearsal.active)env.musicAutomation=automation;
 
   function runRoom(name,action) {

@@ -140,6 +140,7 @@ export function openMusicStudio(root,request,escape,{backToHub=false,backToLibra
      }
     }else data=indexing?await post({action:'index',offset:next,identify:action==='identify'}):await post({action:'analyze',offset:next});
     if(!root.isConnected)return;
+    if(data.paused){stop=true;notice('Soirée prioritaire : traitement suspendu. Les résultats validés sont conservés.');break;}
     done=data.next??data.total;
     if(indexing){
      identified+=data.identified||0;

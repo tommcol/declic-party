@@ -123,7 +123,7 @@ export function createMusicAssistant(directory,options={}){
  let shareFile=share?join(resolve(share),'declic-analyses-musicales.json'):null;
  const receivedFile=join(directory,'music-share-received.json');
  let syncBusy=false,folderBusy=false;
- let advancedJob=null;
+ let advancedJob=null,analysisController=null,priorityRequested=false;
  const key=options.key||process.env.DECLIC_GEMINI_KEY||'';
  const aiEnabled=Boolean(key&&(options.freeOnly||process.env.DECLIC_GEMINI_FREE_ONLY==='true'));
  const model=process.env.DECLIC_GEMINI_MODEL||'gemini-3.1-flash-lite';
@@ -149,6 +149,16 @@ export function createMusicAssistant(directory,options={}){
  const configured=()=>({mp3Configured:Boolean(root),geminiConfigured:aiEnabled});
  const inside=(folder,path)=>{const rel=relative(folder,path);return Boolean(rel&&rel!=='..'&&!/^\.\.[\\/]/.test(rel)&&!isAbsolute(rel));};
  const busy=()=>folderBusy||scanBusy||analysisBusy||syncBusy||artworkBusy||advancedJob?.state==='running';
+ async function beginEveningPriority(){
+  priorityRequested=true;
+  analysisController?.abort();
+  const deadline=Date.now()+5000;
+  while(busy()&&Date.now()<deadline)await new Promise(resolve=>setTimeout(resolve,50));
+  return !busy();
+ }
+ const endEveningPriority=()=>{priorityRequested=false;};
+ const priorityBlocked=()=>priorityRequested||Boolean(options.eveningActive?.());
+
  async function folderPath(value,writable=false){
   if(typeof value!=='string'||value.length>4096||!isAbsolute(value))throw Error('Choisissez un chemin absolu sur le serveur.');
   const actual=await realpath(value);
@@ -239,7 +249,7 @@ export function createMusicAssistant(directory,options={}){
    const paths=await filesIn(await realpath(root)),tracks=[],issues=[];
    let processed=0,identified=0,lookupAttempted=false;
    for(const path of paths.slice(offset,offset+20)){
-    if(identify&&lookupAttempted)break;
+    if(priorityBlocked()||identify&&lookupAttempted)break;
     processed++;
     try{
      const {actual,info}=await safePath(path);
@@ -278,7 +288,7 @@ export function createMusicAssistant(directory,options={}){
    if(offset+processed>=paths.length){const present=new Set(paths);for(const [path,row] of byPath){if(inside(resolve(root),path)&&!present.has(path)){byPath.delete(path);if(byId.get(row.localId)===row)byId.delete(row.localId);}}}
    index=[...byPath.values()];
    await mkdir(directory,{recursive:true});await atomicJson(indexFile,index);
-   return {tracks,issues,identified,total:paths.length,next:offset+processed<paths.length?offset+processed:null};
+   return {tracks,issues,identified,total:paths.length,next:offset+processed<paths.length?offset+processed:null,paused:priorityBlocked()&&offset+processed<paths.length};
   }finally{scanBusy=false;}
  }
  function hasAudio(id){
@@ -387,6 +397,7 @@ export function createMusicAssistant(directory,options={}){
   }
   if(action==='advanced-status')return advancedJob?{...advancedJob}:{state:'idle'};
   if(action==='advanced-start'){
+   if(priorityBlocked())throw Error('Soirée prioritaire : analyse suspendue.');
    if(!advancedBinary)throw Error('Moteur All-In-One non configuré sur cet ordinateur.');
    if(busy())throw Error('Un traitement est déjà en cours.');
    const job={id:randomBytes(12).toString('hex'),state:'running',offset:data.offset??0};advancedJob=job;
@@ -495,9 +506,11 @@ export function createMusicAssistant(directory,options={}){
   const offset=data.offset??0;
   if(!Number.isSafeInteger(offset)||offset<0)throw Error('Position invalide.');
   analysisBusy=true;
+  const controller=analysisController=new AbortController();
   try{
    const row=data.localId?rows.find(r=>r.localId===data.localId):rows[offset];
    if(!row)return {next:null,total:rows.length,...(data.localId?{error:'MP3 absent ou modifié.'}:{})};
+   if(priorityBlocked())return {paused:true,next:offset,total:rows.length};
    const existing=store.get(row.fingerprint);
    let skipped=Boolean(!data.force&&existing?.profile&&existing.detail&&(!data.advanced||(existing.structure?.model===advancedModel&&existing.structure?.revision===advancedRevision))),error=null;
    let metrics=null; const started=Date.now(),cpu=process.cpuUsage();
@@ -506,22 +519,24 @@ export function createMusicAssistant(directory,options={}){
     try{
      const {actual,info}=await safePath(row.path);
      if(info.size!==row.size||info.mtimeMs!==row.mtime||await fileFingerprint(actual)!==row.fingerprint)throw Error('MP3 modifié : relancer l’indexation.');
-     let analysis=!data.force&&existing?.profile&&existing.detail?existing:await analyzeFile(actual,row.fingerprint,{fpcalcBinary:identityBinary});
+     let analysis=!data.force&&existing?.profile&&existing.detail?existing:await analyzeFile(actual,row.fingerprint,{fpcalcBinary:identityBinary,signal:controller.signal});
      if(existing?.structure&&!analysis.structure)analysis=attachStructure(analysis,existing.structure);
      if(data.advanced&&(!analysis.structure||data.force||analysis.structure.model!==advancedModel||analysis.structure.revision!==advancedRevision)){
       // Save light results before attempting the optional model.
       await store.merge({format:'declic-music-analysis',version:1,tracks:[analysis]});
-      const raw=await analyzeStructure(actual,advancedBinary,{device:advancedDevice,model:advancedModel});
+      controller.signal.throwIfAborted();
+      const raw=await analyzeStructure(actual,advancedBinary,{device:advancedDevice,model:advancedModel,signal:controller.signal});
       const verified=await stat(actual);
       if(verified.size!==info.size||verified.mtimeMs!==info.mtimeMs)throw Error('MP3 modifié pendant l’analyse avancée.');
       analysis=attachStructure(analysis,{...raw,model:advancedModel,revision:advancedRevision,at:new Date().toISOString()});
      }
+     controller.signal.throwIfAborted();
      await store.merge({format:'declic-music-analysis',version:1,tracks:[analysis]});
      const usage=process.cpuUsage(cpu);metrics={wallMs:Date.now()-started,nodeCpuMs:Math.round((usage.user+usage.system)/1000),nodeRssBytes:process.memoryUsage().rss,resultBytes:Buffer.byteLength(JSON.stringify(analysis))};
-    }catch(e){error=e.message;}
+    }catch(e){if(controller.signal.aborted)return {paused:true,next:offset,total:rows.length,title:row.title,artist:row.artist};error=e.message;}
    }
    return {next:offset+1<rows.length?offset+1:null,total:rows.length,title:row.title,artist:row.artist,skipped,error,metrics};
-  }finally{analysisBusy=false;}
+  }finally{analysisBusy=false;analysisController=null;}
  }
  async function classify(tracks){
   if(!aiEnabled)throw Error('Gemini non configuré : utiliser une clé d’un projet sans facturation et activer DECLIC_GEMINI_FREE_ONLY.');
@@ -543,7 +558,7 @@ export function createMusicAssistant(directory,options={}){
   }finally{aiBusy=false;}
  }
  const karaoke=createKaraokeStore(directory,{lookup:id=>byId.get(id),lookupFingerprint:hash=>[...byId.values()].find(row=>row.fingerprint===hash&&hasAudio(row.localId)),hasAudio,safePath,analysis:async row=>(await analysisStore()).get(row.fingerprint)});
- return {karaoke,karaokeList:()=>[...byId.values()].map(row=>({localId:row.localId,title:row.title,artist:row.artist,...karaoke.info(row.localId)})),configured,scan,hasAudio,excerpt,localArtworkUrl,hasArtwork,readArtwork,extractArtwork,classify,musicBrainzYear,musicBrainzVersions,studio,isProcessing:busy,sameAudio:(a,b)=>{const first=byId.get(a),second=byId.get(b);return Boolean(first?.fingerprint&&first.fingerprint===second?.fingerprint);}};
+ return {karaoke,karaokeList:()=>[...byId.values()].map(row=>({localId:row.localId,title:row.title,artist:row.artist,...karaoke.info(row.localId)})),configured,scan,hasAudio,excerpt,localArtworkUrl,hasArtwork,readArtwork,extractArtwork,classify,musicBrainzYear,musicBrainzVersions,studio,isProcessing:busy,beginEveningPriority,endEveningPriority,priorityPending:()=>priorityRequested,sameAudio:(a,b)=>{const first=byId.get(a),second=byId.get(b);return Boolean(first?.fingerprint&&first.fingerprint===second?.fingerprint);}};
 }
 export function validateMusicClassification(rows,tracks){
  if(!Array.isArray(rows))throw Error('Réponse Gemini invalide.');

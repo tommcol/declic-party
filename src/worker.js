@@ -94,13 +94,21 @@ async function eveningRoute(req,env,url){
   if(typeof data.activity!=='boolean'||!validCode(data.code)||!hostToken(data.client))return json({error:'Présence invalide.'},400);
   const {body}=await host.evening('GET',{});
   if(body.active?.code!==data.code)return json({error:'Soirée introuvable.'},409);
-  if(data.activity&&env.musicAssistant?.isProcessing?.()&&!env.eveningActive?.())return json({error:'Un traitement musical est en cours. Réessayez à sa fin.'},409);
-  env.eveningActivity?.(data.code,data.client,data.activity);
+  if(data.activity&&env.musicAssistant?.beginEveningPriority){
+   try{
+    if(!await env.musicAssistant.beginEveningPriority())return json({error:'Le traitement finit une opération non interruptible. Réessayez dans quelques secondes.'},409);
+    env.eveningActivity?.(data.code,data.client,true);
+   }finally{env.musicAssistant.endEveningPriority();}
+  }else env.eveningActivity?.(data.code,data.client,data.activity);
   return json({live:data.activity});
  }
- if(method==='POST'&&env.musicAssistant?.isProcessing?.())return json({error:'Arrêtez le traitement musical avant de créer une soirée.'},409);
- const result=await host.evening(method,data);
- if(method==='POST'&&result.status===200&&result.body.active&&!data.adopt)env.eveningActivity?.(result.body.active.code,hostToken(data.client)?data.client:'initial',true);
+ const reserve=method==='POST'&&(!env.eveningOwner||data.expected===(saved?.body.active?.code||null)||data.adopt)&&env.musicAssistant?.beginEveningPriority;
+ let result;
+ try{
+  if(reserve&&!await env.musicAssistant.beginEveningPriority())return json({error:'Le traitement finit une opération non interruptible. Réessayez dans quelques secondes.'},409);
+  result=await host.evening(method,data);
+  if(method==='POST'&&result.status===200&&result.body.active&&!data.adopt)env.eveningActivity?.(result.body.active.code,hostToken(data.client)?data.client:'initial',true);
+ }finally{if(reserve)env.musicAssistant.endEveningPriority();}
  if(method==='GET'&&url.searchParams.has('presence')&&result.status===200)return json({live:Boolean(result.body.active)});
  return json(result.body,result.status);
 }
@@ -250,6 +258,7 @@ async function automationRun(owner,task,allowed,env){
   if(cursor>=task.targets.length)return {done:true};
   if(!allowed())return {};
   const result=await env.musicAssistant.studio('analyze',{localId:task.targets[cursor],advanced});
+  if(result.paused)return {};
   const report={...task.report};
   if(result.error)report.failed++;else if(result.skipped)report.skipped++;else report.analyzed++;
   const errors=result.error?[...(task.analysisErrors||[]),{title:result.title||'MP3',artist:result.artist||'',error:result.error}].slice(-30):task.analysisErrors||[];
@@ -583,7 +592,7 @@ async function libraryRoute(req,env,url){
    if(data.action==='index'){
     const batch=await env.musicAssistant.scan(data.offset??0,{identify:data.identify===true});
     const result=await library.attachLocalMusic(batch.tracks);
-    return result?json({...result,identified:batch.identified,issues:batch.issues,total:batch.total,next:batch.next}):json({error:'Limite de la bibliothèque atteinte.'},409);
+    return result?json({...result,identified:batch.identified,issues:batch.issues,total:batch.total,next:batch.next,paused:batch.paused}):json({error:'Limite de la bibliothèque atteinte.'},409);
    }
    return json(await env.musicAssistant.studio(data.action,data.action==='analyze'?{offset:data.offset,force:data.force===true,localId:data.localId}:data));
   }catch(error){return json({error:error.message},400);}
@@ -658,7 +667,7 @@ async function libraryRoute(req,env,url){
     if(data?.action==='scan'){
      const batch=await env.musicAssistant.scan(data.offset??0);
      const result=await library.attachLocalMusic(batch.tracks);
-     return result?json({...result,issues:batch.issues,total:batch.total,next:batch.next}):json({error:'Limite de la bibliothèque atteinte.'},409);
+     return result?json({...result,issues:batch.issues,total:batch.total,next:batch.next,paused:batch.paused}):json({error:'Limite de la bibliothèque atteinte.'},409);
     }
     if(data?.action==='enrich'){
      const pending=await library.metadataPending(),results=[];

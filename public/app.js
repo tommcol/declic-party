@@ -7,6 +7,7 @@ import {karaokeHostMarkup,karaokePlayerMarkup,karaokeTVMarkup,updateKaraokeTV} f
 import {uniqueMusicQuestions,returnToLobby,canCancelRound,canRestartRound,canSkipRound,bingoQuestionId,inChronologicalOrder,isOutOfCompetition,rehearsalAnswerKey} from './engine.js';
 import {qcmVerdictForGame} from './qcm-verdict.js';
 import {ruleDemoSteps,gameRuleSummary,gameExample,recordingCredit} from './rule-demo.js';
+import {musicPreflight} from './preflight-music.js';
 import {emptyMusicPool,compatiblePlaylistGroups as filterPlaylistGroups,requiredPlaylistSize,rouletteGameEligible,rouletteGameSettings} from './selection-plan.js';
 import {gameStatus,hostBack,liveGameWarning,afterGameState,roundStartKey,hostAutoStartAllowed,nextTimelineStartKey,isEveningRegieView} from './host-navigation.js';
 import {updateShowIdentity,normalizeLobbyPreview,playlistShowTheme,showRoundSummary,roundHighlights,vinylVoteCounts,showScene,showVenue,stageReaction,reactAvatars,regieLiveInstruction} from './show-shared.js';
@@ -938,6 +939,7 @@ function warmPlayerGame(key){
 }
 function render(){
  eveningPresence();
+ if(role==='host'&&view==='setup'&&['music','cast'].includes(setupStep))scheduleMusicPreflight();
  if(role==='host'&&['salon','setup'].includes(view)&&activeEvening&&!activeEvening.locked&&!preflightPending&&(preflightRoom!==activeEvening.code||Date.now()-preflightAt>30000))void refreshPreflight();
  if(role==='player'){
   warmPlayerGame(previewViewKey(game?.showPreview?.game||game?.musicGame));
@@ -1756,6 +1758,34 @@ async function refreshPreflight(){
  catch(error){preflightRows=[];preflightError=error.message||'Diagnostic serveur indisponible.';}
  finally{preflightPending=false;if(['salon','setup'].includes(view))render();}
 }
+let musicPreflightKey='',musicPreflightRows=[],musicPreflightTimer=null,musicPreflightScheduled='',musicPreflightFlight=false;
+const selectionDiagnosticKey=()=>JSON.stringify([activeEvening?.code,config.musicGame,config.count,config.timelineCount,config.challenge,config.coversDirection,config.source,explicitPreference,[...selectedPlaylists].sort()]);
+function scheduleMusicPreflight(){
+ const key=selectionDiagnosticKey();
+ if(!selectedPlaylists.length||busy||key===musicPreflightKey||key===musicPreflightScheduled||musicPreflightFlight)return;
+ clearTimeout(musicPreflightTimer);musicPreflightScheduled=key;
+ musicPreflightTimer=setTimeout(()=>{musicPreflightScheduled='';void refreshMusicPreflight(key);},500);
+}
+async function refreshMusicPreflight(key){
+ if(view!=='setup'||selectionDiagnosticKey()!==key||busy||musicPreflightFlight)return;
+ musicPreflightFlight=true;musicPreflightKey=key;musicPreflightRows=[];
+ const settings={...config},ids=[...selectedPlaylists],screen=isScreenSelection(ids);
+ try{
+  const {tracks}=await hostRequest('/api/library/candidates?'+new URLSearchParams(ids.map(id=>['playlist',id])));
+  if(selectionDiagnosticKey()!==key||view!=='setup')return;
+  const result=musicPreflight(tracks,{required:requiredPlaylistSize(settings),covers:settings.musicGame==='covers',screen,
+   eligible:t=>(!explicitPreference||!t.preview?.explicit)&&(!t.manualAudio||t.preview)&&Boolean(specialEntry(t))&&(!screen||['covers','timeline','coversQuiz'].includes(settings.musicGame)||t.work&&!t.workUnconfirmed)});
+  musicPreflightRows=result.rows;
+  // A bounded actual playback probe. Never mark all remote titles as tested.
+  if(result.probes.length&&!busy){
+   const checks=await Promise.allSettled(result.probes.map(path=>checkPreview(path)));
+   if(selectionDiagnosticKey()!==key||view!=='setup')return;
+   const good=checks.filter(check=>check.status==='fulfilled').length;
+   musicPreflightRows.push({label:'Test d’extraits',status:good===checks.length?'green':'orange',detail:good+' / '+checks.length+' source(s) testée(s), contrôle complet au lancement.'});
+  }
+ }catch(error){if(selectionDiagnosticKey()===key)musicPreflightRows=[{label:'Sélection musicale',status:'orange',detail:error.message||'Diagnostic musical indisponible.'}];}
+ finally{musicPreflightFlight=false;if(view==='setup')render();}
+}
 function preflightMarkup(){
  const rows=[...preflightRows];
  const add=(label,status,detail)=>rows.push({label,status,detail});
@@ -1772,7 +1802,10 @@ function preflightMarkup(){
  const audioOK=preflightAudioConfirmed===output&&desk.ctx?.state==='running'&&!desk.outputError;
  add('Sortie audio',audioError||desk.outputError?'red':audioOK?'green':'orange',audioError||desk.outputError?'Vérifiez la sortie et réessayez.':audioOK?'Son confirmé par la régie.':tvAudioOwner?'Sortie TV active : vérifiez le son sur la TV.':desk.ctx?.state==='running'?'Audio activé ; confirmez à l’oreille.':'Test sonore nécessaire.');
  const selection=selectedPlaylists.length;
- if(view==='setup')add('Playlists et extraits','orange',selection?selection+' playlist(s) sélectionnée(s). Vérification des titres, extraits et visuels au lancement.':'Choisissez la musique ; les extraits seront vérifiés au lancement.');
+ if(view==='setup'){
+  if(selection&&musicPreflightKey===selectionDiagnosticKey()&&musicPreflightRows.length)rows.push(...musicPreflightRows);
+  else add('Playlists et extraits','orange',selection?'Analyse de la sélection en attente.':'Choisissez la musique ; les extraits seront vérifiés au lancement.');
+ }
  const red=rows.filter(row=>row.status==='red').length,orange=rows.filter(row=>row.status==='orange').length;
  return `<details class="qcard evening-preflight"><summary>Vérification avant la soirée · ${red?'🔴 '+red+' problème(s)':orange?'🟠 '+orange+' point(s) à vérifier':'🟢 Opérationnel'}</summary><ul>${rows.map(row=>`<li><strong>${row.status==='green'?'🟢':row.status==='red'?'🔴':'🟠'} ${esc(row.label)}</strong> · ${esc(row.detail)}</li>`).join('')}</ul><div class="row"><button class="btn ghost" data-action="preflight-refresh" ${preflightPending?'disabled':''}>Revérifier</button><button class="btn ghost" data-action="preflight-audio">Tester le son</button>${preflightAudioTest===output&&!audioOK?'<button class="btn ghost" data-action="preflight-audio-confirm">Son entendu</button>':''}<button class="btn ghost" data-action="screen">Ouvrir la TV</button></div></details>`;
 }
@@ -4030,7 +4063,7 @@ addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(
  if(act==='cancel-evening'){document.querySelector('.evening-dialog')?.close();return;}
  if(act==='confirm-evening'||act==='confirm-end'){await changeEvening(act==='confirm-end',v==='reuse');return;}
  if(act==='retry-evening'){await loadEvening();return;}
- if(act==='preflight-refresh'&&role==='host'){void refreshPreflight();render();return;}
+ if(act==='preflight-refresh'&&role==='host'){musicPreflightKey='';void refreshPreflight();render();return;}
  if(act==='preflight-audio'&&role==='host'){
   if(gameStatus(game)==='active'&&!['lobby','finished'].includes(game?.phase)){toast('Terminez la manche avant de tester le son.');return;}
   if(tvAudioOwner){toast('Sortie TV active : utilisez le test sonore sur l’écran TV.');return;}

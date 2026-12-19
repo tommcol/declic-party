@@ -84,6 +84,9 @@ test('Le serveur Node synchronise une manche et reprend ses données et alarmes 
  const script=motionHtml.match(/<script\b[^>]*>([\s\S]*?)<\/script>/i)?.[1];
  assert.ok(script);
  assert.match(motion.headers.get('content-security-policy'),/script-src 'self' 'sha256-/);
+ const preflightModule=await fetch(origin+'/preflight-music.js');
+ assert.equal(preflightModule.status,200);
+ assert.match(await preflightModule.text(),/export function musicPreflight/);
  const selectionPlan=await fetch(origin+'/selection-plan.js');
  assert.equal(selectionPlan.status,200);
  assert.match(selectionPlan.headers.get('content-type'),/javascript/);
