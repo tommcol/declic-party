@@ -510,7 +510,8 @@ export class MusicLibrary extends DurableObject {
  }
  verificationView(job=this.verificationJob()){
   if(!job)return null;
-  return {...job,remaining:Math.max(0,job.total-job.processed),tracksRemaining:job.queueLength-job.cursor};
+  const current=job.automation?.settings?.studioPipeline&&job.cursor<job.queueLength?this.verificationEntry(job.cursor):null;
+  return {...job,remaining:Math.max(0,job.total-job.processed),tracksRemaining:job.queueLength-job.cursor,...(current?{currentTitle:current.title,currentId:current.id}:{})};
  }
  seriesState(){
   if(!this.db.exec("SELECT 1 FROM sqlite_master WHERE type='table' AND name='library_series'").toArray().length)return null;
@@ -639,7 +640,8 @@ export class MusicLibrary extends DurableObject {
    return {id:t.id,title:t.title,artist:t.artist,album:t.album||null,year:t.year||null,artwork:t.artwork||null,work:t.work||null,workUnconfirmed:!!t.workUnconfirmed,workPoster:t.workPoster||t.gameWorkPoster||null,
     playlists:[...new Set(['mix',...t.playlists.filter(id=>validPlaylists.has(id)&&!savedIds.has(id)),...saved.filter(p=>byId(p.id)(t)).map(p=>p.id)])],confirmedCover:t.confirmedCover||null,localFile:track.localFile,excerpt:!!remote.preview?.preview,remoteStatus:remote.audioStatus||null,
     isrc:t.isrc||null,deezerId:t.deezerId||null,versionType:t.versionType||null,genre:!!t.genreLabels?.length,identifiers:!!(t.isrc||t.deezerId||t.recordingMbid),classificationReview:!!t.classificationReview,duplicate:duplicateIds.has(t.id),
-    records:Object.fromEntries(Object.entries(records).map(([f,r])=>[f,{status:r.status,at:r.at,detail:f==='audio'?r.detail:undefined}]))};
+    audioUrl:this.previewInfo(previews,t).preview?.preview||null,genreLabels:t.genreLabels||[],proposedYear:t.proposedYear||null,
+    records:Object.fromEntries(Object.entries(records).map(([f,r])=>[f,{status:r.status,at:r.at,nextAt:r.nextAt,detail:f==='audio'?r.detail:undefined}]))};
   });
   return {rows,playlists,job:this.verificationView()};
  }
@@ -665,7 +667,7 @@ export class MusicLibrary extends DurableObject {
   }
   const requested=[...new Set(fields)];
   const plan=selected&&mode==='missing'?items.reduce((acc,item)=>{
-   const needed=requested.filter(f=>this.qualityNeedsVerification(item.track,item.records,f,previews));
+   const needed=requested.filter(f=>automation?.settings?.studioPipeline?!(f==='audio'&&item.track.localFile)&&(this.qualityNeedsVerification(item.track,item.records,f,previews)||f==='audio'&&item.records.audio.status==='unverified'):this.qualityNeedsVerification(item.track,item.records,f,previews));
    const part=planVerification([item],mode,needed);
    acc.queue.push(...part.queue);acc.total+=part.total;acc.ignored+=part.ignored+requested.length-needed.length;return acc;
   },{queue:[],total:0,ignored:0}):planVerification(items,mode,requested);
@@ -680,7 +682,8 @@ export class MusicLibrary extends DurableObject {
    this.db.exec('CREATE TABLE IF NOT EXISTS library_verification_queue (position INTEGER PRIMARY KEY,data TEXT NOT NULL)');
    this.db.exec('CREATE TABLE IF NOT EXISTS library_verification_shared (key TEXT PRIMARY KEY,data TEXT NOT NULL)');
    this.db.exec('DELETE FROM library_verification_queue');this.db.exec('DELETE FROM library_verification_shared');
-   for(const [index,entry] of plan.queue.entries())this.db.exec('INSERT INTO library_verification_queue VALUES (?,?)',index,JSON.stringify(entry));
+   const titles=automation?.settings?.studioPipeline?new Map(items.map(({track:t})=>[t.id,t.title+' — '+t.artist])):null;
+   for(const [index,entry] of plan.queue.entries())this.db.exec('INSERT INTO library_verification_queue VALUES (?,?)',index,JSON.stringify(titles?{...entry,title:titles.get(entry.id)}:entry));
    for(const [key,value] of Object.entries(shared))this.db.exec('INSERT INTO library_verification_shared VALUES (?,?)',key,JSON.stringify(value));
    this.verificationSaveJob(job);this.db.exec('COMMIT');
   }catch(error){this.db.exec('ROLLBACK');throw error;}
@@ -1663,6 +1666,29 @@ export class MusicLibrary extends DurableObject {
   return {added,matched,conflicts};
  }
 
+ studioLocalCandidates(id){
+  const track=this.allTracks().find(t=>t.id===id);
+  if(!track||!this.musicAssistant?.karaokeList)return [];
+  const assigned=new Set(this.importState().tracks.map(t=>t.localId).filter(Boolean));
+  return this.musicAssistant.karaokeList().filter(t=>!assigned.has(t.localId)&&![...assigned].some(other=>this.musicAssistant.sameAudio?.(other,t.localId))&&this.musicAssistant.hasAudio(t.localId)&&(normalizeLibraryText(t.title)===normalizeLibraryText(track.title)||normalizeLibraryText(t.artist)===normalizeLibraryText(track.artist))).slice(0,30).map(({localId,title,artist})=>({localId,title,artist}));
+ }
+ studioAssociateLocal(id,localId,revision){
+  const card=this.cardTrack(id);
+  if(!card||card.revision!==revision||card.track.localFile||this.exclusions().has(id))return {error:'Fiche modifiée ou MP3 déjà associé.'};
+  if(!this.studioLocalCandidates(id).some(t=>t.localId===localId))return {error:'MP3 absent, déjà associé ou non proposé.'};
+  const previous=this.importState(),next=structuredClone(previous);
+  let item=next.tracks.find(t=>t.id===id);
+  if(!item){
+   if(next.tracks.length>=10000)return {error:'Limite de la bibliothèque atteinte.'};
+   const t=this.allTracks().find(t=>t.id===id);
+   item={id,title:t.title,artist:t.artist,year:t.year||0,playlists:t.playlists,source:t.source,search:normalizeLibraryText(t.title+' '+t.artist)};
+   for(const key of ['deezerId','deezerAlbumId','isrc','genreLabels','album','albumArtist','releaseYear','versionType','releaseType','releaseMbid','hasPreview','explicit'])if(t[key]!==undefined)item[key]=t[key];
+   next.tracks.push(item);
+  }
+  item.localId=localId;
+  this.writeImportState(next,previous);
+  return {ok:true};
+ }
  musicRelationRows(){
   if(!this.localAudio||!this.db.exec("SELECT 1 FROM sqlite_master WHERE type='table' AND name='library_music_relations'").toArray().length)return new Map();
   return new Map(this.db.exec('SELECT id,data FROM library_music_relations').toArray().map(row=>[row.id,JSON.parse(row.data)]));

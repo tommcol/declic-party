@@ -22,14 +22,19 @@ export async function inspectVerification({track:t,fields,shared={}},services){
  const out={};const has=f=>fields.includes(f);
  const put=(f,r)=>{if(has(f))out[f]=r;};
  const metadataFields=['identity','album','year','genre','identifiers','artwork'];
- const need=metadataFields.filter(f=>has(f)&&!shared[f]);
+ const directYear=services.studioPipeline&&has('year')&&t.isrc;
+ const need=metadataFields.filter(f=>has(f)&&!shared[f]&&!(f==='year'&&directYear));
+ if(directYear){
+  if(t.versionType&&t.versionType!=='studio')put('year',verificationOutcome('review','MusicBrainz','Version distincte : année originale à confirmer'));
+  else try{const year=await services.year(t.isrc,t);put('year',{...verificationCompareValue(t.year,year,'MusicBrainz · ISRC'),fill:{year}});}catch(e){put('year',verificationTemporary('MusicBrainz',e));}
+ }
  if(has('artwork')&&shared.artwork)out.artwork=shared.artwork;
  if(has('poster')&&shared.poster)out.poster=shared.poster;
  if(has('mp3')){
   put('mp3',t.localFile?verificationOutcome('verified','Index MP3 local','Fichier indexé et inchangé'):t.localId?verificationOutcome('review','Index MP3 local','Fichier absent ou modifié ; réindexer le dossier'):services.mp3Configured?verificationOutcome('missing','Index MP3 local','Aucun MP3 associé dans l’index actuel'):verificationOutcome('review','Index MP3 local','Dossier MP3 non configuré'));
  }
  if(has('classification')){
-  try{const c=await services.classify(t);const consistent=c.tags.every(tag=>t.playlists?.includes(tag));const apply=services.policy&&c.source==='genre'&&!c.review&&c.tags.length&&!t.protectedFields?.includes('tags');put('classification',verificationOutcome(c.review||!consistent&&!apply?'review':'verified',c.source||'Classification locale',c.review?'Genres incertains':consistent?'Classification cohérente':apply?'Catégories issues des genres documentés':'Proposition de catégories à confirmer', {value:c.tags,...(apply&&!consistent?{fill:{autoTags:c.tags}}:{})}));}
+  try{const c=await services.classify(t);const consistent=c.tags.every(tag=>t.playlists?.includes(tag));const apply=services.policy&&(c.source==='genre'||services.studioPipeline&&c.source==='Gemini · tri éditorial')&&!c.review&&c.tags.length&&!t.protectedFields?.includes('tags');put('classification',verificationOutcome(c.review||!consistent&&!apply?'review':'verified',c.source||'Classification locale',c.review?'Genres incertains':consistent?'Classification cohérente':apply?'Catégories issues des genres documentés':'Proposition de catégories à confirmer', {value:c.tags,...(apply&&!consistent?{fill:{autoTags:c.tags}}:{})}));}
   catch(e){put('classification',verificationTemporary('Classification locale',e));}
  }
  if(has('poster')&&!out.poster){

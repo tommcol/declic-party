@@ -2,7 +2,7 @@ import {mkdirSync,readFileSync,writeFileSync,renameSync} from 'node:fs';
 import {join} from 'node:path';
 import {randomUUID} from 'node:crypto';
 
-export const automationGroups={audio:['audio'],images:['artwork','poster'],metadata:['identity','album','year','genre','identifiers'],classification:['classification'],verify:['audio','mp3','artwork','poster','identity','album','year','genre','identifiers','classification'],duplicates:[],playlists:[],lyrics:[],analysis:[],'analysis-advanced':[]};
+export const automationGroups={studio:[],audio:['audio'],images:['artwork','poster'],metadata:['identity','album','year','genre','identifiers'],classification:['classification'],verify:['audio','mp3','artwork','poster','identity','album','year','genre','identifiers','classification'],duplicates:[],playlists:[],lyrics:[],analysis:[],'analysis-advanced':[]};
 const defaults={mode:'manual',interval:24,high:90,probable:65,playlists:[],analyzeNew:false};
 const terminal=new Set(['done','cancelled','error']);
 export function createMusicAutomation(directory,{run,eveningActive,clock=Date.now,delay=1500,enabled=true}){
@@ -19,7 +19,7 @@ export function createMusicAutomation(directory,{run,eveningActive,clock=Date.no
   if(!libraryBatch&&p.tasks.some(t=>t.kind===kind&&!t.libraryBatch&&!terminal.has(t.status)))return;
   p.tasks.push({id:randomUUID(),kind,mode,priority,status:'queued',created:clock(),settings:structuredClone(p.settings),...(scope?{scope}:{}),...(scopeIds?{scopeIds}:{}),...(libraryBatch?{libraryBatch}:{})});
  }
- function view(owner){const p=profile(owner);return {settings:p.settings,paused:p.paused,evening:eveningActive(),nextAt:p.nextAt,tasks:p.tasks.slice().reverse().map(({targets,scopeIds,...task})=>({...task,...(scopeIds?.length===1?{trackId:scopeIds[0]}:{})}))};}
+ function view(owner){const p=profile(owner);return {settings:p.settings,paused:p.paused,evening:eveningActive(),nextAt:p.nextAt,tasks:p.tasks.slice().reverse().map(({targets,scopeIds,studioIds,...task})=>({...task,...(scopeIds?.length===1?{trackId:scopeIds[0]}:{})}))};}
  function command(owner,data){
   if(!enabled||!validOwner(owner))throw Error('Assistant indisponible sur ce serveur.');
   const p=profile(owner),action=data.action;
@@ -27,6 +27,8 @@ export function createMusicAutomation(directory,{run,eveningActive,clock=Date.no
    const s=data.settings||{};
    if(!['manual','automatic','scheduled'].includes(s.mode)||!Number.isInteger(s.interval)||s.interval<1||s.interval>168||!Number.isInteger(s.high)||!Number.isInteger(s.probable)||s.high>100||s.probable<0||s.probable>=s.high||!Array.isArray(s.playlists)||s.playlists.length>100||s.playlists.some(x=>typeof x!=='string'||x.length>512))throw Error('Paramètres invalides.');
    p.settings={mode:s.mode,interval:s.interval,high:s.high,probable:s.probable,playlists:[...new Set(s.playlists)],analyzeNew:s.analyzeNew===true};p.nextAt=clock();
+  }else if(action==='complete-studio'){
+   if(!p.tasks.some(t=>t.kind==='studio'&&!terminal.has(t.status))){enqueue(p,'studio','missing',95);const t=p.tasks.at(-1);t.stage=0;t.triAI=data.triAI===true;}
   }else if(action==='enqueue-library'){
    // An explicit library request is persisted in full before any worker starts.
    const scope=data.scope;
@@ -48,7 +50,7 @@ export function createMusicAutomation(directory,{run,eveningActive,clock=Date.no
    if(data.lyrics)enqueue(p,'lyrics','missing',40,scope,unique,batch);
   }else if(action==='enqueue'){
    const kinds=data.kind==='all'?['verify','duplicates','playlists']:[data.kind];
-   if(kinds.some(k=>!Object.hasOwn(automationGroups,k)||k==='lyrics'))throw Error('Tâche inconnue.');
+   if(kinds.some(k=>!Object.hasOwn(automationGroups,k)||(k==='lyrics'||k==='studio')))throw Error('Tâche inconnue.');
    const scope=['analysis','analysis-advanced'].includes(data.kind)?data.scope||'priorities':null;
    if(scope&&!['priorities','all','selection'].includes(scope))throw Error('Périmètre MP3 invalide.');
    const scopeIds=scope==='selection'?data.ids:null;

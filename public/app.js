@@ -1049,25 +1049,9 @@ function render(){
  if($('#catalog-player'))desk?.stop();
  if(role==='host'&&view==='music-hub'){
   if($('#official-music-hub'))return;
-  a.innerHTML='<div class="shell"><main id="official-music-hub" class="music-library music-hub">'+musicHubMarkup()+'</main></div>';
+  a.innerHTML='<div class="shell"><main id="official-music-hub"></main></div>';
   const region=$('#official-music-hub');
-  void hostRequest('/api/library').then(summary=>{
-   if(!region.isConnected)return;
-   const number=new Intl.NumberFormat('fr-FR'),count=value=>number.format(Number(value)||0);
-   const values={references:summary.references,local:summary.audioCounts?.local,verified:summary.audioCounts?.verified,missingArtwork:summary.artworkCounts?.missing,years:summary.reviewCounts?.year,duplicates:summary.reviewCounts?.duplicates};
-   for(const [key,value]of Object.entries(values)){const stat=region.querySelector('[data-music-stat="'+key+'"]');if(stat)stat.textContent=count(value);}
-   const node=region.querySelector('[data-music-hub-summary]');
-   node.textContent='Inventaire chargé depuis la bibliothèque locale.';
-   void hostRequest('/api/library/karaoke').then(({counts})=>{if(!region.isConnected)return;const target=region.querySelector('[data-music-dashboard]');for(const [label,value] of Object.entries(counts))target.insertAdjacentHTML('beforeend','<button class="music-dashboard-stat" data-action="karaoke-studio"><strong>'+count(value)+'</strong><span>'+esc(label)+'</span></button>');}).catch(()=>{});
-   if(summary.resourcesEnabled)void Promise.all([hostRequest('/api/library/music-resources'),import('./music-resources.js')]).then(([{issues},{musicResourceIssues}])=>{
-    if(!region.isConnected)return;
-    const dashboard=region.querySelector('[data-music-dashboard]');
-    dashboard.insertAdjacentHTML('beforeend',Object.entries(musicResourceIssues).map(([key,label])=>{
-     const list=issues[key],affected=list.reduce((sum,row)=>sum+(row.affected||0),0);
-     return '<button type="button" class="music-dashboard-stat" data-action="music-section" data-value="resources:'+key+'"><strong>'+count(list.length)+'</strong><span>'+esc(label)+(affected?' · '+count(affected)+' chansons concernées':'')+'</span></button>';
-    }).join(''));
-   },error=>{if(region.isConnected)node.textContent=error.message;});
-  },error=>{if(region.isConnected)region.querySelector('[data-music-hub-summary]').textContent=error.message;});
+  loadTool(region,()=>import('./music-studio-home.js'),module=>module.openMusicStudioHome(region,hostRequest,esc));
   return;
  }
  if(role==='host'&&['music-games','music-automation'].includes(view)){
@@ -3854,7 +3838,7 @@ document.addEventListener('change',event=>{const input=event.target.closest('[da
 addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(!b||b.disabled)return;const act=b.dataset.action,v=b.dataset.value;
  if(act==='karaoke-studio'&&role==='host'){karaokeStudioInitial=v||null;view='karaoke-studio';render();return;}
  if(act==='reload-interface'){location.reload();return;}
- if(act==='karaoke-back'&&role==='host'){libraryLaunch={initialSection:'library',playlist:'mix'};view='music-library';render();return;}
+ if(act==='karaoke-back'&&role==='host'){if(musicToolReturn==='music-hub'){musicToolReturn='';view='music-hub';render();return;}libraryLaunch={initialSection:'library',playlist:'mix'};view='music-library';render();return;}
  if(act.startsWith('karaoke-')&&game?.karaoke){e.preventDefault();const k=game.karaoke;if(act==='karaoke-config'){const f=$('[data-karaoke-config]');if(!f)return;const data=Object.fromEntries(new FormData(f));send({type:act,config:{...data,enabled:f.elements.enabled.checked}});}else {if(act==='karaoke-start'&&v==='force'&&!confirm('Fermer définitivement les réponses et lancer le karaoké ?'))return;send({type:act,key:k.key,force:act==='karaoke-start'&&v==='force',until:v});}return;}
  try{
  if(role==='cartoucheur'&&act==='cartoucheur-connect'){await connectCartoucheurWithCode();return;}
@@ -4084,10 +4068,10 @@ addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(
  if(act==='preflight-audio-confirm'&&role==='host'&&preflightAudioTest){preflightAudioConfirmed=preflightAudioTest;render();return;}
  if(act==='resume-evening'){await resumeEvening();return;}
  if(act==='settings'){view='settings';render();return;}
- if(role==='host'&&act==='music-hub'){if(view==='music-library')return;musicHubReturn=view;viewBeforeLibrary=view;libraryLaunch={initialSection:'library',playlist:'mix'};view='music-library';eveningPresence();await presenceTail;render();return;}
+ if(role==='host'&&act==='music-hub'){if(view==='music-library')return;musicHubReturn=view;viewBeforeLibrary='music-hub';view='music-hub';eveningPresence();await presenceTail;render();return;}
  if(role==='host'&&act==='music-hub-back'){view=musicHubReturn||'home';render();return;}
- if(role==='host'&&act==='music-workspace-back'){libraryLaunch={initialSection:'library',playlist:'mix'};view='music-library';render();return;}
- if(role==='host'&&act==='music-section'&&v==='karaoke'){view='karaoke-studio';render();return;}
+ if(role==='host'&&act==='music-workspace-back'){view='music-hub';render();return;}
+ if(role==='host'&&act==='music-section'&&v==='karaoke'){musicToolReturn='music-hub';view='karaoke-studio';render();return;}
  if(role==='host'&&act==='music-tool-back'){view=musicToolReturn||'settings';render();return;}
  if(role==='host'&&act==='music-catalog-back'){view=catalogReturn||'music-hub';catalogReturn='';render();return;}
  if(role==='host'&&act==='music-section'){
@@ -4096,6 +4080,7 @@ addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(
   else if(v==='automation'){view='music-automation';}
   else if(v==='analysis'||v==='posters'){musicToolReturn=view;view=v==='analysis'?'music-studio':'work-posters';}
   else if(v==='selection'){catalogReturn=view;view='catalog';}
+  else if(v.startsWith('track:')){libraryLaunch={initialSection:'track',trackId:v.slice(6),playlist:'mix'};viewBeforeLibrary='music-hub';view='music-library';}
   else if(v.startsWith('resources:')){libraryLaunch={initialSection:'resource-issues',resourceIssue:v.slice(10)};viewBeforeLibrary='music-hub';view='music-library';}
   else if(['library','playlists','live','discover','import','artwork','review','disney','classification','automation-assistant'].includes(v)){libraryLaunch={initialSection:v,...(v==='library'?{playlist:'mix'}:{})};viewBeforeLibrary=view==='music-hub'?view:'music-hub';view='music-library';}
   render();return;

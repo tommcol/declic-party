@@ -106,3 +106,20 @@ La recherche LRCLIB existante peut aussi être mise en file, uniquement après c
 ### Correction de fluidité et de priorité
 
 La bibliothèque récupère le catalogue actif par lots de 10 000 au lieu de 30, avec une interface affichée avant le chargement. Les demandes individuelles démarrent en priorité avec un clic, sans boîte de dialogue; les paroles restent optionnelles après confirmation des droits. Une vérification automatique en pause n’immobilise plus les autres tâches. Les vérifications préemptées sont sauvegardées avec leur file et leur curseur afin de reprendre sans effacer les résultats. Suppression des tâches et nettoyage de l’historique terminé disponibles; les résultats musicaux déjà enregistrés ne sont pas supprimés. Les soirées actives conservent leur protection. Simulation isolée du planificateur réussie; essai réel sur Batocera restant à faire.
+
+## Parcours Studio unifié — décembre 2026
+
+L'entrée animateur ouvre désormais le tableau Studio, avec trois actions principales, quatre filtres et un tiroir expert. Les compteurs sont issus du snapshot de qualité local : « Prêts à jouer » signifie source audio locale ou extrait vérifié associé et crédits présents, indépendamment des autres anomalies (ex. pochette). Les filtres peuvent se recouper. Une source n'est pas une garantie de compatibilité avec tous les jeux.
+
+### Réemploi des API
+
+- `GET /api/library/quality` : inventaire, qualité et vérifications.
+- `GET/POST /api/library/automation` : file existante ; nouvelle commande `complete-studio`, pause, reprise et annulation par identifiant.
+- `/api/library/music-studio`, `/api/library/assistant`, `/api/library/deezer-import` : dossier, indexation et import existants.
+- `/api/library/track-card`, `/api/library/verifications`, `/api/library/version-previews`, `/api/library/manual-preview`, `PATCH /api/library/correction` : décision rapide sur une fiche.
+- `GET/POST /api/library/studio-local` : association explicite d'un MP3 indexé non utilisé, sans déplacement de fichier.
+- Affiches, ressources partagées, paroles, corrections groupées et règles d'automatisation restent accessibles dans Mode avancé.
+
+Le traitement unique utilise la file JSON persistante existante et le curseur de vérification SQLite. Il indexe les MP3, vérifie les fiches incomplètes par étapes, applique les seuils de confiance existants et conserve les corrections protégées. La progression globale répartit les cinq étapes à poids égal (ce n'est pas une estimation du temps restant). Les recherches définitives infructueuses restent à vérifier, les erreurs temporaires réutilisent les délais de relance. La priorité soirée suspend automatiquement le travail entre opérations. La case Gemini, facultative, traite uniquement les tags éditoriaux ; aucune donnée factuelle issue de Gemini n'est enregistrée. Les quotas restent ceux de l'assistant existant.
+
+Validation physique : tester l'import d'un dossier MP3, une playlist Deezer réelle, une ambiguïté de version, une année MusicBrainz et un extrait manquant sur Batocera. Vérifier la réactivité d'une soirée démarrée pendant chaque étape et reprendre après fermeture du navigateur. Les services externes restent soumis à leur disponibilité.

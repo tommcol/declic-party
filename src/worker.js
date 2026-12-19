@@ -1,3 +1,4 @@
+import {studioStages,studioState} from '../public/music-studio-state.js';
 import {karaokeAction,karaokeAfterAction,karaokeActive,karaokeView,karaokeQuestion,karaokeKey,compatibleKaraoke} from '../public/karaoke.js';
 import {verificationFields} from './music-verification.js';
 import {inspectVerification} from './music-verification-runner.js';
@@ -195,9 +196,14 @@ async function verificationStep(owner,env,url,allowed){
     const metadata=async(track,fields)=>{const m=await (candidate??=deezerLibraryMetadata({...track,deezerId:track.creditCorrected?null:track.deezerId},new Map(),undefined,{albumDetails:fields.includes("genre"),strictEdition:true}));return m;};
     const results=t?await inspectVerification(next,{
      mp3Configured:env.musicAssistant?.configured()?.mp3Configured,
-     classify:track=>library.verificationClassify(track),
+     classify:async track=>{
+      const local=await library.verificationClassify(track);
+      if(!next.job.automation?.settings?.triAI||!local.review||!env.musicAssistant?.configured()?.geminiConfigured)return local;
+      try{const [ai]=await env.musicAssistant.classify([{id:track.id,title:track.title,artist:track.artist}]);return ai?.tags?.length?{tags:ai.tags,source:'Gemini · tri éditorial',review:false}:local;}catch{return local;}
+     },
      metadata,
      policy,
+     studioPipeline:next.job.automation?.settings?.studioPipeline===true,
      year:(isrc,track)=>env.musicAssistant.musicBrainzYear(isrc,track.title,track.artist,{strict:true}),
      audio:async track=>{
       if(!policy)return libraryPreviewMatch({...track,deezerId:track.creditCorrected?null:track.deezerId,isrc:track.creditCorrected?null:track.isrc});
@@ -247,6 +253,37 @@ async function automationRun(owner,task,allowed,env){
   return {cleaned:true};
  }
  if(!allowed())return {};
+ if(task.kind==='studio'){
+  const stage=task.stage||0;
+  if(stage===0){
+   if(env.musicAssistant?.configured()?.mp3Configured){
+    const status=await env.musicAssistant.studio('status',{});
+    if(!allowed())return {};
+    const batch=await env.musicAssistant.scan(task.scanOffset||0,{identify:Boolean(status.identityConfigured)});
+    if(!allowed())return {};
+    const attached=await library.attachLocalMusic(batch.tracks);
+    if(!attached)throw Error('Limite de la bibliothèque atteinte.');
+    const scanIssues=(task.scanIssues||0)+batch.issues.length+attached.conflicts.length;
+    if(batch.next!==null)return {scanOffset:batch.next,scanTotal:batch.total,scanIssues};
+    return {stage:1,scanOffset:batch.total,scanTotal:batch.total,scanIssues};
+   }
+   return {stage:1};
+  }
+  if(!task.studioIds){
+   const snapshot=await library.qualitySnapshot();
+   const studioIds=snapshot.rows.filter(r=>studioState(r).pending.length).map(r=>r.id);
+   return {studioIds,studioTotal:studioIds.length};
+  }
+  if(stage>=studioStages.length||!task.studioIds.length){
+   const snapshot=await library.qualitySnapshot(),selected=new Set(task.studioIds);
+   const completed=snapshot.rows.filter(r=>selected.has(r.id)&&studioState(r).kind==='ready').length;
+   return {done:true,stage:studioStages.length,summary:{completed,review:task.studioIds.length-completed}};
+  }
+  const fields=studioStages[stage].fields;
+  const result=await automationRun(owner,{...task,id:task.id+':'+stage,kind:'verify',scope:'selection',scopeIds:task.studioIds,libraryBatch:{fields},settings:{...task.settings,studioPipeline:true,triAI:task.triAI===true}},allowed,env);
+  if(result.done)return {stage:stage+1,jobId:null,job:null,stageCounts:[...(task.stageCounts||[]),result.job?.processed||0]};
+  return result;
+ }
  if(['analysis','analysis-advanced'].includes(task.kind)){
   const advanced=task.advanced??(task.kind==='analysis-advanced'||task.libraryBatch?.analysis==='auto'&&Boolean((await env.musicAssistant?.studio('status',{}))?.advancedConfigured));
   if(!env.musicAssistant)throw Error('Analyse MP3 locale indisponible.');
@@ -346,6 +383,21 @@ async function libraryRoute(req,env,url){
    const evening=await env.ROOMS.getByName('host:'+owner).evening('GET',{});
    if((env.eveningActive?.()??Boolean(evening.body?.active))||env.musicAutomation?.view(owner).evening)return json({error:'Clôturez la soirée avant de modifier les playlists.'},409);
    const result=await library.smartCommand(data);return json(result,result.error?400:200);
+  }catch(error){return json({error:error.message},400);}
+ }
+ if(url.pathname==='/api/library/studio-local'&&env.DECLIC_LOCAL==='true'){
+  try{
+   if(req.method==='GET'){
+    const id=url.searchParams.get('id');if(!id||id.length>360)return json({error:'Titre invalide.'},400);
+    return json({candidates:await library.studioLocalCandidates(id)});
+   }
+   if(req.method!=='POST'||req.headers.get('Origin')!==url.origin)return json({error:'Origine ou méthode refusée.'},403);
+   const data=JSON.parse(await boundedText(req,4096));
+   if(typeof data.id!=='string'||data.id.length>360||!(/^[a-f0-9]{32}$/).test(data.localId)||typeof data.revision!=='string')return json({error:'Association invalide.'},400);
+   const evening=await env.ROOMS.getByName('host:'+owner).evening('GET',{});
+   if((env.eveningActive?.()??Boolean(evening.body?.active))||env.musicAutomation?.view(owner).evening||verificationBusy.size)return json({error:'Attendez la fin du traitement ou de la soirée.'},409);
+   const result=await library.studioAssociateLocal(data.id,data.localId,data.revision);
+   return json(result,result.ok?200:409);
   }catch(error){return json({error:error.message},400);}
  }
  if(url.pathname==='/api/library/automation'&&env.DECLIC_LOCAL==='true'&&env.musicAutomation){

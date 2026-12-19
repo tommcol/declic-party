@@ -69,7 +69,7 @@ export function openMusicLibrary(root, request, escape, options={}) {
    `aria-label="Favori · ${escape(item.name)}" aria-pressed="${favorites().includes(item.id)}"`)}
  </div>`;
 
- const backLabel=()=>options.returnView==='setup'?'Configuration':options.returnView==='settings'?'Paramètres et outils':'Accueil animateur';
+ const backLabel=()=>options.returnView==='music-hub'?'Music Studio':options.returnView==='setup'?'Configuration':options.returnView==='settings'?'Paramètres et outils':'Accueil animateur';
  const navigation=(compact=false)=>compact?compactNavigation():`<nav class="music-library-actions music-studio-nav" aria-label="Espaces Music Studio">
   <div class="music-workspace-tabs">
    <button type="button" class="btn ghost" data-action="library-back">← ${backLabel()}</button>
@@ -1969,6 +1969,6 @@ export function openMusicLibrary(root, request, escape, options={}) {
   }
  });
  root.textContent='Chargement de la bibliothèque…';
- void loadSummary().then(()=>{if(!root.isConnected)return;const initial=options.initialSection;if(summary.localAudio&&(!options.playlist||options.playlist==='mix')&&!options.dynamic&&options.returnView!=='setup'&&(initial==='library'||!initial&&(!options.playlist||options.returnView))){void showBrowser('titles');return;}show();if(!summary.localAudio)return;if(initial==='automation-assistant'){showAutomation();return;}if(initial==='live'){showLive();return;}if(initial==='resource-issues'||initial==='discover'||initial==='artwork'||initial==='import'||initial==='review'||initial==='disney'||initial==='classification'){const action=initial==='import'?'assistant':initial==='classification'?'classification-transfer':initial;root.querySelector('[data-library="'+action+'"]')?.click();}},error=>{root.textContent=error.message;});
+ void loadSummary().then(()=>{if(!root.isConnected)return;const initial=options.initialSection;if(initial==='track'&&options.trackId&&summary.localAudio){void request('/api/library/track-card?id='+encodeURIComponent(options.trackId)).then(data=>{if(root.isConnected){editorOrigin='';showMusicEditor(data.track,data);}},error=>{root.textContent=error.message;});return;}if(summary.localAudio&&(!options.playlist||options.playlist==='mix')&&!options.dynamic&&options.returnView!=='setup'&&(initial==='library'||!initial&&(!options.playlist||options.returnView))){void showBrowser('titles');return;}show();if(!summary.localAudio)return;if(initial==='automation-assistant'){showAutomation();return;}if(initial==='live'){showLive();return;}if(initial==='resource-issues'||initial==='discover'||initial==='artwork'||initial==='import'||initial==='review'||initial==='disney'||initial==='classification'){const action=initial==='import'?'assistant':initial==='classification'?'classification-transfer':initial;root.querySelector('[data-library="'+action+'"]')?.click();}},error=>{root.textContent=error.message;});
 }
 
