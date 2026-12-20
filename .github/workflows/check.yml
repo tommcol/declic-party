@@ -36,6 +36,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Installer FFmpeg pour les ressources musicales
+        run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg
+          ffmpeg -version
       - run: npm ci --omit=dev
       - name: Installer Chromium de test
         run: |

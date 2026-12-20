@@ -137,7 +137,10 @@ try{
  });
  await page.locator('[data-library="resource-card"][value="album"]').click();
  await page.locator('[data-resource-file]').setInputFiles({name:'pochette.png',mimeType:'image/png',buffer:Buffer.from(artworkPng,'base64')});
+ const uploadResponse=page.waitForResponse(response=>response.url().endsWith('/api/library/music-resources')&&response.request().method()==='POST'&&response.request().postDataJSON().action==='upload');
  await page.locator('[data-resource="preview"]').click();
+ const uploaded=await uploadResponse;
+ assert.ok(uploaded.ok(),'Import réel de la pochette : '+uploaded.status()+' '+await uploaded.text());
  await page.locator('[data-resource-preview] img').waitFor();
  const scope=page.locator('[data-resource-scope]');
  if(await scope.count())await scope.selectOption('track');
