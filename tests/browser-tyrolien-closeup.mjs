@@ -6,6 +6,7 @@ import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {buildLocal} from '../build.mjs';
 import {createLocalServer} from '../local/server.mjs';
+import {attachTvFixture} from './helpers/tv-fixture.mjs';
 
 const path=process.env.DECLIC_PLAYWRIGHT_PATH;
 const {chromium}=await import(path?pathToFileURL(path).href:'playwright');
@@ -30,9 +31,7 @@ try{
   Date.now=()=>window.alpineTestTime;
   localStorage.setItem('declic.showQuality',JSON.stringify('spectacular'));
  },epoch);
- let attach;
- const connected=new Promise(resolve=>{attach=resolve;});
- await television.routeWebSocket('**/api/rooms/ABCDEFGH',attach);
+ const {connected}=await attachTvFixture(television);
  await television.goto('http://127.0.0.1:'+app.server.address().port+'/tv?code=ABCDEFGH');
  const scene=television.frameLocator('iframe');
  const root=scene.locator('#app');

@@ -6,6 +6,7 @@ import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {buildLocal} from '../build.mjs';
 import {createLocalServer} from '../local/server.mjs';
+import {attachTvFixture} from './helpers/tv-fixture.mjs';
 
 const path=process.env.DECLIC_PLAYWRIGHT_PATH;
 const {chromium}=await import(path?pathToFileURL(path).href:'playwright');
@@ -25,9 +26,7 @@ try{
  const origin='http://127.0.0.1:'+app.server.address().port;
  const errors=[];
  television.on('pageerror',error=>errors.push(error.message));
- let attach;
- const connected=new Promise(resolve=>{attach=resolve;});
- await television.routeWebSocket('**/api/rooms/ABCDEFGH',attach);
+ const {connected}=await attachTvFixture(television);
  await television.goto(origin+'/tv?code=ABCDEFGH');
  const scene=television.frameLocator('iframe');
  await scene.locator('#app').waitFor();

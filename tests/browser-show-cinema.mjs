@@ -6,6 +6,7 @@ import {join} from 'node:path';
 import {chromium} from 'playwright';
 import {buildLocal} from '../build.mjs';
 import {createLocalServer} from '../local/server.mjs';
+import {attachTvFixture} from './helpers/tv-fixture.mjs';
 async function loseWebGL(locator){
  await locator.evaluate(canvas=>{
   const gl=canvas.getContext('webgl2')||canvas.getContext('webgl');
@@ -70,8 +71,7 @@ try{
  const tv=await browser.newPage({viewport:{width:960,height:540}});
  await tv.addInitScript(()=>localStorage.setItem('declic.showQuality',JSON.stringify('standard')));
  const errors=[];tv.on('pageerror',e=>errors.push(e.message));
- let attach;const connected=new Promise(r=>attach=r);
- await tv.routeWebSocket('**/api/rooms/ABCDEFGH',attach);
+ const {connected}=await attachTvFixture(tv);
  await tv.goto(origin+'/tv?code=ABCDEFGH');
  const frame=tv.frameLocator('iframe'),socket=await connected;
  const worlds=['blind','bingo','timeline','coversQuiz','soundtrack','covers','survival','chain','tyrolien'];
@@ -90,13 +90,12 @@ try{
   // The actual GPU backgrounds were captured synchronously above. Avoid full-page
   // screenshots of continuous software GPU animation (CI timeout, not a game failure).
  }
- const backdrop=frame.locator('.show-backdrop');
- const gpu=frame.locator('.show-cinema-plane');
+ const gpu=frame.locator('.show-backdrop > .show-cinema-plane');
  const artwork=frame.locator('.show-artwork');
- await backdrop.evaluate(async node=>{
-  const {updateStageMotion}=await import('/show-motion.js');
-  updateStageMotion(node,'alpine-preview',{phase:'playing'},Date.now(),false,'spectacular');
- });
+ // Change quality through the same cross-window storage event as the host.
+ // Importing the renderer from a locator evaluation can create a second
+ // render loop and canvas rather than updating the TV's existing instance.
+ await tv.evaluate(()=>localStorage.setItem('declic.showQuality',JSON.stringify('spectacular')));
  await frame.locator('.show-backdrop[data-quality="spectacular"][data-renderer="webgl"][data-artwork-live="true"]').waitFor();
  const plateauText=await frame.locator('#app').textContent();
  await loseWebGL(gpu);
@@ -109,10 +108,7 @@ try{
  assert.equal(await gpu.isVisible(),true);
  assert.equal(await artwork.evaluate(node=>getComputedStyle(node).visibility),'hidden');
  assert.equal(await frame.locator('#app').textContent(),plateauText);
- await backdrop.evaluate(async backdrop=>{
-  const {updateStageMotion}=await import('/show-motion.js');
-  updateStageMotion(backdrop,'studio',{phase:'playing'},Date.now(),false,'light');
- });
+ await tv.evaluate(()=>localStorage.setItem('declic.showQuality',JSON.stringify('light')));
  await frame.locator('.show-backdrop[data-renderer="canvas2d"]').waitFor();
  assert.equal(await frame.locator('.show-cinema-plane').isVisible(),false);
  assert.equal(await frame.locator('.show-backdrop').getAttribute('data-artwork-live'),null);
