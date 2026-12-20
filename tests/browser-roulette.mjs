@@ -42,7 +42,10 @@ try {
  await television.routeWebSocket('**/api/rooms/'+code,connection=>{
   const server=connection.connectToServer();
   server.onMessage(raw=>{
-   const message=JSON.parse(raw.toString());
+   // Heartbeats are plain text, unlike the roulette state messages.
+   const text=raw.toString();
+   if(text==='pong'||text.startsWith('pong:')){connection.send(raw);return;}
+   const message=JSON.parse(text);
    if(holdTvCategoryTransition&&message.type==='roulette'&&message.wheel?.category
      &&message.wheel.stage==='choice'){
     pendingTvCategoryTransition=()=>connection.send(raw);
