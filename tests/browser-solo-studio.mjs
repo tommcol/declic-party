@@ -17,7 +17,7 @@ try{
  practice=createLocalServer(runtime,join(dir,'practice'),{active:true,livePort:1});const port=await listen(practice);
  live=createLocalServer(runtime,join(dir,'live'),{port});const livePort=await listen(live);
  const origin='http://127.0.0.1:'+livePort;
- browser=await chromium.launch({args:['--disable-gpu']});
+ browser=await chromium.launch({args:['--disable-gpu'],executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE||undefined});
  const page=await browser.newPage({viewport:{width:1440,height:900}});
  await page.goto(origin);
  // Music Studio opens its Music Studio dashboard before the library.
@@ -35,26 +35,39 @@ try{
  await page.getByRole('heading',{name:'Automatisation'}).waitFor();
  await page.locator('[data-action="music-workspace-back"]').click();
  await page.locator('[data-studio-home="advanced"]').click();
- await page.locator('[data-home-advanced] [data-action="music-section"][data-value="library"]').click();
- await page.locator('[data-library="search"]').waitFor();
- assert.equal(await page.locator('#official-music-hub').count(),0);
  const tracksPattern='**/api/library/tracks?*';
  await page.route(tracksPattern,route=>route.fulfill({json:{total:2,next:null,tracks:[
   {id:'browse-1',title:'A Star Is Born (Shallow)',artist:'Lady Gaga',album:'A Star Is Born',year:2018,genres:['pop'],genreLabels:['Pop'],origins:['intl'],originLabels:['International'],playlists:['mix'],localFile:'/music/shallow.mp3',preview:{preview:'/preview/shallow.mp3'},artwork:'/artwork/shallow.jpg',audioReviewed:true},
   {id:'browse-2',title:'123 — Démo',artist:'Björk',album:'Debut',year:1993,genres:['jazz'],genreLabels:['Jazz'],origins:['intl'],originLabels:['International'],playlists:['mix']}
  ]}}));
- const globalSearch=page.locator('[data-global-library-query]');
+ await page.locator('[data-home-advanced] [data-action="music-section"][data-value="library"]').click();
+ const globalSearch=page.locator('[data-library="browse-query"]');
+ await globalSearch.waitFor();
+ assert.equal(await page.locator('#official-music-hub').count(),0);
+ await page.locator('.music-library-tracks li').filter({hasText:'123 — Démo'}).waitFor();
+ const openTool=async action=>{
+  const target=page.locator('[data-library="'+action+'"]:visible');
+  if(!await target.count())await page.locator('[data-library="library-settings"][aria-controls="music-library-settings"]').click();
+  await target.click();
+ };
+ const openLegacy=async()=>{
+  if(!await page.locator('[data-library="search"]').isVisible())await openTool('library-legacy');
+  await page.locator('[data-library="search"]').waitFor();
+ };
  await globalSearch.fill('A Star Is Born Shallow');await globalSearch.press('Enter');
  await page.locator('.music-library-tracks li').filter({hasText:'A Star Is Born (Shallow)'}).waitFor();
+ assert.equal(await page.locator('.music-library-tracks li').count(),1);
  await page.evaluate(()=>document.dispatchEvent(new CustomEvent('declic-music-preview',{detail:{url:'/api/music/preview/123456',title:'Test de préécoute',artist:'Déclic'}})));
  await page.locator('#declic-music-preview-dock').waitFor({state:'visible'});
  assert.equal(await page.locator('[data-preview-title]').textContent(),'Test de préécoute');
  await page.locator('[data-preview-close]').click();
- await page.locator('[data-library="browse-mode"][value="albums"]').click();
+ await page.locator('details.music-compact-browse > summary').click();
+ await page.locator('details.music-compact-browse [data-library="library-chip"][value="albums"]').click();
  await page.getByRole('heading',{name:'Ma bibliothèque · Albums'}).waitFor();
  assert.equal(await page.locator('.music-alpha [data-library="browse-letter"]').count(),28);
  await page.locator('[data-library="browse-mode"][value="titles"]').click();
- await page.locator('[data-library="browse-query"]').fill('');
+ await globalSearch.fill('');
+ await page.locator('details.music-library-filter-panel').filter({hasText:'Filtres avancés'}).locator(':scope > summary').click();
  await page.locator('[data-library="browse-filter"][data-filter="genre"]').selectOption('Pop');
  await page.locator('[data-library="browse-filter"][data-filter="decade"]').selectOption('2010');
  await page.locator('[data-library="browse-filter"][data-filter="mp3"]').selectOption('available');
@@ -63,34 +76,39 @@ try{
  assert.equal(await page.locator('.music-library-tracks li').count(),0);
  await page.locator('[data-library="browse-filter"][data-filter="mp3"]').selectOption('');
  await page.unroute(tracksPattern);
- await page.locator('[data-library="playlist"][value="mix"]').first().click();
- // Automatic preview scan must be available directly in the main library.
+ await openLegacy();
+ // The historical library retains the dedicated automatic Deezer preview scan.
  const previewScan=page.locator('[data-library="scan"]');
  assert.equal(await previewScan.count(),1);
  assert.match(await previewScan.textContent(),/Vérifier automatiquement les extraits Deezer/);
- const scanPattern='**/api/library/candidates?playlist=mix';
- await page.route(scanPattern,route=>route.fulfill({json:{tracks:[]}}));
+ const scanPattern='**/api/library/verifications';
+ const scanRequests=[];
+ await page.route(scanPattern,async route=>{
+  if(route.request().method()==='GET')return route.fulfill({json:{job:null}});
+  const body=route.request().postDataJSON();scanRequests.push(body);
+  const job={status:body.action==='start'?'running':'done',total:1,processed:body.action==='start'?0:1,ignored:0,skipped:0,recovered:1,review:0,failed:0};
+  await route.fulfill({json:{job}});
+ });
  await previewScan.click();
- await page.locator('[data-library-message]').filter({hasText:'Passage terminé'}).waitFor();
- assert.match(await previewScan.textContent(),/Vérifier automatiquement les extraits Deezer/);
+ await page.locator('[data-verification-job]').getByRole('heading',{name:'Terminé'}).waitFor();
+ assert.deepEqual(scanRequests.map(body=>body.action),['start','step']);
+ assert.equal(scanRequests[0].mode,'missing');
+ assert.deepEqual(scanRequests[0].fields,['audio']);
  await page.unroute(scanPattern);
- if(!await page.locator('[data-library="disney"]').isVisible())await page.locator('.music-studio-tools summary').click();
- await page.locator('[data-library="disney"]').click();
+ await openTool('disney');
  await page.locator('[data-library="disney-film"]').filter({hasText:'Dumbo'}).click();
  await page.getByText('Baby Mine',{exact:true}).first().waitFor();
  await page.locator('[data-library="discover"]').click();
  await page.locator('[data-discovery-query]').waitFor();
- if(!await page.locator('[data-library="artwork"]').isVisible())await page.locator('.music-studio-tools summary').click();
- await page.locator('[data-library="artwork"]').click();
+ await openTool('artwork');
  await page.locator('[data-library="scan-artwork"]').waitFor();
- if(!await page.locator('[data-library="analysis"]').isVisible())await page.locator('.music-studio-tools summary').click();
- await page.locator('[data-library="analysis"]').click();
+ await openTool('analysis');
  await page.locator('[data-music-studio="folders"]').waitFor();
  await page.locator('[data-action="music-tool-back"]').click();
- if(!await page.locator('[data-library="posters"]').isVisible())await page.locator('.music-studio-tools summary').click();
- await page.locator('[data-library="posters"]').click();
+ await openTool('posters');
  await page.locator('[data-poster-run]').waitFor();
  await page.locator('[data-action="music-tool-back"]').click();
+ await openLegacy();
  await page.locator('[data-library="search"]').fill('A Star Is Born Shallow');
  const shallow=page.locator('.music-library-tracks li').filter({hasText:'A Star Is Born (Shallow)'}).first();
  await shallow.locator('[data-library="edit-music"]').click();
@@ -117,14 +135,17 @@ try{
   context.fillStyle='#aa5511';context.fillRect(0,0,24,24);
   return canvas.toDataURL('image/png').split(',')[1];
  });
- await page.locator('[data-card-image-file]').setInputFiles({name:'pochette.png',mimeType:'image/png',buffer:Buffer.from(artworkPng,'base64')});
- await page.locator('[data-library="card-art-preview"]').click();
- await page.locator('[data-card-artwork-preview] img').waitFor();
- await page.locator('[data-library="card-art-save"]').click();
- await page.locator('[data-library-message]').filter({hasText:'Pochette enregistrée'}).waitFor();
+ await page.locator('[data-library="resource-card"][value="album"]').click();
+ await page.locator('[data-resource-file]').setInputFiles({name:'pochette.png',mimeType:'image/png',buffer:Buffer.from(artworkPng,'base64')});
+ await page.locator('[data-resource="preview"]').click();
+ await page.locator('[data-resource-preview] img').waitFor();
+ const scope=page.locator('[data-resource-scope]');
+ if(await scope.count())await scope.selectOption('track');
+ await page.locator('[data-resource="confirm"]').click();
+ await page.locator('[data-card-availability]').filter({hasText:'Fiche locale'}).waitFor();
  const savedCover=page.locator('.music-editor-header img');
- assert.match(await savedCover.getAttribute('src'),/^\/api\/music\/card-artwork\//);
- await page.waitForFunction(()=>document.querySelector('.music-editor-header img')?.naturalWidth===24);
+ assert.match(await savedCover.getAttribute('src'),/^\/api\/music\/resources\/[a-f0-9]{64}\.jpg$/);
+ await page.waitForFunction(()=>document.querySelector('.music-editor-header img')?.naturalWidth===1600);
 
  await page.locator('[data-library="editor-group"][value="visuals"]').click();
 
@@ -135,8 +156,7 @@ try{
  await page.locator('[data-library="editor-tab"][value="audio"]').click();
  await page.locator('[data-library="editor-verify"]').waitFor();
  await page.locator('[data-library="music-editor-back"]').click();
- if(!await page.locator('[data-library="legacy"]').isVisible())await page.locator('.music-studio-tools summary').click();
- await page.locator('[data-library="legacy"]').click();
+ await openTool('legacy');
  await page.locator('#catalog-search').waitFor();
  // Search UI regression: light text must never sit on the old white result cards.
  const fixture={id:'123456',title:'Popcorn Salé',artist:'SANTA',artwork:'',link:'https://www.deezer.com/track/123456',preview:'/api/music/preview/123456',explicit:false};
