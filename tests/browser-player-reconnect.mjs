@@ -278,6 +278,8 @@ try{
     await holdSound;
     await route.fulfill({contentType:'audio/wav',body:testWave(.731)});
    },{times:1});
+   // The intentional replay must be outside the 240 ms duplicate-cue gate.
+   await sleep(300);
    await personal.click();
    await Promise.race([startedSound,sleep(5000).then(()=>assert.fail('Chargement du son personnel absent'))]);
    const secondSound=muteTv.locator('.tv-display-audio');
@@ -304,6 +306,8 @@ try{
    await host.waitForFunction(()=>window.testExcerptStarts.length===3);
    const back=await host.evaluate(()=>window.testExcerptStarts[2]);
    assert.ok(back.offset>=secondTvStart.offset&&back.offset<25);
+   // Replay after the anti-duplicate window on both the cartoucheur and host.
+   await sleep(300);
    await cue.click();
    await host.waitForFunction(()=>window.testCartStarts===1);
    assert.equal(await canvas.evaluate(()=>window.testCartStarts),2);
