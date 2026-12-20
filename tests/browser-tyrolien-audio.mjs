@@ -130,6 +130,10 @@ try{
  await request('/api/rooms',{room:code,token,musicGame:'timeline',input:'qcm',questions:timelineQuestions,
   settings:{timelineMode:'individual',timelineAnchor:{id:'anchor',title:'Ancre',artist:'Studio',year:1960}}});
  await control.take(m=>m.state?.phase==='lobby'&&m.state.musicGame==='timeline');
+ // These games are prepared through the API, rather than via the host's game
+ // picker. Resume the new game through the real host entry point.
+ await host.goto(origin);
+ await host.locator('[data-action="resume-evening"]:enabled').click();
  await host.locator('[data-action="play"]:enabled').click();
  const timelineFirst=(await control.take(m=>m.state?.phase==='playing'&&m.state.musicGame==='timeline')).state;
  await control.take(m=>m.state?.phase==='reveal'&&m.state.musicGame==='timeline');
@@ -154,6 +158,8 @@ try{
   settings:{autoHost:true,autoNextSeconds:3,timelineMode:'individual',timelineAnchor:{id:'anchor',title:'Ancre',artist:'Studio',year:1960}}});
  await control.take(m=>m.state?.phase==='lobby'&&m.state.settings?.autoHost);
  const attemptsBefore=failedLoads;
+ await host.goto(origin);
+ await host.locator('[data-action="resume-evening"]:enabled').click();
  await host.locator('[data-action="play"]:enabled').click();
  const autoFirst=(await control.take(m=>m.state?.phase==='playing'&&m.state.settings?.autoHost&&m.state.index===0)).state;
  await control.take(m=>m.state?.phase==='reveal'&&m.state.settings?.autoHost&&m.state.index===0);
