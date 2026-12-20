@@ -18,7 +18,7 @@ Déclic Party est un projet indépendant francophone de jeux musicaux pour les s
 
 [Identité visuelle et écran TV d’attente](docs/IDENTITE-GRAND-SOIR.md) · [Architecture et maintenance](docs/ARCHITECTURE.md) · [Consignes de développement](AGENTS.md)
 
-## Les jeux du projet
+## Les huit jeux actifs
 
 | Jeu | Principe |
 | --- | --- |
@@ -26,14 +26,12 @@ Déclic Party est un projet indépendant francophone de jeux musicaux pour les s
 | Bingo musical | Compléter sa grille en reconnaissant les chansons |
 | Frise musicale | Replacer les titres dans le temps |
 | La bonne pochette | Identifier la pochette correspondante |
-| Une seconde | Reconnaître une chanson à partir d'une écoute très courte |
 | Dernier survivant | Rester en compétition |
 | Maillon faible | Relever des défis musicaux à élimination |
-| Cinéma musical | Identifier un film ou une série grâce à sa musique |
 | Reprises | Reconnaître les chansons à travers leurs interprétations |
 | Tyrolien | Affronter les autres équipes dans un défi musical à paliers |
 
-Ce catalogue décrit le périmètre du projet ; la disponibilité et la finition de chaque jeu varient selon la branche et l'avancement.
+Les anciens modes **Une seconde** et **Cinéma musical** sont archivés et ne figurent plus dans le sélecteur. Les ressources et la compatibilité des archives restent conservées.
 
 ## Fonctionnalités et évolutions
 
@@ -105,9 +103,11 @@ En France, selon l'événement et les usages, des démarches auprès de la [SACE
 
 ## Développement
 
-- `main` : socle de référence.
-- `show-experience` : développement de l'expérience artistique et immersive.
+- `show-experience` : branche principale et unique branche de production de Déclic Party.
+- [`motion-studio`](https://github.com/tommcol/declic-party/tree/motion-studio) : laboratoire d’animations autonome, distinct de la production.
 
-Pour lancer les tests du dépôt : `npm test`.
+La synchronisation historique de `main` vers `show-experience` est désactivée : `main` n’existe plus.
+
+Pour vérifier l'application locale : `npm ci --omit=dev`, `npm run check` et `npm run audit:local`. Les tests navigateur sont suivis dans [GitHub Actions](https://github.com/tommcol/declic-party/actions/workflows/check.yml).
 
 Le projet évolue progressivement, avec une attention particulière portée à la stabilité, à la synchronisation des écrans et à la qualité de l'expérience.
