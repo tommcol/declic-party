@@ -1,4 +1,4 @@
-$ErrorActionPreference = 'Stop'
+﻿$ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 function Refresh-Path {
     $env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User') + ';' + $env:Path
@@ -27,7 +27,7 @@ try {
     $app = Join-Path $PSScriptRoot 'app'
     if (Test-Path $app) {
         if (-not (Test-Path (Join-Path $app '.git'))) { throw 'Un dossier app existant ne peut pas être remplacé.' }
-        if (-not (Test-Path (Join-Path $app 'scripts\windows-manager.mjs'))) { throw 'Mettez d’abord à jour Déclic Party depuis son ancienne interface, puis relancez cet installateur.' }
+        if (-not (Test-Path (Join-Path $app 'scripts\windows-manager.mjs'))) { throw "Mettez d’abord à jour Déclic Party depuis son ancienne interface, puis relancez cet installateur." }
         Write-Host 'Installation existante conservée. Utilisez le bouton de mise à jour dans Déclic Party.'
     } else {
         Run-Checked 'git.exe' @('clone','--branch','show-experience','--single-branch','https://github.com/tommcol/declic-party.git',$app)

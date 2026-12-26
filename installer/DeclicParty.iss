@@ -1,4 +1,4 @@
-[Setup]
+﻿[Setup]
 AppId=DeclicParty.GrandSoir
 AppName=Déclic Party
 AppVersion=1.1
