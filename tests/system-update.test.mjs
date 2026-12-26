@@ -42,3 +42,11 @@ test('échec réseau ne déclenche pas une installation',async()=>{
  assert.equal((await call(manager,{path:'/api/system/update/check'})).status,503);
  assert.equal((await call(manager)).status,409);
 });
+
+test('arrêt supervisé : refus si une soirée est ouverte, puis verrouillage avant arrêt',()=>{
+ let idle=false;
+ const maintenance=createMaintenance({cwd:'.',supervised:true,canStop:()=>idle});
+ assert.equal(maintenance.claimStop(),false);
+ idle=true;assert.equal(maintenance.claimStop(),true);
+ assert.equal(maintenance.locked,true);assert.equal(maintenance.claimStop(),false);
+});

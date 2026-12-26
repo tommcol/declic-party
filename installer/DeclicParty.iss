@@ -1,7 +1,7 @@
 [Setup]
 AppId=DeclicParty.GrandSoir
 AppName=Déclic Party
-AppVersion=1.0
+AppVersion=1.1
 DefaultDirName={localappdata}\Programs\Declic Party
 DisableDirPage=yes
 DefaultGroupName=Déclic Party

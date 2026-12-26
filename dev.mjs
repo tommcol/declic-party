@@ -40,14 +40,19 @@ const directory=process.env.DECLIC_DATA_DIR||fileURLToPath(new URL('.declic-loca
 const servers=[];
 const maintenance=createMaintenance({cwd:fileURLToPath(new URL('.',import.meta.url)),supervised:typeof process.send==='function',canStop:()=>servers.length===2&&servers.every(app=>app.canMaintain()),requestUpdate:target=>{process.send({type:'update',target},error=>{if(error)console.error(error);else void stop();});}});
 let stopping=false;
-async function stop(){
+async function stop(requireClean=false){
  if(stopping)return;
  stopping=true;
- await Promise.allSettled(servers.map(app=>app.close()));
+ const results=await Promise.allSettled(servers.map(app=>app.close()));
+ if(requireClean&&results.some(result=>result.status==='rejected')){console.error('Fermeture de stockage incomplète.');process.exitCode=1;}
  if(process.connected)process.disconnect();
 }
 for(const signal of ['SIGTERM','SIGINT'])process.on(signal,()=>void stop());
-process.on('message',message=>{if(message?.type==='stop')void stop();});
+process.on('message',message=>{if(message?.type==='stop')void stop();
+ if(message?.type==='managed-stop'){
+  if(!maintenance.claimStop()){process.send?.({type:'managed-stop-rejected'});return;}
+  process.send?.({type:'managed-stopping'});void stop(true);
+ }});
 try{
  let practicePort;
  const rehearsalDirectory=resolve(directory)+'-repetition';

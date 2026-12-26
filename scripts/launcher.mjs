@@ -10,6 +10,7 @@ const backupRoot=resolve(process.env.DECLIC_BACKUP_DIR||join(dirname(root.replac
 const args=process.argv.slice(2);
 const env={...process.env,DECLIC_DATA_DIR:data};
 let child,stopping=false,requested=null;
+const report=(state,extra={})=>{if(process.connected)process.send({type:'launcher-state',state,...extra},()=>{});};
 function run(command,argv){
  return new Promise((ok,fail)=>{
   const p=spawn(command,argv,{cwd:root,env,stdio:'inherit',windowsHide:true,shell:false});
@@ -22,7 +23,7 @@ async function npm(){
  return run('npm',['ci','--omit=dev','--ignore-scripts']);
 }
 function start(){
- requested=null;
+ requested=null;report('starting');
  const p=fork(join(root,'dev.mjs'),args,{cwd:root,env,stdio:['inherit','inherit','inherit','ipc']});
  child=p;
  let resolveReady,rejectReady;
@@ -31,7 +32,9 @@ function start(){
  p.on('error',rejectReady);
  p.on('message',message=>{
   if(message?.type==='ready')resolveReady();
-  if(message?.type==='update'&&shaPattern.test(message.target)&&!requested&&!stopping)requested=message.target;
+  if(message?.type==='update'&&shaPattern.test(message.target)&&!requested&&!stopping){requested=message.target;report('updating');}
+  if(message?.type==='managed-stop-rejected')report('running',{error:'Fermez les soirées et attendez la fin des traitements.'});
+  if(message?.type==='managed-stopping'){stopping=true;report('stopping');}
  });
  return {p,ready,exited};
 }
@@ -100,11 +103,16 @@ for(const signal of ['SIGINT','SIGTERM'])process.on(signal,()=>{
  stopping=true;
  if(child?.connected)child.send({type:'stop'});
 });
+if(process.connected){
+ process.on('message',message=>{if(message?.type==='managed-stop'&&!requested&&!stopping&&child?.connected)child.send({type:'managed-stop'});});
+ process.on('disconnect',()=>{stopping=true;if(child?.connected)child.send({type:'stop'});});
+}
 let instance=start();
 let opened=false;
 try{
  while(true){
   await waitReady(instance);
+  report('running');
   if(!opened&&!stopping&&process.platform==='win32'&&process.env.DECLIC_OPEN_BROWSER==='1'){
    opened=true;
    const browser=spawn('cmd.exe',['/d','/c','start','','http://localhost:3000'],{stdio:'ignore',windowsHide:true});
@@ -121,3 +129,5 @@ try{
 }catch(error){
  console.error(error.message);if(child?.connected)child.send({type:'stop'});process.exitCode=1;
 }
+
+if(process.connected)process.disconnect();

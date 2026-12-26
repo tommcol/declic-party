@@ -27,7 +27,7 @@ export function createMaintenance({cwd,supervised=false,canStop,requestUpdate,ch
  if(supervised)console.log('Déclic Party — code de maintenance distante : '+code);
  const safeEqual=input=>typeof input==='string'&&Buffer.byteLength(input)===Buffer.byteLength(code)&&timingSafeEqual(Buffer.from(input),Buffer.from(code));
  const json=(res,status,value)=>res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}).end(JSON.stringify(value));
- return {get locked(){return locked;},async handle(req,res){
+ return {get locked(){return locked;},claimStop(){if(locked||checking||!canStop())return false;locked=true;return true;},async handle(req,res){
   const path=req.url?.split('?')[0];
   if(!['/api/system/update','/api/system/update/check'].includes(path))return false;
   try{

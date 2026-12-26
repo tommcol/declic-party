@@ -4,6 +4,11 @@ on:
     branches: [show-experience]
     paths:
       - installer/**
+      - scripts/windows-**
+      - scripts/launcher.mjs
+      - local/update.mjs
+      - dev.mjs
+      - tests/windows-**
       - .github/workflows/windows-installer.yml
   workflow_dispatch:
 permissions:
@@ -19,7 +24,7 @@ jobs:
         with:
           node-version: '22'
       - run: npm ci --omit=dev
-      - run: node --test tests/system-update.test.mjs tests/system-update-launcher.test.mjs
+      - run: node --test tests/system-update.test.mjs tests/system-update-launcher.test.mjs tests/windows-backup.test.mjs tests/windows-manager.test.mjs
       - name: Vérifier PowerShell
         shell: pwsh
         run: |
