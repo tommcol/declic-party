@@ -202,6 +202,18 @@ async function verificationStep(owner,env,url,allowed){
       try{const [ai]=await env.musicAssistant.classify([{id:track.id,title:track.title,artist:track.artist}]);return ai?.tags?.length?{tags:ai.tags,source:'Gemini · tri éditorial',review:false}:local;}catch{return local;}
      },
      metadata,
+     recording:env.musicAssistant?.musicBrainzVerification,
+     acoustic:env.musicAssistant?.verifyAcoustic,
+     cover:env.musicResources&&env.musicAssistant?async track=>{
+      if(track.localFile&&track.localId){
+       await env.musicAssistant.extractArtwork(track.localId);
+       const image=env.musicAssistant.localArtworkUrl(track.localId);
+       if(image)return {url:await env.musicResources.prepare(await env.musicAssistant.readArtwork(image.slice(-68,-4))),source:'Pochette intégrée au MP3'};
+      }
+      if(/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(track.releaseMbid||''))
+       return {url:await env.musicResources.prepareUrl('https://coverartarchive.org/release/'+track.releaseMbid+'/front-500'),source:'Cover Art Archive · édition MusicBrainz'};
+      return null;
+     }:undefined,
      policy,
      studioPipeline:next.job.automation?.settings?.studioPipeline===true,
      year:(isrc,track)=>env.musicAssistant.musicBrainzYear(isrc,track.title,track.artist,{strict:true}),
@@ -229,7 +241,7 @@ async function verificationStep(owner,env,url,allowed){
       if(!work)return {status:'review',source:'Catalogue',detail:'Œuvre ou adaptation à confirmer'};
       const response=await env.workPosters.refresh([work],0,'',['retry','track','force','individual'].includes(next.job.mode));
       const poster=response.posters[work.key],attempt=response.attempts[work.key];
-      return poster?{status:'verified',source:poster.source||'Affiches cinéma / TV',detail:'Affiche de l’œuvre trouvée',share:true}:{
+      return poster?{status:'verified',source:poster.source||'Affiches cinéma / TV',detail:'Affiche de l’œuvre trouvée'+(poster.frenchTitle?' · Titre français proposé : '+poster.frenchTitle:''),...(poster.frenchTitle?{value:poster.frenchTitle}:{}),share:true}:{
        status:attempt?.status==='temporary'?'temporary-error':'missing',source:'Affiches cinéma / TV',detail:attempt?.message||'Aucune affiche trouvée',share:true};
      }
     }):{};

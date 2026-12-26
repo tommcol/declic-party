@@ -24,17 +24,19 @@ export function acoustidMatch(data,partial={}){
  if(partial.title&&identityKey(partial.title)!==identityKey(best.title)||partial.artist&&identityKey(partial.artist)!==identityKey(best.artist))return null;
  return {...best,recordingId:new Set(candidates.map(r=>r.recordingId)).size===1?best.recordingId:null};
 }
-let lookupTail=Promise.resolve(),lastLookup=0;
+let lookupTail=Promise.resolve(),lastLookup=0,cooldown=0;
 export function lookupAcousticIdentity(client,signature,partial={}){
  const duration=Math.round(signature?.duration),fingerprint=signature?.fingerprint;
  if(!client||!Number.isSafeInteger(duration)||duration<20||duration>86400||typeof fingerprint!=='string'||fingerprint.length<16||fingerprint.length>100000||!/^[A-Za-z0-9_=-]+$/.test(fingerprint))return Promise.reject(Error('Empreinte acoustique invalide ou trop courte.'));
  const task=lookupTail.then(async()=>{
   await new Promise(resolve=>setTimeout(resolve,Math.max(0,1100-(Date.now()-lastLookup))));
+  if(cooldown>Date.now())throw Error("AcoustID temporairement limité.");
   lastLookup=Date.now();
   const response=await fetch('https://api.acoustid.org/v2/lookup',{
    method:'POST',redirect:'error',headers:{'Content-Type':'application/x-www-form-urlencoded','Accept':'application/json'},signal:AbortSignal.timeout(10000),
    body:new URLSearchParams({client,duration:String(duration),fingerprint,format:'json',meta:'recordings'})
   });
+  if([429,503].includes(response.status))cooldown=Date.now()+Math.min(3600000,Math.max(60000,(Number(response.headers.get('Retry-After'))||60)*1000));
   if(!response.ok)throw Error('AcoustID indisponible (HTTP '+response.status+').');
   const reader=response.body.getReader(),chunks=[];let size=0;
   try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>1024*1024){await reader.cancel();throw Error('Réponse AcoustID trop volumineuse.');}chunks.push(value);}}finally{reader.releaseLock();}

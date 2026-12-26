@@ -33,7 +33,7 @@ export function validPosterURL(value){
 }
 export function normalizePoster(value){
  return validPosterURL(value?.url)&&typeof value.source==='string'&&value.source.trim()&&value.source.length<=150?
- {url:value.url,source:value.source,...(Number.isInteger(value.year)&&value.year>=1900&&value.year<=2100?{year:value.year}:{}),...(typeof value.reference==='string'&&/^https:\/\//.test(value.reference)?{reference:value.reference.slice(0,500)}:{})}:null;
+ {url:value.url,source:value.source,...(typeof value.frenchTitle==='string'&&value.frenchTitle.trim()&&value.frenchTitle.length<=300?{frenchTitle:value.frenchTitle.trim()}:{}),...(Number.isInteger(value.year)&&value.year>=1900&&value.year<=2100?{year:value.year}:{}),...(typeof value.reference==='string'&&/^https:\/\//.test(value.reference)?{reference:value.reference.slice(0,500)}:{})}:null;
 }
 let registry={...LEGACY_POSTERS};
 export function setWorkPosters(rows){

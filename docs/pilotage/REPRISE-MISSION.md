@@ -1,5 +1,11 @@
 # Reprise de la mission
 
+## Vérification multi-sources — 26 décembre 2026
+
+Branche music-studio, base d05b965. Vérification enrichie par MusicBrainz (identité/année/album), Cover Art Archive (édition concordante), empreintes Chromaprint + AcoustID, TMDB et Wikidata/Wikimedia (affiches et noms français proposés), LRCLIB avec autorisation. Cache borné et limitations de débit. Les validations manuelles sont conservées. Voir le [guide](../music-studio.md).
+
+Recette : 413 tests généraux réussis, puis 33 tests ciblés après les derniers ajustements ; compilation locale OK ; audit npm sans vulnérabilité signalée. Tests avec données de test et réponses simulées, sans appel aux services avec les clés de production. Prochaine recette : configuration facultative AcoustID/TMDB et test sur Windows/Batocera avec les données réelles.
+
 ## 26 décembre 2026 — Branche dédiée music-studio
 
 Base 7595cbf, arbre testé 63ef470 avant cette note. La bibliothèque est l’entrée du studio. Les anciens outils restent dans Plus. Voir [le guide du studio](../music-studio.md) pour les filtres, statuts, playlists, imports MP3, karaoké et recadrage des visuels.

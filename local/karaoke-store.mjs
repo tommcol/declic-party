@@ -30,7 +30,8 @@ export function createKaraokeStore(directory,{lookup,lookupFingerprint,hasAudio,
   if(!row?.fingerprint||!hasAudio(data.localId))throw Error('MP3 absent.');
   const track=await get(data.localId);
   if(!track.duration||!row.title||!row.artist)throw Error('Analysez le MP3 et renseignez le titre et l’artiste.');
-  const previous=searched.get(row.fingerprint);
+  const searchKey=JSON.stringify([row.fingerprint,row.title,row.artist,row.album||"",Math.round(track.duration)]);
+  const previous=searched.get(searchKey);
   if(previous&&previous.until>Date.now())return previous.result;
   if(lookupBusy||Date.now()<retryAfter)throw Error('LRCLIB : veuillez patienter avant une nouvelle recherche.');
   lookupBusy=true;
@@ -47,7 +48,9 @@ export function createKaraokeStore(directory,{lookup,lookupFingerprint,hasAudio,
      result.found=true;result.lines=validateLyrics(parseLyrics(found.syncedLyrics||found.plainLyrics,found.syncedLyrics?'lrc':'text'),track.duration);result.source='LRCLIB #'+Number(found.id);result.album=String(found.albumName||'');result.duration=found.duration;
     }
    }
-   searched.set(row.fingerprint,{until:Date.now()+3600000,result});return result;
+   searched.delete(searchKey);searched.set(searchKey,{until:Date.now()+(result.found?3600000:86400000),result});
+   while(searched.size>128)searched.delete(searched.keys().next().value);
+   return result;
   }finally{lookupBusy=false;retryAfter=Math.max(retryAfter,Date.now()+500);}
  }
  async function save(data){

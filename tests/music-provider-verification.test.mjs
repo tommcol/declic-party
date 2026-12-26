@@ -1,0 +1,49 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {matchVerificationRecording} from '../local/music-assistant.mjs';
+import {inspectVerification} from '../src/music-verification-runner.js';
+import {selectTMDBPoster} from '../local/work-posters.mjs';
+const recordingMbid='11111111-1111-4111-8111-111111111111',releaseMbid='22222222-2222-4222-8222-222222222222';
+const track={title:'Exemple',artist:'Artiste test',isrc:'FRABC2600001',album:'Album test',versionType:'studio'};
+const record={id:recordingMbid,title:track.title,'artist-credit':[{name:track.artist}],isrcs:[track.isrc],'first-release-date':'2001-02-01',releases:[{id:releaseMbid,title:track.album}]};
+test('MusicBrainz exige crédits et enregistrement concordants',()=>{
+ const found=matchVerificationRecording({count:1,recordings:[record]},track);
+ assert.ok(found.trusted);assert.equal(found.year,2001);assert.equal(found.releaseMbid,releaseMbid);
+ assert.equal(matchVerificationRecording({count:1,recordings:[record]},{...track,isrc:'FRABC2600002'}),null);
+ assert.equal(matchVerificationRecording({count:2,recordings:[record,{...record,id:releaseMbid}]},track),null);
+ assert.equal(matchVerificationRecording({count:1,recordings:[record]},{...track,isrc:null}).trusted,false);
+});
+test('Vérification : AcoustID, MusicBrainz et CAA réutilisés si Deezer est incomplet',async()=>{
+ const found=matchVerificationRecording({count:1,recordings:[record]},track);
+ const r=await inspectVerification({track:{...track,localFile:true},fields:['identity','identifiers','year','artwork','audio']},{
+  acoustic:async()=>({recordingId:recordingMbid}),recording:async t=>{assert.equal(t.recordingMbid,recordingMbid);return found;},
+  metadata:async()=>({}),cover:async t=>t.releaseMbid?{url:'/api/music/resources/test.jpg',source:'Cover Art Archive'}:null,
+  audio:()=>{throw Error('La source locale suffit');}
+ });
+ assert.equal(r.identity.status,'verified');assert.equal(r.identifiers.fill.recordingMbid,recordingMbid);
+ assert.equal(r.year.fill.year,2001);assert.equal(r.artwork.source,'Cover Art Archive');assert.equal(r.audio.source,'MP3 local');
+});
+test('Le rapprochement sans identifiant reste une proposition',async()=>{
+ const r=await inspectVerification({track:{...track,isrc:null},fields:['year','identifiers']},{
+  metadata:async()=>({}),recording:async()=>({trusted:false,year:2001,recordingMbid})
+ });
+ assert.equal(r.year.status,'review');assert.equal(r.identifiers.status,'review');assert.equal(r.year.fill,undefined);
+});
+test('Pochette locale et source déjà vérifiée : pas de recherche Internet inutile',async()=>{
+ const r=await inspectVerification({track:{...track,localFile:true},fields:['artwork']},{
+  cover:async()=>({url:'/api/music/resources/test.jpg',source:'MP3'}),metadata:()=>{throw Error('inutile');},recording:()=>{throw Error('inutile');}
+ });
+ assert.equal(r.artwork.status,'verified');assert.equal(r.artwork.source,'MP3');
+});
+test('TMDB conserve le titre localisé proposé avec la référence',()=>{
+ const result=selectTMDBPoster({title:'Exemple',year:2001},[{id:123,title:'Exemple',original_title:'Example',poster_path:'/example.jpg',release_date:'2001-01-01'}]);
+ assert.equal(result.frenchTitle,'Exemple');
+});
+test('Une contradiction acoustique bloque la validation automatique',async()=>{
+ const r=await inspectVerification({track:{...track,localFile:true,recordingMbid},fields:['identity','identifiers']},{
+  metadata:async()=>({}),acoustic:async()=>({recordingId:releaseMbid}),
+  recording:()=>{throw Error('Recherche inutile après contradiction');}
+ });
+ assert.equal(r.identity.status,'review');assert.equal(r.identifiers.status,'review');
+ assert.equal(r.identifiers.fill,undefined);
+});

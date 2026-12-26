@@ -9,6 +9,18 @@ Depuis l’accueil, ouvrir **Déclic Music Studio**. La bibliothèque est le pre
 - **Visuels** accepte le dépôt d’une image ou un lien HTTPS direct compatible. Prévisualiser, recadrer au besoin et valider. Les publicités utilisent un visuel fourni manuellement. Pour une affiche TMDB, confirmer le titre français proposé lorsqu’il manque. Les résultats des services distants dépendent de leur disponibilité et des accès configurés.
 - **Catalogue ⇅** ouvre le transfert de métadonnées pour analyse externe. Contrôler les propositions avant application.
 
+## Vérifier et compléter avec plusieurs sources
+
+Le traitement normal réutilise Deezer et les fournisseurs ci-dessous. Il complète uniquement les données absentes sur une correspondance fiable. Les résultats incertains sont affichés dans les vérifications de la fiche. Les validations manuelles et les associations existantes sont conservées.
+
+- MusicBrainz : contrôle des crédits et des identifiants, année du premier enregistrement de la version studio, album et propositions de genres. Sans ISRC ni identifiant d’enregistrement confirmé, une correspondance textuelle reste à vérifier. Les requêtes sont espacées d’au moins 1,1 s, avec cache borné de 24 h en mémoire et temporisation en cas de limitation.
+- Cover Art Archive : pochette d’une édition MusicBrainz connue ou unique et concordante. L’image intégrée au MP3 est prioritaire. Les références d’édition ambiguës restent à confirmer. Les images validées sont conservées localement.
+- Chromaprint (fpcalc) + AcoustID : contrôle de l’identité des fichiers locaux sélectionnés, si une clé gratuite AcoustID est configurée via DECLIC_ACOUSTID_CLIENT et fpcalc est installé (DECLIC_FPCALC_BIN facultatif). Seule l’empreinte est envoyée au service, jamais le MP3. Les rapprochements contradictoires sont à vérifier.
+- TMDB : affiches et proposition de titre français via la langue fr-FR. Configurer DECLIC_TMDB_TOKEN sur le serveur avec une clé/API token obtenu auprès de TMDB. Sans clé, les recherches TVmaze et Wikidata/Wikimedia restent disponibles. Les noms français proposés doivent être confirmés dans la fiche de l’œuvre. Les publicités nécessitent une image manuelle.
+- LRCLIB : recherche des paroles si l’utilisateur coche l’autorisation. Analyse locale préalable si nécessaire, puis brouillon à vérifier dans Karaoké. Les paroles validées ne sont pas remplacées.
+
+Les résultats et les tentatives sont conservés dans le catalogue. Une nouvelle passe peut reprendre une ancienne recherche infructueuse effectuée avant l’ajout de ces sources. Aucun abonnement ni nouvelle dépendance npm n’est nécessaire. Les clés facultatives demeurent sur le serveur et ne sont jamais enregistrées dans Git.
+
 ## Analyse locale et déportée
 
 Le mode normal analyse sur le serveur qui héberge Déclic Party. Le mode réception est facultatif : il indexe les MP3, importe les analyses d'un autre ordinateur et ne lance pas l'analyse acoustique.

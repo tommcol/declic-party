@@ -105,9 +105,9 @@ export function selectTVPoster(work,rows){
 export function selectTMDBPoster(work,rows){
  const exact=rows.filter(s=>s&&matches(work,s.title,s.original_title,s.name,s.original_name)&&sameYear(work,s.release_date||s.first_air_date));
  const show=unique(exact.filter(s=>sameTVYear(work,s.first_air_date||s.release_date)));if(!show||!/^\/[A-Za-z0-9_-]+\.(?:jpg|png|webp)$/i.test(show.poster_path||''))return null;
- return normalizePoster({url:'https://image.tmdb.org/t/p/w500'+show.poster_path,source:'TMDB · '+(show.title||show.name),reference:'https://www.themoviedb.org/'+(show.title?'movie':'tv')+'/'+show.id,year:Number(String(show.release_date||show.first_air_date||'').slice(0,4))});
+ return normalizePoster({url:'https://image.tmdb.org/t/p/w500'+show.poster_path,source:'TMDB · '+(show.title||show.name),frenchTitle:show.title||show.name,reference:'https://www.themoviedb.org/'+(show.title?'movie':'tv')+'/'+show.id,year:Number(String(show.release_date||show.first_air_date||'').slice(0,4))});
 }
-export function createWorkPosterService(directory,{fetcher=fetch,seed={}}={}){
+export function createWorkPosterService(directory,{fetcher=fetch,seed={},tmdbToken=process.env.DECLIC_TMDB_TOKEN||''}={}){
  const file=join(directory,'work-posters.json');let cached=null,busy=false;const cooldown=new Map();
  const fetchJSON=async(url,headers={})=>{
   const host=new URL(url).hostname;
@@ -147,6 +147,7 @@ export function createWorkPosterService(directory,{fetcher=fetch,seed={}}={}){
   return selectTVPoster(work,[...new Map(list.filter(Boolean).map(s=>[s.id,s])).values()]);
  }
  async function tmdb(work,token){
+  token=token||tmdbToken;
   if(!token||!isTV(work)&&!isMovie(work)||withheldTV.has(work.key))return null;
   const key=/^[a-f0-9]{32}$/i.test(token)?'&api_key='+token:'';
   const headers=key?{}:{Authorization:'Bearer '+token};
@@ -157,7 +158,7 @@ export function createWorkPosterService(directory,{fetcher=fetch,seed={}}={}){
    // An exact external identifier is stronger than an ambiguous translated title.
    const editorialId=Object.hasOwn(verifiedImdb,posterKey(work.title));
    const chosen=unique((rows||[]).filter(s=>(editorialId||matches(work,s.title,s.original_title,s.name,s.original_name))&&sameYear(work,s.release_date||s.first_air_date)&&sameTVYear(work,s.first_air_date||s.release_date)));
-   if(chosen?.poster_path)return normalizePoster({url:'https://image.tmdb.org/t/p/w500'+chosen.poster_path,source:'TMDB · '+(chosen.title||chosen.name),reference:'https://www.themoviedb.org/'+(chosen.title?'movie':'tv')+'/'+chosen.id,year:Number(String(chosen.release_date||chosen.first_air_date||'').slice(0,4))});
+   if(chosen?.poster_path)return normalizePoster({url:'https://image.tmdb.org/t/p/w500'+chosen.poster_path,source:'TMDB · '+(chosen.title||chosen.name),frenchTitle:chosen.title||chosen.name,reference:'https://www.themoviedb.org/'+(chosen.title?'movie':'tv')+'/'+chosen.id,year:Number(String(chosen.release_date||chosen.first_air_date||'').slice(0,4))});
   }
   const type=isMovie(work)?'movie':'tv';
   const found=new Map(),year=type==='movie'?expectedYear(work):work.year||tvYears[posterKey(work.title)];
@@ -168,13 +169,16 @@ export function createWorkPosterService(directory,{fetcher=fetch,seed={}}={}){
   return selectTMDBPoster(work,[...found.values()]);
  }
  async function commons(work){
-  if(!isMovie(work))return null;
+  if(!isMovie(work)&&!isTV(work))return null;
   const search=await fetchJSON('https://www.wikidata.org/w/api.php?action=wbsearchentities&language=fr&uselang=fr&format=json&limit=8&search='+encodeURIComponent(posterTitle(work.title)));
   const hits=(search.search||[]).filter(x=>matches(work,x.label,...(x.aliases||[]))&&/^Q\d+$/.test(x.id));
   if(!hits.length)return null;
   const info=await fetchJSON('https://www.wikidata.org/w/api.php?action=wbgetentities&format=json&props=claims%7Clabels&languages=fr%7Cen&ids='+hits.map(x=>x.id).join('%7C'));
   const all=Object.values(info.entities||{}).filter(x=>matches(work,x.labels?.fr?.value,x.labels?.en?.value));
-  const candidates=imdb(work)?all.filter(x=>x.claims?.P345?.some(c=>c.mainsnak?.datavalue?.value===imdb(work))):all.filter(x=>x.claims?.P31?.some(c=>c.mainsnak?.datavalue?.value?.id==='Q11424'));
+  const expected=work.year||expectedYear(work)||tvYears[posterKey(work.title)];
+  const types=isTV(work)?['Q5398426','Q15416']:['Q11424'];
+  const dateMatches=x=>!expected||[...(x.claims?.P577||[]),...(x.claims?.P580||[]),...(x.claims?.P571||[])].some(c=>Number(String(c.mainsnak?.datavalue?.value?.time||'').match(/^\+(\d{4})-/)?.[1])===expected);
+  const candidates=imdb(work)?all.filter(x=>x.claims?.P345?.some(c=>c.mainsnak?.datavalue?.value===imdb(work))):all.filter(x=>x.claims?.P31?.some(c=>types.includes(c.mainsnak?.datavalue?.value?.id))&&dateMatches(x));
   const entity=unique(candidates);if(!entity)return null;
   const files=(entity.claims?.P3383||[]).filter(x=>x.rank!=='deprecated').map(x=>x.mainsnak?.datavalue?.value).filter(x=>typeof x==='string');
   if(!files.length)return null;
@@ -183,7 +187,7 @@ export function createWorkPosterService(directory,{fetcher=fetch,seed={}}={}){
   const image=Object.values(r.query?.pages||{})[0]?.imageinfo?.[0],meta=image?.extmetadata;
   const license=clean(meta?.LicenseShortName?.value);
   if(!/^(?:CC BY(?:-SA)? [1-4]\.\d|CC0|Public domain)$/i.test(license))return null;
-  return normalizePoster({url:image.thumburl||image.url,source:('Wikimedia Commons · '+license+' · '+clean(meta.Artist?.value)).slice(0,150),reference:'https://commons.wikimedia.org/wiki/File:'+encodeURIComponent(filename.replace(/ /g,'_'))});
+  return normalizePoster({url:image.thumburl||image.url,frenchTitle:entity.labels?.fr?.value,source:('Wikimedia Commons · '+license+' · '+clean(meta.Artist?.value)).slice(0,150),reference:'https://commons.wikimedia.org/wiki/File:'+encodeURIComponent(filename.replace(/ /g,'_'))});
  }
  async function status(works){const s=await state();restoreEquivalents(s,works);return {works,posters:s.posters,attempts:s.attempts,busy};}
  async function refresh(works,offset,token='',force=false){
@@ -195,7 +199,7 @@ export function createWorkPosterService(directory,{fetcher=fetch,seed={}}={}){
    for(const work of batch){
     if(s.posters[work.key]||(!force&&(s.attempts[work.key]?.status==='missing'||s.attempts[work.key]?.retryAt>Date.now())))continue;
     const errors=[];let poster=null;
-    for(const [name,fn] of [['TVmaze',()=>tv(work)],['TMDB',()=>tmdb(work,token)],['Wikimedia',()=>commons(work)]]){
+    for(const [name,fn] of [['TMDB',()=>tmdb(work,token)],['TVmaze',()=>tv(work)],['Wikimedia',()=>commons(work)]]){
      try{poster=await fn();if(poster)break;}catch(e){errors.push(name+' : '+e.message);}
     }
     if(poster){s.posters[work.key]=poster;delete s.attempts[work.key];restoreEquivalents(s,works);}

@@ -40,7 +40,17 @@ async function atomicJson(path,value){
  const temp=path+'.'+randomBytes(8).toString('hex')+'.tmp';
  await writeFile(temp,JSON.stringify(value),{mode:0o600});await rename(temp,path);
 }
-let musicBrainzTail=Promise.resolve(),musicBrainzLast=0;
+let musicBrainzTail=Promise.resolve(),musicBrainzLast=0,musicBrainzCooldown=0;
+const mbCache=new Map();
+function cachedLookup(cache,key,load,ttl=86400000,max=256){
+ const prior=cache.get(key);
+ if(prior&&prior.until>Date.now())return prior.promise;
+ const promise=Promise.resolve().then(load);
+ cache.delete(key);cache.set(key,{promise,until:Date.now()+ttl});
+ while(cache.size>max)cache.delete(cache.keys().next().value);
+ promise.catch(()=>{if(cache.get(key)?.promise===promise)cache.delete(key);});
+ return promise;
+}
 export function musicBrainzMatch(data,isrc,title,artist){
  const exact=value=>String(value||'').normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
  if(!Array.isArray(data?.recordings)||Number(data.count)>25)return 0;
@@ -50,12 +60,18 @@ export function musicBrainzMatch(data,isrc,title,artist){
  return new Set(years).size===1?years[0]:0;
 }
 function musicBrainzRequest(path,params){
+ const key=path+'?'+new URLSearchParams(params);
+ return cachedLookup(mbCache,key,()=>queuedMusicBrainzRequest(path,params));
+}
+function queuedMusicBrainzRequest(path,params){
  const task=musicBrainzTail.then(async()=>{
   await new Promise(resolve=>setTimeout(resolve,Math.max(0,1100-(Date.now()-musicBrainzLast))));
+  if(musicBrainzCooldown>Date.now())throw Error("MusicBrainz temporairement limité.");
   musicBrainzLast=Date.now();
   const url=new URL('https://musicbrainz.org/ws/2/'+path);
   url.search=new URLSearchParams({...params,fmt:'json'});
   const response=await fetch(url,{headers:{'User-Agent':'DeclicParty/0.8 (https://github.com/tommcol/declic-party)'},signal:AbortSignal.timeout(10000),redirect:'error'});
+  if([429,503].includes(response.status))musicBrainzCooldown=Date.now()+Math.min(3600000,Math.max(60000,(Number(response.headers.get('Retry-After'))||60)*1000));
   if(!response.ok)throw Error('MusicBrainz indisponible (HTTP '+response.status+').');
   const reader=response.body.getReader(),chunks=[];let size=0;
   try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>2*1024*1024){await reader.cancel();throw Error('Réponse MusicBrainz trop volumineuse.');}chunks.push(value);}}finally{reader.releaseLock();}
@@ -86,6 +102,27 @@ export function linkedPerformances(work,recording,sourceRelation){
   if(!out.has(id))out.set(id,{title:r.title,artist:name,recordingId:r.id,kind});
  }
  return {status:out.size||live.size?'found':'none',source:'MusicBrainz',recordingId:recording.id,liveVersions:[...live.values()].slice(0,30),workId:work.id,workTitle:String(work.title||'').slice(0,180),sourceIsCover:sourceRelation.attributes?.includes('cover')===true,versions:[...out.values()].sort((a,b)=>Number(b.kind==='cover')-Number(a.kind==='cover')).slice(0,20)};
+}
+// A unique exact textual match is a proposal; only an ISRC or recording MBID can certify it.
+export function matchVerificationRecording(data,track){
+ const norm=relationKey,code=String(track.isrc||'').toUpperCase(),id=track.recordingMbid;
+ const rows=Array.isArray(data?.recordings)?data.recordings:[];
+ const exact=rows.filter(r=>relationUUID(r.id)&&norm(r.title)===norm(track.title)&&norm(relationArtist(r))===norm(track.artist)&&(!id||r.id===id)&&(!code||r.isrcs?.some(x=>String(x).toUpperCase()===code)));
+ if((Number(data?.count)>25&&!id)||exact.length!==1)return null;
+ const r=exact[0],trusted=Boolean(id||code),year=Number(String(r['first-release-date']||'').slice(0,4));
+ const releases=(r.releases||[]).filter(x=>relationUUID(x.id)&&(!track.releaseMbid||x.id===track.releaseMbid)&&(!track.album||norm(x.title)===norm(track.album)));
+ const release=releases.length===1?releases[0]:null;
+ const isrcs=[...new Set((r.isrcs||[]).filter(x=>/^[A-Z]{2}[A-Z0-9]{3}\d{7}$/i.test(x)))];
+ return {trusted,recordingMbid:r.id,year:year>=1900&&year<=new Date().getFullYear()?year:0,genres:[...new Set((r.genres||r.tags||[]).filter(g=>typeof g.name==='string'&&g.name.length<=100&&g.count>0).map(g=>g.name))].slice(0,8),album:release?.title||null,releaseMbid:release?.id||null,isrc:code|| (isrcs.length===1?isrcs[0]:null)};
+}
+export async function musicBrainzVerification(track){
+ const quote=v=>String(v||'').replace(/[\\"]/g,'\\$&');
+ if(track.recordingMbid&&relationUUID(track.recordingMbid)){
+  const r=await musicBrainzRequest('recording/'+track.recordingMbid,{inc:'artist-credits+isrcs+releases+genres'});
+  return matchVerificationRecording({recordings:[r],count:1},track);
+ }
+ const query=/^[A-Z]{2}[A-Z0-9]{3}\d{7}$/i.test(track.isrc||'')?'isrc:'+track.isrc:'recording:"'+quote(track.title)+'" AND artist:"'+quote(track.artist)+'"';
+ return matchVerificationRecording(await musicBrainzRequest('recording',{query,limit:'25'}),track);
 }
 export async function musicBrainzVersions(track){
  const exact=(r)=>relationKey(r.title)===relationKey(track.title)&&relationKey(relationArtist(r))===relationKey(track.artist);
@@ -318,6 +355,18 @@ export function createMusicAssistant(directory,options={}){
    await mkdir(directory,{recursive:true});await atomicJson(indexFile,index);
    return {tracks,issues,identified,total:paths.length,next:offset+processed<paths.length?offset+processed:null,paused:priorityBlocked()&&offset+processed<paths.length};
   }finally{scanBusy=false;}
+ }
+ const acousticChecks=new Map();
+ async function verifyAcoustic(track){
+  if(!identityClient||!track.localId||!hasAudio(track.localId))return null;
+  const row=byId.get(track.localId),key=row.fingerprint+'|'+track.title+'|'+track.artist;
+  return cachedLookup(acousticChecks,key,async()=>{
+   const {actual,info}=await safePath(row.path);
+   if(info.size!==row.size||info.mtimeMs!==row.mtime)throw Error('MP3 modifié.');
+   const result=await identifyMusicFile(actual,{client:identityClient,binary:identityBinary,partial:{title:track.title,artist:track.artist}});
+   if(!hasAudio(track.localId))throw Error('MP3 modifié.');
+   return result;
+  });
  }
  function hasAudio(id){
   const row=byId.get(id);
@@ -586,7 +635,7 @@ export function createMusicAssistant(directory,options={}){
   }finally{aiBusy=false;}
  }
  const karaoke=createKaraokeStore(directory,{lookup:id=>byId.get(id),lookupFingerprint:hash=>[...byId.values()].find(row=>row.fingerprint===hash&&hasAudio(row.localId)),hasAudio,safePath,analysis:async row=>(await analysisStore()).get(row.fingerprint)});
- return {uploadTrack,karaoke,karaokeList:()=>[...byId.values()].map(row=>({localId:row.localId,title:row.title,artist:row.artist,...karaoke.info(row.localId)})),configured,scan,hasAudio,excerpt,localArtworkUrl,hasArtwork,readArtwork,extractArtwork,classify,musicBrainzYear,musicBrainzVersions,studio,isProcessing:busy,beginEveningPriority,endEveningPriority,priorityPending:()=>priorityRequested,sameAudio:(a,b)=>{const first=byId.get(a),second=byId.get(b);return Boolean(first?.fingerprint&&first.fingerprint===second?.fingerprint);}};
+ return {verifyAcoustic,musicBrainzVerification,uploadTrack,karaoke,karaokeList:()=>[...byId.values()].map(row=>({localId:row.localId,title:row.title,artist:row.artist,...karaoke.info(row.localId)})),configured,scan,hasAudio,excerpt,localArtworkUrl,hasArtwork,readArtwork,extractArtwork,classify,musicBrainzYear,musicBrainzVersions,studio,isProcessing:busy,beginEveningPriority,endEveningPriority,priorityPending:()=>priorityRequested,sameAudio:(a,b)=>{const first=byId.get(a),second=byId.get(b);return Boolean(first?.fingerprint&&first.fingerprint===second?.fingerprint);}};
 }
 export function validateMusicClassification(rows,tracks){
  if(!Array.isArray(rows))throw Error('Réponse Gemini invalide.');

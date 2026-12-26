@@ -489,7 +489,15 @@ export class MusicLibrary extends DurableObject {
   return {...track,...this.previewInfo(previews,track),...this.previewRetryInfo(retries,track.id),localFile:Boolean(track.localId&&this.musicAssistant?.hasAudio(track.localId))};
  }
  verificationRecords(track,stored,ctx){
-  return Object.fromEntries(verificationFields.map(f=>[f,currentVerification(track,f,stored?.records?.[f],ctx)]));
+  return Object.fromEntries(verificationFields.map(f=>{
+   const record=currentVerification(track,f,stored?.records?.[f],ctx);
+   // One fresh pass for old provider failures, without resetting manual decisions.
+   if(['identity','album','year','genre','identifiers','artwork','poster'].includes(f)&&
+      ['missing','review'].includes(record.status)&&record.attempts&&!record.providerSet&&
+      /^(Deezer|MusicBrainz|Affiches cinéma)/.test(record.source||'')&&record.detail!=='État renseigné par l’utilisateur')
+    return [f,{...record,status:'unverified'}];
+   return [f,record];
+  }));
  }
  verificationCard(id){
   const t=this.allTracks().find(t=>t.id===id);if(!t)return null;
@@ -655,8 +663,8 @@ export class MusicLibrary extends DurableObject {
   return {rows,playlists,job:this.verificationView()};
  }
  qualityNeedsVerification(track,records,field,previews){
-  const needed={audio:!this.previewInfo(previews,{...track,localId:null}).preview?.preview,artwork:!track.artwork,album:!track.album,year:!track.year,identity:!track.title||!track.artist,genre:!track.genreLabels?.length,identifiers:!(track.isrc||track.deezerId||track.recordingMbid),classification:track.classificationReview,poster:!!track.work&&!track.workPoster,mp3:!track.localFile};
-  return needed[field]||['review','temporary-error'].includes(records[field].status);
+  const needed={audio:!this.previewInfo(previews,{...track,localId:null}).preview?.preview,artwork:!track.artwork,album:!track.album,year:!track.year,identity:!track.title||!track.artist,genre:!track.genreLabels?.length,identifiers:!(track.isrc||track.deezerId||track.recordingMbid)||Boolean(track.localFile&&!track.recordingMbid),classification:track.classificationReview,poster:!!track.work&&!track.workPoster,mp3:!track.localFile};
+  return needed[field]||['review','temporary-error'].includes(records[field].status)||records[field].status==='unverified'&&records[field].attempts>0;
  }
  verificationStart(mode,id,fields,ids=null,automation=null){
   if(!this.localAudio||!['missing','retry','new','track','force','individual'].includes(mode)||!Array.isArray(fields)||!fields.length||fields.some(f=>!verificationFields.includes(f)))return {error:'Commande invalide.'};
@@ -816,11 +824,11 @@ export class MusicLibrary extends DurableObject {
      if(!result||prior.signature!==expected?.[f]||prior.status==='manual'){job.skipped++;continue;}
      // Only fill empty values; never replace the catalogue or protected values.
      if(result.status==='verified'&&result.fill&&['album','genre','identifiers','year','artwork','classification'].includes(f)){
-      for(const [key,value] of Object.entries(result.fill))if(!card.track.protectedFields?.includes(key==='autoTags'?'tags':key)&&(Array.isArray(card.track[key])?!card.track[key].length:!card.track[key]))values[key]={value,identity:verificationIdentityKey(card.track),provider:card.track.deezerId||null,edition:card.track.deezerAssociation?.albumId||card.track.deezerAlbumId||card.track.releaseMbid||null,albumResourceId:card.track.albumResourceId||null};
+      for(const [key,value] of Object.entries(result.fill))if(!card.track.protectedFields?.includes(key==='autoTags'?'tags':key)&&(Array.isArray(card.track[key])?!card.track[key].length:!card.track[key]))values[key]={value,source:result.source,identity:verificationIdentityKey(card.track),provider:card.track.deezerId||null,edition:card.track.deezerAssociation?.albumId||card.track.deezerAlbumId||card.track.releaseMbid||null,albumResourceId:card.track.albumResourceId||null};
      }
      if(f==='audio'&&result.status==='verified'&&result.providerId&&!card.track.manualAudio&&(!job.automation||!card.track.localFile&&(!card.track.preview||card.track.preview.id===result.providerId)))this.savePreview(entry.id,result.providerId,Boolean(result.explicit),'verified');
      else if(f==='audio'&&['missing','review'].includes(result.status))this.clearPreviewFailure(entry.id);
-     next.records[f]=recordResult(prior,result,prior.signature);
+     next.records[f]=recordResult(prior,{...result,providerSet:2},prior.signature);
      if(job.automation){const counts=job.counts||={};const bucket=counts[f]||={verified:0,review:0,missing:0,'temporary-error':0};bucket[result.status]=(bucket[result.status]||0)+1;}
      if(result.status==='verified')job.recovered++;
      else if(result.status==='review')job.review++;
@@ -859,7 +867,7 @@ export class MusicLibrary extends DurableObject {
   const link=resources?.links?.[track.id];let album=Object.hasOwn(link||{},'album')?link.album:this.musicResources?.albumIdentity(track);
   while(album&&resources?.records?.[album]?.mergedInto)album=resources.records[album].mergedInto;
   for(const [key,row] of Object.entries(stored.values))if(row.identity===identity&&(key!=='artwork'||(row.albumResourceId||null)===(album||null))&&(row.provider||null)===(track.deezerId||null)&&(row.edition||null)===(track.deezerAssociation?.albumId||track.deezerAlbumId||track.releaseMbid||null)&&!track.protectedFields?.includes(key==='autoTags'?'tags':key)&&(Array.isArray(track[key])?!track[key].length:!track[key]))values[key]=row.value;
-  const year=values.year,tags=values.autoTags;delete values.autoTags;return {...track,...values,...(year?{yearSource:'MusicBrainz · ISRC'}:{}),...((year||tags)?{playlists:[...new Set([...track.playlists,...(tags||[]),...(year?[decadeId(year-year%10),'year-'+year]:[])])]}:{})};
+  const year=values.year,tags=values.autoTags;delete values.autoTags;return {...track,...values,...(year?{yearSource:stored.values.year?.source||'MusicBrainz · ISRC'}:{}),...((year||tags)?{playlists:[...new Set([...track.playlists,...(tags||[]),...(year?[decadeId(year-year%10),'year-'+year]:[])])]}:{})};
  }
 
  exclusions() {

@@ -23,7 +23,11 @@ export async function inspectVerification({track:t,fields,shared={}},services){
  const put=(f,r)=>{if(has(f))out[f]=r;};
  const metadataFields=['identity','album','year','genre','identifiers','artwork'];
  const directYear=services.studioPipeline&&has('year')&&t.isrc;
- const need=metadataFields.filter(f=>has(f)&&!shared[f]&&!(f==='year'&&directYear));
+ let coverError=null;
+ if(has('artwork')&&!shared.artwork&&!t.artwork&&services.cover&&(t.localFile||t.releaseMbid)){
+  try{const image=await services.cover(t);if(image)put('artwork',verificationOutcome('verified',image.source,'Pochette associée à la référence',{fill:{artwork:image.url},share:Boolean(t.albumResourceId&&image.source.startsWith('Cover Art Archive'))}));}catch(error){coverError=error;}
+ }
+ const need=metadataFields.filter(f=>has(f)&&!shared[f]&&!out[f]&&!(f==='year'&&directYear));
  if(directYear){
   if(t.versionType&&t.versionType!=='studio')put('year',verificationOutcome('review','MusicBrainz','Version distincte : année originale à confirmer'));
   else try{const year=await services.year(t.isrc,t);put('year',{...verificationCompareValue(t.year,year,'MusicBrainz · ISRC'),fill:{year}});}catch(e){put('year',verificationTemporary('MusicBrainz',e));}
@@ -76,7 +80,54 @@ export async function inspectVerification({track:t,fields,shared={}},services){
    }
   }catch(e){for(const f of need)if(!out[f])put(f,verificationTemporary('Deezer',e));}
  }
- if(has('audio')){
+ // Additional local providers only handle unresolved fields. Never replace an accepted result.
+ const pending=f=>has(f)&&out[f]?.status!=='verified'&&!shared[f];
+ const missingFields=['identity','album','year','identifiers','artwork','genre'].filter(pending);
+ let acoustic=null,recording=null,acousticConflict=false;
+ if(t.localFile&&services.acoustic&&(has('identity')||has('identifiers')||has('mp3'))){
+  try{
+   acoustic=await services.acoustic(t);
+   if(acoustic?.recordingId&&t.recordingMbid&&acoustic.recordingId!==t.recordingMbid){
+    put('identity',verificationOutcome('review','AcoustID · Chromaprint','Identifiant de l’enregistrement différent : à confirmer'));
+    put('identifiers',verificationOutcome('review','AcoustID · Chromaprint','Identifiant de l’enregistrement différent : à confirmer'));
+    acousticConflict=true;acoustic=null;
+   }
+  }catch(e){if(pending('identity'))put('identity',verificationTemporary('AcoustID · Chromaprint',e));}
+ }
+ if(!acousticConflict&&services.recording&&(missingFields.length||acoustic?.recordingId&&has('identifiers'))){
+  try{
+   const evidence={...t,...(!t.recordingMbid&&acoustic?.recordingId?{recordingMbid:acoustic.recordingId}:{})};
+   recording=await services.recording(evidence);
+   if(recording){
+    const source=acoustic?.recordingId?'MusicBrainz · AcoustID':'MusicBrainz';
+    const compare=(f,key,value)=>{
+     if(!pending(f)||!value)return;
+     // Conflicting provider proposals must remain manual decisions.
+     if(out[f]?.status==='review'&&out[f].value&&candidateNorm(out[f].value)!==candidateNorm(value))return;
+     const r=verificationCompareValue(t[key],value,source);
+     put(f,recording.trusted?{...r,fill:{[key]:value}}:{...r,status:'review',detail:'Correspondance textuelle : confirmer la version'});
+    };
+    if(pending('identity')&&recording.trusted)put('identity',verificationOutcome('verified',source,'Crédits et identifiant concordants'));
+    compare('album','album',recording.album);
+    if(pending('genre')&&recording.genres?.length&&!t.genreLabels?.length)put('genre',verificationOutcome('review',source,'Genres proposés : vérifier la classification',{value:recording.genres}));
+    if(!t.versionType||t.versionType==='studio')compare('year','year',recording.year);
+    if(pending('identifiers')){
+     const r=verificationCompareValue(t.recordingMbid,recording.recordingMbid,source);
+     put('identifiers',recording.trusted?{...r,fill:{recordingMbid:recording.recordingMbid,...(recording.isrc?{isrc:recording.isrc}:{})}}:{...r,status:'review',detail:'Identifiant MusicBrainz proposé : version à confirmer'});
+    }
+   }
+  }catch(e){for(const f of missingFields)if(!out[f]||out[f].status==='missing')put(f,verificationTemporary('MusicBrainz',e));}
+ }
+ if(pending('artwork')&&!t.artwork&&services.cover&&recording?.trusted&&recording.releaseMbid&&!t.releaseMbid){
+  // Do not infer the edition from a recording when the album is unknown or linked to another edition.
+  if(t.album&&candidateNorm(t.album)===candidateNorm(recording.album)&&!t.deezerAlbumId&&!t.deezerAssociation?.albumId&&!t.albumResourceId?.startsWith('dz:')){
+   try{const image=await services.cover({...t,releaseMbid:recording.releaseMbid});if(image)put('artwork',verificationOutcome('verified',image.source,'Édition unique concordante',{fill:{artwork:image.url}}));}
+   catch(e){if(out.artwork?.status!=='review')put('artwork',verificationTemporary('Cover Art Archive',e));}
+  }else if(!out.artwork||out.artwork.status==='missing')put('artwork',verificationOutcome('review','MusicBrainz · Cover Art Archive','Édition proposée : confirmer l’album avant de récupérer sa pochette',{value:recording.releaseMbid}));
+ }
+ if(coverError&&pending('artwork')&&out.artwork?.status==='missing')put('artwork',verificationTemporary('Pochette locale / Cover Art Archive',coverError));
+ if(has('audio')&&t.localFile){put('audio',verificationOutcome('verified','MP3 local','Source audio locale disponible'));}
+ else if(has('audio')){
   try{
    const {hit,status,metadata}=await services.audio(t);
    if(hit){
