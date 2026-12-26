@@ -40,7 +40,7 @@ test('API locale : liens, cache persistant, sélection, protection, album et res
   MUSIC_LIBRARY:{getByName:()=>new Proxy({}, {get:(_,key)=>(...args)=>call(lib=>lib[key](...args))})}};
  const call=fn=>storage.library('test',true,state=>fn(new MusicLibrary({storage:state},env)));
  const row=(id,title,extra={})=>({id,title,artist:'Groupe fictif',year:0,playlists:[],search:title.toLowerCase(),...extra});
- call(lib=>{lib.importState();return lib.writeImportState({tracks:[row('a','Titre test',{localId:'local-file',deezerAlbumId:'345'}),row('b','Autre titre',{deezerAlbumId:'345'}),row('c','Troisième titre',{deezerAlbumId:'345',artwork:'https://example.com/keep.jpg'}),row('d','Doublon',{deezerId:'999'}),row('e','Sans extrait',{deezerId:'777',hasPreview:true}),row('f','Recherche audio',{deezerId:'1234'})],sources:[]},{tracks:[],sources:[]});});
+ call(lib=>{lib.importState();return lib.writeImportState({tracks:[row('a','Titre test',{localId:'local-file',deezerAlbumId:'345'}),row('b','Autre titre',{deezerAlbumId:'345'}),row('c','Troisième titre',{deezerAlbumId:'345',artwork:'https://example.com/keep.jpg'}),row('d','Doublon',{deezerId:'999'}),row('e','Sans extrait',{deezerId:'777',hasPreview:true}),row('f','Recherche audio',{deezerId:'1234'}),row('audit','Piste de recette'),row('audit2','Piste de recette')],sources:[]},{tracks:[],sources:[]});});
  const cover='https://e-cdn-images.dzcdn.net/images/cover/test/250x250.jpg';
  let calls=0,temporary=false;
  globalThis.fetch=async input=>{
@@ -52,12 +52,46 @@ test('API locale : liens, cache persistant, sélection, protection, album et res
   if(u.pathname==='/album/345')return Response.json({id:345,artist:{name:'Groupe fictif'},release_date:'2005-04-03',record_type:'album',genres:{data:[{name:'Rock'}]}});
   const id=u.pathname.split('/').pop();
   if(id==='404')return Response.json({error:{code:800,type:'DataException'}});
-  return Response.json({id:Number(id),title:id==='777'?'Sans extrait':id==='999'?'Autre chanson':id==='1234'?'Recherche audio':'Titre test',artist:{name:'Groupe fictif'},album:{id:345,title:'Album test',cover_medium:cover},isrc:'FRABC2600001',duration:180,preview:id==='777'?null:'https://cdns-preview-a.dzcdn.net/test.mp3'});
+  return Response.json({id:Number(id),title:id==='2468'?'Piste de recette':id==='777'?'Sans extrait':id==='999'?'Autre chanson':id==='1234'?'Recherche audio':'Titre test',artist:{name:'Groupe fictif'},album:{id:345,title:'Album test',cover_medium:cover},isrc:id==='2468'?'FRABC2600099':'FRABC2600001',duration:180,preview:id==='777'?null:'https://cdns-preview-a.dzcdn.net/test.mp3'});
  };
  const request=async(data,status=200)=>{
   const response=await worker.fetch(new Request('http://localhost/api/library/deezer-enrichment',{method:'POST',headers:{Origin:'http://localhost',Authorization:'Bearer '+'a'.repeat(64),'Content-Type':'application/json'},body:JSON.stringify(data)}),env);
   assert.equal(response.status,status,await response.clone().text());return response.json();
  };
+ // External audit uses only the catalogue JSON mock, never the preview audio URL.
+ const transfer=async(data,status=200)=>{
+  const response=await worker.fetch(new Request('http://localhost/api/library/classification-transfer'+(data?'':'?scope=media&limit=0'),{method:data?'POST':'GET',headers:{Origin:'http://localhost',Authorization:'Bearer '+'a'.repeat(64),'Content-Type':'application/json'},body:data?JSON.stringify(data):undefined}),env);
+  assert.equal(response.status,status,await response.clone().text());return response.json();
+ };
+ const exported=await transfer();
+ assert.equal(exported.schema,'declic-classification-export-v2');
+ const record=exported.tracks.find(t=>t.id==='audit'),secondRecord=exported.tracks.find(t=>t.id==='audit2');
+ assert.equal(record.base.media.previewUrl,null);assert.equal(record.base.media.artworkUrl,null);
+ assert.equal(exported.tracks.find(t=>t.id==='a').base.media.localAudio,true);
+ assert.ok(!JSON.stringify(exported).includes('local-file'));
+ const proposalFor=(changes,rec=record)=>({id:rec.id,base:rec.base,changes,confidence:'high',sources:['https://www.deezer.com/track/2468'],reason:'Recette synthétique'});
+ const patch=corrections=>({schema:'declic-classification-patch-v2',corrections});
+ const bundle=patch([proposalFor({deezerId:'2468',artwork:true,album:'Album test',language:'fr',isrc:'FRABC2600099'})]);
+ const inspectPatch=async bundle=>(await transfer({action:'inspect',bundle})).rows;
+ assert.equal((await inspectPatch(patch([proposalFor({previewUrl:'https://example.org/music.mp3'})])))[0].status,'invalid');
+ assert.equal((await inspectPatch(patch([proposalFor({artwork:'https://example.org/cover.jpg'})])))[0].status,'invalid');
+ assert.equal((await inspectPatch(patch([proposalFor({deezerId:'999'})])))[0].status,'invalid');
+ assert.ok((await inspectPatch(patch([proposalFor({deezerId:'2468'}),proposalFor({deezerId:'2468'},secondRecord)]))).every(r=>r.status==='invalid'));
+ const preview=await inspectPatch(bundle);
+ assert.equal(preview[0].status,'ready',JSON.stringify(preview[0]));
+ assert.equal(preview[0].after.media.previewUrl,'/api/music/preview/2468');
+ assert.equal(preview[0].after.media.artworkUrl,cover);
+ active=true;await transfer({action:'apply',bundle,selected:['audit']},409);active=false;
+ assert.equal((await transfer({action:'apply',bundle,selected:['audit']})).applied,1);
+ let auditCard=call(lib=>lib.cardTrack('audit'));
+ assert.equal(auditCard.track.preview.preview,'/api/music/preview/2468');assert.equal(auditCard.track.artwork,cover);assert.equal(auditCard.track.language,'fr');assert.equal(auditCard.track.album,'Album test');assert.ok(auditCard.deezerVerification.checkedAt);
+ assert.equal((await inspectPatch(bundle))[0].status,'conflict');
+ assert.equal((await transfer({action:'undo'})).restored,1);
+ auditCard=call(lib=>lib.cardTrack('audit'));assert.equal(auditCard.track.preview,undefined);assert.equal(auditCard.track.artwork,null);assert.equal(auditCard.track.language,null);
+ assert.equal((await inspectPatch(bundle))[0].status,'ready');
+ const v1base=Object.fromEntries(['title','artist','year','tags','screenTags','work'].map(k=>[k,record.base[k]]));
+ const legacy={schema:'declic-classification-patch-v1',corrections:[{...proposalFor({year:2000}),base:v1base}]};
+ assert.equal((await inspectPatch(legacy))[0].status,'ready');
  const presence=async()=>worker.fetch(new Request('http://localhost/api/evening?presence=1',{headers:{Authorization:'Bearer '+'a'.repeat(64)}}),env);
  assert.deepEqual(await (await presence()).json(),{live:false});
  const audioRequest=async id=>worker.fetch(new Request('http://localhost/api/library/preview-match?id='+encodeURIComponent(id),{headers:{Authorization:'Bearer '+'a'.repeat(64)}}),env);

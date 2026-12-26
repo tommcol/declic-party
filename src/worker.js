@@ -937,7 +937,31 @@ async function libraryRoute(req,env,url){
     const evening=await env.ROOMS.getByName('host:'+await digest(credential)).evening('GET',{});
     if((env.eveningActive?.()??Boolean(evening.body?.active)))return json({error:'Clôturez la soirée avant de modifier la classification.'},409);
    }
-   const result=data.action==='inspect'?await library.classificationInspect(data.bundle,data.allowManual===true):data.action==='apply'?await library.classificationApply(data.bundle,data.selected,data.allowManual===true):await library.classificationUndo();
+   // Only consult the provider's JSON catalogue for explicitly proposed media. Never
+   // use arbitrary URLs or download audio during an external catalogue audit.
+   const verifiedMedia={};
+   if(data.action!=='undo'&&data.bundle?.schema==='declic-classification-patch-v2'&&Array.isArray(data.bundle.corrections)&&data.bundle.corrections.length<=10000){
+    const selected=data.action==='apply'?new Set(Array.isArray(data.selected)?data.selected:[]):null;
+    const ids=new Set();
+    for(const entry of data.bundle.corrections){
+     if(!entry?.changes||selected&&!selected.has(entry.id))continue;
+     const id=Object.hasOwn(entry.changes,'deezerId')?entry.changes.deezerId:entry.changes.artwork===true?entry.base?.media?.deezerId:null;
+     if(typeof id==='string'&&/^\d{1,20}$/.test(id))ids.add(id);
+    }
+    if(ids.size>25)return json({error:'25 références Deezer maximum par fichier de retour. Répartissez les propositions de médias en plusieurs lots.'},400);
+    const list=[...ids];
+    for(let i=0;i<list.length;i+=3){
+     await Promise.all(list.slice(i,i+3).map(async id=>{
+      try{verifiedMedia[id]=await resolveManualDeezerTrack(id);}catch{ /* Unavailable: refused by the import planner. */ }
+     }));
+    }
+    // A session could have started while waiting for the catalogue.
+    if(data.action==='apply'&&ids.size){
+     const evening=await env.ROOMS.getByName('host:'+await digest(credential)).evening('GET',{});
+     if((env.eveningActive?.()??Boolean(evening.body?.active)))return json({error:'Clôturez la soirée avant de modifier le catalogue.'},409);
+    }
+   }
+   const result=data.action==='inspect'?await library.classificationInspect(data.bundle,data.allowManual===true,verifiedMedia):data.action==='apply'?await library.classificationApply(data.bundle,data.selected,data.allowManual===true,verifiedMedia):await library.classificationUndo();
    return json(result,result.error?400:200);
   }
   if(req.method==='PATCH'&&url.pathname==='/api/library/correction'&&env.DECLIC_LOCAL==='true'){
