@@ -47,3 +47,36 @@ test('Une contradiction acoustique bloque la validation automatique',async()=>{
  assert.equal(r.identity.status,'review');assert.equal(r.identifiers.status,'review');
  assert.equal(r.identifiers.fill,undefined);
 });
+test('MusicBrainz prioritaire : Deezer ne remplace pas les données concordantes',async()=>{
+ const found=matchVerificationRecording({count:1,recordings:[record]},track);
+ const calls=[];
+ const r=await inspectVerification({track,fields:['identity','album','year','identifiers','genre']},{
+  recording:async()=>{calls.push('MusicBrainz');return found;},
+  metadata:async(t,fields)=>{calls.push('Deezer');assert.deepEqual(fields,['genre']);return {providerId:1,album:'Autre album',genreLabels:['Pop'],isrc:track.isrc};}
+ });
+ assert.deepEqual(calls,['MusicBrainz','Deezer']);assert.equal(r.album.source,'MusicBrainz');assert.equal(r.year.fill.year,2001);assert.equal(r.genre.source,'Deezer');
+});
+test('MusicBrainz : ISRC indépendant confirme la proposition textuelle',async()=>{
+ const input={...track,isrc:null};const calls=[];
+ const r=await inspectVerification({track:input,fields:['identity','year','identifiers']},{
+  recording:async t=>{calls.push('MusicBrainz');return matchVerificationRecording({count:1,recordings:[record]},t);},
+  metadata:async()=>{calls.push('Deezer');return {providerId:1,isrc:track.isrc};}
+ });
+ assert.deepEqual(calls,['MusicBrainz','Deezer','MusicBrainz']);assert.equal(r.identity.status,'verified');assert.equal(r.year.fill.year,2001);
+});
+test('ISRC contradictoire : ne confirme pas une proposition MusicBrainz',async()=>{
+ const input={...track,isrc:null};
+ const r=await inspectVerification({track:input,fields:['identity','year','identifiers']},{
+  recording:async t=>matchVerificationRecording({count:1,recordings:[record]},t),
+  metadata:async()=>({providerId:1,isrc:'FRABC2600002'})
+ });
+ assert.equal(r.identity.status,'review');assert.equal(r.year.fill,undefined);assert.equal(r.identifiers.status,'review');
+});
+test('Une édition Deezer déjà associée conserve son fournisseur de pochette',async()=>{
+ const r=await inspectVerification({track:{...track,deezerAlbumId:'123',albumResourceId:'dz:123'},fields:['artwork']},{
+  recording:async()=>matchVerificationRecording({count:1,recordings:[record]},track),
+  cover:()=>{throw Error('Édition différente');},
+  metadata:async()=>({providerId:1,albumId:'123',artwork:'https://example.test/cover.jpg'}),checkArtwork:async()=>{}
+ });
+ assert.equal(r.artwork.source,'Deezer');assert.equal(r.artwork.status,'verified');
+});

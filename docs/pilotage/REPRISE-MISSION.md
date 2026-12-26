@@ -1,5 +1,11 @@
 # Reprise de la mission
 
+## MusicBrainz prioritaire et configuration API — 26 décembre 2026
+
+Branche music-studio, base d788f1c. MusicBrainz est consulté avant Deezer pour les métadonnées ; un ISRC indépendant peut confirmer une proposition. Les données validées et les références d’édition restent protégées. Bouton Clés API dans la bibliothèque : AcoustID et TMDB, réglages locaux masqués, désactivation individuelle, sans redémarrage. Voir le [guide](../music-studio.md).
+
+Recette : 420 tests réussis, compilation locale OK, audit npm sans vulnérabilité. Parcours Chromium à 1280 × 720 : enregistrement, réouverture et désactivation de clés fictives réussis. Les clés réelles et les services en direct restent à valider sur l’installation de Thomas. Aucun changement sur show-experience.
+
 ## Vérification multi-sources — 26 décembre 2026
 
 Branche music-studio, base d05b965. Vérification enrichie par MusicBrainz (identité/année/album), Cover Art Archive (édition concordante), empreintes Chromaprint + AcoustID, TMDB et Wikidata/Wikimedia (affiches et noms français proposés), LRCLIB avec autorisation. Cache borné et limitations de débit. Les validations manuelles sont conservées. Voir le [guide](../music-studio.md).

@@ -15,6 +15,53 @@ export function readiness(t,audio,lyrics,review){
  return [1,'Vérifié'];
 }
 const sortFR=new Intl.Collator('fr',{sensitivity:'base',numeric:true});
+async function openProviderSettings(box,request){
+ const dialog=document.createElement('dialog');
+ dialog.className='music-drop';
+ dialog.innerHTML=`<h2>Services musicaux</h2>
+  <p>MusicBrainz en priorité. Les autres services complètent les informations.</p>
+  <form>
+   <div class="provider-field"><h3>AcoustID <span data-key-status="acoustid"></span></h3>
+    <p>Identification des MP3 avec Chromaprint (fpcalc).</p>
+    <label>Clé API de l’application <input type="password" maxlength="128" autocomplete="off" name="acoustid"></label>
+    <a href="https://acoustid.org/webservice" target="_blank" rel="noopener noreferrer">Obtenir une clé AcoustID</a>
+    <label><input type="checkbox" name="remove-acoustid"> Désactiver AcoustID</label>
+   </div>
+   <div class="provider-field"><h3>TMDB <span data-key-status="tmdb"></span></h3>
+    <p>Titres français et affiches de films et séries.</p>
+    <label>Clé API ou jeton de lecture <input type="password" maxlength="1024" autocomplete="off" name="tmdb"></label>
+    <a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noopener noreferrer">Obtenir une clé TMDB</a>
+    <label><input type="checkbox" name="remove-tmdb"> Désactiver TMDB</label>
+   </div>
+   <label data-remote-code hidden>Code de configuration distante <input type="password" maxlength="128" autocomplete="off" name="code"></label>
+   <p class="mini">Les champs vides conservent les clés existantes. Les clés sont enregistrées uniquement sur le serveur. Utilise de préférence son navigateur local.</p>
+   <p role="status">Chargement…</p>
+   <button type="button" data-close>Fermer</button> <button type="submit" class="gold" disabled>Enregistrer</button>
+  </form>`;
+ box.append(dialog);dialog.showModal();
+ const form=dialog.querySelector('form'),status=dialog.querySelector('[role=status]'),save=dialog.querySelector('[type=submit]'),close=dialog.querySelector('[data-close]');
+ const show=data=>{for(const name of ['acoustid','tmdb'])dialog.querySelector('[data-key-status="'+name+'"]').textContent=data[name]?.configured?'· Clé enregistrée':'· À configurer'};
+ dialog.querySelector('[data-remote-code]').hidden=['localhost','127.0.0.1','[::1]'].includes(location.hostname);
+ dialog.onclose=()=>dialog.remove();close.onclick=()=>dialog.close();
+ try{show(await request('/api/library/music-providers'));status.textContent='Prêt.';save.disabled=false;}
+ catch(error){status.textContent=error.message}
+ form.onsubmit=async ev=>{
+  ev.preventDefault();const data=new FormData(form),keys={};
+  for(const name of ['acoustid','tmdb']){
+   const value=String(data.get(name)||'').trim();
+   if(data.has('remove-'+name))keys[name]='';
+   else if(value)keys[name]=value;
+  }
+  if(!Object.keys(keys).length){status.textContent='Aucun changement.';return}
+  save.disabled=close.disabled=true;
+  dialog.oncancel=ev=>ev.preventDefault();
+  try{
+   show(await request('/api/library/music-providers','POST',{keys,code:String(data.get('code')||'')}));
+   form.reset();status.textContent='Configuration enregistrée. Les services seront utilisés lors des prochaines vérifications.';
+  }catch(error){status.textContent=error.message;}
+  finally{save.disabled=close.disabled=false;dialog.oncancel=null;}
+ };
+}
 export function createDesk({root,escape:e,button,request,preview,selection,complete,refresh,advanced,category,playlists,changed}){
  let field='title',query='',filter=0,page=0,letter='',order='title',list='',active=[],tracks=[],favorites=new Set();
  try{favorites=new Set(JSON.parse(localStorage.getItem('declic.stars')||'[]'));}catch{}
@@ -24,7 +71,7 @@ export function createDesk({root,escape:e,button,request,preview,selection,compl
  const letters=['','#',...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'];
  function mount(extra){
  root.innerHTML=`<section class="mdesk">
- <header><button data-action="library-back">← Retour</button><h1>Bibliothèque musicale</h1><b data-total></b></header>
+ <header><button data-action="library-back">← Retour</button><h1>Bibliothèque musicale</h1><div class="provider-header"><b data-total></b> ${action('Clés API','providers')}</div></header>
  <nav>${button('＋ Deezer','discover')}${button('Playlist Deezer','assistant')}${action('Importer des MP3','mp3')}${button('Playlists','smart-home')}${button('Catalogue ⇅','classification-transfer')}${button('Visuels','browse-mode','works')}<button data-action="karaoke-studio">Karaoké</button>${action('Plus ···','advanced')}</nav>
  <div class="msearch"><input type="text" aria-label="Recherche musicale" placeholder="Rechercher un titre, un artiste, un groupe…" maxlength="160">
  ${action('Titre','field','title')}${action('Artiste','field','artist')}
@@ -45,6 +92,7 @@ export function createDesk({root,escape:e,button,request,preview,selection,compl
   if(ev.target.closest('[data-action],[data-library]')&&!ev.target.closest('dialog'))$('audio')?.pause();
   const b=ev.target.closest('[data-do]');if(!b)return;
   const v=b.value,key=b.dataset.do;
+  if(key==='providers')return openProviderSettings(box,request);
   if(key==='advanced'){$('audio').pause();return advanced()}
   if(key==='mp3'){$('audio').pause();return openMp3Import(box,request,e,refresh)}
   if(key==='complete')return complete(selection.size?'selection':query||filter||letter?'filtered':list?'category':'all',list);

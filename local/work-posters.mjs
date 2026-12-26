@@ -107,7 +107,7 @@ export function selectTMDBPoster(work,rows){
  const show=unique(exact.filter(s=>sameTVYear(work,s.first_air_date||s.release_date)));if(!show||!/^\/[A-Za-z0-9_-]+\.(?:jpg|png|webp)$/i.test(show.poster_path||''))return null;
  return normalizePoster({url:'https://image.tmdb.org/t/p/w500'+show.poster_path,source:'TMDB · '+(show.title||show.name),frenchTitle:show.title||show.name,reference:'https://www.themoviedb.org/'+(show.title?'movie':'tv')+'/'+show.id,year:Number(String(show.release_date||show.first_air_date||'').slice(0,4))});
 }
-export function createWorkPosterService(directory,{fetcher=fetch,seed={},tmdbToken=process.env.DECLIC_TMDB_TOKEN||''}={}){
+export function createWorkPosterService(directory,{fetcher=fetch,seed={},tmdbToken=process.env.DECLIC_TMDB_TOKEN||'',getTMDBToken}={}){
  const file=join(directory,'work-posters.json');let cached=null,busy=false;const cooldown=new Map();
  const fetchJSON=async(url,headers={})=>{
   const host=new URL(url).hostname;
@@ -147,7 +147,7 @@ export function createWorkPosterService(directory,{fetcher=fetch,seed={},tmdbTok
   return selectTVPoster(work,[...new Map(list.filter(Boolean).map(s=>[s.id,s])).values()]);
  }
  async function tmdb(work,token){
-  token=token||tmdbToken;
+  token=token||(getTMDBToken?.()??tmdbToken);
   if(!token||!isTV(work)&&!isMovie(work)||withheldTV.has(work.key))return null;
   const key=/^[a-f0-9]{32}$/i.test(token)?'&api_key='+token:'';
   const headers=key?{}:{Authorization:'Bearer '+token};

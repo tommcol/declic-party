@@ -620,6 +620,18 @@ async function libraryRoute(req,env,url){
    return json(await service.save(JSON.parse(await boundedText(req,500000))));
   }catch(error){return json({error:error.message},400);}
  }
+ if(url.pathname==='/api/library/music-providers'){
+  if(env.DECLIC_LOCAL!=='true'||!env.musicProviderSettings)return json({error:'Configuration locale indisponible.'},404);
+  if(req.method==='GET')return json(env.musicProviderSettings.status());
+  if(req.method!=='POST'||req.headers.get('Origin')!==url.origin)return json({error:'Origine ou méthode refusée.'},403);
+  try{
+   const data=JSON.parse(await boundedText(req,8192));
+   if(!env.musicProviderAuthorized?.(data.code))return json({error:'Utilisez le PC serveur ou le code de configuration distante.'},403);
+   const evening=await env.ROOMS.getByName('host:'+owner).evening('GET',{});
+   if((env.eveningActive?.()??Boolean(evening.body?.active)))return json({error:'Clôturez la soirée avant de modifier les clés.'},409);
+   return json(env.musicProviderSettings.save(data.keys));
+  }catch(error){return json({error:'Configuration non enregistrée. Vérifiez les clés et le stockage local.'},400);}
+ }
  if(url.pathname==='/api/library/music-studio'){
   if(env.DECLIC_LOCAL!=='true'||!env.musicAssistant)return json({error:'Music Studio nécessite une installation locale.'},404);
   try{

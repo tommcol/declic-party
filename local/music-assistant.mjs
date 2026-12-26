@@ -150,7 +150,7 @@ export function createMusicAssistant(directory,options={}){
  const folderFile=join(directory,'music-folders.json');
  const savedFolders=readJson(folderFile,{});
  let root=typeof savedFolders.root==='string'?savedFolders.root:options.root||process.env.DECLIC_MP3_DIR||'';
- const identityClient=options.acoustidClient||process.env.DECLIC_ACOUSTID_CLIENT||'';
+ const getIdentityClient=()=>options.getAcoustidClient?.()??(options.acoustidClient||process.env.DECLIC_ACOUSTID_CLIENT||'');
  const identityBinary=options.fpcalcBinary||process.env.DECLIC_FPCALC_BIN||'fpcalc';
  const advancedBinary=options.advancedBinary||process.env.DECLIC_ALLIN1_BIN||'';
  const advancedDevice=options.advancedDevice||process.env.DECLIC_ALLIN1_DEVICE||'cpu';
@@ -305,6 +305,7 @@ export function createMusicAssistant(directory,options={}){
   }finally{folderBusy=false}
  }
  async function scan(offset=0,{identify=false,single=null}={}){
+  const identityClient=getIdentityClient();
   if(!root)throw Error('Le dossier DECLIC_MP3_DIR doit être configuré sur le serveur.');
   if(busy())throw Error('Une analyse MP3 est déjà en cours.');
   if(!Number.isSafeInteger(offset)||offset<0)throw Error('Position invalide.');
@@ -358,6 +359,7 @@ export function createMusicAssistant(directory,options={}){
  }
  const acousticChecks=new Map();
  async function verifyAcoustic(track){
+  const identityClient=getIdentityClient();
   if(!identityClient||!track.localId||!hasAudio(track.localId))return null;
   const row=byId.get(track.localId),key=row.fingerprint+'|'+track.title+'|'+track.artist;
   return cachedLookup(acousticChecks,key,async()=>{
@@ -572,7 +574,7 @@ export function createMusicAssistant(directory,options={}){
   if(action==='library-status')return {tracks:all.map(row=>({id:row.localId,analysis:Boolean(store.get(row.fingerprint)?.profile&&store.get(row.fingerprint)?.detail),advanced:Boolean(store.get(row.fingerprint)?.structure)})),advancedConfigured:Boolean(advancedBinary)};
   if(action==='status'||action==='list'){
    const rows=all.filter(row=>hasAudio(row.localId));
-   if(action==='status')return {configured:Boolean(root),indexed:rows.length,analyzed:rows.filter(row=>store.get(row.fingerprint)).length,stored:store.export().tracks.length,profiled:rows.filter(row=>store.get(row.fingerprint)?.profile).length,detailed:rows.filter(row=>store.get(row.fingerprint)?.detail).length,shareConfigured:Boolean(shareFile),advancedConfigured:Boolean(advancedBinary),identityConfigured:Boolean(identityClient),advancedAnalyzed:rows.filter(row=>store.get(row.fingerprint)?.structure).length,busy:busy()};
+   if(action==='status')return {configured:Boolean(root),indexed:rows.length,analyzed:rows.filter(row=>store.get(row.fingerprint)).length,stored:store.export().tracks.length,profiled:rows.filter(row=>store.get(row.fingerprint)?.profile).length,detailed:rows.filter(row=>store.get(row.fingerprint)?.detail).length,shareConfigured:Boolean(shareFile),advancedConfigured:Boolean(advancedBinary),identityConfigured:Boolean(getIdentityClient()),advancedAnalyzed:rows.filter(row=>store.get(row.fingerprint)?.structure).length,busy:busy()};
    const offset=Number(data.offset||0);
    if(!Number.isSafeInteger(offset)||offset<0)throw Error('Position invalide.');
    return {total:rows.length,tracks:rows.slice(offset,offset+30).map(row=>({id:row.localId,title:row.title,artist:row.artist,identitySource:row.identitySource||null,analysis:store.get(row.fingerprint)||null,heard:recent(row.fingerprint).length,observations:(store.get(row.fingerprint)?.candidates||[]).flatMap(c=>['title','artist','both'].flatMap(target=>['text','qcm'].flatMap(input=>{const observed=observedDifficulty(recent(row.fingerprint),c.start,{target,input});return observed?[{start:c.start,target,input,...observed}]:[];})))}))};

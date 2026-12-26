@@ -1489,3 +1489,10 @@ body:has(.mdesk){background:#030918}
 .mdesk table button:not(:hover){background:transparent;box-shadow:none;border-color:transparent}
 .mdesk table button[data-do=play]:not(:hover){border-color:#9bbcea}
 .mdesk [data-library-message]:not(:empty){padding:8px;color:#ffdc79}
+.music-drop .provider-field{border:1px solid #335c95;border-radius:10px;padding:12px;margin:10px 0}
+.music-drop .provider-field h3{margin:0 0 6px}
+.music-drop .provider-field label{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0}
+.music-drop input[type=password]{background:#06152c;color:#fff;border:1px solid #5279ad;padding:8px;border-radius:7px;min-width:180px;flex:1}
+.music-drop a{color:#93c6ff}
+.music-drop [data-key-status]{font-size:.85em;color:#ffda61}
+.mdesk .provider-header{display:flex;gap:10px;align-items:center}

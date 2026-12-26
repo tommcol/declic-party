@@ -11,6 +11,7 @@ import {WebSocketServer} from 'ws';
 import {openStorage} from './storage.mjs';
 import {rehearsalPlayers} from './rehearsal.mjs';
 import {createMusicAutomation} from './music-automation.mjs';
+import {createMusicProviderSettings} from './music-provider-settings.mjs';
 import {createMusicAssistant} from './music-assistant.mjs';
 import {createMusicResources} from './music-resources.mjs';
 import {createWorkPosterService} from './work-posters.mjs';
@@ -38,15 +39,16 @@ export function createLocalServer({worker, PartyRoom, MusicLibrary}, directory, 
   nativeHeartbeat.unref();
   const storage=openStorage(directory,(name,deliver)=>runRoom(name,room=>deliver(()=>room.alarm())));
   const actors=rehearsal.active?rehearsalPlayers(storage.room('rehearsal-actors')):null;
-  const musicAssistant=createMusicAssistant(directory,{eveningActive:()=>storage.eveningActive()});
+  const musicProviderSettings=createMusicProviderSettings(directory);
+  const musicAssistant=createMusicAssistant(directory,{eveningActive:()=>storage.eveningActive(),getAcoustidClient:()=>musicProviderSettings.key('acoustid')});
   const musicResources=createMusicResources(directory);
   let posterSeed={};try{posterSeed=JSON.parse(readFileSync(new URL('../public/work-posters-seed.json',import.meta.url),'utf8'));}catch{}
-  const workPosters=createWorkPosterService(directory,{seed:posterSeed});
+  const workPosters=createWorkPosterService(directory,{seed:posterSeed,getTMDBToken:()=>musicProviderSettings.key('tmdb')});
   const folderCode=process.env.DECLIC_FOLDER_CODE||randomBytes(8).toString('hex');
   console.log('Music Studio'+(rehearsal.active?' (solo / répétition)':'')+' — code de configuration distante : '+folderCode);
   const folderAuthorized=code=>typeof code==='string'&&Buffer.byteLength(code)===Buffer.byteLength(folderCode)&&timingSafeEqual(Buffer.from(code),Buffer.from(folderCode));
   const env={
-    musicAssistant,workPosters,musicResources,
+    musicAssistant,workPosters,musicResources,musicProviderSettings,
     recordDiagnostic:code=>diagnostics.record(code),
     DECLIC_LOCAL:'true',
     eveningActive:()=>storage.eveningActive()||musicAssistant.priorityPending(),
@@ -311,7 +313,7 @@ export function createLocalServer({worker, PartyRoom, MusicLibrary}, directory, 
       }
       const request=asRequest(req);
       const loopback=['127.0.0.1','::1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress)&&['localhost','127.0.0.1','[::1]'].includes(new URL(request.url).hostname);
-      const dispatch=()=>worker.fetch(request,{...env,musicFolderAuthorized:code=>loopback||folderAuthorized(code),eveningRecoveryAuthorized:code=>loopback||isLocalRecoveryPeer(req.socket.remoteAddress)&&folderAuthorized(code)});
+      const dispatch=()=>worker.fetch(request,{...env,musicFolderAuthorized:code=>loopback||folderAuthorized(code),musicProviderAuthorized:code=>loopback||isLocalRecoveryPeer(req.socket.remoteAddress)&&folderAuthorized(code),eveningRecoveryAuthorized:code=>loopback||isLocalRecoveryPeer(req.socket.remoteAddress)&&folderAuthorized(code)});
       // Serialize lifecycle operations across host profiles, not just within one room.
       const response=await (new URL(request.url).pathname==='/api/evening'?(eveningTail=eveningTail.catch(()=>{}).then(dispatch)):dispatch());
       res.writeHead(response.status,Object.fromEntries(response.headers));

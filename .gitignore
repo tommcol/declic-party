@@ -10,3 +10,7 @@ dist/
 .declic-local-failed-*/
 .declic-local-repetition-failed-*/
 installer/output/
+
+# Local music provider credentials
+music-provider-settings.json
+music-provider-settings.json.*.tmp
