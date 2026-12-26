@@ -1,6 +1,6 @@
 # Déclic Party — règles de reprise du développement
 
-- Sur cette branche dédiée, travailler exclusivement sur `music-studio` et préserver `show-experience`. Récupérer la dernière révision avant chaque intervention et juste avant publication. Ne pas écraser les autres chantiers, ne pas forcer un push, ne pas supprimer de branche ni réécrire Git. Ne pas déployer sur Cloudflare.
+- Travailler exclusivement sur `show-experience`. Récupérer la dernière révision avant chaque intervention et juste avant publication. Ne pas écraser les autres chantiers, ne pas forcer un push, ne pas supprimer de branche ni réécrire Git. Ne pas déployer sur Cloudflare.
 - Cible : Node.js 22 (SQLite natif), Linux/Batocera Debian chroot, AMD quatre cœurs sans AVX/SSE4, 8 Go de RAM, réseau local jusqu'à 300 joueurs. Installer les dépendances d'exécution uniquement (`npm ci --omit=dev`). Ne pas ajouter de dépendance lourde ou native sans nécessité établie.
 - Conserver les huit modes musicaux actifs, leurs règles et le calcul des scores, le mode USB, le mode téléphone, la répétition, les interfaces régie/joueur/TV et le cartoucheur, Music Studio et le karaoké participatif. Ne pas réactiver les jeux archivés involontairement.
 - Grand Soir : spectacle télévisuel 1920 × 1080 Scale to Fit ; décors, éclairage, animations et bande sonore existants. Préférer une 2,5D soignée et légère à une 3D coûteuse. Pas de refonte visuelle générique, violet/néon, ni changement de framework gratuit.

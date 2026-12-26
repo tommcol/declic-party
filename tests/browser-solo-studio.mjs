@@ -24,6 +24,29 @@ try{
  await page.locator('[data-action="music-hub"]').click();
  await page.locator('.mdesk tbody tr').first().waitFor();
  assert.equal(await page.locator('.mdesk [data-do="alpha"]').count(),28);
+ // L'écran de configuration reste accessible et ne révèle jamais la clé saisie.
+ await page.getByRole('button',{name:'Clés API',exact:true}).click();
+ const providers=page.getByRole('dialog');
+ await providers.getByText('Prêt.',{exact:true}).waitFor();
+ assert.equal(await providers.locator('[name=acoustid]').getAttribute('type'),'password');
+ assert.equal(await providers.locator('[name=tmdb]').getAttribute('type'),'password');
+ await providers.locator('[name=acoustid]').fill('fake-acoustic');
+ await providers.locator('[name=tmdb]').fill('fake.token');
+ await providers.getByRole('button',{name:'Enregistrer'}).click();
+ await providers.getByText('Configuration enregistrée.',{exact:false}).waitFor();
+ assert.equal(await providers.locator('[name=acoustid]').inputValue(),'');
+ assert.equal(await providers.locator('[name=tmdb]').inputValue(),'');
+ await providers.getByRole('button',{name:'Fermer'}).click();
+ await page.getByRole('button',{name:'Clés API',exact:true}).click();
+ await providers.getByText('Prêt.',{exact:true}).waitFor();
+ assert.equal(await providers.getByText('Clé enregistrée',{exact:false}).count(),2);
+ await providers.locator('[name=remove-acoustid]').check();
+ await providers.locator('[name=remove-tmdb]').check();
+ await providers.getByRole('button',{name:'Enregistrer'}).click();
+ await providers.getByText('Configuration enregistrée.',{exact:false}).waitFor();
+ assert.equal(await providers.getByText('À configurer',{exact:false}).count(),2);
+ await providers.getByRole('button',{name:'Fermer'}).click();
+
  await page.locator('.mdesk input[aria-label="Recherche musicale"]').fill('californication');
  await page.locator('.mdesk tbody').getByText('Californication',{exact:true}).first().waitFor();
  await page.locator('.mdesk [data-do="advanced"]').click();
@@ -62,6 +85,7 @@ try{
  await globalSearch.fill('A Star Is Born Shallow');await globalSearch.press('Enter');
  await page.locator('.music-library-tracks li').filter({hasText:'A Star Is Born (Shallow)'}).waitFor();
  assert.equal(await page.locator('.music-library-tracks li').count(),1);
+ await page.route('**/api/music/preview/123456',route=>route.fulfill({status:404,body:'Extrait de test indisponible'}));
  await page.evaluate(()=>document.dispatchEvent(new CustomEvent('declic-music-preview',{detail:{url:'/api/music/preview/123456',title:'Test de préécoute',artist:'Déclic'}})));
  await page.locator('#declic-music-preview-dock').waitFor({state:'visible'});
  assert.equal(await page.locator('[data-preview-title]').textContent(),'Test de préécoute');

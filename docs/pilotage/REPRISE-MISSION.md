@@ -1,5 +1,13 @@
 # Reprise de la mission
 
+## Music Studio intégré à Show Experience — 27 décembre 2026
+
+Intégration demandée pour la recette sur l’application installée. Show Experience (base 7595cbf) était ancêtre de music-studio (d2acdd5) : intégration directe sans conflit, consignes de branche show-experience restaurées. La branche de laboratoire reste disponible.
+
+Recette de la version intégrée : 420 tests réussis, 240 fichiers syntaxiquement vérifiés, compilation locale OK, audit npm sans vulnérabilité. Parcours Chromium solo/studio (dont création et désactivation des clés fictives) et filtres de la bibliothèque réussis. Une copie de test créée avec l’ancienne version puis ouverte par la nouvelle a conservé 5 521 titres, une correction protégée, son historique et une playlist personnalisée. Node 24.24.0 sous Linux ; clés réelles et recette sur Windows/Batocera restent à vérifier.
+
+Pour tester sur l’installation locale : fermer la soirée et les traitements, rechercher et installer la mise à jour show-experience avec le gestionnaire habituel (sauvegarde automatique), puis ouvrir Music Studio. Aucun déploiement Cloudflare ni accès aux données de production.
+
 ## MusicBrainz prioritaire et configuration API — 26 décembre 2026
 
 Branche music-studio, base d788f1c. MusicBrainz est consulté avant Deezer pour les métadonnées ; un ISRC indépendant peut confirmer une proposition. Les données validées et les références d’édition restent protégées. Bouton Clés API dans la bibliothèque : AcoustID et TMDB, réglages locaux masqués, désactivation individuelle, sans redémarrage. Voir le [guide](../music-studio.md).
