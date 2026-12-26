@@ -515,6 +515,8 @@ async function libraryRoute(req,env,url){
        const hit=await deezerLibraryMetadata({...track,deezerId:row.deezerTrackId});
        if(hit.albumId===row.id.slice(3)&&hit.artwork)candidates.push({image:hit.artwork,source:'Deezer · édition '+hit.albumId});
       }
+     }else if(row.type==='ads'){
+      return json({status:'missing',candidates:[]});
      }else{
       const inventory=await library.screenPosterInventory();
       const legacyKey=row.id.slice(5).split('|')[0];
@@ -629,6 +631,14 @@ async function libraryRoute(req,env,url){
    }
    if(req.method!=='POST'||req.headers.get('Origin')!==url.origin)return json({error:'Origine ou méthode refusée.'},403);
    const data=JSON.parse(await boundedText(req,32*1024*1024));
+   if(data?.action==='upload-track'){
+    if(!env.musicFolderAuthorized?.(data.code))return json({error:'Import MP3 disponible depuis le PC serveur.'},403);
+    const evening=await env.ROOMS.getByName('host:'+await digest(credential)).evening('GET',{});
+    if(env.eveningActive?.()??Boolean(evening.body?.active))return json({error:'Clôturez la soirée avant l’import.'},409);
+    const track=await env.musicAssistant.uploadTrack(data.bytes);
+    const result=await library.attachLocalMusic([track]);
+    return result?json({...result,localId:track.localId,title:track.title,artist:track.artist}):json({error:'Catalogue complet.'},409);
+   }
    if(['folder-settings','folder-browse','folder-save'].includes(data?.action)){
     if(!env.musicFolderAuthorized?.(data.code))return json({error:'Configuration des dossiers : code affiché dans la console du serveur requis.'},403);
     if(data.action==='folder-save'){

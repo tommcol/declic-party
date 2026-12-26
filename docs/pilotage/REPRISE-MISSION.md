@@ -1,5 +1,15 @@
 # Reprise de la mission
 
+## 26 décembre 2026 — Branche dédiée music-studio
+
+Base 7595cbf, arbre testé 63ef470 avant cette note. La bibliothèque est l’entrée du studio. Les anciens outils restent dans Plus. Voir [le guide du studio](../music-studio.md) pour les filtres, statuts, playlists, imports MP3, karaoké et recadrage des visuels.
+
+Contrôles sur données temporaires sous Linux, Node 24 et Chromium. 408 tests réussis, aucune vulnérabilité signalée par audit:local. Parcours browser-solo-studio et contrôle de création puis filtrage d’une playlist réussis. Essais complémentaires à 1280 × 720 sur la bibliothèque, l’import et la lecture d’un MP3 de test et le recadrage d’une affiche. Aucune migration de production.
+
+Prochaine recette sur Windows et Batocera avec le catalogue réel. Contrôler les services distants et les suggestions de titres français. Les publicités utilisent des images fournies manuellement. Aucun déploiement sur show-experience.
+
+## Suivi antérieur
+
 - Dépôt `tommcol/declic-party`, branche `show-experience`.
 - Dernier commit de réalisation `0dbd5d8b16f0d38f7cc01ede4cdfac0f43920638`. Les commits de recette suivants sont visibles dans le journal Git.
 - Dernières exigences traitées F03, F21, F35 et F48. Les écarts E01 à E07 ont des corrections et recettes automatisées. E08 reste soumis à validation utilisateur. Lot 2 : campagne automatisée terminée sur l’environnement de test. Validation physique et mesures par jeu sur Batocera ouvertes, avec protocole publié.

@@ -1,6 +1,17 @@
-# Music Studio — analyse locale et déportée
+# Music Studio
 
-Accessible dans Accueil > Paramètres et outils > Music Studio. Le mode normal analyse sur le serveur qui héberge Déclic Party. Le mode réception est facultatif : il indexe les MP3, importe les analyses d'un autre ordinateur et ne lance pas l'analyse acoustique.
+Depuis l’accueil, ouvrir **Déclic Music Studio**. La bibliothèque est le premier écran. Le bouton **Plus** ouvre le tableau de bord historique, dont les outils d’analyse et le choix du dossier MP3.
+
+- Rechercher par titre ou interprète. Titre et Artiste déterminent aussi la colonne de navigation A–Z et 0–9. Cliquer sur un titre pour modifier sa fiche, sur son statut pour lancer une recherche ciblée. Les étoiles restent dans ce navigateur.
+- Le rouge indique un manque détecté pour les jeux (identité, audio, année, pochette ou œuvre attendue). L’orange indique un MP3, des paroles ou une vérification à compléter. Le vert indique une fiche vérifiée avec ressources disponibles. Le contrôle final de chaque jeu reste nécessaire.
+- Cocher des titres pour créer ou remplir une playlist. **Compléter les infos** propose les titres cochés, les résultats filtrés ou la bibliothèque entière. Vérifier le périmètre avant confirmation.
+- **Importer des MP3** depuis le navigateur du serveur local, hors soirée. FFprobe doit être disponible. Les MP3 avec balises titre et artiste (23 Mio maximum chacun) sont copiés dans le dossier configuré ou dans imports-mp3 sous le répertoire des données. Les fichiers d’origine sont conservés. Une identité ambiguë demande une vérification. Pour le karaoké, choisir Oui et confirmer les droits. Si la recherche aboutit, vérifier les paroles et leur synchronisation dans Karaoké.
+- **Visuels** accepte le dépôt d’une image ou un lien HTTPS direct compatible. Prévisualiser, recadrer au besoin et valider. Les publicités utilisent un visuel fourni manuellement. Pour une affiche TMDB, confirmer le titre français proposé lorsqu’il manque. Les résultats des services distants dépendent de leur disponibilité et des accès configurés.
+- **Catalogue ⇅** ouvre le transfert de métadonnées pour analyse externe. Contrôler les propositions avant application.
+
+## Analyse locale et déportée
+
+Le mode normal analyse sur le serveur qui héberge Déclic Party. Le mode réception est facultatif : il indexe les MP3, importe les analyses d'un autre ordinateur et ne lance pas l'analyse acoustique.
 
 ## Installation sur un seul ordinateur ou sur le PC de préparation
 

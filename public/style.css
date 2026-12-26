@@ -1444,3 +1444,48 @@
 .music-hub-candidate{padding:.8rem 0;border-bottom:1px solid #465465;display:grid;gap:.55rem}
 .music-hub-candidate audio{width:100%}
 @media(max-width:640px){.music-hub-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.music-hub-actions{display:grid;width:100%}.music-hub-top>[data-studio-home="advanced"]{margin-left:0}.music-hub-heading{display:block}.music-hub-search{align-items:flex-start}}
+
+/* Music Studio : bibliothèque locale */
+.shell:has(.mdesk){width:100%;max-width:1480px;padding:0 12px;margin:auto}
+body:has(.mdesk){background:#030918}
+.mdesk,.music-drop{color:#f3f7ff;background:radial-gradient(ellipse at 75% 0,#12336b,transparent 46%),#050f24;font:15px/1.35 system-ui,sans-serif;color-scheme:dark;padding:12px;border-radius:16px;box-sizing:border-box}
+.mdesk :is(header,nav,.msearch,.malpha,.mfilters,.mpage,footer),.music-drop .files>div{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-bottom:9px}
+.mdesk header{justify-content:space-between}
+.mdesk h1{font:bold clamp(18px,2.1vw,30px) system-ui;margin:0;color:#ffda61;text-transform:uppercase;letter-spacing:.04em}
+.mdesk :is(button,.btn,select,input[type=text]),.music-drop :is(button,select){background:#0b2041;color:#f1f6ff;font:600 14px system-ui;min-height:32px;height:auto;width:auto;border:1px solid #335c95;border-radius:8px;padding:6px 11px;cursor:pointer;box-shadow:none;text-transform:none;letter-spacing:normal}
+.mdesk nav button,.mdesk .malpha button{flex:1 0 auto;white-space:nowrap}
+.mdesk .malpha button{padding:4px 6px}
+.mdesk .msearch input{flex:1;min-width:190px;background:#020c20;border-color:#6298df;cursor:text}
+.mdesk select{max-width:230px}
+.mdesk :is(button:hover,button[aria-pressed=true],button.gold),.music-drop button.gold{background:linear-gradient(#ffe785,#ffbf1b);color:#061123;border-color:#ffc942}
+.mdesk button:disabled,.music-drop button:disabled{opacity:.45;cursor:default}
+.mdesk button.s1{color:#90edac}.mdesk button.s2,.mdesk [data-do=star]{color:#ffcd55}.mdesk button.s3{color:#ff8884}
+.mdesk .mfilters .gold{margin-left:auto}
+.mdesk .mrows{overflow:auto;max-height:max(280px,calc(100dvh - 380px));border:1px solid #3969a5;border-radius:12px;scrollbar-color:#4079c3 #07172f}
+.mdesk table{border-collapse:collapse;width:100%;font-size:14px;color:inherit;text-align:left;background:#050e24}
+.mdesk th{position:sticky;top:0;background:#123467;z-index:1}
+.mdesk :is(th,td){padding:4px 8px;border-bottom:1px solid #1d3658;text-align:left}
+.mdesk tr:nth-child(even){background:#0a1a34}.mdesk tbody tr:hover{background:#153761}
+.mdesk img{width:37px;height:37px;object-fit:cover;display:block;border-radius:4px}
+.mdesk table button{border:0;background:none;text-align:left;padding:3px;max-width:300px;overflow-wrap:anywhere;white-space:normal}
+.mdesk table [data-do=play]{border:1px solid #9dbce9;border-radius:50%;width:32px;text-align:center;font-size:19px}
+.mdesk table [data-do=star]{font-size:22px}
+.mdesk small{display:inline-block;background:#174c95;border-radius:20px;padding:3px 8px;margin:2px}
+.mdesk small+small{background:#883841}
+.mdesk .mpage{justify-content:center;margin:5px}
+.mdesk footer{background:#0a2146;border:1px solid #427ac1;padding:7px 14px;border-radius:12px}
+.mdesk footer span{flex:1;font-weight:650}
+.mdesk audio{width:65%;height:39px}
+.mdesk summary{cursor:pointer;color:#abcbff}
+.music-drop{width:min(720px,92vw);max-height:88vh;border:1px solid #588de3}
+.music-drop::backdrop{background:#020813cf}
+.music-drop .dropzone{display:grid;gap:14px;padding:24px;border:2px dashed #568de5;border-radius:12px}
+.music-drop .files{max-height:38vh;overflow:auto}
+.music-drop .files span{flex:1;overflow-wrap:anywhere}
+.music-drop output{width:100%;color:#ffdb75}
+@media(max-width:850px){.mdesk .malpha{display:grid;grid-template-columns:repeat(7,1fr)}.mdesk .mrows{max-height:55vh}.mdesk audio{width:100%}}
+.music-library [data-crop] canvas{display:block;width:min(240px,100%);height:auto;margin:10px auto}
+.mdesk .msearch select{line-height:1.3;padding-block:4px;height:36px}
+.mdesk table button:not(:hover){background:transparent;box-shadow:none;border-color:transparent}
+.mdesk table button[data-do=play]:not(:hover){border-color:#9bbcea}
+.mdesk [data-library-message]:not(:empty){padding:8px;color:#ffdc79}

@@ -20,8 +20,13 @@ try{
  browser=await chromium.launch({args:['--disable-gpu'],executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE||undefined});
  const page=await browser.newPage({viewport:{width:1440,height:900}});
  await page.goto(origin);
- // Music Studio opens its Music Studio dashboard before the library.
+ // La bibliothèque donne accès au tableau de bord avancé.
  await page.locator('[data-action="music-hub"]').click();
+ await page.locator('.mdesk tbody tr').first().waitFor();
+ assert.equal(await page.locator('.mdesk [data-do="alpha"]').count(),28);
+ await page.locator('.mdesk input[aria-label="Recherche musicale"]').fill('californication');
+ await page.locator('.mdesk tbody').getByText('Californication',{exact:true}).first().waitFor();
+ await page.locator('.mdesk [data-do="advanced"]').click();
  await page.locator('#official-music-hub').waitFor();
  await page.locator('[data-home-filters] button').first().waitFor();
  assert.equal(await page.locator('[data-home-filters] button').count(),4);
@@ -197,6 +202,7 @@ try{
  await page.locator('[data-action="music-hub"]').waitFor({state:'visible'});
  assert.equal(await page.locator('[data-action="music-hub"]').count(),1);
  await page.locator('[data-action="music-hub"]').click();
+ await page.locator('.mdesk [data-do="advanced"]').click();
  await page.locator('[data-studio-home="advanced"]').click();
  await page.locator('[data-home-advanced] [data-action="music-section"][data-value="automation"]').click();
  await page.locator('[data-action="music-section"][data-value="analysis"]').click();
@@ -218,6 +224,7 @@ try{
  await page.waitForFunction(value=>document.querySelector('[data-folder-current]')?.textContent.includes('Synchronisation : '+value),share);
  await page.reload();
  await page.locator('[data-action="music-hub"]').click();
+ await page.locator('.mdesk [data-do="advanced"]').click();
  await page.locator('[data-studio-home="advanced"]').click();
  await page.locator('[data-home-advanced] [data-action="music-section"][data-value="automation"]').click();
  await page.locator('[data-action="music-section"][data-value="analysis"]').click();

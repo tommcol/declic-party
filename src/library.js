@@ -985,6 +985,7 @@ export class MusicLibrary extends DurableObject {
     savedId=id;
    }else if(data.action==='image'){
     if(!this.musicResources.has(data.image))return {error:'Prévisualisez une image valide avant de confirmer.'};
+    if(kind==='work'&&!current.frenchTitle&&typeof data.frenchTitle==='string'&&data.frenchTitle.length<=500)next.frenchTitle=data.frenchTitle.trim();
     next={...next,image:data.image,status:'manual',imageSource:String(data.source||'Import local').slice(0,500)};
    }else if(data.action==='notApplicable'){
     next.status='notApplicable';next.candidates=[];next.retryAt=0;
@@ -1016,7 +1017,7 @@ export class MusicLibrary extends DurableObject {
   const albumResourceId=canonical(albumKey);
   const workName=screenWorkKey(item.work);
   const tags=item.playlists;
-  const workType=tags.includes('films')||tags.includes('disney')?'film':tags.includes('series')?'series':tags.includes('cartoons')?'cartoon':tags.includes('tv')||tags.includes('shows')?'tv':'';
+  const workType=tags.includes('films')||tags.includes('disney')?'film':tags.includes('series')?'series':tags.includes('cartoons')?'cartoon':tags.includes('tv')||tags.includes('shows')?'tv':tags.includes('ads')?'ads':'';
   const workResourceIds=(link?.work??(workName&&!item.workUnconfirmed&&workType?['work:'+workName+'|'+workType]:[])).map(canonical);
   const album=state.records[albumResourceId],cover=album?.image;
   const primaryWork=canonical(link?.primaryWork)||workResourceIds[0]||null;
@@ -2155,7 +2156,10 @@ export class MusicLibrary extends DurableObject {
   if(sort.startsWith('year'))matches.sort((a,b)=>Number(!a.year)-Number(!b.year)||
    (sort==='year'?a.year-b.year:b.year-a.year));
   const retries=this.previewRetryRows();
+  const custom=pageSize===10000&&params.playlists?.includes('mix')?this.savedPlaylists().filter(p=>!p.imported):[];
+  const member=this.playlistMatcher(new Map(custom.map(p=>[p.id,p])),pool);
   const tracks=matches.slice(offset,offset+pageSize).map(track=>({...this.describe(track),
+   ...(custom.length?{customLists:custom.filter(p=>member(p.id)(track)).map(p=>p.id)}:{}),
    excluded:Number(excluded),available:null,audioStatus:'unknown',...this.previewInfo(previews,track),...this.previewRetryInfo(retries,track.id)}));
   return {tracks,total:matches.length,next:offset+pageSize<matches.length?offset+pageSize:null,playable:null};
  }

@@ -8,7 +8,7 @@ export const musicResourceIssues={
 const states={manual:'Validée manuellement',verified:'Vérifiée',review:'À vérifier',missing:'Introuvable',temporary:'Erreur temporaire',notApplicable:'Non applicable'};
 const types={
  album:{album:'Album studio',live:'Album live',single:'Single',ep:'EP',compilation:'Compilation',soundtrack:'Bande originale',reissue:'Réédition',remaster:'Remaster',deluxe:'Deluxe'},
- work:{film:'Film',series:'Série',cartoon:'Dessin animé',disney:'Disney / Pixar',tv:'Émission',theme:'Générique',musical:'Comédie musicale',soundtrack:'Bande originale'}
+ work:{ads:'Publicité',film:'Film',series:'Série',cartoon:'Dessin animé',disney:'Disney / Pixar',tv:'Émission',theme:'Générique',musical:'Comédie musicale',soundtrack:'Bande originale'}
 };
 
 function fileData(file){
@@ -75,7 +75,8 @@ export async function showMusicResources(root,request,escape,{kind='album',id=''
   const row=view.records.find(row=>row.id===selected);
   body.querySelector('[data-resource-preview]').innerHTML=picture(draft.image)+'<p>'+escape(draft.source)+'</p>'+
    (track&&row&&kind==='album'?'<label>Appliquer à <select data-resource-scope><option value="album">Cette édition · '+row.tracks.length+' chanson(s)</option><option value="track">Cette chanson seulement</option></select></label>':'')+
-   button('Valider l’image','confirm')+button('Annuler','cancel');
+   (kind==='work'&&!row?.frenchTitle&&draft.source?.startsWith('TMDB · ')?'<label><input type="checkbox" data-use-french> Enregistrer le titre proposé en français « '+escape(draft.source.slice(7))+' »</label>':'')+
+   button('Recadrer','crop')+'<div data-crop></div>'+button('Valider l’image','confirm')+button('Annuler','cancel');
  }
  section.addEventListener('dragover',event=>{if(event.target.closest('[data-resource-drop]'))event.preventDefault();});
  section.addEventListener('drop',event=>{
@@ -111,6 +112,24 @@ export async function showMusicResources(root,request,escape,{kind='album',id=''
     }
     render();return;
    }
+   if(action==='crop'&&draft){
+    const area=body.querySelector('[data-crop]'),img=new Image();
+    img.src=draft.image;await img.decode();
+    area.innerHTML='<canvas width="600" height="'+(kind==='work'?900:600)+'"></canvas>'+['Zoom','Horizontal','Vertical'].map((name,i)=>'<label>'+name+' <input type="range" min="0" max="100" value="'+(i?50:0)+'"></label>').join('')+button('Appliquer le cadrage','apply-crop');
+    const canvas=area.querySelector('canvas'),ctx=canvas.getContext('2d');
+    area.oninput=()=>{
+     const [zoom,x,y]=[...area.querySelectorAll('input')].map(el=>Number(el.value)/100);
+     const scale=Math.max(canvas.width/img.width,canvas.height/img.height)*(1+zoom*2);
+     const w=img.width*scale,h=img.height*scale;
+     ctx.drawImage(img,(canvas.width-w)*x,(canvas.height-h)*y,w,h);
+    };
+    area.oninput();body.querySelector('[data-resource="confirm"]').disabled=true;return;
+   }
+   if(action==='apply-crop'&&draft){
+    const canvas=body.querySelector('[data-crop] canvas');
+    const bytes=canvas.toDataURL('image/jpeg',.92).split(',')[1];
+    preview({...await post({action:'upload',bytes}),source:draft.source});notify('Vérifie le cadrage avant validation.');return;
+   }
    if(action==='cancel'){draft=null;body.querySelector('[data-resource-preview]').replaceChildren();return;}
    busy=true;target.disabled=true;
    let data;
@@ -125,6 +144,7 @@ export async function showMusicResources(root,request,escape,{kind='album',id=''
     preview(data);notify('Image prête à valider.');return;
    }
    if(action==='search'||action==='force'){
+    if(row?.type==='ads'){notify('Ajoute le visuel publicitaire depuis un fichier ou un lien HTTPS.');return;}
     notify('Recherche en cours…');
     const result=await post({action:'search',id:selected,force:action==='force'});
     await load();
@@ -154,6 +174,7 @@ export async function showMusicResources(root,request,escape,{kind='album',id=''
    if(action==='confirm'){
     if(!draft)return;
     const individual=track&&(!row||body.querySelector('[data-resource-scope]')?.value==='track');
+    if(body.querySelector('[data-use-french]')?.checked)change.frenchTitle=draft.source.slice(7);
     Object.assign(change,draft,individual?{action:'track-image',id:track.id,revision}:{action:'image'});
    }
    const result=await post(change);
