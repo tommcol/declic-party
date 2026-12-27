@@ -193,7 +193,7 @@ async function verificationStep(owner,env,url,allowed){
     if(!allowed())return {job:next.job};
     const policy=next.job.automation?.settings;
     let candidate;
-    const metadata=async(track,fields)=>{const m=await (candidate??=deezerLibraryMetadata({...track,deezerId:track.creditCorrected?null:track.deezerId},new Map(),undefined,{albumDetails:fields.includes("genre"),strictEdition:true}));return m;};
+    const metadata=async(track,fields)=>{const m=await (candidate??=deezerLibraryMetadata({...track,deezerId:track.creditCorrected?null:track.deezerId},new Map(),undefined,{albumDetails:fields.includes("genre")||fields.includes("album"),strictEdition:true}));return m;};
     const results=t?await inspectVerification(next,{
      mp3Configured:env.musicAssistant?.configured()?.mp3Configured,
      classify:async track=>{
@@ -225,6 +225,7 @@ async function verificationStep(owner,env,url,allowed){
      },
      checkArtwork:async image=>{
       const target=new URL(image);if(target.protocol!=='https:'||!target.hostname.endsWith('.dzcdn.net'))throw Error('Adresse image non reconnue.');
+      if(env.musicResources)try{return await env.musicResources.prepareUrl(image);}catch{/* A working online image remains usable if local import fails. */}
       const response=await fetch(target,{redirect:'error',headers:{Range:'bytes=0-4095'},signal:AbortSignal.timeout(8000)});
       try{if(!response.ok||!response.headers.get('Content-Type')?.startsWith('image/'))throw Error('Image temporairement inaccessible.');}finally{await response.body?.cancel();}
      },

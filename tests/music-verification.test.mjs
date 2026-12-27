@@ -167,3 +167,28 @@ test('API locale du Worker : authentification, origines, pause, verrou concurren
  assert.equal(result.records.audio.status,'temporary-error');assert.equal(result.records.genre.status,'manual');
  assert.ok(result.records.audio.nextAt>Date.now());
 });
+
+test('Recette Lorie : les nouveaux champs restent visibles après réouverture de la base de test',async t=>{
+ await buildLocal();
+ const {MusicLibrary}=await import('../dist/local-worker.mjs');
+ const dir=await mkdtemp(join(tmpdir(),'declic-lorie-verification-'));
+ let storage=openStorage(dir,()=>{});t.after(async()=>{storage.close();await rm(dir,{recursive:true,force:true});});
+ const env={DECLIC_LOCAL:'true',musicResources:createMusicResources(dir)};
+ const call=(method,...args)=>storage.library('test',true,state=>new MusicLibrary({storage:state},env)[method](...args));
+ const id=call('allTracks').find(row=>row.artist==='Lorie'&&row.title==='À 20 ans').id;
+ const fields=['identity','album','year','genre','identifiers'];
+ call('verificationStart','track',id,fields);
+ const next=call('verificationNext');assert.equal(next.track.year,2003);assert.equal(next.track.album,undefined);
+ const record={trusted:true,recordingMbid:'cbda5ba0-c31e-4eb9-9c6f-db4b2f7d7b9f',isrc:'FR43U0200021',year:2002,album:'Tendrement',albumArtist:'Lorie',releaseYear:2002,releaseType:'album',releaseMbid:'920ab66b-571b-4214-a085-c4a7ba1822b6',genres:['europop'],genresConfirmed:true,durationSeconds:200};
+ const outcomes=await inspectVerification(next,{recording:async()=>record,cover:async()=>({url:'https://x.dzcdn.net/test.jpg',source:'Cover Art Archive'}),metadata:async()=>({providerId:'545841',isrc:record.isrc,versionType:'radio'})});
+ const expected=Object.fromEntries(Object.entries(next.records).map(([field,r])=>[field,r.signature]));
+ assert.equal(call('verificationFinish',next.job.id,next.job.cursor,expected,outcomes).job.status,'done');
+ call('verificationStart','track',id,['artwork']);
+ const second=call('verificationNext');assert.equal(second.track.releaseMbid,record.releaseMbid);
+ const artwork=await inspectVerification(second,{cover:async()=>({url:'https://x.dzcdn.net/test.jpg',source:'Cover Art Archive'})});
+ assert.equal(call('verificationFinish',second.job.id,second.job.cursor,Object.fromEntries(Object.entries(second.records).map(([field,r])=>[field,r.signature])),artwork).job.status,'done');
+ storage.close();storage=openStorage(dir,()=>{});
+ const {track,records}=call('verificationCard',id);
+ assert.equal(track.year,2003);assert.equal(records.year.value,2002);assert.equal(records.year.status,'review');
+ assert.equal(track.album,'Tendrement');assert.equal(track.albumArtist,'Lorie');assert.equal(track.releaseYear,2002);assert.equal(track.recordingMbid,record.recordingMbid);assert.equal(track.artwork,'https://x.dzcdn.net/test.jpg');assert.equal(track.durationSeconds,200);assert.equal(track.versionType,'radio');assert.deepEqual(track.genreLabels,['europop']);
+});

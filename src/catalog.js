@@ -1,5 +1,6 @@
 import {creditKey,creditParts,equalCredits} from './music-credits.js';
 import {versionFromDeezer} from './deezer-enrichment.js';
+import {baseVersionTitle} from '../public/music-versions.js';
 const THEMES={
  fr:{name:'Variété française',emoji:'🇫🇷',queries:['artist:"Jean-Jacques Goldman"','artist:"France Gall"','artist:"Céline Dion"','artist:"Stromae"']},
  pop:{name:'Pop & rock',emoji:'🎸',queries:['artist:"Queen"','artist:"Coldplay"','artist:"Michael Jackson"','artist:"ABBA"']},
@@ -83,7 +84,7 @@ function deezerCreditMatch(item,reference){
 }
 function deezerTitleMatch(item,reference){
  const wanted=musicExact(previewSearchTitle(reference)),parts=providerTitleParts(item);
- return musicExact(item.title)===wanted||parts.guests.length>0&&musicExact(parts.title)===wanted;
+ return musicExact(item.title)===wanted||parts.guests.length>0&&musicExact(parts.title)===wanted||identifiedRadioTitle(item,reference,previewSearchTitle(reference));
 }
 function deezerVersionMatch(item,reference){
  const version=versionFromDeezer(providerTitleParts(item).title,item.title_version,null);
@@ -95,6 +96,10 @@ export async function libraryPreviewMatch(reference){
  let found=false,uncertain=false;
  if(/^\d{1,20}$/.test(reference.deezerId||'')){
   try{const item=await deezer('/track/'+reference.deezerId);if(String(item.id)===reference.deezerId&&deezerCandidateMatch(item,reference)){found=true;const mapped=track(item);if(mapped)return {status:'found',hit:mapped};}}
+  catch(error){if(error.providerCode!==800)throw error;}
+ }
+ if(!reference.deezerId&&validMusicIsrc(reference.isrc)){
+  try{const item=await deezer('/track/isrc:'+reference.isrc.toUpperCase());if(deezerCandidateMatch(item,reference)&&sameMusicIsrc(reference.isrc,item.isrc)){found=true;const mapped=track(item);if(mapped)return {status:'found',hit:mapped};}}
   catch(error){if(error.providerCode!==800)throw error;}
  }
  const response=await deezer('/search',{q:(title+' '+primary).slice(0,180),limit:40});
@@ -120,6 +125,10 @@ function libraryArtwork(value){
  try{const url=new URL(value);return url.protocol==='https:'&&url.hostname.endsWith('.dzcdn.net')&&!url.username&&!url.password&&!url.port&&url.href.length<=500?url.href:null;}catch{return null;}
 }
 const musicExact=value=>String(value||'').normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+const validMusicIsrc=v=>/^[A-Z]{2}[A-Z0-9]{3}\d{7}$/i.test(v||'');
+const sameMusicIsrc=(a,b)=>validMusicIsrc(a)&&validMusicIsrc(b)&&a.toUpperCase()===b.toUpperCase();
+const identifiedRadioTitle=(item,input,title=input.title)=>sameMusicIsrc(input.isrc,item.isrc)&&(!input.versionType||input.versionType==='radio')&&versionFromDeezer(item.title,item.title_version,null)==='radio'&&musicExact(baseVersionTitle(item.title))===musicExact(title);
+const matchingMetadataEdition=(item,input)=>(!input.album||musicExact(item.album?.title)===musicExact(input.album))&&(!(input.deezerAssociation?.albumId||input.deezerAlbumId)||String(item.album?.id)===String(input.deezerAssociation?.albumId||input.deezerAlbumId));
 const playlistAlbumMemo=new Map();
 async function deezerImportAlbum(id,batch){
  const cached=playlistAlbumMemo.get(id);if(cached&&cached.until>Date.now())return cached.value;
@@ -130,6 +139,11 @@ async function deezerImportAlbum(id,batch){
 }
 export async function deezerLibraryMetadata(input, albumCache, suppliedTrack, options={}){
  let providerId=input.deezerId,t=suppliedTrack,editionAmbiguous=false,recordingConsensus=false,choices=[];
+ if(!providerId&&validMusicIsrc(input.isrc)&&creditParts(input.artist).length<=1){
+  try{const item=await deezer('/track/isrc:'+input.isrc.toUpperCase());
+   if(sameMusicIsrc(input.isrc,item.isrc)&&deezerCandidateMatch(item,input)&&matchingMetadataEdition(item,input)&&/^\d{1,20}$/.test(String(item.id))){t=item;providerId=String(item.id);}
+  }catch(error){if(error.providerCode!==800)throw error;}
+ }
  if(!providerId){
   const artist=String(input.artist||''),parts=creditParts(artist),multi=parts.length>1;
   const found=await deezer('/search',{q:(multi?previewSearchTitle(input)+' '+parts[0]:artist+' '+input.title).slice(0,180),limit:40});
@@ -147,7 +161,7 @@ export async function deezerLibraryMetadata(input, albumCache, suppliedTrack, op
   const candidateChoices=()=>matches.slice(0,8).map(row=>({providerId:String(row.id),album:String(row.album?.title||'').slice(0,120)}));
   const knownAlbum=input.deezerAlbumId||input.deezerAssociation?.albumId;
   if(knownAlbum)matches=matches.filter(row=>String(row.album?.id)===String(knownAlbum));
-  else if(input.album&&matches.some(row=>musicExact(row.album?.title)===musicExact(input.album)))matches=matches.filter(row=>musicExact(row.album?.title)===musicExact(input.album));
+  else if(input.album&&(input.isrc||matches.some(row=>musicExact(row.album?.title)===musicExact(input.album))))matches=matches.filter(row=>musicExact(row.album?.title)===musicExact(input.album));
   const keyOf=row=>{const url=libraryArtwork(row.album?.cover_medium||row.album?.cover_big);return url&&(url.match(/\/images\/cover\/([^/]+)\//i)?.[1]||url);};
   const coverKeys=matches.map(keyOf);
   if(matches.length!==1&&(options.strictEdition||!matches.length||coverKeys.some(key=>!key)||new Set(coverKeys).size!==1)){
@@ -163,7 +177,7 @@ export async function deezerLibraryMetadata(input, albumCache, suppliedTrack, op
  if(!/^\d{1,20}$/.test(providerId))throw Error('Référence Deezer invalide.');
  try{t=t||await deezer('/track/'+providerId);}
  catch(error){if(error.providerCode===800)return {id:input.id,choices:[]};throw error;}
- if(String(t.id)!==providerId||!deezerCandidateMatch(t,input))return {id:input.id,choices:[]};
+ if(String(t.id)!==String(providerId)||!deezerCandidateMatch(t,input)||validMusicIsrc(input.isrc)&&!input.deezerId&&(!sameMusicIsrc(input.isrc,t.isrc)||!matchingMetadataEdition(t,input)))return {id:input.id,choices:[]};
  const year=Number(String(t.release_date||'').match(/^\d{4}/)?.[0]);
  let genreLabels=[],genreRetry=false,albumLabel='',albumArtist='',albumYear=0,releaseDate=null,releaseType=null;
  const albumId=String(t.album?.id||'');

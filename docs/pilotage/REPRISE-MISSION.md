@@ -1,5 +1,10 @@
 # Reprise de la mission
 
+## Enrichissement des fiches transféré vers Show Experience — 27 décembre 2026
+
+Branche de référence unique show-experience, base e00687b. Transfert du correctif 2c268bf depuis music-studio, sans fusionner les branches : conservation des collaborations, des éditions ambiguës et des corrections de régie plus récentes. La chanson de référence reste inchangée dans le catalogue. Accès Deezer par ISRC, rapprochement suffixe radio avec preuve d’identité, détails d’édition et d’enregistrement, sélection prudente d’une édition originale, pochette locale et persistance d’un complément sur deux passes. Aucune modification du catalogue ni du fichier maître ; recette exclusivement sur une base SQLite temporaire. Référence de test : À 20 ans (Lorie), ISRC FR43U0200021. Deezer réel : EP A 20 Ans (2003-01-31), artiste Lorie, pop, radio, 200 s, pochette téléchargeable ; image CAA de Tendrement également téléchargée et décodée dans le dossier temporaire. MusicBrainz API HTTP 403 dans l’environnement de test, métadonnées de référence consultées sur ses pages publiques (première sortie 2002) et rejouées en simulation. Pas de lecture d’extrait ni de MP3. Tests ciblés 34/34 puis persistance en deux passes 9/9 après dernier changement ; contrôle général 426/426 avant ce dernier ajustement, audit npm 0 vulnérabilité. Contrôle préalable à la publication sur show-experience : 37/37 tests ciblés, 244 fichiers vérifiés, compilation locale OK, 435/435 tests généraux, audit npm 0 vulnérabilité (Node 24 de recette). À valider : requête MusicBrainz en direct et essai sur le poste Windows et sur Batocera de Thomas.
+
+
 ## Ergonomie de la régie et enchaînement des jeux — 27 décembre 2026
 
 Show-experience, base 8c74f32. Correction des remarques de recette : univers TV conservé pendant les playlists, QR réservé à la TV, panneaux repliables, régie à la taille de la fenêtre, équipes simplifiées et choix individuel/équipes propre à chaque jeu, diagnostic musical non déclenché à chaque sélection, extrait suivant automatique après préparation audio, visibilité karaoké selon compatibilité. Voir [navigation](../navigation-soiree.md).

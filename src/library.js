@@ -865,9 +865,19 @@ export class MusicLibrary extends DurableObject {
  verificationOverlay(track,stored,resources){
   if(!stored?.values)return track;
   const identity=verificationIdentityKey(track),values={};
-  const link=resources?.links?.[track.id];let album=Object.hasOwn(link||{},'album')?link.album:this.musicResources?.albumIdentity(track);
-  while(album&&resources?.records?.[album]?.mergedInto)album=resources.records[album].mergedInto;
-  for(const [key,row] of Object.entries(stored.values))if(row.identity===identity&&(key!=='artwork'||(row.albumResourceId||null)===(album||null))&&(row.provider||null)===(track.deezerId||null)&&(row.edition||null)===(track.deezerAssociation?.albumId||track.deezerAlbumId||track.releaseMbid||null)&&!track.protectedFields?.includes(key==='autoTags'?'tags':key)&&(Array.isArray(track[key])?!track[key].length:!track[key]))values[key]=row.value;
+  const link=resources?.links?.[track.id];
+  const albumOf=item=>{
+   let album=Object.hasOwn(link||{},'album')?link.album:this.musicResources?.albumIdentity(item);
+   while(album&&resources?.records?.[album]?.mergedInto)album=resources.records[album].mergedInto;
+   return album||null;
+  };
+  const editionOf=item=>item.deezerAssociation?.albumId||item.deezerAlbumId||item.releaseMbid||null;
+  const guarded=(key,row,item)=>row.identity===identity&&(row.provider||null)===(track.deezerId||null)&&(row.edition||null)===editionOf(item)&&(key!=='artwork'||(row.albumResourceId||null)===albumOf(item))&&!track.protectedFields?.includes(key==='autoTags'?'tags':key)&&(Array.isArray(track[key])?!track[key].length:!track[key]);
+  // The first pass resolves the album/recording reference. A later verification
+  // may then be guarded by that reference rather than the unmodified seed row.
+  for(const [key,row] of Object.entries(stored.values))if(guarded(key,row,track))values[key]=row.value;
+  const resolved={...track,...values};
+  for(const [key,row] of Object.entries(stored.values))if(!Object.hasOwn(values,key)&&guarded(key,row,resolved))values[key]=row.value;
   const year=values.year,tags=values.autoTags;delete values.autoTags;return {...track,...values,...(year?{yearSource:stored.values.year?.source||'MusicBrainz · ISRC'}:{}),...((year||tags)?{playlists:[...new Set([...track.playlists,...(tags||[]),...(year?[decadeId(year-year%10),'year-'+year]:[])])]}:{})};
  }
 
