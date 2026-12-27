@@ -138,3 +138,25 @@ test('La recherche accepte le crédit invité en suffixe, en gardant la priorit�
   assert.equal((await libraryPreviewMatch(reference)).status,'no-match');
  }finally{globalThis.fetch=original;}
 });
+
+test('Recette Lorie : accès Deezer par ISRC, suffixe radio et détails du single',async()=>{
+ const previous=globalThis.fetch,calls=[];
+ const input={title:'À 20 ans',artist:'Lorie',isrc:'FR43U0200021'};
+ const item={id:545841,title:'A 20 Ans (Radio Edit)',title_version:'Radio Edit',isrc:input.isrc,duration:200,artist:{name:'Lorie'},album:{id:71973,title:'A 20 Ans',cover_medium:'https://cdn-images.dzcdn.net/cover.jpg'}};
+ try{
+  globalThis.fetch=async url=>{const path=new URL(url).pathname;calls.push(path);if(path==='/track/isrc:FR43U0200021')return Response.json(item);if(path==='/album/71973')return Response.json({id:71973,title:'A 20 Ans',artist:{name:'Lorie'},release_date:'2003-01-31',record_type:'ep',genres:{data:[{name:'Pop'}]}});throw Error('Recherche superflue : '+path);};
+  const result=await deezerLibraryMetadata(input,new Map(),undefined,{strictEdition:true});
+  assert.equal(result.providerId,'545841');assert.equal(result.versionType,'radio');assert.equal(result.albumArtist,'Lorie');assert.equal(result.releaseYear,2003);assert.equal(result.durationSeconds,200);assert.ok(result.artwork);
+  assert.deepEqual(calls,['/track/isrc:FR43U0200021','/album/71973']);
+ }finally{globalThis.fetch=previous;}
+});
+
+test('ISRC : ne prend ni une autre version ni une autre édition déjà choisie',async()=>{
+ const previous=globalThis.fetch;
+ const input={title:'À 20 ans',artist:'Lorie',isrc:'FR43U0200021',album:'Tendrement'};
+ const single={id:545841,title:'A 20 Ans (Radio Edit)',isrc:input.isrc,artist:{name:'Lorie'},album:{id:71973,title:'A 20 Ans'}};
+ try{
+  globalThis.fetch=async url=>{const path=new URL(url).pathname;if(path.startsWith('/track/isrc:'))return Response.json(single);if(path==='/search')return Response.json({data:[]});throw Error('Route inattendue');};
+  const result=await deezerLibraryMetadata(input,new Map(),undefined,{strictEdition:true});assert.equal(result.providerId,undefined);
+ }finally{globalThis.fetch=previous;}
+});

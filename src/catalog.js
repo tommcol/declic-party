@@ -1,4 +1,5 @@
 import {versionFromDeezer} from './deezer-enrichment.js';
+import {baseVersionTitle} from '../public/music-versions.js';
 const THEMES={
  fr:{name:'Variété française',emoji:'🇫🇷',queries:['artist:"Jean-Jacques Goldman"','artist:"France Gall"','artist:"Céline Dion"','artist:"Stromae"']},
  pop:{name:'Pop & rock',emoji:'🎸',queries:['artist:"Queen"','artist:"Coldplay"','artist:"Michael Jackson"','artist:"ABBA"']},
@@ -86,10 +87,14 @@ export async function libraryPreviewMatch(reference){
   const contributors=new Set([musicExact(item.artist?.name),...(item.contributors||[]).filter(v=>!v.role||/^(main|featured|artist)$/i.test(v.role)).map(v=>musicExact(v.name))]);
   return parts.every(p=>contributors.has(p))&&[...contributors].every(p=>parts.includes(p));
  };
- const valid=item=>(!reference.versionType||String(item.id)===String(reference.deezerId)||reference.isrc&&item.isrc&&String(reference.isrc).toUpperCase()===String(item.isrc).toUpperCase()||versionFromDeezer(item.title,item.title_version,null)===reference.versionType)&& (exactTitle(item)||guestCreditMatch(item))&&detailsMatch(item)&&(!reference.isrc||!item.isrc||String(item.isrc).toUpperCase()===String(reference.isrc).toUpperCase());
+ const valid=item=>(!reference.versionType||String(item.id)===String(reference.deezerId)||reference.isrc&&item.isrc&&String(reference.isrc).toUpperCase()===String(item.isrc).toUpperCase()||versionFromDeezer(item.title,item.title_version,null)===reference.versionType)&& (exactTitle(item)||guestCreditMatch(item)||identifiedRadioTitle(item,reference,title))&&detailsMatch(item)&&(!reference.isrc||!item.isrc||String(item.isrc).toUpperCase()===String(reference.isrc).toUpperCase());
  let found=false,uncertain=false;
  if(/^\d{1,20}$/.test(reference.deezerId||'')){
   try{const item=await deezer('/track/'+reference.deezerId);if(String(item.id)===reference.deezerId&&valid(item)){found=true;const mapped=track(item);if(mapped)return {status:'found',hit:mapped};}}
+  catch(error){if(error.providerCode!==800)throw error;}
+ }
+ if(!reference.deezerId&&validMusicIsrc(reference.isrc)){
+  try{const item=await deezer('/track/isrc:'+reference.isrc.toUpperCase());if(valid(item)&&sameMusicIsrc(reference.isrc,item.isrc)){found=true;const mapped=track(item);if(mapped)return {status:'found',hit:mapped};}}
   catch(error){if(error.providerCode!==800)throw error;}
  }
  const response=await deezer('/search',{q:(title+' '+primary).slice(0,180),limit:40});
@@ -116,6 +121,11 @@ function libraryArtwork(value){
  try{const url=new URL(value);return url.protocol==='https:'&&url.hostname.endsWith('.dzcdn.net')&&!url.username&&!url.password&&!url.port&&url.href.length<=500?url.href:null;}catch{return null;}
 }
 const musicExact=value=>String(value||'').normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+const validMusicIsrc=v=>/^[A-Z]{2}[A-Z0-9]{3}\d{7}$/i.test(v||'');
+const sameMusicIsrc=(a,b)=>validMusicIsrc(a)&&validMusicIsrc(b)&&a.toUpperCase()===b.toUpperCase();
+const identifiedRadioTitle=(item,input,title=input.title)=>sameMusicIsrc(input.isrc,item.isrc)&&(!input.versionType||input.versionType==='radio')&&versionFromDeezer(item.title,item.title_version,null)==='radio'&&musicExact(baseVersionTitle(item.title))===musicExact(title);
+const matchingMetadataCredit=(item,input)=>(musicExact(item.title)===musicExact(input.title)||identifiedRadioTitle(item,input))&&musicExact(item.artist?.name)===musicExact(input.artist)&&(!input.isrc||!item.isrc||sameMusicIsrc(input.isrc,item.isrc));
+const matchingMetadataEdition=(item,input)=>(!input.album||musicExact(item.album?.title)===musicExact(input.album))&&(!(input.deezerAssociation?.albumId||input.deezerAlbumId)||String(item.album?.id)===String(input.deezerAssociation?.albumId||input.deezerAlbumId));
 const playlistAlbumMemo=new Map();
 async function deezerImportAlbum(id,batch){
  const cached=playlistAlbumMemo.get(id);if(cached&&cached.until>Date.now())return cached.value;
@@ -125,11 +135,16 @@ async function deezerImportAlbum(id,batch){
  return value;
 }
 export async function deezerLibraryMetadata(input, albumCache, suppliedTrack, options={}){
- let providerId=input.deezerId;
+ let providerId=input.deezerId,identifiedTrack=null;
+ if(!providerId&&validMusicIsrc(input.isrc)){
+  try{const item=await deezer('/track/isrc:'+input.isrc.toUpperCase());
+   if(sameMusicIsrc(input.isrc,item.isrc)&&matchingMetadataCredit(item,input)&&matchingMetadataEdition(item,input)&&/^\d{1,20}$/.test(String(item.id))){identifiedTrack=item;providerId=String(item.id);}
+  }catch(error){if(error.providerCode!==800)throw error;}
+ }
  if(!providerId){
   const found=await deezer('/search',{q:(input.artist+' '+input.title).slice(0,180),limit:40});
   if(!Array.isArray(found.data))throw Error('Réponse Deezer invalide.');
-  const matches=[...new Map((found.data||[]).filter(t=>musicExact(t.title)===musicExact(input.title)&&musicExact(t.artist?.name)===musicExact(input.artist)&&/^\d{1,20}$/.test(String(t.id))).map(t=>[String(t.id),t])).values()];
+  const matches=[...new Map((found.data||[]).filter(t=>musicExact(t.title)===musicExact(input.title)&&musicExact(t.artist?.name)===musicExact(input.artist)&&matchingMetadataEdition(t,input)&&/^\d{1,20}$/.test(String(t.id))).map(t=>[String(t.id),t])).values()];
   // Different track IDs can point to exactly the same cover. Only resolve
   // automatically if the album artwork is unambiguous, not by popularity.
   const keyOf=t=>{const url=libraryArtwork(t.album?.cover_medium||t.album?.cover_big);return url&&(url.match(/\/images\/cover\/([^/]+)\//i)?.[1]||url);};
@@ -139,9 +154,9 @@ export async function deezerLibraryMetadata(input, albumCache, suppliedTrack, op
  }
  if(!/^\d{1,20}$/.test(providerId))throw Error('Référence Deezer invalide.');
  let t;
- try{t=suppliedTrack||await deezer('/track/'+providerId);}
+ try{t=suppliedTrack||identifiedTrack||await deezer('/track/'+providerId);}
  catch(error){if(error.providerCode===800)return {id:input.id,choices:[]};throw error;}
- if(String(t.id)!==providerId||musicExact(t.title)!==musicExact(input.title)||musicExact(t.artist?.name)!==musicExact(input.artist))return {id:input.id,choices:[]};
+ if(String(t.id)!==String(providerId)||!matchingMetadataCredit(t,input)||!matchingMetadataEdition(t,input)||validMusicIsrc(input.isrc)&&!input.deezerId&&!sameMusicIsrc(input.isrc,t.isrc))return {id:input.id,choices:[]};
  const year=Number(String(t.release_date||'').match(/^\d{4}/)?.[0]);
  let genreLabels=[],genreRetry=false,albumLabel='',albumArtist='',albumYear=0,releaseDate=null,releaseType=null;
  const albumId=String(t.album?.id||'');

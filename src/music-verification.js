@@ -12,8 +12,8 @@ export function verificationSignature(t,field){
   mp3:[t.localId,t.localFile],
   artwork:[...edition,t.artwork,t.manualArtwork],
   poster:[t.work,t.workUnconfirmed,t.workResourceIds,t.workPoster],
-  identity:[],album:edition,year:[t.year,t.yearSource],genre:[t.genreLabels],
-  identifiers:[t.isrc,t.deezerId,t.recordingMbid,t.releaseMbid],classification:[t.classificationSource,t.classificationReview,t.genreLabels,t.playlists?.filter(p=>['rock','disco','dance','pop','var','rapfr','rapus','reggae','world','instrumental'].includes(p)).sort()]
+  identity:[],album:[...edition,t.albumArtist,t.releaseYear,t.releaseDate,t.releaseType],year:[t.year,t.yearSource],genre:[t.genreLabels],
+  identifiers:[t.isrc,t.deezerId,t.recordingMbid,t.releaseMbid,t.versionType,t.durationSeconds],classification:[t.classificationSource,t.classificationReview,t.genreLabels,t.playlists?.filter(p=>['rock','disco','dance','pop','var','rapfr','rapus','reggae','world','instrumental'].includes(p)).sort()]
  };
  return verificationCanon([...identity,...fields[field]]);
 }

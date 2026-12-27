@@ -1,6 +1,8 @@
 import {createKaraokeStore} from './karaoke-store.mjs';
 import {encodeSharedAnalysis,decodeSharedAnalysis} from './music-analysis-transfer.mjs';
 import {inferVersion} from '../public/music-versions.js';
+import {matchVerificationRecording} from './musicbrainz-verification.mjs';
+export {matchVerificationRecording} from './musicbrainz-verification.mjs';
 import {unlink,readdir,realpath,stat,readFile,writeFile,rename,mkdir} from 'node:fs/promises';
 import {statSync,readFileSync,realpathSync,existsSync,constants} from 'node:fs';
 import {access} from 'node:fs/promises';
@@ -103,26 +105,22 @@ export function linkedPerformances(work,recording,sourceRelation){
  }
  return {status:out.size||live.size?'found':'none',source:'MusicBrainz',recordingId:recording.id,liveVersions:[...live.values()].slice(0,30),workId:work.id,workTitle:String(work.title||'').slice(0,180),sourceIsCover:sourceRelation.attributes?.includes('cover')===true,versions:[...out.values()].sort((a,b)=>Number(b.kind==='cover')-Number(a.kind==='cover')).slice(0,20)};
 }
-// A unique exact textual match is a proposal; only an ISRC or recording MBID can certify it.
-export function matchVerificationRecording(data,track){
- const norm=relationKey,code=String(track.isrc||'').toUpperCase(),id=track.recordingMbid;
- const rows=Array.isArray(data?.recordings)?data.recordings:[];
- const exact=rows.filter(r=>relationUUID(r.id)&&norm(r.title)===norm(track.title)&&norm(relationArtist(r))===norm(track.artist)&&(!id||r.id===id)&&(!code||r.isrcs?.some(x=>String(x).toUpperCase()===code)));
- if((Number(data?.count)>25&&!id)||exact.length!==1)return null;
- const r=exact[0],trusted=Boolean(id||code),year=Number(String(r['first-release-date']||'').slice(0,4));
- const releases=(r.releases||[]).filter(x=>relationUUID(x.id)&&(!track.releaseMbid||x.id===track.releaseMbid)&&(!track.album||norm(x.title)===norm(track.album)));
- const release=releases.length===1?releases[0]:null;
- const isrcs=[...new Set((r.isrcs||[]).filter(x=>/^[A-Z]{2}[A-Z0-9]{3}\d{7}$/i.test(x)))];
- return {trusted,recordingMbid:r.id,year:year>=1900&&year<=new Date().getFullYear()?year:0,genres:[...new Set((r.genres||r.tags||[]).filter(g=>typeof g.name==='string'&&g.name.length<=100&&g.count>0).map(g=>g.name))].slice(0,8),album:release?.title||null,releaseMbid:release?.id||null,isrc:code|| (isrcs.length===1?isrcs[0]:null)};
-}
 export async function musicBrainzVerification(track){
  const quote=v=>String(v||'').replace(/[\\"]/g,'\\$&');
  if(track.recordingMbid&&relationUUID(track.recordingMbid)){
-  const r=await musicBrainzRequest('recording/'+track.recordingMbid,{inc:'artist-credits+isrcs+releases+genres'});
+  const r=await musicBrainzRequest('recording/'+track.recordingMbid,{inc:'artist-credits+isrcs+releases+release-groups+genres'});
   return matchVerificationRecording({recordings:[r],count:1},track);
  }
  const query=/^[A-Z]{2}[A-Z0-9]{3}\d{7}$/i.test(track.isrc||'')?'isrc:'+track.isrc:'recording:"'+quote(track.title)+'" AND artist:"'+quote(track.artist)+'"';
- return matchVerificationRecording(await musicBrainzRequest('recording',{query,limit:'25'}),track);
+ const search=await musicBrainzRequest('recording',{query,limit:'25'});
+ const result=matchVerificationRecording(search,track);
+ if(!result?.trusted)return result;
+ let record;
+ try{record=await musicBrainzRequest('recording/'+result.recordingMbid,{inc:'artist-credits+isrcs+releases+release-groups+genres'});}catch{return result;}
+ const full=matchVerificationRecording({recordings:[record],count:1},track);
+ if(!full)return null;
+ // Search and lookup may expose different release metadata; keep the dated search edition if lookup is incomplete.
+ return {...full,year:full.year||result.year,...(!full.releaseMbid&&result.releaseMbid?Object.fromEntries(['album','releaseMbid','albumArtist','releaseYear','releaseDate','releaseType'].map(k=>[k,result[k]])):{}),...(!full.genres.length&&result.genres.length?{genres:result.genres,genresConfirmed:result.genresConfirmed}:{})};
 }
 export async function musicBrainzVersions(track){
  const exact=(r)=>relationKey(r.title)===relationKey(track.title)&&relationKey(relationArtist(r))===relationKey(track.artist);

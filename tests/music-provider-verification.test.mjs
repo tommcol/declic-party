@@ -80,3 +80,51 @@ test('Une édition Deezer déjà associée conserve son fournisseur de pochette'
  });
  assert.equal(r.artwork.source,'Deezer');assert.equal(r.artwork.status,'verified');
 });
+
+// Reference metadata read from MusicBrainz's public recording/release pages on
+// 27/12/2026, shaped like the API for reproducibility. No network or audio.
+const lorie={title:'À 20 ans',artist:'Lorie',year:2003,isrc:'FR43U0200021',playlists:[]};
+const lorieId='cbda5ba0-c31e-4eb9-9c6f-db4b2f7d7b9f',originalId='920ab66b-571b-4214-a085-c4a7ba1822b6';
+const edition=(id,title,date,country,type='Album',secondary=[])=>({id,title,date,country,status:'Official','artist-credit':[{name:'Lorie'}],'release-group':{'primary-type':type,'secondary-types':secondary}});
+const lorieRecording={id:lorieId,title:'À 20 ans','artist-credit':[{name:'Lorie'}],isrcs:[lorie.isrc],length:200000,'first-release-date':'2002',genres:[{name:'europop',count:1}],releases:[
+ edition('01722368-d3bd-437a-886f-17614fee8b8f','Tendrement','2002','CA'),
+ edition('1d31a010-93a6-4332-bea8-473549c75f18','Tendrement','2002-12','FR'),
+ edition(originalId,'Tendrement','2002-09','FR'),
+ edition('aad77710-7988-4972-8fb0-f7a40a0a6a7e','À 20 ans','2003','FR','Single'),
+ edition('8364672a-8c82-4fb6-9159-e844700b45d5','Best Of','2005-04','FR','Album',['Compilation'])]};
+test('Recette Lorie : ISRC confirmé, album original, genre, durée et pochette associée ; année existante à vérifier',async()=>{
+ const calls=[];
+ const result=await inspectVerification({track:lorie,fields:['identity','album','year','genre','identifiers','artwork']},{
+  recording:async t=>matchVerificationRecording({count:1,recordings:[lorieRecording]},t),
+  cover:async t=>{calls.push(t.releaseMbid);return {url:'/api/music/resources/recette.jpg',source:'Cover Art Archive'};},
+  metadata:()=>{throw Error('La source MusicBrainz suffit');}
+ });
+ assert.equal(result.identity.status,'verified');
+ assert.deepEqual(result.album.fill,{album:'Tendrement',albumArtist:'Lorie',releaseYear:2002,releaseType:'album',releaseMbid:originalId});
+ assert.equal(result.identifiers.fill.recordingMbid,lorieId);assert.equal(result.identifiers.fill.durationSeconds,200);
+ assert.equal(result.year.status,'review');assert.equal(result.year.value,2002);
+ assert.deepEqual(result.genre.fill.genreLabels,['europop']);
+ assert.equal(result.artwork.status,'verified');assert.deepEqual(calls,[originalId]);
+});
+test('Suffixe radio edit : toléré seulement avec ISRC concordant ; une autre version reste distincte',()=>{
+ const radio={...lorieRecording,title:'À 20 ans (radio edit)'};
+ const find=(r,t)=>matchVerificationRecording({count:1,recordings:[r]},t);
+ assert.equal(find(radio,lorie).versionType,'radio');
+ assert.equal(find(radio,{...lorie,isrc:null}),null);
+ assert.equal(find(radio,{...lorie,isrc:'FRABC2600002'}),null);
+ assert.equal(find({...radio,title:'À 20 ans (remix)'},lorie),null);
+ assert.equal(find(radio,{...lorie,versionType:'live'}),null);
+});
+test('Une édition ambiguë ou une pochette protégée ne reçoit pas de remplacement automatique',async()=>{
+ const r={...lorieRecording,releases:[edition(originalId,'Tendrement','2002-09','FR'),edition('1d31a010-93a6-4332-bea8-473549c75f18','Tendrement','2002-09','FR')]};
+ assert.equal(matchVerificationRecording({count:1,recordings:[r]},lorie).releaseMbid,null);
+ const found=matchVerificationRecording({count:1,recordings:[lorieRecording]},lorie);
+ const result=await inspectVerification({track:{...lorie,album:'Mon album',artwork:'https://example.test/manual.jpg',protectedFields:['artwork']},fields:['album','identifiers']},{recording:async()=>found,metadata:async()=>({})});
+ assert.equal(result.album.status,'review');assert.equal(result.artwork,undefined);
+});
+test('Deezer complète les métadonnées de l’édition lorsque MusicBrainz ne trouve rien',async()=>{
+ const m={providerId:'123',album:'Tendrement',albumArtist:'Lorie',releaseYear:2002,releaseType:'album',genreLabels:['Pop'],isrc:lorie.isrc,versionType:'radio',durationSeconds:200};
+ const r=await inspectVerification({track:lorie,fields:['album','genre','identifiers']},{recording:async()=>null,metadata:async()=>m});
+ assert.equal(r.album.fill.albumArtist,'Lorie');assert.equal(r.album.fill.releaseYear,2002);
+ assert.equal(r.identifiers.fill.versionType,'radio');assert.equal(r.identifiers.fill.durationSeconds,200);
+});
