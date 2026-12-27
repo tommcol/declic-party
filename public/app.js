@@ -11,7 +11,7 @@ import {qcmVerdictForGame} from './qcm-verdict.js';
 import {ruleDemoSteps,gameRuleSummary,gameExample,recordingCredit} from './rule-demo.js';
 import {musicPreflight} from './preflight-music.js';
 import {emptyMusicPool,compatiblePlaylistGroups as filterPlaylistGroups,requiredPlaylistSize,rouletteGameEligible,rouletteGameSettings} from './selection-plan.js';
-import {gameStatus,hostBack,liveGameWarning,afterGameState,roundStartKey,hostAutoStartAllowed,nextTimelineStartKey,isEveningRegieView} from './host-navigation.js';
+import {gameStatus,hostBack,liveGameWarning,afterGameState,roundStartKey,hostAutoStartAllowed,nextRoundStartKey,isEveningRegieView} from './host-navigation.js';
 import {updateShowIdentity,normalizeLobbyPreview,playlistShowTheme,showRoundSummary,roundHighlights,vinylVoteCounts,showScene,showVenue,stageReaction,reactAvatars,regieLiveInstruction} from './show-shared.js';
 import {teamCards,teamGather,teamHost} from './team-ui.js';
 import {changeRoulette,rouletteView,rouletteAdvanceAt,wheelChoices,wheelSector,wheelTurn,roulettePresentation,wheelReel} from './roulette.js';
@@ -97,7 +97,7 @@ const hostCommandContext=hostEntry?{
  set catalogResults(value){catalogResults=value;},
  get catalogSearchType(){return catalogSearchType;},
  set catalogSearchType(value){catalogSearchType=value;},
- get checkPreview(){return checkPreview;},
+ get checkPreview(){return checkGamePreview;},
  get checkVinylImage(){return checkVinylImage;},
  get cinemaKey(){return cinemaKey;},
  get cinemaPreparation(){return cinemaPreparation;},
@@ -436,7 +436,7 @@ let gamePreferences=read('declic.gamePreferences',{});
 let advancedOpen=false;
 let invitationsOpen=false;
 let launchError='';
-const gamePreferenceKeys=['input','source','challenge','effect','count','duration','difficulty','explicit','settings','timelineMode','timelineCount','soundtrackCategory','soundtrackChoices','coversDirection','mountainLevels','mountainAttacks'];
+const gamePreferenceKeys=['input','source','challenge','effect','count','duration','difficulty','explicit','settings','timelineMode','timelineCount','soundtrackCategory','soundtrackChoices','coversDirection','mountainLevels','mountainAttacks','participation'];
 let invitationCode=null,invitationSvg='',tyrolienDraft={};
 let teamWakeLock=null,teamWakePending=false,teamFullscreen=false,choosingWhileGathering=false;
 const openTeamDetails=new Set();
@@ -481,7 +481,7 @@ function teamAdmin(){
  const editable=game.phase!=='paused';
  return teamHost(game.teamPlan,{editable,tyrolien:view==='setup'?config.musicGame==='tyrolien':Boolean(game.tyrolien||game.mountain),
   participantCount:game.teamPlan?.total??game.teams?.length??game.tyrolien?.participants?.length??0,
-  gatherable:true},esc).replace(/data-team-details="([^"]+)"/g,(match,key)=>openTeamDetails.has(key)?match+' open':match);
+  gatherable:true},esc).replace(/data-team-details="([^"]+)"(?! open)/g,(match,key)=>openTeamDetails.has(key)?match+' open':match);
 }
 document.addEventListener('toggle',event=>{
  const key=event.target.dataset?.teamDetails;
@@ -947,7 +947,6 @@ function render(){
   libraryLaunch={desk:true,initialSection:section};view='music-library';
  }
  eveningPresence();
- if(role==='host'&&view==='setup'&&['music','cast'].includes(setupStep))scheduleMusicPreflight();
  if(role==='host'&&['salon','setup'].includes(view)&&activeEvening&&!activeEvening.locked&&!preflightPending&&(preflightRoom!==activeEvening.code||Date.now()-preflightAt>30000))void refreshPreflight();
  if(role==='player'){
   warmPlayerGame(previewViewKey(game?.showPreview?.game||game?.musicGame));
@@ -971,7 +970,6 @@ function render(){
   ));
  }
  void syncTeamWake();
- if(view==='setup'&&playlistGroups?.length&&Date.now()-playlistLoadedAt>60000)playlistGroups=null;
  if(view==='setup'&&!playlistGroups)loadPlaylistGroups();
  const a=$('#app');
  if(role==='tv')a.dataset.answersOpen=String(game?.phase==='reveal'||roundWindow()==='open');
@@ -1030,7 +1028,7 @@ function render(){
   replaceChanged(a,role==='tv'?tvTeamCards(plan):teamCards(plan,role,teamId,esc),'team-cards');
   return;
  }
- if(role==='player'&&plan&&game.phase==='lobby'&&myPlannedTeam()&&!wheel){
+ if(role==='player'&&plan&&game.teamPlay&&game.phase==='lobby'&&myPlannedTeam()&&!wheel){
   a.classList.add('party-interface');
   replaceChanged(a,teamCards(plan,role,teamId,esc),'team-cards');
   return;
@@ -1067,7 +1065,7 @@ function render(){
    ...libraryLaunch,returnView:viewBeforeLibrary,favorites:()=>favoritePlaylists,
    favorite:togglePlaylistFavorite,isSelected:id=>selectedPlaylists.includes(id),
    select:(id,checked)=>{selectedPlaylists=checked?[...new Set([...selectedPlaylists,id])]:selectedPlaylists.filter(value=>value!==id);savePlaylistSelection();},
-   invalidate:()=>{playlistGroups=null;vinylPreparation=undefined;blindPreparation=undefined;battlePreparation=undefined;cinemaPreparation=undefined;},match:matchSpecialTrack,checkPreview,cardGames:musicCardCompatibility
+   invalidate:()=>{playlistGroups=null;recentGameProbes.clear();vinylPreparation=undefined;blindPreparation=undefined;battlePreparation=undefined;cinemaPreparation=undefined;},match:matchSpecialTrack,checkPreview,cardGames:musicCardCompatibility
   };
   if(options.desk)loadTool(region,()=>import('./music-workspace.js'),module=>module.openMusicWorkspace(region,hostRequest,esc,options));
   else loadTool(region,()=>import('./music-library.js'),module=>module.openMusicLibrary(region,hostRequest,esc,options));
@@ -1180,15 +1178,15 @@ function render(){
   }
   return;
  }
- const openRegieDetails=['.evening-preflight','.regie-extra','.show-regie-stats','.regie-exit','.regie-round-details']
+ const openRegieDetails=['.host-player-picker','.auto-choice','.evening-preflight','.regie-extra','.show-regie-stats','.regie-exit','.regie-round-details']
   .filter(selector=>a.querySelector(selector)?.open);
  const focusedSetupButton=a.querySelector('.game-setup button[data-action]:focus-visible');
  const priorSetupStep=a.querySelector('.game-setup')?.dataset.step;
  const focusedSetupHeading=a.querySelector('[data-setup-heading]:focus');
  if(role==='host'&&['salon','setup','studio','history'].includes(view)){
   let markup=view==='salon'?eveningSalon():view==='setup'?setupScreen():view==='history'?historyScreen():game?.hostPlayer?hostPlayerStudio():studio();
-  if(view==='studio'&&game?.mode==='phone'&&game.karaoke){const panel=karaokeHostMarkup(game.karaoke,game.phase);if(game.karaoke.active)markup='<main class="studio regie-studio">'+panel+'</main>';else if(markup.includes('class="control regie-controls"'))markup=markup.replace('<section class="control regie-controls">','<section class="control regie-controls">'+panel);else markup=markup.replace(/<main[^>]*>/,m=>m+panel);}
-  if(['salon','setup'].includes(view))markup=markup.replace(/<main[^>]*>/,m=>m+preflightMarkup());
+  if(view==='studio'&&game?.mode==='phone'&&game.karaoke){const panel=karaokeHostMarkup(game.karaoke,game.phase);if(panel&&game.karaoke.active)markup='<main class="studio regie-studio">'+panel+'</main>';else if(panel&&markup.includes('class="control regie-controls"'))markup=markup.replace('<section class="control regie-controls">','<section class="control regie-controls">'+panel);else if(panel)markup=markup.replace(/<main[^>]*>/,m=>m+panel);}
+  if(['salon','setup'].includes(view))markup=markup.replace(/<main[^>]*>/,m=>m+preflightMarkup()+(view==='setup'?hostPlayerSelector():''));
   renderDesk(a,markup);
  }else{
   a.innerHTML=`<div class="shell">${header()}${view==='catalog'?catalogScreen():view==='history'?historyScreen():view==='library'?library():view==='help'?help():view==='settings'?settingsScreen():studio()}${footer()}</div>`;
@@ -1721,14 +1719,8 @@ async function refreshPreflight(){
  catch(error){preflightRows=[];preflightError=error.message||'Diagnostic serveur indisponible.';}
  finally{preflightPending=false;if(['salon','setup'].includes(view))render();}
 }
-let musicPreflightKey='',musicPreflightRows=[],musicPreflightTimer=null,musicPreflightScheduled='',musicPreflightFlight=false;
+let musicPreflightKey='',musicPreflightRows=[],musicPreflightFlight=false;
 const selectionDiagnosticKey=()=>JSON.stringify([activeEvening?.code,config.musicGame,config.count,config.timelineCount,config.challenge,config.coversDirection,config.source,explicitPreference,[...selectedPlaylists].sort()]);
-function scheduleMusicPreflight(){
- const key=selectionDiagnosticKey();
- if(!selectedPlaylists.length||busy||key===musicPreflightKey||key===musicPreflightScheduled||musicPreflightFlight)return;
- clearTimeout(musicPreflightTimer);musicPreflightScheduled=key;
- musicPreflightTimer=setTimeout(()=>{musicPreflightScheduled='';void refreshMusicPreflight(key);},500);
-}
 async function refreshMusicPreflight(key){
  if(view!=='setup'||selectionDiagnosticKey()!==key||busy||musicPreflightFlight)return;
  musicPreflightFlight=true;musicPreflightKey=key;musicPreflightRows=[];
@@ -1739,13 +1731,6 @@ async function refreshMusicPreflight(key){
   const result=musicPreflight(tracks,{required:requiredPlaylistSize(settings),covers:settings.musicGame==='covers',screen,
    eligible:t=>(!explicitPreference||!t.preview?.explicit)&&(!t.manualAudio||t.preview)&&Boolean(specialEntry(t))&&(!screen||['covers','timeline','coversQuiz'].includes(settings.musicGame)||t.work&&!t.workUnconfirmed)});
   musicPreflightRows=result.rows;
-  // A bounded actual playback probe. Never mark all remote titles as tested.
-  if(result.probes.length&&!busy){
-   const checks=await Promise.allSettled(result.probes.map(path=>checkPreview(path)));
-   if(selectionDiagnosticKey()!==key||view!=='setup')return;
-   const good=checks.filter(check=>check.status==='fulfilled').length;
-   musicPreflightRows.push({label:'Test d’extraits',status:good===checks.length?'green':'orange',detail:good+' / '+checks.length+' source(s) testée(s), contrôle complet au lancement.'});
-  }
  }catch(error){if(selectionDiagnosticKey()===key)musicPreflightRows=[{label:'Sélection musicale',status:'orange',detail:error.message||'Diagnostic musical indisponible.'}];}
  finally{musicPreflightFlight=false;if(view==='setup')render();}
 }
@@ -1767,7 +1752,7 @@ function preflightMarkup(){
  const selection=selectedPlaylists.length;
  if(view==='setup'){
   if(selection&&musicPreflightKey===selectionDiagnosticKey()&&musicPreflightRows.length)rows.push(...musicPreflightRows);
-  else add('Playlists et extraits','orange',selection?'Analyse de la sélection en attente.':'Choisissez la musique ; les extraits seront vérifiés au lancement.');
+  else add('Playlists et extraits','orange',selection?'Sélection prête · contrôle audio au lancement. Revérifier permet de consulter les références du catalogue.':'Choisissez la musique ; les extraits seront vérifiés au lancement.');
  }
  const red=rows.filter(row=>row.status==='red').length,orange=rows.filter(row=>row.status==='orange').length;
  return `<details class="qcard evening-preflight"><summary>Vérification avant la soirée · ${red?'🔴 '+red+' problème(s)':orange?'🟠 '+orange+' point(s) à vérifier':'🟢 Opérationnel'}</summary><ul>${rows.map(row=>`<li><strong>${row.status==='green'?'🟢':row.status==='red'?'🔴':'🟠'} ${esc(row.label)}</strong> · ${esc(row.detail)}</li>`).join('')}</ul><div class="row"><button class="btn ghost" data-action="preflight-refresh" ${preflightPending?'disabled':''}>Revérifier</button><button class="btn ghost" data-action="preflight-audio">Tester le son</button>${preflightAudioTest===output&&!audioOK?'<button class="btn ghost" data-action="preflight-audio-confirm">Son entendu</button>':''}<button class="btn ghost" data-action="screen">Ouvrir la TV</button><button class="btn ghost" data-action="diagnostic-download">Télécharger le diagnostic</button></div></details>`;
@@ -1795,6 +1780,7 @@ function eveningSalon(){
 }
 
 function resetMusicForNextGame(){
+ pendingRoundStart=null;
  selectedPlaylists=[];catalogPool=emptyMusicPool();config.catalogFrom='themes';persistPool();savePlaylistSelection();saveConfig();
  playlistShortlist=null;surprisePending=false;
  blindPreparation=undefined;cinemaPreparation=undefined;battlePreparation=undefined;vinylPreparation=undefined;
@@ -1879,13 +1865,13 @@ function monitorLink(){
 function deskSpectacle(){
  const controls=Object.entries(SHOW_EFFECTS).filter(([effect])=>effect!=='card');
  const levels=[['excerpt','Extrait',desk.master],['ambience','Ambiance',desk.ambience],['effects','Effets',desk.effects]];
- return `<section class="desk-spectacle" aria-labelledby="show-heading"><div class="desk-group-title">
-  <h2 id="show-heading">Spectacle</h2><button class="btn ghost" data-action="show-auto" aria-pressed="false"></button></div>
+ return `<details class="desk-spectacle"><summary id="show-heading">Spectacle · cartoucheur et son</summary><div class="desk-group-title">
+  <button class="btn ghost" data-action="show-auto" aria-pressed="false"></button></div>
   <div class="desk-show-controls">${controls.map(([effect,label])=>`<button class="btn ghost" data-action="show-cue" data-value="${effect}">${label}</button>`).join('')}</div>
   <div class="desk-mix" aria-label="Mixage du son">${levels.map(([channel,label,value])=>`<label>${label}
    <input type="range" data-mix="${channel}" min="0" max="100" value="${Math.round(value*100)}">
    <output data-level="${channel}">${Math.round(value*100)} %</output></label>`).join('')}</div>
-  <div class="desk-audio-toggles"></div></section>`;
+  <div class="desk-audio-toggles"></div></details>`;
 }
 const deskCommandSlots=[
  ['Démarrer', 'button[data-action="play"],button[data-action="new-game"]'],
@@ -1921,11 +1907,6 @@ function mountDeskCommands(content){
  }
  content.prepend(rail);
 }
-function fitDesk(){
- document.documentElement.style.setProperty('--desk-fit',String(Math.min(innerWidth/1440,innerHeight/810,1)));
-}
-addEventListener('resize',fitDesk);
-fitDesk();
 function renderDesk(root,markup){
  if(!root.querySelector('.desk-shell')){
   root.innerHTML=`<div class="desk-shell shell">${header()}<div class="desk-layout">
@@ -1957,15 +1938,15 @@ function renderDesk(root,markup){
  inviteButton.setAttribute('aria-pressed',String(Boolean(game?.tvInvitation)));
  shell.toggleAttribute('data-live-desk',live);
  shell.toggleAttribute('data-safe-desk',live&&Boolean(game?.hostPlayer||game?.settings?.autoHost));
- if(!live&&['round','scores','show','events'].includes(deskTab))deskTab='participants';
+ if(!live&&['round','scores','show','events'].includes(deskTab)||view==='setup'&&deskTab==='teams'&&!sharedTeamsSelected())deskTab='participants';
  const content=root.querySelector('.desk-content');
  const supplement=root.querySelector('.desk-supplement');
  const spectacle=root.querySelector('.desk-spectacle');
  const spectacleParent=live?supplement.parentElement:content.parentElement;
- if(spectacle.parentElement!==spectacleParent)spectacleParent.append(spectacle);
+ if(spectacle.parentElement!==spectacleParent){spectacle.open=false;spectacleParent.append(spectacle);}
  content.parentElement.dataset.view=view;
  if(content.dataset.view!==view||content.deskMarkup!==markup){
-  const openPanels=['.evening-preflight','.automatic-rescue','.regie-exit','.regie-round-details','.regie-game-stats','#setup-invitations','details:has([data-desk-score-list="evening"])']
+  const openPanels=['.host-player-picker','.auto-choice','.evening-preflight','.automatic-rescue','.regie-exit','.regie-round-details','.regie-game-stats','#setup-invitations','details:has([data-desk-score-list="evening"])']
    .filter(selector=>content.querySelector(selector)?.open||supplement.querySelector(selector)?.open);
   const focusedCommand=content.querySelector('button:is([data-action="pause"],[data-action="resume"],[data-action="restart-round"],[data-action="cancel-round"],[data-action="skip"]):focus');
   const search=content.querySelector('#setup-playlist-search:focus');
@@ -2141,7 +2122,10 @@ function renderDeskSide(){
  $('.desk-player-search').hidden=deskTab!=='participants';
  panel.hidden=showTab||detailsTab;
  supplement.hidden=!detailsTab;
- $('.desk-spectacle').hidden=liveDesk&&!showTab;
+ const spectacle=$('.desk-spectacle');
+ const wasHidden=spectacle.hidden;
+ spectacle.hidden=liveDesk&&!showTab;
+ if(showTab&&wasHidden)spectacle.open=true;
  for(const section of supplement.children)section.hidden=section.dataset.deskDetail!==deskTab;
  if(detailsTab&&!Array.from(supplement.children).some(section=>!section.hidden)){
   panel.hidden=false;
@@ -2173,7 +2157,7 @@ function renderDeskSide(){
   const present=new Set(game?.connectedPlayers||[]);
   const phoneMode=game?.mode==='phone';
   const roundLive=['playing','paused','reveal'].includes(game?.phase);
-  markup=`<div class="desk-group-title"><h2>Participants</h2>${phoneMode?`<button class="btn ghost" data-action="desk-tab" data-value="teams">Équipes</button>`:''}</div>
+  markup=`<div class="desk-group-title"><h2>Participants</h2>${phoneMode&&(view==='setup'?sharedTeamsSelected():!liveDesk||game.teamPlay)?`<button class="btn ghost" data-action="desk-tab" data-value="teams">Équipes</button>`:''}</div>
    <p class="desk-presence">${players.length} inscrit${players.length===1?'':'s'}${phoneMode?` · ${present.size} connecté${present.size===1?'':'s'} · ${players.filter(player=>!present.has(player.id)).length} déconnectés`:''}</p>
    ${visible.length?`<ul class="desk-players">${visible.map(player=>{
     const responded=game?.answers?.[player.id]?.attempts>0;
@@ -2308,11 +2292,12 @@ function receiveShowCue(message){
 function startRequirement({players, plan, teams, minimum, tyrolien}){
  const count=teams?(plan?.groups.length||2):0;
  if(tyrolien&&count>6)return 'Le Tyrolien accepte de 2 à 6 équipes. Réduisez le nombre d’équipes.';
+ if(teams&&!plan)return 'Préparez les équipes avant de démarrer.';
  const required=Math.max(minimum,count);
  if(players<required){
   return `${players} ${players<=1?'joueur':'joueurs'} sur ${required}${count?` pour former ${count} équipes (un joueur minimum par équipe)`:''}.`;
  }
- if(teams&&plan?.mode==='free'){
+ if(teams&&plan&&plan.mode!=='auto'){
   const empty=plan.groups.filter(group=>!group.members.length);
   if(empty.length)return 'Équipes sans joueur · '+empty.map(group=>group.name).join(', ');
   if(plan.unassigned.length)return `${plan.unassigned.length} ${plan.unassigned.length===1?'joueur doit encore choisir son équipe':'joueurs doivent encore choisir leur équipe'}.`;
@@ -2426,7 +2411,7 @@ function audioIntroNotice(){
 }
 function hostPlayerSelector(){
  if(role!=='host'||!game||game.mode!=='phone'||!['lobby','finished'].includes(game.phase))return '';
- return `<section class="host-player-picker"><h3>L’animateur joue-t-il aussi ?</h3><p class="help">Désignez votre pseudo après avoir rejoint la soirée sur votre téléphone.</p><div class="row"><button class="btn ghost" data-action="host-player-select" data-value="" aria-pressed="${!game.hostPlayer}">Animateur uniquement</button>${game.teams.map(t=>`<button class="btn ghost" data-action="host-player-select" data-value="${esc(t.id)}" aria-pressed="${game.hostPlayer===t.id}">${esc(t.name)}</button>`).join('')}</div></section>`;
+ return `<details class="host-player-picker"><summary>L’animateur joue-t-il aussi ? · ${esc(game.teams.find(t=>t.id===game.hostPlayer)?.name||'Animateur uniquement')}</summary><p class="help">Désignez votre pseudo après avoir rejoint la soirée sur votre téléphone.</p><div class="row"><button class="btn ghost" data-action="host-player-select" data-value="" aria-pressed="${!game.hostPlayer}">Animateur uniquement</button>${game.teams.map(t=>`<button class="btn ghost" data-action="host-player-select" data-value="${esc(t.id)}" aria-pressed="${game.hostPlayer===t.id}">${esc(t.name)}</button>`).join('')}</div></details>`;
 }
 function hostPlayerStudio(){
  const ph=game.phase;const {received,total}=deskAnswerCount();const name=game.teams.find(t=>t.id===game.hostPlayer)?.name||'Animateur';
@@ -2968,7 +2953,7 @@ async function ensureAudio(q=currentQ()){
  audioLoading=loading;
  try{await loading.promise;}finally{if(audioLoading===loading)audioLoading=null;}
 }
-let autoAttempt=null,pendingTimelineStart=null;
+let autoAttempt=null,pendingRoundStart=null;
 async function startStudioRound(automatic=false){
  const question=currentQ(), code=room, phase=game?.phase, connection=ws;
  const attemptKey=roundStartKey(game,code);
@@ -3052,6 +3037,15 @@ async function hostRequest(path,method='GET',data){
  const result=await response.json();
  if(!response.ok)throw Object.assign(Error(result.error),{status:response.status});
  return result;
+}
+const recentGameProbes=new Map();
+async function checkGamePreview(path){
+ const previous=recentGameProbes.get(path);
+ if(previous&&Date.now()-previous.at<300000)return previous.promise;
+ const entry={at:Date.now(),promise:checkPreview(path)};
+ recentGameProbes.set(path,entry);
+ if(recentGameProbes.size>256)recentGameProbes.delete(recentGameProbes.keys().next().value);
+ try{await entry.promise;}catch(error){if(recentGameProbes.get(path)===entry)recentGameProbes.delete(path);throw error;}
 }
 async function checkPreview(path){
  if(!/^\/api\/music\/(?:preview\/\d{1,20}|local\/[a-f0-9]{32}(?:\/\d{1,3})?)$/.test(path||''))throw Error('Extrait invalide.');
@@ -3634,7 +3628,7 @@ function connect(){
    if(firstState){stableAt=performance.now();networkNotice(reconnectAttempt>0?'Connexion rétablie':'');if(role==='tv')tvRecovery.recover(message.state);if(role==='tv'||role==='host')lastEvent=message.state.event?.id;}
    game=message.state;
    if(role==='tv'&&Object.hasOwn(game,'tvCeremony'))restoreTVCeremony(game);
-   if(pendingTimelineStart&&pendingTimelineStart!==roundStartKey(game,room)&&pendingTimelineStart!==nextTimelineStartKey(game,room))pendingTimelineStart=null;
+   if(pendingRoundStart&&pendingRoundStart!==roundStartKey(game,room)&&pendingRoundStart!==nextRoundStartKey(game,room))pendingRoundStart=null;
    // A previous launch may have been lost during transport. Retry only after
    // the server confirms the round is still ready, never after an audio error.
    if(firstState&&role==='host'&&game.phase==='ready'&&!audioError)autoAttempt=null;
@@ -3684,7 +3678,7 @@ function connect(){
  socket.onclose=async event=>{
   stopTimers();
   if(ws!==socket)return;
-  pendingTimelineStart=null;
+  pendingRoundStart=null;
   networkNotice(event.code===4001?'':'Connexion perdue · reconnexion automatique');
   connected=false;
   if(event.code===4002){socket.superseded=true;clearTimeout(reconnect);networkNotice('Session ouverte sur un autre écran. Actualisez pour la reprendre.');render();return;}
@@ -3768,8 +3762,8 @@ setInterval(()=>{
    soloVoteKey=key;void rehearsalRequest({type:'game-vote',questionId:q.id}).catch(error=>toast(error.message));
   }
  }
- if(role==='host'&&ph==='ready'&&!busy&&pendingTimelineStart===roundStartKey(game,room)&&connected&&(game.mode!=='phone'||ws?.stateReceived)){
-  pendingTimelineStart=null;
+ if(role==='host'&&view==='studio'&&ph==='ready'&&!busy&&pendingRoundStart===roundStartKey(game,room)&&(game.mode!=='phone'||connected&&ws?.stateReceived)){
+  pendingRoundStart=null;
   void startStudioRound(false);
  }else if(role==='host'&&ph==='ready'&&(game.mountain||game.settings?.autoHost||game.hostPlayer))void startStudioRound(true);
  if(game.tyrolien){
@@ -3786,7 +3780,7 @@ setInterval(()=>{
  const advance=$('[data-action="host-player-advance"]');if(advance)advance.disabled=now<Number(advance.dataset.notBefore||0);
  const mountainClock=$('[data-ty-clock]');
  if(mountainClock)setText(mountainClock,Math.max(0,Math.ceil((game.nextAt-now)/1000))+' s');
- if(role==='host'&&game.mode==='usb'&&ph==='reveal'&&game.nextAt&&now>=game.nextAt){send({type:'next'});return;}
+ if(role==='host'&&game.mode==='usb'&&ph==='reveal'&&game.nextAt&&now>=game.nextAt){pendingRoundStart=nextRoundStartKey(game,room);send({type:'next'});return;}
  if(ph==='playing'){
   if(role==='host'&&now>=game.startAt&&now<game.endAt){const heard=currentQ()?.trackId;if(heard&&!eveningUsage.songs.includes(heard))rememberUsage('songs',[heard]);if(audioReady&&desk.id===currentQ()?.id||tvAudioOwner)rememberExcerpt(currentQ());}
   if(role==='host')warmNextSequence();
@@ -4034,7 +4028,7 @@ addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(
   }catch{toast('Diagnostic indisponible : vérifiez la connexion à la régie.');}
   return;
  }
- if(act==='preflight-refresh'&&role==='host'){musicPreflightKey='';void refreshPreflight();render();return;}
+ if(act==='preflight-refresh'&&role==='host'){musicPreflightKey='';void refreshPreflight();if(view==='setup'&&selectedPlaylists.length)void refreshMusicPreflight(selectionDiagnosticKey());render();return;}
  if(act==='preflight-audio'&&role==='host'){
   if(gameStatus(game)==='active'&&!['lobby','finished'].includes(game?.phase)){toast('Terminez la manche avant de tester le son.');return;}
   if(tvAudioOwner){toast('Sortie TV active : utilisez le test sonore sur l’écran TV.');return;}
@@ -4059,10 +4053,10 @@ addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(
  if(role==='host'&&act==='music-studio'){viewBeforeLibrary=view;libraryLaunch={desk:true,initialSection:'settings'};view='music-library';eveningPresence();await presenceTail;render();return;}
  if(act==='home'){if(role!=='host')return;if(role==='host'&&game&&gameStatus(game)==='empty')publishLobbyPreview('welcome');view='home';void loadEvening();return;}
  if(act==='library'||act==='help'){view=act;render();return;}
- if(act==='teams-config'){send({type:act,count:Number(v)});return;}
- if(act==='teams-mode'){send({type:act,mode:v});return;}
+ if(act==='teams-config'){send({type:act,count:Number(v),mode:'auto'});return;}
+ if(act==='teams-mode'){send({type:act,mode:v,open:v==='free'});return;}
  if(act==='teams-open'){send({type:act,open:!game?.teamPlan?.open});return;}
- if(act==='teams-shuffle'){send({type:act});return;}
+ if(act==='teams-shuffle'){if(game?.teamPlan?.mode!=='auto')send({type:'teams-mode',mode:'auto',open:false});else send({type:act});return;}
  if(act==='teams-choose'){choosingWhileGathering=false;send({type:act,group:v});return;}
  if(act==='teams-gather'){send({type:act,active:!game?.teamPlan?.gather});return;}
  if(act==='teams-pick-during-gather'){choosingWhileGathering=true;render();return;}
@@ -4075,9 +4069,11 @@ addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(
  }
  if(act==='music-game'){surprisePending=false;selectGame(v);return;}
  if(act==='setup-step'){
+  if(v==='music'&&Date.now()-playlistLoadedAt>60000&&!playlistRequest)playlistGroups=null;
   setupStep=v;
   publishSetupPreview();
   render();$('[data-setup-heading]')?.scrollIntoView({block:'nearest'});
+  if(v==='cast')syncSetupTeams();
   if(v==='music'&&surprisePending&&preferredModes.playlist!=='manual')await startWheel('playlist',preferredModes.playlist);
   return;
  }
@@ -4131,7 +4127,7 @@ addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(
   }else if(key==='participation'||key==='randomTeamCount'||key==='timelineMode'||key==='soundtrackCategory'||key==='coversDirection'||key==='source'){
    config[key]=v;
   }
-  if(key==='participation'&&sharedTeamsSelected()&&!game?.teamPlan&&game?.mode==='phone')send({type:'teams-config',count:2});
+  if(key==='participation')syncSetupTeams();
   saveConfig();render();return;
  }
  if(act==='question-count'){customQuestionCount=v==='custom';if(!customQuestionCount){config[config.musicGame==='timeline'?'timelineCount':'count']=questionCount(v);saveConfig();}render();return;}
@@ -4198,11 +4194,12 @@ addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(
   await launch(battlePreparation.questions);return;
  }
  if(act==='launch'){if(ceremony)publishCeremony(false);await launch();return;}
- if(act==='next'&&game?.settings?.timelineMode&&game.phase==='reveal'&&game.questions[game.index+1]){
+ if(act==='next'&&nextRoundStartKey(game,room)){
   if(busy)return;
-  const next=nextTimelineStartKey(game,room);
-  if(pendingTimelineStart===next)return;
-  pendingTimelineStart=next;
+  if(game.mountain?.showUntil>roundNow()){toast('Laissez le Tyrolien atteindre son palier.');return;}
+  const next=nextRoundStartKey(game,room);
+  if(pendingRoundStart===next)return;
+  pendingRoundStart=next;
   // Advance to a ready state first. If decoding fails, Skip is available,
   // and a successful launch follows the common audio/TV readiness checks.
   send({type:'next',questionId:currentQ()?.id});
@@ -4451,6 +4448,15 @@ const gameIcons={
  covers:'<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
  survival:'<path d="m13 2-9 12h7l-1 8 10-12h-7z"/>'
 };
+function syncSetupTeams(){
+ if(game?.mode!=='phone'||!['lobby','finished'].includes(game.phase))return;
+ if(sharedTeamsSelected()){
+  if(!game.teamPlan)send({type:'teams-config',count:2,mode:'auto'});
+ }else if(game.teamPlan){
+  if(game.teamPlan.open)send({type:'teams-open',open:false});
+  if(game.teamPlan.gather)send({type:'teams-gather',active:false});
+ }
+}
 function selectGame(v,publish=true){
   if(!availableGame(v))return;
   if(v==='tyrolien')warmTyrolien();
@@ -4458,12 +4464,12 @@ function selectGame(v,publish=true){
   if(v==='timeline'){selectedPlaylists=selectedPlaylists.filter(id=>!isChronologyPlaylist(id));savePlaylistSelection();if(playlistCategory==='decades')playlistCategory='genres';}
   advancedOpen=false;customQuestionCount=false;
   Object.assign(config,{musicGame:v,universe:'music',source:'catalog',challenge:v==='covers'?'coverChoice':'title',effect:'normal',input:'qcm',
-   count:10,duration:30,difficulty:'balanced',explicit:false,timelineMode:'collective',timelineCount:5,
+   count:10,duration:30,difficulty:'balanced',explicit:false,participation:'individual',timelineMode:'collective',timelineCount:5,
    soundtrackCategory:'soundtrack',soundtrackChoices:4,coversDirection:'cover',settings:gameSettings()},gamePreferences[v]);
   if(!['blind','tyrolien'].includes(v)){config.input='qcm';config.source='catalog';}
   if(rehearsal.active&&soloMode){config.mode='phone';config.input='qcm';config.participation='individual';config.settings.listening='continuous';config.settings.autoHost=automaticChoicesAvailable();config.settings.autoNext=true;config.settings.autoNextSeconds=8;}
   config.explicit=!explicitPreference;saveConfig();
-  if(publish){publishSetupPreview();if(rehearsal.active&&soloMode==='humans'&&v==='tyrolien'&&game?.mode==='phone'&&(!game.teamPlan||!Object.keys(game.teamPlan.assignments||{}).length)){send({type:'teams-config',count:2});send({type:'teams-mode',mode:'auto'});}}
+  if(publish){syncSetupTeams();publishSetupPreview();}
   render();
  }
 function fixedGameMusic(id=config.musicGame){
@@ -4725,7 +4731,9 @@ function availableGame(id){
 }
 function musicGames(...args){return hostViews.musicGames(hostViewContext,...args);}
 function invitationMarkup(code=room,linked=false){
- if(!code||!qrcode)return '';
+ if(!code)return '';
+ if(role==='host')return `<div class="answerbox room-code">${esc(code)}</div>`;
+ if(!qrcode)return '';
  const destination='/join?'+new URLSearchParams({code});
  if(invitationCode!==code){
   const qr=qrcode(0,'M');

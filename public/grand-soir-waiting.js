@@ -9,9 +9,9 @@ export const LOGO_ALT='Déclic Party — Grand Soir';
 export function shouldShowWaiting(game,{wheel,ceremony,preview}={}){
  if(wheel||ceremony||game?.karaoke?.active||game?.teamPlan?.gather||game?.teamPlan?.open)return false;
  const status=gameStatus(game);
- if(status==='finished')return ['welcome','world'].includes(preview?.stage);
+ if(status==='finished')return preview?.stage==='welcome';
  if(status!=='empty')return false;
- return !game||!['rules','cast'].includes(preview?.stage);
+ return !['rules','world','cast'].includes(preview?.stage);
 }
 
 export function waitingMarkup(controls=''){
@@ -24,7 +24,7 @@ export function waitingMarkup(controls=''){
 export function tvInvitationMode(game,{room,waiting=false,preview,wheel,ceremony}={}){
  if(!room||game?.mode!=='phone')return null;
  if(waiting)return 'waiting';
- if(preview?.stage==='rules'&&!wheel&&!ceremony)return 'rules';
+ if(['rules','world'].includes(preview?.stage)&&!wheel&&!ceremony)return 'rules';
  if(game.tvInvitation&&!['lobby','finished'].includes(game.phase))return 'manual';
  return null;
 }

@@ -126,7 +126,6 @@ try{
   if(musicGame==='chain')assert.ok(result.teams.some(team=>team.unbanked>0));
   if(musicGame==='survival')assert.ok(result.teams.some(team=>team.lives===1));
   await host.locator('[data-action="next"]:enabled').click();
-  await host.locator('[data-action="play"]:enabled').click();
   const second=await state(value=>value.phase==='playing'&&value.index===1,'deuxième extrait');
   await sleep(Math.max(0,second.startAt-Date.now())+40);
   await host.locator('.desk-command-rail [data-action="skip"]:enabled').focus();
@@ -181,7 +180,6 @@ try{
   assert.equal(revealed.history[0].question.id,nextId);
   assert.equal(revealed.history[0].results.filter(row=>row.result.correct).length,2);
   await host.locator('[data-action="next"]').click();
-  if(!timeline)await host.locator('[data-action="play"]').click();
   const second=await state(value=>value.phase==='playing'&&value.index===1,'deuxième manche');
   await sleep(Math.max(0,second.startAt-Date.now())+40);
   if(!await incidents.evaluate(summary=>summary.parentElement.open)){

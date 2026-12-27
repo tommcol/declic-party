@@ -28,9 +28,10 @@ export function karaokeView(s,connected,info,role,id){
  const percent=eligible.length?Math.round(requests*100/eligible.length):0;
  const threshold=eligible.length>=settings.minimum&&requests>=settings.minimum&&requests*100>=settings.percent*eligible.length;
  const spacing=!s.karaokeLast||s.index-s.karaokeLast.index>=settings.every||s.karaokeLast.gameId!==s.gameId;
- const available=settings.enabled&&compatibleKaraoke(s)&&Boolean(info?.available)&&(spacing||r.status==='active')&&(!r.audioFailed);
+ const compatible=compatibleKaraoke(s);
+ const available=settings.enabled&&compatible&&Boolean(info?.available)&&(spacing||r.status==='active')&&(!r.audioFailed);
  const canRequest=available&&s.phase==='playing'&&settings.mode!=='manual'&&s.mode==='phone'&&eligible.includes(id)&&finalAnswer(s,id)&&!r.requests.includes(id)&&!['refused','finished','active'].includes(r.status);
- const result={available,reason:!settings.enabled?'Désactivé':!compatibleKaraoke(s)?'Mécanique incompatible':!info?.available?(info?.status||'MP3 ou paroles synchronisées manquants'):!spacing?'Fréquence maximale atteinte':r.audioFailed?'Lecture complète indisponible':'Prêt',status:r.status,requests,eligible:eligible.length,percent,threshold,canRequest,requested:r.requests.includes(id),key:r.key,active:r.status==='active',startAt:r.startAt,position:r.position,endAt:r.endAt,duration:info?.duration,clipStart:karaokeQuestion(s)?.clipStart||0};
+ const result={available,compatible,reason:!settings.enabled?'Désactivé':!compatible?'Mécanique incompatible':!info?.available?(info?.status||'MP3 ou paroles synchronisées manquants'):!spacing?'Fréquence maximale atteinte':r.audioFailed?'Lecture complète indisponible':'Prêt',status:r.status,requests,eligible:eligible.length,percent,threshold,canRequest,requested:r.requests.includes(id),key:r.key,active:r.status==='active',startAt:r.startAt,position:r.position,endAt:r.endAt,duration:info?.duration,clipStart:karaokeQuestion(s)?.clipStart||0};
  if(role==='host'){result.allAnswered=allFinalAnswers(s);result.naturalEndAt=r.naturalEndAt;result.stopMode=r.stopMode;result.stopNotice=r.stopNotice;result.config=settings;result.quality=info?.quality;result.stats=s.karaokeStats||[];}
  if(['host','tv'].includes(role)&&available&&info?.url)result.mediaUrl=info.url;
  if(role==='tv'&&result.active)result.lines=info?.lines||[];

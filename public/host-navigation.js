@@ -32,8 +32,9 @@ export function hostAutoStartAllowed(game,{room,connected,synced,audioUnlocked,a
   connected&&(game.mode!=='phone'||synced)&&audioUnlocked&&attempted!==roundStartKey(game,room));
 }
 
-export function nextTimelineStartKey(game,room){
- if(!game?.settings?.timelineMode||game.phase!=='reveal'||!game.questions?.[game.index+1])return null;
+export function nextRoundStartKey(game,room){
+ if(game?.phase!=='reveal'||game.chainVote||game.survivalWinner||game.mountain?.winner||!game.questions?.[game.index+1])return null;
+ if(game.mountain&&(game.mountain.phase==='vote'||game.mountain.phase==='result'&&game.mountain.beneficiary))return null;
  return roundStartKey({...game,question:undefined,index:game.index+1},room);
 }
 

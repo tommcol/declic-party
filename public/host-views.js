@@ -153,9 +153,9 @@ export function setupScreen(context,...args){
  ${participationSetup()}
  ${answerSetup()}
  ${config.musicGame==='blind'&&config.mode==='phone'&&config.input==='qcm'?'<p>Pour chercher le titre et l’artiste ensemble, choisissez les réponses écrites ou le buzzer.</p>':''}
- <fieldset class="setup-choices auto-choice"><legend>Qui mène la partie ?</legend>
+ <details class="settings-details auto-choice"><summary>Conduite automatique de la partie</summary>
  ${automaticChoicesAvailable()?`<label><input type="checkbox" data-setting="autoHost" ${config.settings.autoHost?'checked':''}> Mode automatique · je joue aussi</label><p class="help">Après le lancement, les manches s’enchaînent. Les réponses restent masquées sur l’écran animateur. Rejoins la soirée avec ton téléphone.</p>`:'<p class="help">Ce mode nécessite un jeu compatible sur téléphone, avec réponses écrites ou QCM.</p>'}
- </fieldset>
+ </details>
  ${config.musicGame==='tyrolien'?`<div class="two-fields"><label>Paliers<select data-config="mountainLevels">${[5,6,7,8,9].map(n=>`<option value="${n}" ${n===Math.max(5,Math.min(9,Number(config.mountainLevels)||6))?'selected':''}>${n} paliers</option>`).join('')}</select></label><label>Attaques<select data-config="mountainAttacks"><option value="on">Activées</option><option value="off" ${config.mountainAttacks==='off'?'selected':''}>Désactivées</option></select></label></div>`:''}
  <details class="settings-details" id="advanced-setup" ${advancedOpen?'open':''}><summary>Réglages avancés</summary>${setupAdvanced(fixedMusic)}</details>
  <button class="btn primary" data-action="setup-step" data-value="music">Choisir la musique →</button></section>`:''}
@@ -164,11 +164,11 @@ export function setupScreen(context,...args){
  <h2 data-setup-heading tabindex="-1">On écoute quoi ?</h2>
  ${config.musicGame==='tyrolien'?choiceButtons('Source musicale','source',[['catalog','Playlists'],['demo','Découverte musicale']],config.source):''}
  ${config.musicGame==='tyrolien'&&config.source==='demo'?'<p>Mélodies de découverte de Déclic Party.</p>':playlistSetup()}
- <div class="row setup-launch-actions"><button class="btn primary" data-action="launch" ${busy?'disabled':''}>${busy?'Préparation du jeu…':'Démarrer le jeu →'}</button><button class="btn ghost" data-action="setup-step" data-value="cast">Vérifier les participants</button></div>${launchError?`<p role="alert">${esc(launchError)}</p>`:''}</section>`:''}
+ <div class="row setup-launch-actions">${sharedTeamsSelected()?'<button class="btn primary" data-action="setup-step" data-value="cast">Former les équipes →</button>':`<button class="btn primary" data-action="launch" ${busy?'disabled':''}>${busy?'Préparation du jeu…':'Démarrer le jeu →'}</button><button class="btn ghost" data-action="setup-step" data-value="cast">Vérifier les participants</button>`}</div>${launchError?`<p role="alert">${esc(launchError)}</p>`:''}</section>`:''}
  ${setupStep==='cast'?`<section class="qcard setup-launch">
  <h2 data-setup-heading tabindex="-1">Participants</h2>
  <div class="row show-cast">${(config.mode==='phone'?game?.teams||[]:config.teams).map(team=>`<span>${avatarBadge(team)} ${esc(team.name)}</span>`).join('')||'<p>En attente des joueurs.</p>'}</div>
- ${config.mode==='phone'&&(sharedTeamsSelected()||config.musicGame==='tyrolien'||game?.teamPlan)?teamAdmin()+previousTeamGames():''}
+ ${config.mode==='phone'&&sharedTeamsSelected()?teamAdmin()+previousTeamGames():''}
  ${game?.phase==='finished'?`<button class="textbtn" data-action="ceremony">${ceremony?'Fermer le podium de la soirée':'Afficher le podium de la soirée'}</button>`:''}
  ${battlePreparationStatus()}${cinemaPreparationStatus()}${blindPreparationStatus()}${config.musicGame==='covers'?vinylPreparationStatus():catalogMessage?`<p role="status">${esc(catalogMessage)}</p>`:''}
  <p class="mini">${esc(MUSIC_GAMES.find(([id])=>id===config.musicGame)?.[1]||'Jeu à choisir')} · ${esc(selectedPlaylists.map(id=>playlistIndex().get(id)?.name||verifiedPlaylists[id]?.name).filter(Boolean).join(', ')||(fixedMusic?'Sélection du jeu':'Ambiances par défaut'))}</p>
@@ -298,7 +298,7 @@ export function playlistTile(context,...args){
  <span class="playlist-icon" aria-hidden="true">${esc(item.icon)}</span><strong>${esc(item.name)}</strong>
  <small>${item.references} titres au catalogue${short?` · ${minimum} requis pour le tirage`:''}</small></button>
  <button class="btn ghost playlist-add" data-action="playlist-open" data-value="${esc(item.id)}" aria-label="Consulter ${esc(item.name)}">Consulter</button>
- ${verifiedPlaylists[item.id]?.tracks.length?`<small>${verifiedPlaylists[item.id].tracks.length} extraits vérifiés</small>`:''}
+ ${verifiedPlaylists[item.id]?.tracks.length?`<small>${verifiedPlaylists[item.id].tracks.length} extraits vérifiés précédemment</small>`:''}
  <button class="iconbtn playlist-star" data-action="playlist-favorite" data-value="${esc(item.id)}" aria-label="Favori · ${esc(item.name)}" aria-pressed="${favorite}">${favorite?'★':'☆'}</button></div>`;
 })(...args);
 }
@@ -367,6 +367,7 @@ export function participationSetup(context,...args){
  if(config.musicGame==='survival')return '<p>En individuel</p>';
  if(config.musicGame==='chain')return '<p>QCM sur téléphone · trois joueurs et quatre extraits minimum.</p>';
  if(config.musicGame==='bingo')return '<p>En individuel · une grille par téléphone</p>';
+ if(config.musicGame==='timeline')return '<p>Un téléphone par joueur · frise collective ou individuelle selon le mode choisi.</p>';
  if(config.mode==='usb')return '<p>En équipes · buzzers USB</p>';
  const supported=supportsRandomTeams();
  const choices=[['individual','Individuel'],['team','En équipes']];

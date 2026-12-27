@@ -47,6 +47,10 @@ try{
  send('host',{token});
  send('show-preview',{stage:'rules',game:'blind'});
  await verify(scene,'rules');await verify(scene2,'rules');
+ send('show-preview',{stage:'world',game:'blind'});
+ await scene.locator('.lobby-tv[data-lobby-moment="world"]').waitFor();
+ await scene2.locator('.lobby-tv[data-lobby-moment="world"]').waitFor();
+ await verify(scene,'rules');await verify(scene2,'rules');
  send('show-preview',{stage:'welcome'});
  await verify(scene,'waiting');
  const questions=[{id:'q',kind:'question',universe:'music',title:'Mélodie',artist:'Studio',answer:'Mélodie',target:'title',prompt:'Quel titre ?',options:['Mélodie','Autre titre'],duration:30,points:100}];

@@ -83,12 +83,13 @@ export function changeTeamPlan(room,action,identity){
   const count=action.count;
   const limit=(room.tyrolien||room.mountain)&&room.phase==='lobby'?TYROLIEN_TEAMS:MAX_PARTICIPANTS;
   if(!Number.isInteger(count)||count<2||count>limit)throw Error(`Choisissez entre 2 et ${limit} équipes.`);
-  if(current&&Object.values(current.assignments).some(id=>Number(id)>=count)){
-   throw Error('Déplacez les joueurs des équipes à retirer avant de réduire leur nombre.');
-  }
+  // Keep the remaining teams and their members. Players from removed teams
+  // become unassigned, or are redistributed when automatic mode is selected.
+  const mode=current?.mode||(action.mode==='auto'?'auto':'free');
+  const assignments=Object.fromEntries(Object.entries(current?.assignments||{}).filter(([,id])=>Number(id)<count));
   room.teamPlan={groups:Array.from({length:count},(_,index)=>current?.groups[index]||teamIdentity(index)),
-   assignments:current?.assignments||{},mode:current?.mode||'free',open:current?.open||false,gather:current?.gather||false};
-  if(current?.mode==='auto'&&current.open)fillTeams(room.teamPlan,room.teams);
+   assignments,mode,open:current?.open||false,gather:current?.gather||false};
+  if(mode==='auto')fillTeams(room.teamPlan,room.teams,Boolean(current&&current.groups.length!==count));
   return true;
  }
  if(!current)throw Error('L’animateur prépare les équipes.');
@@ -99,7 +100,8 @@ export function changeTeamPlan(room,action,identity){
  }
  if(action.type==='teams-mode'&&host&&['free','auto','manual'].includes(action.mode)){
   current.mode=action.mode;
-  if(action.mode==='auto')fillTeams(current,room.teams);
+  if(typeof action.open==='boolean')current.open=action.mode==='free'&&action.open;
+  if(action.mode==='auto')fillTeams(current,room.teams,true);
   return true;
  }
  if(action.type==='teams-shuffle'&&host){
@@ -120,7 +122,7 @@ export function changeTeamPlan(room,action,identity){
   if(current.assignments[player]===action.group)return false;
   if(host&&action.group===''){delete current.assignments[player];return true;}
   const group=teamCapacity(current,room.teams).groups.find(item=>item.id===action.group);
-  if(!group||group.members.length>=group.capacity)throw Error('Cette équipe est complète. Choisissez une autre équipe.');
+  if(!group||group.members.length>=group.capacity&&!(host&&current.mode==='manual'))throw Error('Cette équipe est complète. Choisissez une autre équipe.');
   current.assignments[player]=group.id;
   return true;
  }

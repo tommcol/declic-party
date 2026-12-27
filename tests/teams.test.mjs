@@ -60,3 +60,17 @@ test('Identités personnalisées et nombre maximal technique ou propre au Tyroli
  assert.equal(teamContrast('#ffff00'),'#000');
  assert.equal(teamContrast('#121212'),'#fff');
 });
+
+test('Préparation automatique et changement du nombre sans perdre les joueurs',()=>{
+ const room={phase:'lobby',teams:players(9)};
+ changeTeamPlan(room,{type:'teams-config',count:4,mode:'auto'},host);
+ assert.equal(teamCapacity(room.teamPlan,room.teams).unassigned.length,0);
+ configure(room,2);
+ const plan=teamCapacity(room.teamPlan,room.teams);
+ assert.equal(plan.unassigned.length,0);
+ assert.deepEqual(plan.groups.map(group=>group.members.length),[5,4]);
+ changeTeamPlan(room,{type:'teams-mode',mode:'free',open:true},host);
+ assert.equal(room.teamPlan.open,true);
+ changeTeamPlan(room,{type:'teams-mode',mode:'manual',open:false},host);
+ assert.equal(room.teamPlan.open,false);
+});

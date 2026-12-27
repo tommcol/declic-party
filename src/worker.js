@@ -1293,6 +1293,7 @@ export class PartyRoom extends DurableObject {
     mountain:data.mountain,teamPlay:data.teamPlay,teamResults:this.completedTeamGames(current),
     musicGame:data.musicGame,playlist:data.playlist,showTheme:data.showTheme,showAnimations:data.showAnimations,randomTeamCount:data.randomTeamCount||undefined,roulettePlayers:current.roulettePlayers,completedGames:saveGameSnapshot(current),eveningTotals:eveningTotals(current),effect:data.effect,hostHash,hostPlayer:current.hostPlayer,code:current.code,expires:current.expires,revision:(current.revision||0)+1
    };
+   if(!next.teamPlay&&next.teamPlan){next.teamPlan={...next.teamPlan,open:false,gather:false};}
    await tx.put('room',next);
    return {status:200,room:next};
   });
@@ -1630,7 +1631,7 @@ export class PartyRoom extends DurableObject {
    const avatar=Number.isInteger(message.avatar)&&message.avatar>=0&&message.avatar<40?message.avatar:undefined;
    const player={id:crypto.randomUUID(),name,avatar,score:0,key:'',token:crypto.randomUUID()};
    room.teams.push(player);
-   if(room.teamPlan?.open&&room.teamPlan.mode==='auto')fillTeams(room.teamPlan,room.teams);
+   if(room.teamPlan?.mode==='auto')fillTeams(room.teamPlan,room.teams);
    await tx.put('room',room);
    return {room,player,joined:true};
   });

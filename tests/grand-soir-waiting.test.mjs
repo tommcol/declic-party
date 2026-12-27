@@ -11,13 +11,15 @@ test('Attente : avant la création et durant la préparation, sans modifier la p
  const empty=createGame([],[],'phone','qcm');
  const before=JSON.stringify(empty);
  assert.equal(shouldShowWaiting(null),true);
- for(const stage of ['welcome','world'])assert.equal(shouldShowWaiting(empty,{preview:{stage}}),true);
+ assert.equal(shouldShowWaiting(empty,{preview:{stage:'welcome'}}),true);
+ assert.equal(shouldShowWaiting(empty,{preview:{stage:'world',game:'blind'}}),false);
+ assert.equal(shouldShowWaiting(null,{preview:{stage:'world',game:'blind'}}),false);
  assert.equal(JSON.stringify(empty),before);
 });
 
 test('Les séquences publiques explicites et tous les états actifs restent prioritaires',()=>{
  const lobby=createGame([],[],'phone','qcm');
- for(const stage of ['rules','cast'])assert.equal(shouldShowWaiting(lobby,{preview:{stage}}),false);
+ for(const stage of ['rules','world','cast'])assert.equal(shouldShowWaiting(lobby,{preview:{stage}}),false);
  assert.equal(shouldShowWaiting(lobby,{wheel:{}}),false);
  assert.equal(shouldShowWaiting(lobby,{ceremony:[]}),false);
  assert.equal(shouldShowWaiting({...lobby,teamPlan:{gather:true}}),false);
@@ -30,6 +32,7 @@ test('Les séquences publiques explicites et tous les états actifs restent prio
  assert.equal(shouldShowWaiting({...lobby,tyrolien:{phase:'listen'}}),false);
  assert.equal(shouldShowWaiting({...lobby,karaoke:{active:true}}),false);
  assert.equal(shouldShowWaiting({...lobby,phase:'finished'},{preview:{stage:'welcome'}}),true);
+ assert.equal(shouldShowWaiting({...lobby,phase:'finished'},{preview:{stage:'world',game:'blind'}}),false);
  assert.equal(shouldShowWaiting({...lobby,phase:'finished'},{preview:{stage:'world'},ceremony:[{}]}),false);
 });
 
@@ -74,6 +77,7 @@ test('QR TV : attente et règles automatiques, commande manuelle en partie, jama
  assert.equal(tvInvitationMode({...game,mode:'usb'},{room,waiting:true}),null);
  assert.equal(tvInvitationMode(game,{room,waiting:true}),'waiting');
  assert.equal(tvInvitationMode(game,{room,preview:{stage:'rules'}}),'rules');
+ assert.equal(tvInvitationMode(game,{room,preview:{stage:'world'}}),'rules');
  assert.equal(tvInvitationMode({...game,phase:'finished'},{room,waiting:true}),'waiting');
  assert.equal(tvInvitationMode({...game,phase:'playing'},{room}),null);
  assert.equal(tvInvitationMode({...game,phase:'playing',tvInvitation:true},{room}),'manual');

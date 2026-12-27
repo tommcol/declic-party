@@ -1,7 +1,7 @@
 import {MAX_PARTICIPANTS,TYROLIEN_TEAMS,teamContrast} from './teams.js';
 
 const steps=[2,3,4,5,6,8,10];
-const labels={free:'Choix libre',auto:'Automatique',manual:'Manuelle'};
+const labels={auto:'Répartition automatique',free:'Les joueurs choisissent',manual:'Je compose les équipes'};
 const style=group=>`--team-color:${group.color};--team-ink:${teamContrast(group.color)}`;
 
 export function teamCards(plan,role,player,esc){
@@ -44,17 +44,19 @@ export function teamHost(plan,{editable,tyrolien,participantCount,gatherable},es
   <div class="row"><h3>Équipes</h3>${plan&&gatherable?`<button class="btn ${plan.gather?'primary':'ghost'}" data-action="teams-gather" aria-pressed="${plan.gather}">${plan.gather?'Terminer le rassemblement':'Rassembler les équipes'}</button>`:''}</div>
   <p>${participantCount} participant(s)${plan?` · ${plan.groups.length} équipes · ${plan.unassigned.length} sans équipe`:''}</p>
   ${plan?.gather?'<p role="status">Rassemblement actif</p>':''}
-  ${editable?`<div class="row">${steps.filter(n=>n<=limit).map(count=>`<button class="btn ghost" data-action="teams-config" data-value="${count}" aria-label="${count} équipes" aria-pressed="${plan?.groups.length===count}">${count}</button>`).join('')}</div>
+  ${editable?`<h4>1. Combien d’équipes ?</h4><div class="row">${steps.filter(n=>n<=limit).map(count=>`<button class="btn ghost" data-action="teams-config" data-value="${count}" aria-label="${count} équipes" aria-pressed="${plan?.groups.length===count}">${count} équipes</button>`).join('')}</div>
    ${!tyrolien?`<form data-team-count class="row"><label>Nombre personnalisé <input name="count" type="number" min="2" max="${limit}" value="${plan?.groups.length||''}" required></label><button class="btn ghost">Appliquer</button></form>`:''}
    ${eligible?`<p role="status">Le Tyrolien accueille jusqu’à ${limit} équipes.</p>`:''}
   `:''}
-  ${plan&&editable?`<div class="row">${Object.entries(labels).map(([id,label])=>`<button class="btn ghost" data-action="teams-mode" data-value="${id}" aria-pressed="${plan.mode===id}">${label}</button>`).join('')}
-   <button class="btn ghost" data-action="teams-open" aria-pressed="${plan.open}">${plan.open?'Fermer le choix des équipes':'Ouvrir le choix des équipes'}</button>
-   <button class="btn ghost" data-action="teams-shuffle">Répartir automatiquement</button></div>
+  ${plan&&editable?`<h4>2. Comment répartir les joueurs ?</h4><div class="row">${Object.entries(labels).map(([id,label])=>`<button class="btn ghost" data-action="teams-mode" data-value="${id}" aria-pressed="${plan.mode===id}">${label}</button>`).join('')}
+   ${plan.mode==='free'?`<button class="btn ghost" data-action="teams-open" aria-pressed="${plan.open}">${plan.open?'Fermer le choix des équipes':'Ouvrir le choix des équipes'}</button>`:''}
+   <button class="btn ghost" data-action="teams-shuffle">${plan.mode==='auto'?'Mélanger à nouveau':'Répartir automatiquement'}</button></div>
+   <p class="help">${plan.mode==='auto'?'Les équipes sont équilibrées automatiquement.':plan.mode==='free'?'Les joueurs choisissent sur leur téléphone lorsque le choix est ouvert.':'Déplacez les joueurs dans les équipes ci-dessous.'}</p>
+   <h4>3. Vérifier la composition</h4>
    ${gap>1?`<p role="status">Écart actuel de ${gap} joueurs entre les équipes.</p>`:''}
    ${plan.unassigned.length?`<p>Sans équipe · ${plan.unassigned.slice(0,8).map(member=>esc(member.name)).join(', ')}${plan.unassigned.length>8?` et ${plan.unassigned.length-8} autres`:''}</p>`:''}
-   <details data-team-details="roster"><summary>Composition et places</summary>${teamCards(plan,'host',null,esc).replace('<h2>Choisis ton équipe</h2>','')}</details>
-   <details data-team-details="manual"><summary>Déplacer un joueur</summary><form data-team-move class="row">
+   <details data-team-details="roster"${plan.groups.length<=10?' open':''}><summary>Composition et places</summary>${teamCards(plan,'host',null,esc).replace('<h2>Choisis ton équipe</h2>','')}</details>
+   <details data-team-details="manual"${plan.mode==='manual'?' open':''}><summary>Déplacer un joueur</summary><form data-team-move class="row">
     <label>Participant <select name="player" required><option value="">Choisir</option>${[...plan.unassigned,...plan.groups.flatMap(group=>group.members)].map(member=>`<option value="${esc(member.id)}">${esc(member.name)}</option>`).join('')}</select></label>
     <label>Équipe <select name="group"><option value="">Sans équipe</option>${plan.groups.map(group=>`<option value="${group.id}">${esc(group.name)} · ${group.members.length}/${group.capacity}</option>`).join('')}</select></label>
     <button class="btn ghost">Déplacer</button></form></details>

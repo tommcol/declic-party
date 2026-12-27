@@ -1,5 +1,11 @@
 # Reprise de la mission
 
+## Ergonomie de la régie et enchaînement des jeux — 27 décembre 2026
+
+Show-experience, base 8c74f32. Correction des remarques de recette : univers TV conservé pendant les playlists, QR réservé à la TV, panneaux repliables, régie à la taille de la fenêtre, équipes simplifiées et choix individuel/équipes propre à chaque jeu, diagnostic musical non déclenché à chaque sélection, extrait suivant automatique après préparation audio, visibilité karaoké selon compatibilité. Voir [navigation](../navigation-soiree.md).
+
+Recette Linux Node 24, données temporaires : 428 tests généraux réussis, compilation locale et audit sans vulnérabilité. Chromium : préparation, TV et QR, passage au suivant sur Blind test, Pochettes (deux modes), Frise, Bingo, Maillon faible et Dernier survivant ; gestion des erreurs audio Tyrolien/Frise. La recette ciblée confirme zéro requête de diagnostic ou d’extrait à la sélection d’une playlist, mode individuel après Tyrolien en équipes et occupation de la régie à 1280 × 720, 1440 × 900 et 1920 × 1080. Répétition avec dix figurants, reconnexion, résultats, séparation des soirées, cartoucheur et parcours clavier réussis. Audio de recette synthétique. Installation Windows/Batocera et fournisseurs réels non vérifiés ; prochaine étape mise à jour et essai sur le matériel de Thomas. Aucun déploiement Cloudflare.
+
 ## Music Studio autonome — 27 décembre 2026
 
 Show-experience, base 4326223. Bibliothèque centrale, fenêtres compactes, fiche unique, images séparées, MP3 et karaoké, import Deezer dédupliqué, playlists, catalogue et réglages. Anciennes destinations retirées ; sélecteur des jeux conservé sans ouvrir l'ancien éditeur. Migration de file : anciennes demandes suspendues, mode manuel, demandes explicites limitées à la sélection, arrêt des anciennes vérifications manuelles orphelines. MusicBrainz prioritaire, erreurs de fournisseurs isolées. Recette Chromium 1280 × 720 et 1920 × 1080 avec données temporaires : suppression/restauration, 9 références exactes, clés fictives, images locales, MP3 silencieux et paroles de recette, réglages et solo. Deezer simulé pour la recette navigateur ; import réel SQLite testé avec métadonnées fictives. Aucun test de disponibilité des fournisseurs distants ni accès aux données installées de Thomas.

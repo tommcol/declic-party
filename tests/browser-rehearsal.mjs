@@ -56,11 +56,11 @@ try {
  for(const viewport of [{width:1280,height:720},{width:1024,height:768},{width:1440,height:900}]){
   await host.setViewportSize(viewport);
   await host.waitForFunction(()=>{
-   const fit=Number(document.documentElement.style.getPropertyValue('--desk-fit'));
-   return fit===Math.min(innerWidth/1440,innerHeight/810,1);
+   const surface=document.querySelector('.desk-shell[data-live-desk]').getBoundingClientRect();
+   return Math.abs(surface.width-innerWidth)<2&&Math.abs(surface.height-innerHeight)<2;
   });
   const surface=await host.locator('.desk-shell[data-live-desk]').boundingBox();
-  assert.ok(Math.abs(surface.width/surface.height-16/9)<.001);
+  assert.ok(Math.abs(surface.width-viewport.width)<2&&Math.abs(surface.height-viewport.height)<2,'La régie utilise la fenêtre entière');
   assert.ok(surface.x>=-1&&surface.y>=-1);
   assert.ok(surface.x+surface.width<=viewport.width+1&&surface.y+surface.height<=viewport.height+1);
   const slots=await rail.locator(':scope > div').evaluateAll(nodes=>nodes.map(node=>node.getBoundingClientRect().top));
@@ -154,6 +154,7 @@ try {
  socket.send(JSON.stringify({type:'tv'}));
  const lobby=await joined;
  assert.ok(lobby.teams.every(player=>Number.isInteger(player.avatar)));
+ await host.locator('.host-player-picker > summary').click();
  const hostChoice=host.locator(`[data-action="host-player-select"][data-value="${lobby.teams[0].id}"]`);
  const personal=state(value=>value.hostPlayer===lobby.teams[0].id);
  await hostChoice.click();
@@ -204,7 +205,6 @@ try {
    const ready=state(value=>value.phase==='ready'&&value.index===index);
    await host.locator('[data-action="next"]').click();
    await ready;
-   await host.locator('[data-action="play"]').click();
    const scored=state(value=>value.phase==='playing'&&value.answered.length===7);
    await host.getByRole('button',{name:'Simuler une égalité'}).click();
    await scored;
