@@ -62,7 +62,7 @@ async function openProviderSettings(box,request){
   finally{save.disabled=close.disabled=false;dialog.oncancel=null;}
  };
 }
-export function createDesk({root,escape:e,button,request,preview,selection,complete,refresh,advanced,category,playlists,changed}){
+export function createDesk({root,escape:e,button,request,preview,selection,complete,refresh,advanced,category,playlists,changed,remove}){
  let field='title',query='',filter=0,page=0,letter='',order='title',list='',active=[],tracks=[],favorites=new Set();
  try{favorites=new Set(JSON.parse(localStorage.getItem('declic.stars')||'[]'));}catch{}
  const $=s=>root.querySelector(s);
@@ -72,7 +72,7 @@ export function createDesk({root,escape:e,button,request,preview,selection,compl
  function mount(extra){
  root.innerHTML=`<section class="mdesk">
  <header><button data-action="library-back">← Retour</button><h1>Bibliothèque musicale</h1><div class="provider-header"><b data-total></b> ${action('Clés API','providers')}</div></header>
- <nav>${button('＋ Deezer','discover')}${button('Playlist Deezer','assistant')}${action('Importer des MP3','mp3')}${button('Playlists','smart-home')}${button('Catalogue ⇅','classification-transfer')}${button('Visuels','browse-mode','works')}<button data-action="karaoke-studio">Karaoké</button>${action('Plus ···','advanced')}</nav>
+ <nav>${button('＋ Deezer','discover')}${button('Playlist Deezer','assistant')}${action('Importer des MP3','mp3')}${button('Playlists','smart-home')}${button('Catalogue ⇅','classification-transfer')}${button('Visuels','browse-mode','works')}<button data-action="karaoke-studio">Karaoké</button>${button('Titres exclus','library-excluded')+action('Plus ···','advanced')}</nav>
  <div class="msearch"><input type="text" aria-label="Recherche musicale" placeholder="Rechercher un titre, un artiste, un groupe…" maxlength="160">
  ${action('Titre','field','title')}${action('Artiste','field','artist')}
  <select title="Trier par" aria-label="Trier par" data-order><option value="title">Titre (A–Z)</option><option value="desc">Titre (Z–A)</option><option value="artist">Artiste</option><option value="year">Année</option></select>
@@ -95,7 +95,8 @@ export function createDesk({root,escape:e,button,request,preview,selection,compl
   if(key==='providers')return openProviderSettings(box,request);
   if(key==='advanced'){$('audio').pause();return advanced()}
   if(key==='mp3'){$('audio').pause();return openMp3Import(box,request,e,refresh)}
-  if(key==='complete')return complete(selection.size?'selection':query||filter||letter?'filtered':list?'category':'all',list);
+  if(key==='complete')return complete(selection.size?'selection':query||filter||letter||list?'filtered':'all',list);
+  if(key==='remove'){b.disabled=true;try{await remove([...selection]);}catch(error){$('[data-library-message]').textContent=error.message;}finally{b.disabled=false;}return;}
   if(key==='playlist'){
    const dialog=document.createElement('dialog'),ids=[...selection];
    dialog.className='music-drop';
@@ -159,7 +160,7 @@ export function createDesk({root,escape:e,button,request,preview,selection,compl
  const last=Math.max(0,Math.ceil(active.length/50)-1);page=Math.max(0,Math.min(last,page));
  $('[data-total]').textContent=active.length.toLocaleString('fr')+(active.length===1?' titre':' titres');
  for(const b of root.querySelectorAll('[data-do="field"],[data-do="alpha"]'))b.setAttribute('aria-pressed',String(b.value===(b.dataset.do==='field'?field:letter)));
- $('.mfilters').innerHTML=[...filters,'★'].map((f,i)=>action(f+' ('+counts[i]+')','filter',i,'class="s'+i+'" aria-pressed="'+(filter===i)+'"')).join('')+(selection.size?action('＋ Playlist','playlist')+action('Effacer · '+selection.size,'clear'):'')+action(selection.size?'Compléter · '+selection.size:'Compléter les infos','complete','','class="gold"');
+ $('.mfilters').innerHTML=[...filters,'★'].map((f,i)=>action(f+' ('+counts[i]+')','filter',i,'class="s'+i+'" aria-pressed="'+(filter===i)+'"')).join('')+(selection.size?action('＋ Playlist','playlist')+action('Effacer · '+selection.size,'clear')+action('Supprimer · '+selection.size,'remove'):'')+action('Compléter · '+(selection.size||active.length),'complete','','class="gold"');
  const pane=$('[data-browse-content]'),scroll=pane.firstChild?.scrollTop||0;
  pane.innerHTML='<div class="mrows"><table><thead><tr><th><input type="checkbox" aria-label="Sélectionner tous les résultats" data-do="all" '+(active.length&&active.every(t=>selection.has(t.id))?'checked':'')+'></th><th>Pochette</th><th>Écoute</th><th>Titre</th><th>Artiste / Groupe</th><th>Année</th><th>Catégories</th><th>Statut</th><th>Favori</th></tr></thead><tbody>'+result.slice(page*50,page*50+50).map(({t,state,reason,tags})=>{
  const id=e(t.id);
@@ -172,6 +173,7 @@ export function createDesk({root,escape:e,button,request,preview,selection,compl
  pane.dataset.page=page;
  }
  return {mount,filtered:()=>active,update(items,status,tags){
+ const ids=new Set(items.map(t=>t.id));for(const id of selection)if(!ids.has(id))selection.delete(id);
  tracks=items.map(t=>{const [state,reason]=status(t);return {t,state,reason,text:fold(t.title+' '+t.artist),titleInitial:musicInitial(t.title),artistInitial:musicInitial(t.artist),tags:tags(t)}});
  draw();return active;
  }};

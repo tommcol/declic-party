@@ -22,11 +22,12 @@ try{
  await page.goto(origin);
  // La bibliothèque donne accès au tableau de bord avancé.
  const queuePattern='**/api/library/automation?compact=1';
- await page.route(queuePattern,route=>route.fulfill({json:{tasks:[{id:'test-result',kind:'verify',status:'done',libraryBatch:{label:'7 Seconds'},job:{processed:6,total:6,recovered:4,review:2,failed:0}}]}}));
+ await page.route(queuePattern,route=>route.fulfill({json:{tasks:[{id:'test-result',kind:'verify',status:'done',libraryBatch:{label:'7 Seconds'},job:{cursor:2,queueLength:2,scopeCount:2,processed:6,total:6,recovered:4,review:2,failed:0}}]}}));
  await page.locator('[data-action="music-hub"]').click();
  await page.locator('.mdesk tbody tr').first().waitFor();
  assert.equal(await page.locator('.mdesk [data-do="alpha"]').count(),28);
  await page.locator('.mdesk [data-library-queue] summary').filter({hasText:'7 Seconds'}).waitFor();
+ assert.match(await page.locator('.mdesk [data-library-queue] summary').innerText(),/2\/2 titres · 6\/6 contrôles/);
  // At both desktop resolutions the table is the only scrolling surface.
  for(const viewport of [{width:1280,height:720},{width:1920,height:1080}]){
   await page.setViewportSize(viewport);
@@ -73,6 +74,39 @@ try{
 
  await page.locator('.mdesk input[aria-label="Recherche musicale"]').fill('californication');
  await page.locator('.mdesk tbody').getByText('Californication',{exact:true}).first().waitFor();
+ const calRows=page.locator('.mdesk tbody tr');
+ const count=await calRows.count();assert.ok(count>0);
+ await page.locator('.mdesk [data-do="complete"]').click();
+ const treatment=page.locator('[data-library-complete]');
+ assert.equal(await treatment.locator('[data-library-treatment-scope]').inputValue(),'filtered');
+ assert.match(await treatment.locator('[data-library-treatment-estimate]').innerText(),new RegExp('^'+count+' titre'));
+ await treatment.getByRole('button',{name:'Annuler'}).click();
+ const selected=calRows.first().locator('[data-do="pick"]');await selected.check();
+ await page.locator('.mdesk [data-do="complete"]').click();
+ assert.equal(await treatment.locator('[data-library-treatment-scope]').inputValue(),'selection');
+ assert.match(await treatment.locator('[data-library-treatment-estimate]').innerText(),/^1 titre/);
+ await treatment.getByRole('button',{name:'Annuler'}).click();
+ page.once('dialog',d=>d.dismiss());await page.locator('.mdesk [data-do="remove"]').click();
+ assert.equal(await selected.isChecked(),true);
+ page.once('dialog',d=>d.accept());await page.locator('.mdesk [data-do="remove"]').click();
+ await page.locator('.mdesk [data-library-message]').filter({hasText:'1 titre(s) retiré(s)'}).waitFor();
+ assert.equal(await calRows.count(),count-1);
+ await page.locator('.mdesk input[aria-label="Recherche musicale"]').fill('');
+ await page.locator('.mdesk tbody [data-library="edit-music"]').first().click();
+ await page.getByRole('button',{name:'Supprimer la chanson'}).waitFor();
+ page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Supprimer la chanson'}).click();
+ await page.locator('.mdesk [data-library-message]').filter({hasText:'1 titre(s) retiré(s)'}).waitFor();
+ const groupIds=await page.locator('.mdesk tbody [data-do="pick"]').evaluateAll(rows=>rows.slice(0,2).map(row=>row.value));
+ assert.equal(groupIds.length,2);
+ for(const id of groupIds)await page.locator('.mdesk [data-do="pick"][value="'+id+'"]').check();
+ page.once('dialog',d=>d.accept());await page.locator('.mdesk [data-do="remove"]').click();
+ await page.locator('.mdesk [data-library-message]').filter({hasText:'2 titre(s) retiré(s)'}).waitFor();
+ await page.getByRole('button',{name:'Titres exclus',exact:true}).click();
+ const restored=page.locator('[data-library="exclude"][value="'+groupIds[0]+'"]');
+ await restored.waitFor();assert.equal(await restored.innerText(),'Réintégrer');
+ await restored.click();await restored.waitFor({state:'detached'});
+ await page.getByRole('button',{name:'← Bibliothèque',exact:true}).click();
+ await page.locator('.mdesk tbody tr').first().waitFor();
  await page.locator('.mdesk [data-do="advanced"]').click();
  await page.locator('#official-music-hub').waitFor();
  await page.locator('[data-home-filters] button').first().waitFor();

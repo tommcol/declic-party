@@ -358,7 +358,7 @@ async function automationRun(owner,task,allowed,env){
  let job=await library.verificationView();
  if(job?.automation?.taskId!==task.id){
   if(job&&!['done','stopped'].includes(job.status)){
-   if(!job.automation)return {paused:true,error:'Une vérification manuelle est déjà ouverte. Arrêtez-la ou terminez-la dans Réglages.'};
+   if(!job.automation)return {paused:true,autoResumeAt:Date.now()+60000,pauseReason:'Une vérification manuelle est déjà ouverte. Reprise automatique après sa fermeture.'};
    if(verificationBusy.size)return {};
    const suspended=await library.verificationSuspend(job.id);if(suspended.error)throw Error(suspended.error);
   }
@@ -368,11 +368,12 @@ async function automationRun(owner,task,allowed,env){
   if(result.error)throw Error(result.error);
   return {jobId:result.job.id,job:result.job,done:result.job.status==='done'};
  }
+ if(job.status==='paused'&&job.retryAt>Date.now()&&!task.resumeRequested)return {jobId:job.id,job,paused:true,autoResumeAt:job.retryAt,pauseReason:job.pauseReason};
  if(job.status==='paused')job=(await library.verificationControl('resume')).job;
  if(job.status==='done'||job.status==='stopped')return {jobId:job.id,job,done:true};
  const result=await verificationStep(owner,env,new URL('http://localhost'),allowed);
  if(result.error)return {};
- return {jobId:job.id,job:result.job,done:result.job?.status==='done',paused:result.job?.status==='paused'};
+ return {jobId:job.id,job:result.job,done:result.job?.status==='done',paused:result.job?.status==='paused',...(result.job?.status==='paused'?{autoResumeAt:result.job.retryAt,pauseReason:result.job.pauseReason}:{})};
 }
 async function libraryRoute(req,env,url){
  const credential=req.headers.get('Authorization')?.match(/^Bearer ([0-9a-f]{64})$/)?.[1];
@@ -1018,13 +1019,18 @@ async function libraryRoute(req,env,url){
   }
   if(req.method==='PATCH'&&url.pathname==='/api/library/tracks'){
    let data;
-   try{data=JSON.parse(await boundedText(req,2048));}
+   try{data=JSON.parse(await boundedText(req,4*1024*1024));}
    catch{return json({error:'Demande invalide.'},400);}
-   if(typeof data?.id!=='string'||data.id.length>360||typeof data.excluded!=='boolean'){
-    return json({error:'Titre invalide.'},400);
+   const ids=data?.ids??[data?.id];
+   if(env.DECLIC_LOCAL!=='true'&&ids?.length!==1)return json({error:'Suppression groupée réservée au studio local.'},400);
+   if(!Array.isArray(ids)||!ids.length||ids.length>10000||ids.some(id=>typeof id!=='string'||!id.length||id.length>360)||typeof data?.excluded!=='boolean')return json({error:'Titre invalide.'},400);
+   // Preserve the historical single-reference API; new Studio deletion is protected during a show.
+   if(Array.isArray(data.ids)){
+    const evening=await env.ROOMS.getByName('host:'+owner).evening('GET',{});
+    if(env.eveningActive?.()??Boolean(evening.body?.active))return json({error:'Clôturez la soirée avant de modifier le catalogue.'},409);
    }
-   return await library.setExcluded(data.id,data.excluded)
-    ?json({ok:true}):json({error:'Titre introuvable.'},404);
+   const result=await library.setExcludedMany(ids,data.excluded);
+   return json(result,result.ok?200:404);
   }
  }
  return json({error:'Route de bibliothèque inconnue.'},404);

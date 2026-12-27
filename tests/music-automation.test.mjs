@@ -58,3 +58,35 @@ test('Annulation et priorité modifiable',async()=>{
  a.command(owner,{action:'cancel',id:audio.id});await a.tick();assert.deepEqual(calls,['images']);
  }finally{await a.close();await rm(dir,{recursive:true,force:true});}
 });
+test('File bibliothèque : doublons exacts, chevauchements, champs nouveaux et lots distincts',async()=>{
+ const dir=await mkdtemp(join(tmpdir(),'declic-auto-dedup-'));const runs=[];
+ const a=createMusicAutomation(dir,{delay:1e9,eveningActive:()=>false,run:async(o,t)=>{runs.push(t);return {done:true};}});
+ const add=(ids,fields,extra={})=>a.command(owner,{action:'enqueue-library',scope:'selection',ids,fields,...extra});
+ try{
+  assert.equal(add(['a','b','a'],['audio']).enqueueResult.added,1);
+  assert.equal(add(['b','a'],['audio']).enqueueResult.added,0);
+  assert.equal(add(['b','c'],['audio','year']).enqueueResult.added,2);
+  assert.equal(add(['a'],['audio'],{duplicates:true,immediate:true}).enqueueResult.added,1);
+  assert.equal(add(['a'],['audio'],{duplicates:true,immediate:true}).enqueueResult.added,0);
+  while(a.view(owner).tasks.some(t=>t.status==='queued'))await a.tick();
+  const work=runs.filter(t=>t.kind==='verify').flatMap(t=>t.scopeIds.flatMap(id=>t.libraryBatch.fields.map(f=>id+':'+f)));
+  assert.deepEqual(work.sort(),['a:audio','b:audio','b:year','c:audio','c:year']);
+  assert.equal(runs.filter(t=>t.kind==='duplicates').length,1);
+ }finally{await a.close();await rm(dir,{recursive:true,force:true});}
+});
+test('File bibliothèque : reprise automatique persistante, pause manuelle et soirée prioritaires',async()=>{
+ const dir=await mkdtemp(join(tmpdir(),'declic-auto-retry-'));let now=1000,evening=false,calls=0;
+ const make=()=>createMusicAutomation(dir,{delay:1e9,clock:()=>now,eveningActive:()=>evening,run:async()=>++calls===1?{paused:true,autoResumeAt:now+300000,pauseReason:'Panne fournisseur'}:{done:true}});
+ let a=make();
+ try{
+  a.command(owner,{action:'enqueue-library',scope:'selection',ids:['a'],fields:['audio']});
+  await a.tick();const t=a.view(owner).tasks[0];assert.equal(t.status,'paused');assert.equal(t.autoResumeAt,301000);
+  await a.close();a=make();now=300999;await a.tick();assert.equal(calls,1);
+  now++;evening=true;await a.tick();assert.equal(calls,1);
+  evening=false;a.command(owner,{action:'pause-all'});await a.tick();assert.equal(calls,1);
+  a.command(owner,{action:'resume-all'});await a.tick();assert.equal(calls,2);assert.equal(a.view(owner).tasks[0].status,'done');
+  a.command(owner,{action:'enqueue-library',scope:'selection',ids:['b'],fields:['audio']});
+  const id=a.view(owner).tasks[0].id;a.command(owner,{action:'pause',id});now+=600000;await a.tick();assert.equal(calls,2);
+  a.command(owner,{action:'resume',id});await a.tick();assert.equal(calls,3);
+ }finally{await a.close();await rm(dir,{recursive:true,force:true});}
+});

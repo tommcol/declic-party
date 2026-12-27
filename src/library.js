@@ -672,7 +672,7 @@ export class MusicLibrary extends DurableObject {
   const corrections=this.manualCorrections(),resources=this.musicResourceState(),stored=this.verificationRows(),previews=this.previews(),retries=this.previewRetryRows(),excluded=this.exclusions(),imported=new Set(this.importState().tracks.map(t=>t.id));
   const attempts=this.verificationArtworkAttempts();
   const selected=ids?new Set(ids):null;
-  const tracks=this.allTracks().filter(t=>id?t.id===id:!excluded.has(t.id)&&(!selected||selected.has(t.id)));
+  const tracks=this.allTracks().filter(t=>!excluded.has(t.id)&&(id?t.id===id:(!selected||selected.has(t.id))));
   if(id&&!tracks.length)return {error:'Titre inconnu.'};
   const items=tracks.map(t=>{const track=this.verificationTrack(t,previews,retries);return {track,records:this.verificationRecords(track,stored.get(t.id),this.verificationContext(track,corrections,resources,attempts)),isNew:imported.has(t.id)&&(automation||!stored.has(t.id))};});
   if(automation){
@@ -693,7 +693,7 @@ export class MusicLibrary extends DurableObject {
    const record=records[f],key=f==='artwork'?track.albumResourceId:track.primaryWork;
    if(key&&record.share&&['verified','missing'].includes(record.status))shared[f+':'+key]=Object.fromEntries(Object.entries(record).filter(([k])=>!['signature','at','attempts','nextAt'].includes(k)));
   }
-  const job={id:crypto.randomUUID(),mode,scope:id||null,qualityScoped:Boolean(selected),queueLength:plan.queue.length,total:plan.total,ignored:plan.ignored,cursor:0,processed:0,recovered:0,failed:0,review:0,skipped:0,status:plan.total?'running':'done',created:new Date().toISOString(),...(automation?{automation}:{})};
+  const job={id:crypto.randomUUID(),mode,scope:id||null,qualityScoped:Boolean(selected),scopeCount:tracks.length,queueLength:plan.queue.length,total:plan.total,ignored:plan.ignored,cursor:0,processed:0,recovered:0,failed:0,review:0,skipped:0,status:plan.total?'running':'done',created:new Date().toISOString(),...(automation?{automation}:{})};
   this.db.exec('BEGIN IMMEDIATE');
   try{
    this.db.exec('CREATE TABLE IF NOT EXISTS library_verification_queue (position INTEGER PRIMARY KEY,data TEXT NOT NULL)');
@@ -749,9 +749,9 @@ export class MusicLibrary extends DurableObject {
  verificationControl(action){
   const job=this.verificationJob();if(!job)return {job:null};
   if(job.status!=='done'){
-   if(action==='pause')job.status='paused';
+   if(action==='pause'){job.status='paused';delete job.retryAt;job.pauseReason='Pause manuelle.';}
    if(action==='stop')job.status='stopped';
-   if(action==='resume'){job.status=job.cursor<job.queueLength?'running':'done';job.consecutiveErrors=0;delete job.pauseReason;}
+   if(action==='resume'){job.status=job.cursor<job.queueLength?'running':'done';job.consecutiveErrors=0;delete job.pauseReason;delete job.retryAt;}
    this.verificationSaveJob(job);
   }
   return {job:this.verificationView(job)};
@@ -759,7 +759,7 @@ export class MusicLibrary extends DurableObject {
  verificationNext(){
   const job=this.verificationJob();
   if(!job||job.status!=='running'||job.cursor>=job.queueLength)return {job:this.verificationView(job)};
-  const entry=this.verificationEntry(job.cursor),card=this.exclusions().has(entry.id)&&!job.scope?null:this.verificationCard(entry.id);
+  const entry=this.verificationEntry(job.cursor),card=this.exclusions().has(entry.id)?null:this.verificationCard(entry.id);
   if(!card)return {job:this.verificationView(job),entry,fields:[]};
   const previews=job.qualityScoped&&job.mode==='missing'?this.previews():null;
   const fields=entry.fields.filter(f=>shouldVerify(card.records[f],job.mode)&&(!previews||this.qualityNeedsVerification(card.track,card.records,f,previews)));
@@ -809,7 +809,7 @@ export class MusicLibrary extends DurableObject {
   const job=this.verificationJob();
   if(!job||job.id!==jobId||job.cursor!==cursor)return {error:'Recherche modifiée.'};
   if(job.automation&&job.status!=='running')return {job:this.verificationView(job)};
-  const entry=this.verificationEntry(cursor),card=this.verificationCard(entry.id);
+  const entry=this.verificationEntry(cursor),card=this.exclusions().has(entry.id)?null:this.verificationCard(entry.id);
   const before=job.automation?this.automationSnapshot(entry.id):null;
   const old=this.verificationRow(entry.id)||{records:{},values:{}};
   const next=structuredClone(old);
@@ -851,7 +851,7 @@ export class MusicLibrary extends DurableObject {
     }
     job.cursor++;job.processed+=entry.fields.length;
     job.consecutiveErrors=Object.values(outcomes).some(r=>r.status==='temporary-error')?(job.consecutiveErrors||0)+1:0;
-    if(job.cursor>=job.queueLength)job.status='done';else if(job.consecutiveErrors>=3&&job.status==='running'){job.status='paused';job.pauseReason='Plusieurs erreurs temporaires : recherche suspendue pour protéger les fournisseurs.';}
+    if(job.cursor>=job.queueLength)job.status='done';else if(job.consecutiveErrors>=3&&job.status==='running'){job.status='paused';job.pauseReason='Plusieurs erreurs temporaires : recherche suspendue pour protéger les fournisseurs.';job.retryAt=Date.now()+300000;}
     this.verificationSaveJob(job);
     this.db.exec('COMMIT');
    }catch(error){this.db.exec('ROLLBACK');throw error;}
@@ -2277,21 +2277,26 @@ export class MusicLibrary extends DurableObject {
   return this.db.exec('SELECT data FROM library_card_artwork WHERE id=?',id).toArray()[0]?.data||null;
  }
 
- setExcluded(id,excluded) {
-  const track=this.allTracks().find(track=>track.id===id);
-  if(!track)return false;
-  if(this.exclusions().has(id)===excluded)return true;
-  this.db.exec(`
-   CREATE TABLE IF NOT EXISTS library_track (
+ setExcluded(id,excluded) {return this.setExcludedMany([id],excluded).ok;}
+
+ setExcludedMany(ids,excluded) {
+  const unique=[...new Set(ids)],wanted=new Set(unique);
+  const tracks=this.allTracks().filter(t=>wanted.has(t.id));
+  if(tracks.length!==unique.length)return {ok:false,error:'Titre introuvable. Aucun titre modifié.'};
+  const existing=this.exclusions();
+  if(this.localAudio)this.db.exec('BEGIN IMMEDIATE');
+  try{
+   this.db.exec(`CREATE TABLE IF NOT EXISTS library_track (
     id TEXT PRIMARY KEY, title TEXT NOT NULL, artist TEXT NOT NULL,
     year INTEGER NOT NULL, work TEXT, source TEXT, search TEXT NOT NULL, excluded INTEGER NOT NULL DEFAULT 0
-   )
-  `);
-  this.db.exec(`
-   INSERT INTO library_track (id,title,artist,year,work,source,search,excluded) VALUES (?,?,?,?,?,?,?,?)
-   ON CONFLICT(id) DO UPDATE SET excluded=excluded.excluded
-  `,id,track.title,track.artist,track.year,track.work,track.source,track.search,Number(excluded));
-  return true;
+   )`);
+   for(const track of tracks)if(existing.has(track.id)!==excluded)this.db.exec(`
+    INSERT INTO library_track (id,title,artist,year,work,source,search,excluded) VALUES (?,?,?,?,?,?,?,?)
+    ON CONFLICT(id) DO UPDATE SET excluded=excluded.excluded
+   `,track.id,track.title,track.artist,track.year,track.work,track.source,track.search,Number(excluded));
+   if(this.localAudio)this.db.exec('COMMIT');
+   return {ok:true,count:unique.length};
+  }catch(error){if(this.localAudio)this.db.exec('ROLLBACK');throw error;}
  }
 
  refresh() {

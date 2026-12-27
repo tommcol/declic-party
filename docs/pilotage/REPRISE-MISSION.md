@@ -1,5 +1,9 @@
 # Reprise de la mission
 
+## Music Studio : suppression, compteurs et reprise — 27 décembre 2026
+
+Branche show-experience, base a675079. Retrait réversible individuel/groupé et confirmation, réintégration par Titres exclus, protection pendant une soirée pour la nouvelle action, préservation des corrections, des ressources et des clés. Périmètres figés sur les titres actifs, distinction titres/contrôles dans le même panneau, déduplication des demandes bibliothèque recouvrantes. Après trois erreurs temporaires, délai de cinq minutes et reprise automatique persistante sans annuler une pause manuelle. Les champs déjà en échec conservent leur délai individuel. Recette Chromium 1280 × 720 et 1920 × 1080, suppression annulée/confirmée, retrait groupé, réintégration, filtres, sélection et clés fictives réussis ; audit npm sans vulnérabilité. Tests dans des dossiers temporaires, sans toucher à l’installation réelle.
+
 ## Recherche multi-artistes et bibliothèque fixe — 27 décembre 2026
 
 Show-experience, base 942cd89. Correction des jointures d’artistes et invités Deezer, recherche MusicBrainz par crédits séparés, rapprochement par ISRC commun sur des éditions distinctes, propositions de pochettes sans remplacement arbitraire. Le test direct des métadonnées Deezer pour 7 Seconds (Youssou N’Dour & Neneh Cherry) a retrouvé cinq éditions, ISRC USSM10021897, référence retenue 70775725, extrait et pochette annoncés. L’API MusicBrainz a répondu HTTP 403 depuis cet environnement ; la fiche de parution publique existe et les cas MusicBrainz sont testés par simulation. Aucun extrait externe téléchargé pour cette recette.

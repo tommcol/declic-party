@@ -98,6 +98,35 @@ test('SQLite réel : import playlist, traitement interrompu, reprise après red�
  assert.equal(call('verificationControl','stop').job.status,'stopped');
  assert.equal(call('verificationControl','resume').job.status,'running');
  assert.equal(call('verificationView').processed,0);
+ const ids=actual.map(t=>t.id);
+ assert.equal(call('setExcludedMany',[ids[0],'inconnu'],true).ok,false);
+ assert.equal(call('exclusions').has(ids[0]),false);
+ // A deletion during a request must not overwrite the retained card.
+ const inflight=call('verificationNext');
+ assert.equal(call('setExcludedMany',[...ids,ids[0]],true).count,2);
+ call('verificationFinish',inflight.job.id,inflight.job.cursor,Object.fromEntries(Object.entries(inflight.records).map(([f,r])=>[f,r.signature])),{audio:{status:'verified',source:'test'}});
+ assert.equal(call('verificationCard',first).records.audio.status,'missing');
+ assert.equal(call('verificationCard',first).records.artwork.status,'manual');
+ storage.close();storage=openStorage(dir,()=>{});
+ assert.ok(ids.every(id=>call('exclusions').has(id)));
+ assert.equal(call('verificationStart','missing',null,['audio'],ids).job.scopeCount,0);
+ assert.equal(call('setExcludedMany',ids,false).count,2);
+ assert.ok(ids.every(id=>!call('exclusions').has(id)));
+ assert.equal(call('verificationStart','force',null,['audio','artwork'],ids).job.scopeCount,2);
+
+ call('verificationControl','stop');
+ call('importDiscoveredTracks',[1,2,3,4].map(n=>({providerId:String(962000+n),title:'Panne test '+n,artist:'Recette panne',album:'Album panne',hasPreview:true})));
+ const outageIds=call('allTracks').filter(t=>t.artist==='Recette panne').map(t=>t.id);
+ const outage=call('verificationStart','force',null,['audio'],outageIds,{taskId:'test-pause',settings:{playlists:[]}});
+ assert.equal(outage.job.queueLength,4);
+ for(let i=0;i<3;i++){
+  const step=call('verificationNext');
+  call('verificationFinish',step.job.id,step.job.cursor,{audio:step.records.audio.signature},{audio:{status:'temporary-error',source:'Fournisseur test',detail:'Panne simulée'}});
+ }
+ const paused=call('verificationView');assert.equal(paused.status,'paused');assert.equal(paused.cursor,3);assert.ok(paused.retryAt>Date.now());
+ assert.equal(call('verificationControl','resume').job.cursor,3);
+ assert.equal(call('verificationView').retryAt,undefined);
+
 });
 test('API locale du Worker : authentification, origines, pause, verrou concurrent et état manuel', {timeout:30000},async t=>{
  await buildLocal();
