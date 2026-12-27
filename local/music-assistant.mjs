@@ -1,3 +1,4 @@
+import {creditKey,creditParts,equalCredits} from '../src/music-credits.js';
 import {createKaraokeStore} from './karaoke-store.mjs';
 import {encodeSharedAnalysis,decodeSharedAnalysis} from './music-analysis-transfer.mjs';
 import {inferVersion} from '../public/music-versions.js';
@@ -54,7 +55,7 @@ function cachedLookup(cache,key,load,ttl=86400000,max=256){
 export function musicBrainzMatch(data,isrc,title,artist){
  const exact=value=>String(value||'').normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
  if(!Array.isArray(data?.recordings)||Number(data.count)>25)return 0;
- const matches=data.recordings.filter(r=>r.isrcs?.includes(isrc)&&exact(r.title)===exact(title)&&exact((r['artist-credit']||[]).map(a=>(a.name||a.artist?.name||'')+(a.joinphrase||'')).join(''))===exact(artist));
+ const matches=data.recordings.filter(r=>r.isrcs?.includes(isrc)&&exact(r.title)===exact(title)&&musicBrainzCredits(r,artist));
  const years=matches.map(r=>Number(String(r['first-release-date']||'').match(/^\d{4}/)?.[0]));
  if(!years.length||years.some(y=>!Number.isInteger(y)||y<1900||y>new Date().getFullYear()))return 0;
  return new Set(years).size===1?years[0]:0;
@@ -87,6 +88,7 @@ export function musicBrainzYear(isrc,title,artist,{strict=false}={}){
 const relationKey=value=>String(value||'').normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
 const relationUUID=value=>typeof value==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value);
 const relationArtist=r=>(r?.['artist-credit']||[]).map(a=>(a.name||a.artist?.name||'')+(a.joinphrase||'')).join('');
+const musicBrainzCredits=(r,artist)=>creditKey(relationArtist(r))===creditKey(artist)||equalCredits(artist,(r?.['artist-credit']||[]).map(a=>a.name||a.artist?.name||''));
 const usablePerformance=r=>r?.type==='performance'&&!r.attributes?.some(a=>['live','medley','partial','karaoke','demo','instrumental'].includes(a));
 export function linkedPerformances(work,recording,sourceRelation){
  const artist=relationArtist(recording),out=new Map(),live=new Map();
@@ -107,7 +109,7 @@ export function linkedPerformances(work,recording,sourceRelation){
 export function matchVerificationRecording(data,track){
  const norm=relationKey,code=String(track.isrc||'').toUpperCase(),id=track.recordingMbid;
  const rows=Array.isArray(data?.recordings)?data.recordings:[];
- const exact=rows.filter(r=>relationUUID(r.id)&&norm(r.title)===norm(track.title)&&norm(relationArtist(r))===norm(track.artist)&&(!id||r.id===id)&&(!code||r.isrcs?.some(x=>String(x).toUpperCase()===code)));
+ const exact=rows.filter(r=>relationUUID(r.id)&&norm(r.title)===norm(track.title)&&musicBrainzCredits(r,track.artist)&&(!id||r.id===id)&&(!code||r.isrcs?.some(x=>String(x).toUpperCase()===code)));
  if((Number(data?.count)>25&&!id)||exact.length!==1)return null;
  const r=exact[0],trusted=Boolean(id||code),year=Number(String(r['first-release-date']||'').slice(0,4));
  const releases=(r.releases||[]).filter(x=>relationUUID(x.id)&&(!track.releaseMbid||x.id===track.releaseMbid)&&(!track.album||norm(x.title)===norm(track.album)));
@@ -121,7 +123,9 @@ export async function musicBrainzVerification(track){
   const r=await musicBrainzRequest('recording/'+track.recordingMbid,{inc:'artist-credits+isrcs+releases+genres'});
   return matchVerificationRecording({recordings:[r],count:1},track);
  }
- const query=/^[A-Z]{2}[A-Z0-9]{3}\d{7}$/i.test(track.isrc||'')?'isrc:'+track.isrc:'recording:"'+quote(track.title)+'" AND artist:"'+quote(track.artist)+'"';
+ const names=creditParts(track.artist);
+ const artistQuery='artist:"'+quote(track.artist)+'"'+(names.length>1?' OR ('+names.map(name=>'artist:"'+quote(name)+'"').join(' AND ')+')':'');
+ const query=/^[A-Z]{2}[A-Z0-9]{3}\d{7}$/i.test(track.isrc||'')?'isrc:'+track.isrc:'recording:"'+quote(track.title)+'" AND ('+artistQuery+')';
  return matchVerificationRecording(await musicBrainzRequest('recording',{query,limit:'25'}),track);
 }
 export async function musicBrainzVersions(track){

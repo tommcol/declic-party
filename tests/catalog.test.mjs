@@ -138,3 +138,26 @@ test('La recherche accepte le crédit invité en suffixe, en gardant la priorit�
   assert.equal((await libraryPreviewMatch(reference)).status,'no-match');
  }finally{globalThis.fetch=original;}
 });
+
+test('7 Seconds : invités, versions et éditions distinctes sans inventer une pochette',async()=>{
+ const {libraryPreviewMatch}=await import('../src/catalog.js');
+ const original=globalThis.fetch;
+ const main="Youssou N'Dour",guest='Neneh Cherry',reference={id:'seven',title:'7 seconds',artist:main+' & '+guest,year:1994};
+ const row=(id,title,album,isrc='USSM10021897',artist=main)=>({id,title,artist:{name:artist},contributors:[{name:artist,role:'Main'},{name:guest,role:'Featured'}],isrc,release_date:id===1015065?'1994-05-20':'1994-05-16',album:{id, title:album,cover_medium:'https://e-cdn-images.dzcdn.net/images/cover/'+id+'/250x250.jpg'},preview:'https://audio.dzcdn.net/test.mp3'});
+ const tracks=[row(1015065,'7 Seconds (feat. Neneh Cherry)','The Guide (Wommat)'),row(70775725,'7 Seconds (feat. Neneh Cherry)','The Guide (Wommat)'),row(13147398,'7 Seconds (Duet With Neneh Cherry)','The Guide (Wommat)'),row(3170995,'7 Seconds','Man'),row(1,'7 Seconds (Live)','Live','OTHER'),row(2,'7 Seconds (feat. Other)','Faux','OTHER')];
+ try{
+  globalThis.fetch=async input=>{
+   const url=new URL(input);
+   if(url.pathname==='/search'){assert.equal(url.searchParams.get('q'),"7 seconds Youssou N'Dour");return Response.json({data:tracks.map(({contributors,isrc,...entry})=>entry)});}
+   if(url.pathname.startsWith('/track/'))return Response.json(tracks.find(t=>String(t.id)===url.pathname.split('/').pop()));
+   throw Error('Requête imprévue : '+url.pathname);
+  };
+  const meta=await deezerLibraryMetadata(reference,new Map(),undefined,{strictEdition:true,albumDetails:false});
+  assert.equal(meta.isrc,'USSM10021897');assert.equal(meta.recordingConsensus,true);assert.equal(meta.editionAmbiguous,true);
+  assert.equal(meta.choices.length,4);assert.ok(meta.hasPreview);assert.ok(meta.artwork);
+  assert.equal((await libraryPreviewMatch({...reference,deezerId:meta.providerId,isrc:meta.isrc})).status,'found');
+  tracks[1].isrc='FRABC2600001';
+  const conflicting=await deezerLibraryMetadata(reference,new Map(),undefined,{strictEdition:true,albumDetails:false});
+  assert.equal(conflicting.providerId,undefined);assert.equal(conflicting.choices.length,4);
+ }finally{globalThis.fetch=original;}
+});

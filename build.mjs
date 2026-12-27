@@ -48,13 +48,14 @@ const tyrolien=(await Promise.all(['public/roulette.js','public/teams.js','publi
 ))).map(source=>source.replace(/^import .*;$/gm,'').replace(/^export /gm,'')).join('\n');
 worker=worker.replace(/^import .*from '\.\/deezer-enrichment\.js';$/m,'');
 const enrichment=(await readFile(new URL('src/deezer-enrichment.js',import.meta.url),'utf8')).replace(/^import .*;$/gm,'').replace(/^export /gm,'');
-const catalog=(await readFile(new URL('src/catalog.js',import.meta.url),'utf8')).replace(/^import .*from '\.\/deezer-enrichment\.js';$/m,'').replaceAll('export ','');
+const credits=(await readFile(new URL('src/music-credits.js',import.meta.url),'utf8')).replace(/^export /gm,'');
+const catalog=(await readFile(new URL('src/catalog.js',import.meta.url),'utf8')).replace(/^import .*;$/gm,'').replaceAll('export ','');
 const versions=(await readFile(new URL('public/music-live-curation.js',import.meta.url),'utf8')).replace(/^export /gm,'')+'\n'+(await readFile(new URL('public/music-versions.js',import.meta.url),'utf8')).replace(/^import .*;$/gm,'').replace(/^export /gm,'');
 worker=worker.replace(/^import .*from '\.\.\/public\/karaoke\.js';$/m,'');
 const karaoke=(await readFile(new URL('public/karaoke.js',import.meta.url),'utf8')).replace(/^import .*;$/gm,'').replace(/^export /gm,'');
 const engine=(await readFile(new URL('public/engine.js',import.meta.url),'utf8')).split('export const DEMO=')[0].replace(/^import .*;$/gm,'').replaceAll('export ','');
 await mkdir(new URL('dist/',import.meta.url),{recursive:true});
-const bundle='const ASSETS='+JSON.stringify(assets)+';\n'+versions+'\n'+engine+'\n'+karaoke+'\n'+enrichment+'\n'+catalog+'\n'+tyrolien+'\nconst LIBRARY_REVISION='+JSON.stringify(createHash('sha256').update(libraryMaster).update(libraryScreenWorks).update(libraryCorrections).digest('hex').slice(0,12))+';\n'+screenTitles+'\n'+libraryMaster+'\n'+libraryScreenWorks+'\n'+libraryCorrections+'\n'+musicClassification+'\n'+cardArtwork+'\n'+verification+'\n'+smart+'\n'+library+'\n'+worker;
+const bundle='const ASSETS='+JSON.stringify(assets)+';\n'+versions+'\n'+engine+'\n'+karaoke+'\n'+enrichment+'\n'+credits+'\n'+catalog+'\n'+tyrolien+'\nconst LIBRARY_REVISION='+JSON.stringify(createHash('sha256').update(libraryMaster).update(libraryScreenWorks).update(libraryCorrections).digest('hex').slice(0,12))+';\n'+screenTitles+'\n'+libraryMaster+'\n'+libraryScreenWorks+'\n'+libraryCorrections+'\n'+musicClassification+'\n'+cardArtwork+'\n'+verification+'\n'+smart+'\n'+library+'\n'+worker;
 export async function buildLocal(){
  const localLogo=(await readFile(new URL('public/grand-soir-logo-screen.webp',import.meta.url))).toString('base64');
  const localBundle=bundle.replace("import { DurableObject } from 'cloudflare:workers';",

@@ -1,5 +1,11 @@
 # Reprise de la mission
 
+## Recherche multi-artistes et bibliothèque fixe — 27 décembre 2026
+
+Show-experience, base 942cd89. Correction des jointures d’artistes et invités Deezer, recherche MusicBrainz par crédits séparés, rapprochement par ISRC commun sur des éditions distinctes, propositions de pochettes sans remplacement arbitraire. Le test direct des métadonnées Deezer pour 7 Seconds (Youssou N’Dour & Neneh Cherry) a retrouvé cinq éditions, ISRC USSM10021897, référence retenue 70775725, extrait et pochette annoncés. L’API MusicBrainz a répondu HTTP 403 depuis cet environnement ; la fiche de parution publique existe et les cas MusicBrainz sont testés par simulation. Aucun extrait externe téléchargé pour cette recette.
+
+La bibliothèque fixe conserve recherche, commandes, en-têtes, lecteur, pagination et résumé des traitements ; les résultats détaillés sont accessibles depuis le suivi, avec comparaison des éditions dans la fiche. Tests Chromium 1280 × 720 et 1920 × 1080 et parcours filtres et solo réussis ; 423 tests généraux réussis, compilation locale et audit sans vulnérabilité. Données de test temporaires uniquement. Prochaine recette : relancer le titre sur l’installation locale, vérifier l’écoute et choisir la pochette de l’édition voulue.
+
 ## Music Studio intégré à Show Experience — 27 décembre 2026
 
 Intégration demandée pour la recette sur l’application installée. Show Experience (base 7595cbf) était ancêtre de music-studio (d2acdd5) : intégration directe sans conflit, consignes de branche show-experience restaurées. La branche de laboratoire reste disponible.

@@ -81,7 +81,7 @@ export function createDesk({root,escape:e,button,request,preview,selection,compl
  <div class="mfilters"></div><div role="status" data-library-message></div>
  <div data-browse-content></div>
  <footer><span>Choisis un extrait</span><audio controls preload="none"></audio></footer>
- <details><summary>Suivi des traitements</summary><div data-library-queue></div></details>${extra}</section>`;
+ <div data-library-queue aria-live="polite">Suivi des traitements · chargement…</div>${extra}</section>`;
  const box=$('.mdesk'),input=$('.msearch input');
  input.value=query; $('[data-order]').value=order;$('[data-list]').value=list;
  input.oninput=()=>{query=input.value;page=0;draw()};

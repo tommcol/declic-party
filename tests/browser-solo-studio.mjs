@@ -21,9 +21,33 @@ try{
  const page=await browser.newPage({viewport:{width:1440,height:900}});
  await page.goto(origin);
  // La bibliothèque donne accès au tableau de bord avancé.
+ const queuePattern='**/api/library/automation?compact=1';
+ await page.route(queuePattern,route=>route.fulfill({json:{tasks:[{id:'test-result',kind:'verify',status:'done',libraryBatch:{label:'7 Seconds'},job:{processed:6,total:6,recovered:4,review:2,failed:0}}]}}));
  await page.locator('[data-action="music-hub"]').click();
  await page.locator('.mdesk tbody tr').first().waitFor();
  assert.equal(await page.locator('.mdesk [data-do="alpha"]').count(),28);
+ await page.locator('.mdesk [data-library-queue] summary').filter({hasText:'7 Seconds'}).waitFor();
+ // At both desktop resolutions the table is the only scrolling surface.
+ for(const viewport of [{width:1280,height:720},{width:1920,height:1080}]){
+  await page.setViewportSize(viewport);
+  const layout=await page.evaluate(()=>{
+   const rect=selector=>{const r=document.querySelector(selector).getBoundingClientRect();return {top:r.top,bottom:r.bottom,left:r.left,right:r.right,height:r.height}};
+   const scroll=document.querySelector('.mrows');
+   return {pageHeight:document.documentElement.scrollHeight,viewport:innerHeight,rowHeight:scroll.clientHeight,scrollHeight:scroll.scrollHeight,header:rect('.mdesk header'),tableHead:rect('.mdesk thead'),reader:rect('.mdesk footer'),queue:rect('.mdesk [data-library-queue]')};
+  });
+  assert.ok(layout.pageHeight<=layout.viewport+1,JSON.stringify(layout));
+  assert.ok(layout.rowHeight>100&&layout.scrollHeight>layout.rowHeight,JSON.stringify(layout));
+  assert.ok(layout.header.top>=0&&layout.reader.bottom<=viewport.height&&layout.queue.bottom<=viewport.height,JSON.stringify(layout));
+  await page.locator('.mrows').evaluate(el=>el.scrollTop=500);
+  const fixed=await page.evaluate(()=>({head:document.querySelector('.mdesk th').getBoundingClientRect().top,table:document.querySelector('.mrows').getBoundingClientRect().top,y:scrollY,footer:document.querySelector('.mdesk footer').getBoundingClientRect().bottom}));
+  assert.ok(Math.abs(fixed.head-fixed.table)<=3&&fixed.y===0&&Math.abs(fixed.footer-layout.reader.bottom)<=1,JSON.stringify(fixed));
+ }
+ await page.locator('.mdesk [data-library-queue] summary').click();
+ await page.locator('.mdesk .music-queue-content').getByText('4 confirmés · 2 à vérifier · 0 échecs').waitFor();
+ await page.locator('.mdesk [data-library-queue] summary').click();
+ await page.unroute(queuePattern);
+ await page.setViewportSize({width:1440,height:900});
+
  // L'écran de configuration reste accessible et ne révèle jamais la clé saisie.
  await page.getByRole('button',{name:'Clés API',exact:true}).click();
  const providers=page.getByRole('dialog');

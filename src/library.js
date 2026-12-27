@@ -492,8 +492,8 @@ export class MusicLibrary extends DurableObject {
   return Object.fromEntries(verificationFields.map(f=>{
    const record=currentVerification(track,f,stored?.records?.[f],ctx);
    // One fresh pass for old provider failures, without resetting manual decisions.
-   if(['identity','album','year','genre','identifiers','artwork','poster'].includes(f)&&
-      ['missing','review'].includes(record.status)&&record.attempts&&!record.providerSet&&
+   if(['identity','album','year','genre','identifiers','artwork','poster','audio'].includes(f)&&
+      ['missing','review'].includes(record.status)&&record.attempts&&(!record.providerSet||record.providerSet<3&&['identity','album','year','genre','identifiers','artwork','audio'].includes(f))&&
       /^(Deezer|MusicBrainz|Affiches cinéma)/.test(record.source||'')&&record.detail!=='État renseigné par l’utilisateur')
     return [f,{...record,status:'unverified'}];
    return [f,record];
@@ -828,7 +828,7 @@ export class MusicLibrary extends DurableObject {
      }
      if(f==='audio'&&result.status==='verified'&&result.providerId&&!card.track.manualAudio&&(!job.automation||!card.track.localFile&&(!card.track.preview||card.track.preview.id===result.providerId)))this.savePreview(entry.id,result.providerId,Boolean(result.explicit),'verified');
      else if(f==='audio'&&['missing','review'].includes(result.status))this.clearPreviewFailure(entry.id);
-     next.records[f]=recordResult(prior,{...result,providerSet:2},prior.signature);
+     next.records[f]=recordResult(prior,{...result,providerSet:3},prior.signature);
      if(job.automation){const counts=job.counts||={};const bucket=counts[f]||={verified:0,review:0,missing:0,'temporary-error':0};bucket[result.status]=(bucket[result.status]||0)+1;}
      if(result.status==='verified')job.recovered++;
      else if(result.status==='review')job.review++;

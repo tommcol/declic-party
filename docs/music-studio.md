@@ -9,6 +9,8 @@ Depuis l’accueil, ouvrir **Déclic Music Studio**. La bibliothèque est le pre
 - **Visuels** accepte le dépôt d’une image ou un lien HTTPS direct compatible. Prévisualiser, recadrer au besoin et valider. Les publicités utilisent un visuel fourni manuellement. Pour une affiche TMDB, confirmer le titre français proposé lorsqu’il manque. Les résultats des services distants dépendent de leur disponibilité et des accès configurés.
 - **Catalogue ⇅** ouvre le transfert de métadonnées pour analyse externe. Contrôler les propositions avant application.
 
+Sur écran de bureau (1280 × 720 et 1920 × 1080 testés), la bibliothèque occupe la hauteur de l’écran. Seules les lignes du tableau défilent ; les commandes, les en-têtes, les pages, le lecteur et le suivi de vérification restent accessibles. Déplier le suivi pour consulter les résultats, puis ouvrir la fiche. Les résultats d’un traitement rapide actualisent la bibliothèque même après achèvement entre deux consultations.
+
 ## Vérifier et compléter avec plusieurs sources
 
 MusicBrainz est la source prioritaire pour les informations musicales (identité, album, année, identifiants, genres proposés). Deezer intervient en complément pour les champs non résolus et les extraits. Un ISRC Deezer concordant peut confirmer une proposition MusicBrainz. Il complète uniquement les données absentes sur une correspondance fiable. Les résultats incertains sont affichés dans les vérifications de la fiche. Les validations manuelles et les associations existantes sont conservées.
@@ -21,6 +23,8 @@ Dans la bibliothèque, ouvrir **Clés API**. Les liens permettent de demander le
 - Chromaprint (fpcalc) + AcoustID : contrôle de l’identité des fichiers locaux sélectionnés, si une clé d’application AcoustID est configurée dans **Clés API** et fpcalc est installé (DECLIC_FPCALC_BIN facultatif). Seule l’empreinte est envoyée au service, jamais le MP3. Les rapprochements contradictoires sont à vérifier.
 - TMDB : affiches et proposition de titre français via la langue fr-FR. Configurer la clé API ou le jeton de lecture TMDB dans **Clés API**. Sans clé, les recherches TVmaze et Wikidata/Wikimedia restent disponibles. Les noms français proposés doivent être confirmés dans la fiche de l’œuvre. Les publicités nécessitent une image manuelle.
 - LRCLIB : recherche des paroles si l’utilisateur coche l’autorisation. Analyse locale préalable si nécessaire, puis brouillon à vérifier dans Karaoké. Les paroles validées ne sont pas remplacées.
+
+Les collaborations sont recherchées avec les crédits séparés ; les intitulés d’invités (feat., duet with) sont distingués des variantes live/remix. MusicBrainz reste prioritaire. Lorsque Deezer retrouve plusieurs éditions concordantes avec le même ISRC, le moteur peut identifier l’enregistrement sans choisir arbitrairement une pochette. Les éditions sont proposées dans l’historique de la fiche pour comparaison et validation manuelle. Les anciens échecs de rapprochement peuvent être repris.
 
 Les résultats et les tentatives sont conservés dans le catalogue. Une nouvelle passe peut reprendre une ancienne recherche infructueuse effectuée avant l’ajout de ces sources. Aucun abonnement ni nouvelle dépendance npm n’est nécessaire. Les clés facultatives demeurent sur le serveur et ne sont jamais enregistrées dans Git.
 

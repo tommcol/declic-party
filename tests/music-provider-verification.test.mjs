@@ -80,3 +80,20 @@ test('Une édition Deezer déjà associée conserve son fournisseur de pochette'
  });
  assert.equal(r.artwork.source,'Deezer');assert.equal(r.artwork.status,'verified');
 });
+test('MusicBrainz : jointures, apostrophes et ordre des crédits multiples',()=>{
+ const t={title:'7 Seconds',artist:"Youssou N'Dour & Neneh Cherry",isrc:'USSM10021897'};
+ const r={...record,title:t.title,isrcs:[t.isrc],'first-release-date':'1994-05-16','artist-credit':[{name:'Neneh Cherry',joinphrase:' feat. '},{name:'Youssou N’Dour'}]};
+ assert.equal(matchVerificationRecording({count:1,recordings:[r]},t).year,1994);
+ assert.equal(matchVerificationRecording({count:1,recordings:[{...r,'artist-credit':[{name:'Youssou N’Dour'}]}]},t),null);
+});
+test('Enregistrement commun, édition ambiguë : audio confirmé et pochette proposée seulement',async()=>{
+ const t={title:'7 Seconds',artist:"Youssou N'Dour & Neneh Cherry",year:1994};
+ const m={providerId:'70775725',isrc:'USSM10021897',recordingConsensus:true,editionAmbiguous:true,choices:[{providerId:'70775725',album:'The Guide (Wommat)'},{providerId:'1015065',album:'The Guide (Wommat)'}],artwork:'https://example.test/cover.jpg',album:'The Guide (Wommat)'};
+ const r=await inspectVerification({track:t,fields:['audio','artwork','album','identifiers']},{
+  recording:async()=>null,metadata:async()=>m,policy:{high:90,probable:65},
+  audio:async()=>({hit:{id:m.providerId},metadata:m}),checkAudio:async()=>{},
+  checkArtwork:()=>{throw Error('Édition non confirmée');}
+ });
+ assert.equal(r.audio.status,'verified');assert.equal(r.artwork.status,'review');assert.equal(r.artwork.value,m.artwork);
+ assert.equal(r.album.status,'review');assert.equal(r.identifiers.status,'verified');
+});

@@ -15,6 +15,7 @@ export function automationConfidence(track,candidate,policy){
  const expected=track.deezerAlbumId||track.deezerAssociation?.albumId;
  if(expected&&candidate.albumId&&String(expected)!==String(candidate.albumId))return {score:0,level:'uncertain',criteria:['Édition différente']};
  if(track.album&&candidate.album&&candidateNorm(track.album)!==candidateNorm(candidate.album))score=Math.min(score,64);
+ if(candidate.recordingConsensus&&!track.isrc&&!id&&!track.album&&!expected){score=Math.max(score,90);criteria.push('Même ISRC dans plusieurs éditions concordantes : enregistrement identifié');}
  score=Math.min(score,100);
  return {score,level:score>=policy.high?'reliable':score>=policy.probable?'probable':'uncertain',criteria};
 }
@@ -41,18 +42,18 @@ export async function inspectVerification({track:t,fields,shared={}},services){
    }
   }catch(e){if(pending('identity'))put('identity',verificationTemporary('AcoustID · Chromaprint',e));}
  }
- if(!acousticConflict&&services.recording&&(missingFields.length||acoustic?.recordingId&&has('identifiers'))){
+ if(!acousticConflict&&services.recording&&(missingFields.length||has('audio')&&!t.localFile||acoustic?.recordingId&&has('identifiers'))){
   try{
    const evidence={...t,...(!t.recordingMbid&&acoustic?.recordingId?{recordingMbid:acoustic.recordingId}:{})};
    recording=await services.recording(evidence);
    // A textual match alone cannot certify the recording. Try an independent ISRC
    // from Deezer, and require MusicBrainz to confirm the same recording.
-   if(recording&&!recording.trusted&&!evidence.isrc&&services.metadata&&missingFields.some(f=>['identity','album','year','identifiers','genre'].includes(f))){
+   if(!recording?.trusted&&!evidence.isrc&&services.metadata&&(missingFields.length||has('audio'))){
     try{
      deezerCandidate=await services.metadata(t,missingFields);
      if(deezerCandidate?.providerId&&deezerCandidate.isrc&&(!t.versionType||!deezerCandidate.versionType||t.versionType===deezerCandidate.versionType)){
-      const confirmed=await services.recording({...evidence,isrc:deezerCandidate.isrc,recordingMbid:recording.recordingMbid});
-      if(confirmed?.trusted&&confirmed.recordingMbid===recording.recordingMbid)recording=confirmed;
+      const confirmed=await services.recording({...evidence,isrc:deezerCandidate.isrc,...(recording?.recordingMbid?{recordingMbid:recording.recordingMbid}:{})});
+      if(confirmed?.trusted&&(!recording?.recordingMbid||confirmed.recordingMbid===recording.recordingMbid))recording=confirmed;
      }
     }catch{/* Keep the original MusicBrainz proposal. */}
    }
@@ -109,11 +110,13 @@ export async function inspectVerification({track:t,fields,shared={}},services){
    }else if(t.isrc&&m.isrc&&t.isrc.toUpperCase()!==m.isrc.toUpperCase()||t.versionType&&m.versionType&&t.versionType!==m.versionType){
     for(const f of need)putMetadata(f,verificationOutcome('review','Deezer','ISRC différent : version à confirmer'));
    }else{
-    const confidence=services.policy?automationConfidence(t,m,services.policy):null;
+    const confidence=services.policy?automationConfidence({...t,...(recording?.trusted&&recording.isrc?{isrc:recording.isrc}:{})},m,services.policy):null;
     putMetadata('identity',verificationOutcome('verified','Deezer','Crédits identiques'));
-    if(need.includes('album'))putMetadata('album',{...verificationCompareValue(t.album,m.album),fill:{album:m.album}});
+    if(need.includes('album')&&m.editionAmbiguous)putMetadata('album',verificationOutcome('review','Deezer','Plusieurs éditions du même enregistrement : confirmer l’album',{value:m.album,choices:m.choices}));
+    else if(need.includes('album'))putMetadata('album',{...verificationCompareValue(t.album,m.album),fill:{album:m.album}});
     if(need.includes('identifiers'))putMetadata('identifiers',{...verificationCompareValue(t.isrc,m.isrc),fill:{isrc:m.isrc,...(m.versionType&&(t.deezerId===m.providerId||t.isrc&&m.isrc&&t.isrc===m.isrc)?{versionType:m.versionType}:{})}});
-    if(need.includes('genre'))putMetadata('genre',m.metadataRetry?verificationTemporary('Deezer','Informations album temporairement indisponibles'):{...verificationCompareValue(t.genreLabels,m.genreLabels),fill:{genreLabels:m.genreLabels}});
+    if(need.includes('genre')&&m.editionAmbiguous)putMetadata('genre',verificationOutcome('review','Deezer','Genre de l’édition proposée à confirmer',{value:m.genreLabels}));
+    else if(need.includes('genre'))putMetadata('genre',m.metadataRetry?verificationTemporary('Deezer','Informations album temporairement indisponibles'):{...verificationCompareValue(t.genreLabels,m.genreLabels),fill:{genreLabels:m.genreLabels}});
     if(need.includes('year')){
      if((t.versionType&&t.versionType!=='studio')||(m.versionType&&m.versionType!=='studio'))putMetadata('year',verificationOutcome('review','MusicBrainz','Version distincte : année originale à confirmer, date d’enregistrement séparée'));
      else if(m.isrc){
@@ -123,7 +126,8 @@ export async function inspectVerification({track:t,fields,shared={}},services){
     }
     if(need.includes('artwork')){
      const key=t.albumResourceId;
-     if(key?.startsWith('dz:')&&m.albumId!==key.slice(3))putMetadata('artwork',verificationOutcome('review','Deezer','L’édition ne correspond pas à l’album associé'));
+     if(m.editionAmbiguous)putMetadata('artwork',verificationOutcome('review','Deezer','Pochette trouvée : plusieurs éditions, choisir dans la fiche',{value:m.artwork,choices:m.choices}));
+     else if(key?.startsWith('dz:')&&m.albumId!==key.slice(3))putMetadata('artwork',verificationOutcome('review','Deezer','L’édition ne correspond pas à l’album associé'));
      else if(m.artwork){
       await services.checkArtwork(m.artwork);
       if(t.artwork&&t.artwork!==m.artwork)putMetadata('artwork',verificationOutcome('review','Deezer','Pochette différente ; confirmation nécessaire',{value:m.artwork}));
@@ -141,9 +145,10 @@ export async function inspectVerification({track:t,fields,shared={}},services){
  if(has('audio')&&t.localFile){put('audio',verificationOutcome('verified','MP3 local','Source audio locale disponible'));}
  else if(has('audio')){
   try{
-   const {hit,status,metadata}=await services.audio(t);
+   const confirmedTrack=recording?.trusted&&recording.isrc&&!t.isrc?{...t,isrc:recording.isrc}:t;
+   const {hit,status,metadata}=await services.audio(confirmedTrack);
    if(hit){
-    const confidence=services.policy?automationConfidence(t,metadata,services.policy):null;
+    const confidence=services.policy?automationConfidence(confirmedTrack,metadata,services.policy):null;
     if(confidence&&confidence.level!=='reliable')put('audio',verificationOutcome('review','Deezer','Extrait proposé : '+confidence.level,{providerId:hit.id,confidence}));
     else {await services.checkAudio(hit);put('audio',verificationOutcome('verified','Deezer','Extrait accessible',{providerId:hit.id,explicit:hit.explicit,...(confidence?{confidence}:{})}));}
    }
