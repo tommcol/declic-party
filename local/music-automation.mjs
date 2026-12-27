@@ -27,7 +27,17 @@ export function createMusicAutomation(directory,{run,eveningActive,clock=Date.no
  function command(owner,data){
   if(!enabled||!validOwner(owner))throw Error('Assistant indisponible sur ce serveur.');
   const p=profile(owner),action=data.action;let enqueueResult;
-  if(action==='settings'){
+  if(action==='studio-mode'){
+   // One-time transition from legacy automatic batches. Keep every result and cursor.
+   if(!p.studioMode){
+    p.studioMode=2;p.settings.mode='manual';p.paused=false;
+    for(const t of p.tasks)if(!terminal.has(t.status)){
+     t.status='paused';t.parked=true;t.manualPause=true;delete t.autoResumeAt;t.pauseReason='Ancien traitement suspendu après la refonte.';
+    }
+   }
+  }else if(action==='cancel-parked'||action==='cancel-pending'){
+   for(const t of p.tasks)if(!terminal.has(t.status)&&(action==='cancel-pending'||t.parked))t.status='cancelled';
+  }else if(action==='settings'){
    const s=data.settings||{};
    if(!['manual','automatic','scheduled'].includes(s.mode)||!Number.isInteger(s.interval)||s.interval<1||s.interval>168||!Number.isInteger(s.high)||!Number.isInteger(s.probable)||s.high>100||s.probable<0||s.probable>=s.high||!Array.isArray(s.playlists)||s.playlists.length>100||s.playlists.some(x=>typeof x!=='string'||x.length>512))throw Error('Paramètres invalides.');
    p.settings={mode:s.mode,interval:s.interval,high:s.high,probable:s.probable,playlists:[...new Set(s.playlists)],analyzeNew:s.analyzeNew===true};p.nextAt=clock();
@@ -50,7 +60,7 @@ export function createMusicAutomation(directory,{run,eveningActive,clock=Date.no
    enqueueResult={added:0,covered:0};
    const add=(kind,priority)=>{
     const requested=kind==='verify'?batch.fields:['work'];
-    const existing=p.tasks.filter(t=>!terminal.has(t.status)&&t.kind===kind&&t.libraryBatch&&(kind!=='analysis'||t.libraryBatch.analysis===batch.analysis));
+    const existing=p.tasks.filter(t=>!terminal.has(t.status)&&!t.parked&&t.kind===kind&&t.libraryBatch&&(kind!=='analysis'||t.libraryBatch.analysis===batch.analysis));
     const coverage=t=>kind==='verify'?t.libraryBatch.fields:['work'];
     const allCovered=new Set(existing.filter(t=>t.scope==='all').flatMap(coverage));
     const byId=new Map();
@@ -89,7 +99,7 @@ export function createMusicAutomation(directory,{run,eveningActive,clock=Date.no
    const t=p.tasks.find(t=>t.id===data.id);if(!t)throw Error('Tâche inconnue.');
    if(action==='priority'&&Number.isInteger(data.priority)&&data.priority>=0&&data.priority<=100)t.priority=data.priority;
    else if(action==='pause'&&!terminal.has(t.status)){t.status='paused';t.manualPause=true;delete t.autoResumeAt;t.pauseReason='Pause manuelle.';}
-   else if(action==='resume'&&['paused','error'].includes(t.status)){t.status='queued';t.error=null;t.resumeRequested=true;delete t.manualPause;delete t.autoResumeAt;delete t.pauseReason;}
+   else if(action==='resume'&&['paused','error'].includes(t.status)){t.status='queued';t.error=null;t.resumeRequested=true;delete t.manualPause;delete t.parked;delete t.autoResumeAt;delete t.pauseReason;}
    else if(action==='cancel'&&t.status!=='done'&&t.status!=='cancelled')t.status='cancelled';
    else if(action==='delete'){
     if(executing===t||t.jobId&&!['done','cancelled'].includes(t.status)||t.jobId&&t.status==='cancelled'&&!t.cleaned){t.status='cancelled';t.removeWhenCleaned=true;}

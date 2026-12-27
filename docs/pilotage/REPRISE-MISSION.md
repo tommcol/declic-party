@@ -1,5 +1,9 @@
 # Reprise de la mission
 
+## Music Studio autonome — 27 décembre 2026
+
+Show-experience, base 4326223. Bibliothèque centrale, fenêtres compactes, fiche unique, images séparées, MP3 et karaoké, import Deezer dédupliqué, playlists, catalogue et réglages. Anciennes destinations retirées ; sélecteur des jeux conservé sans ouvrir l'ancien éditeur. Migration de file : anciennes demandes suspendues, mode manuel, demandes explicites limitées à la sélection, arrêt des anciennes vérifications manuelles orphelines. MusicBrainz prioritaire, erreurs de fournisseurs isolées. Recette Chromium 1280 × 720 et 1920 × 1080 avec données temporaires : suppression/restauration, 9 références exactes, clés fictives, images locales, MP3 silencieux et paroles de recette, réglages et solo. Deezer simulé pour la recette navigateur ; import réel SQLite testé avec métadonnées fictives. Aucun test de disponibilité des fournisseurs distants ni accès aux données installées de Thomas.
+
 ## Music Studio : suppression, compteurs et reprise — 27 décembre 2026
 
 Branche show-experience, base a675079. Retrait réversible individuel/groupé et confirmation, réintégration par Titres exclus, protection pendant une soirée pour la nouvelle action, préservation des corrections, des ressources et des clés. Périmètres figés sur les titres actifs, distinction titres/contrôles dans le même panneau, déduplication des demandes bibliothèque recouvrantes. Après trois erreurs temporaires, délai de cinq minutes et reprise automatique persistante sans annuler une pause manuelle. Les champs déjà en échec conservent leur délai individuel. Recette Chromium 1280 × 720 et 1920 × 1080, suppression annulée/confirmée, retrait groupé, réintégration, filtres, sélection et clés fictives réussis ; audit npm sans vulnérabilité. Tests dans des dossiers temporaires, sans toucher à l’installation réelle.

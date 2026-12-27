@@ -72,7 +72,7 @@ function queuedMusicBrainzRequest(path,params){
   const url=new URL('https://musicbrainz.org/ws/2/'+path);
   url.search=new URLSearchParams({...params,fmt:'json'});
   const response=await fetch(url,{headers:{'User-Agent':'DeclicParty/0.8 (https://github.com/tommcol/declic-party)'},signal:AbortSignal.timeout(10000),redirect:'error'});
-  if([429,503].includes(response.status))musicBrainzCooldown=Date.now()+Math.min(3600000,Math.max(60000,(Number(response.headers.get('Retry-After'))||60)*1000));
+  if([403,429,503].includes(response.status))musicBrainzCooldown=Date.now()+Math.min(3600000,Math.max(60000,(Number(response.headers.get('Retry-After'))||60)*1000));
   if(!response.ok)throw Error('MusicBrainz indisponible (HTTP '+response.status+').');
   const reader=response.body.getReader(),chunks=[];let size=0;
   try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>2*1024*1024){await reader.cancel();throw Error('Réponse MusicBrainz trop volumineuse.');}chunks.push(value);}}finally{reader.releaseLock();}

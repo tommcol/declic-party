@@ -7,7 +7,7 @@ export function readiness(t,audio,lyrics,review){
  if(!audio)missing.push('Extrait');
  if(!Number(t.year))missing.push('Année');
  if(!t.artwork)missing.push('Pochette');
- if(t.playlists?.some(p=>['films','series','ads','tv','cartoons','shows','disney'].includes(p))&&!t.work&&!t.primaryWork&&!t.works?.length)missing.push('Œuvre');
+ if(t.playlists?.some(p=>['films','series','ads','tv','cartoons','shows','disney'].includes(p))){if(!t.work&&!t.primaryWork&&!t.works?.length)missing.push('Œuvre');else if(!t.workPoster&&!t.gameWorkPoster)missing.push('Affiche');}
  if(missing.length)return [3,missing.join(', ')+' à compléter'];
  if(!t.localFile)return [2,'MP3 manquant'];
  if(lyrics!=='available')return [2,lyrics==='missing'?'Paroles manquantes':'Paroles à vérifier'];
@@ -62,7 +62,7 @@ async function openProviderSettings(box,request){
   finally{save.disabled=close.disabled=false;dialog.oncancel=null;}
  };
 }
-export function createDesk({root,escape:e,button,request,preview,selection,complete,refresh,advanced,category,playlists,changed,remove}){
+export function createDesk({root,escape:e,button,request,preview,selection,complete,refresh,advanced,category,playlists,changed,remove,modern=false}){
  let field='title',query='',filter=0,page=0,letter='',order='title',list='',active=[],tracks=[],favorites=new Set();
  try{favorites=new Set(JSON.parse(localStorage.getItem('declic.stars')||'[]'));}catch{}
  const $=s=>root.querySelector(s);
@@ -72,7 +72,7 @@ export function createDesk({root,escape:e,button,request,preview,selection,compl
  function mount(extra){
  root.innerHTML=`<section class="mdesk">
  <header><button data-action="library-back">← Retour</button><h1>Bibliothèque musicale</h1><div class="provider-header"><b data-total></b> ${action('Clés API','providers')}</div></header>
- <nav>${button('＋ Deezer','discover')}${button('Playlist Deezer','assistant')}${action('Importer des MP3','mp3')}${button('Playlists','smart-home')}${button('Catalogue ⇅','classification-transfer')}${button('Visuels','browse-mode','works')}<button data-action="karaoke-studio">Karaoké</button>${button('Titres exclus','library-excluded')+action('Plus ···','advanced')}</nav>
+ <nav>${button('＋ Deezer','discover')}${button('Playlist Deezer','assistant')}${action('Importer des MP3','mp3')}${button('Playlists','smart-home')}${button('Catalogue ⇅','classification-transfer')}${button('Visuels','browse-mode','works')}${modern?button('Karaoké','karaoke'):'<button data-action="karaoke-studio">Karaoké</button>'}${button('Titres exclus','library-excluded')+action('Plus ···','advanced')}</nav>
  <div class="msearch"><input type="text" aria-label="Recherche musicale" placeholder="Rechercher un titre, un artiste, un groupe…" maxlength="160">
  ${action('Titre','field','title')}${action('Artiste','field','artist')}
  <select title="Trier par" aria-label="Trier par" data-order><option value="title">Titre (A–Z)</option><option value="desc">Titre (Z–A)</option><option value="artist">Artiste</option><option value="year">Année</option></select>

@@ -70,7 +70,8 @@ export function openMusicLibrary(root, request, escape, options={}) {
  </div>`;
 
  const backLabel=()=>options.returnView==='music-hub'?'Music Studio':options.returnView==='setup'?'Configuration':options.returnView==='settings'?'Paramètres et outils':'Accueil animateur';
- const navigation=(compact=false)=>simple&&!compact?
+ const navigation=(compact=false)=>options.returnView==='setup'?
+  '<nav class="music-library-actions"><button data-action="library-back">← Configuration</button>'+button('Catégories','home')+'<button data-action="music-hub">Music Studio</button><span data-library-message role="status"></span></nav>':simple&&!compact?
   '<nav class="music-library-actions">'+button('← Bibliothèque','playlist','mix')+button('Mes playlists','smart-home')+button('Catégories','home')+button('Recherche Deezer','discover')+button('Importer une playlist','assistant')+button('Import / Export','classification-transfer')+'<span data-library-message role="status"></span></nav>':compact?compactNavigation():`<nav class="music-library-actions music-studio-nav" aria-label="Espaces Music Studio">
   <div class="music-workspace-tabs">
    <button type="button" class="btn ghost" data-action="library-back">← ${backLabel()}</button>
@@ -699,11 +700,11 @@ export function openMusicLibrary(root, request, escape, options={}) {
     <div class="music-library-actions">
      ${button(dynamic?'Utiliser cette playlist':'Utiliser pour jouer','play',playlist,'disabled')}
      ${dynamic?'<input id="dynamic-name" maxlength="80" aria-label="Nom de la playlist" placeholder="Nom de la playlist">'+button('Enregistrer dans mes favoris','save',playlist,'disabled'):button(favorites().includes(playlist)?'★ Favori':'☆ Favori','favorite',playlist,`aria-pressed="${favorites().includes(playlist)}"`)}
-     ${summary.localAudio&&playlist==='mix'&&!review&&!disneyWork&&!excluded?button(scanning?'Mettre en pause':'Vérifier automatiquement les extraits Deezer','scan'):''}
+     ${summary.localAudio&&options.returnView!=='setup'&&playlist==='mix'&&!review&&!disneyWork&&!excluded?button(scanning?'Mettre en pause':'Vérifier automatiquement les extraits Deezer','scan'):''}
     </div>
-    ${summary.localAudio&&playlist==='mix'&&!review&&!disneyWork&&!excluded?'<p class="mini">Vérification du catalogue complet : les extraits déjà validés et les MP3 locaux sont conservés.</p><p data-library-message role="status" aria-live="polite"></p>':''}
+    ${summary.localAudio&&options.returnView!=='setup'&&playlist==='mix'&&!review&&!disneyWork&&!excluded?'<p class="mini">Vérification du catalogue complet : les extraits déjà validés et les MP3 locaux sont conservés.</p><p data-library-message role="status" aria-live="polite"></p>':''}
     ${filterMarkup()}
-    ${summary.localAudio&&!excluded&&!review&&!disneyWork&&!playlist.startsWith('custom-')?button('Enregistrer cette recherche intelligente','smart-save-search'):''}
+    ${summary.localAudio&&options.returnView!=='setup'&&!excluded&&!review&&!disneyWork&&!playlist.startsWith('custom-')?button('Enregistrer cette recherche intelligente','smart-save-search'):''}
     <div class="music-library-actions">
      <input data-library="search" type="search" maxlength="100" aria-label="Filtrer la liste par titre ou artiste" placeholder="Filtrer cette liste : titre ou artiste" value="${escape(query)}">
      <select data-library="sort" aria-label="Trier">${[...(summary.playlists||[]).some(p=>p.id===playlist&&p.imported)?[['source','Ordre Deezer']]:[],['title','Titre A–Z'],['artist','Artiste A–Z'],['year','Année croissante'],['year-desc','Année décroissante']].map(([id,name])=>`<option value="${id}" ${sort===id?'selected':''}>${name}</option>`).join('')}</select>
@@ -712,12 +713,12 @@ export function openMusicLibrary(root, request, escape, options={}) {
     <div data-library-results aria-live="polite"></div>
     <audio data-library-audio controls hidden></audio>`:
     `<p>${format.format(summary.total)} références · Catalogue ${escape(summary.import.version)}</p>
-     <div class="music-library-actions library-browse-actions">${button('Toutes les chansons','playlist','mix')}${button('Artistes','category','artists')}${button('Albums','albums')}${button('Films, séries et œuvres','works')}${button('★ Favoris','category','favorites')}${summary.localAudio?button('Playlists intelligentes','smart-home')+button('Importer une playlist Deezer','assistant'):''}</div>
+     <div class="music-library-actions library-browse-actions">${button('Toutes les chansons','playlist','mix')}${button('Artistes','category','artists')}${button('Albums','albums')}${button('Films, séries et œuvres','works')}${button('★ Favoris','category','favorites')}${summary.localAudio&&options.returnView!=='setup'?button('Playlists intelligentes','smart-home')+button('Importer une playlist Deezer','assistant'):''}</div>
      <h2>Parcourir par catégorie</h2><div class="music-library-actions">${summary.categories.filter(item=>item.id!=='artists').map(item=>button(escape(item.icon)+' '+escape(item.name),'category',item.id)).join('')}</div>
      ${items?`<h2>${escape(group?.name||'Favoris')}</h2>
        ${category==='artists'?artistSearch(artistQuery):''}
        <div data-library-category></div>`:''}`}
-   ${summary.localAudio&&browser&&playlist==='mix'&&!review&&!disneyWork&&!excluded?'':'<p data-library-message role="status"></p>'}
+   ${summary.localAudio&&options.returnView!=='setup'&&browser&&playlist==='mix'&&!review&&!disneyWork&&!excluded?'':'<p data-library-message role="status"></p>'}
   </section>`;
   if(items)showCategory();
   if(browser)void loadTracks();
@@ -1562,6 +1563,7 @@ export function openMusicLibrary(root, request, escape, options={}) {
     options.invalidate();invalidateBrowse();message(result.message);return;
    }
    if(action==='edit-music'||action==='verification-results'){
+    if(options.returnView==='setup'){root.dispatchEvent(new CustomEvent('studio-card',{detail:{id:value}}));return;}
     if(root.querySelector('.mdesk'))editorBrowseRows=desk.filtered();
      if(root.querySelector('[data-library-card-pane] .music-editor')&&!discardCardDraft())return;
      editorOrigin='';qualityReturn=false;

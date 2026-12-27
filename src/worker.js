@@ -358,9 +358,14 @@ async function automationRun(owner,task,allowed,env){
  let job=await library.verificationView();
  if(job?.automation?.taskId!==task.id){
   if(job&&!['done','stopped'].includes(job.status)){
-   if(!job.automation)return {paused:true,autoResumeAt:Date.now()+60000,pauseReason:'Une vérification manuelle est déjà ouverte. Reprise automatique après sa fermeture.'};
-   if(verificationBusy.size)return {};
-   const suspended=await library.verificationSuspend(job.id);if(suspended.error)throw Error(suspended.error);
+   if(!job.automation){
+    // No old verification screen remains open in the new studio. Keep committed
+    // results, stop the orphaned job and let the requested explicit batch proceed.
+    if(!task.libraryBatch||verificationBusy.has(owner))return {paused:true,autoResumeAt:Date.now()+60000,pauseReason:'Une vérification manuelle est déjà ouverte. Reprise automatique.'};
+    job=(await library.verificationControl('stop')).job;
+   }
+   if(job.automation){if(verificationBusy.size)return {};
+   const suspended=await library.verificationSuspend(job.id);if(suspended.error)throw Error(suspended.error);}
   }
   if(task.jobId){const restored=await library.verificationRestore(task.jobId);if(restored.error)throw Error(restored.error);if(restored.job)return {jobId:restored.job.id,job:restored.job,done:false};}
   const fields={audio:['audio'],images:['artwork','poster'],metadata:['identity','album','year','genre','identifiers'],classification:['classification'],verify:verificationFields}[task.kind];
@@ -660,7 +665,18 @@ async function libraryRoute(req,env,url){
     if(!env.musicFolderAuthorized?.(data.code))return json({error:'Import MP3 disponible depuis le PC serveur.'},403);
     const evening=await env.ROOMS.getByName('host:'+await digest(credential)).evening('GET',{});
     if(env.eveningActive?.()??Boolean(evening.body?.active))return json({error:'Clôturez la soirée avant l’import.'},409);
+    let target=null;
+    if(data.targetId!==undefined){
+     if(typeof data.targetId!=='string'||data.targetId.length>360||typeof data.revision!=='string')return json({error:'Fiche invalide.'},400);
+     target=await library.cardTrack(data.targetId);
+     if(!target||target.revision!==data.revision||target.track.localFile)return json({error:'Fiche modifiée ou MP3 déjà associé.'},409);
+    }
     const track=await env.musicAssistant.uploadTrack(data.bytes);
+    if(target){
+     if(env.eveningActive?.())return json({error:'Fichier importé, association suspendue pendant la soirée.'},409);
+     const result=await library.studioAssociateLocal(data.targetId,track.localId,data.revision);
+     return json({...result,localId:track.localId,title:track.title,artist:track.artist},result.ok?200:409);
+    }
     const result=await library.attachLocalMusic([track]);
     return result?json({...result,localId:track.localId,title:track.title,artist:track.artist}):json({error:'Catalogue complet.'},409);
    }
@@ -835,11 +851,12 @@ async function libraryRoute(req,env,url){
    const action=data?.action;
    if(action==='status')return json({job:await library.deezerJobView()});
    if(action==='undo')return await library.undoImport()?json({ok:true}):json({error:'Aucun import à annuler.'},409);
-   if(['prepare','start','step','apply'].includes(action)){
+   if(['prepare','start','step','apply','commit-simple'].includes(action)){
     const evening=await env.ROOMS.getByName('host:'+owner).evening('GET',{});
     if((env.eveningActive?.()??Boolean(evening.body?.active)))return json({error:'Clôturez la soirée avant d’importer des chansons.'},409);
    }
    if(action==='rename'){const result=await library.renameDeezerPlaylist(data.id,data.name);return json(result,result.error?400:200);}
+   if(action==='commit-simple'){const result=await library.commitDeezerSimple(data.jobId,data.skipped);return json(result,result.error?409:200);}
    if(action==='start'){
     const result=await library.startDeezerJob(data.jobId,data.skipped);
     return json(result,result.error?409:200);

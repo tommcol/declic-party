@@ -90,3 +90,29 @@ test('File bibliothèque : reprise automatique persistante, pause manuelle et so
   a.command(owner,{action:'resume',id});await a.tick();assert.equal(calls,3);
  }finally{await a.close();await rm(dir,{recursive:true,force:true});}
 });
+test('Refonte : anciennes demandes suspendues, neuf titres explicites sans traitement parasite, transition idempotente',async()=>{
+ const dir=await mkdtemp(join(tmpdir(),'declic-studio-mode-'));const runs=[];
+ const a=createMusicAutomation(dir,{delay:1e9,eveningActive:()=>false,run:async(o,t)=>{runs.push(t);return {done:true};}});
+ try{
+  a.command(owner,{action:'settings',settings:{mode:'automatic',interval:24,...policy,playlists:[]}});
+  const old=Array.from({length:1520},(_,i)=>'old-'+i);
+  a.command(owner,{action:'enqueue-library',scope:'selection',ids:old,fields:['audio']});
+  let state=a.command(owner,{action:'studio-mode'});assert.equal(state.settings.mode,'manual');assert.equal(state.tasks[0].parked,true);
+  const ids=old.slice(0,9);state=a.command(owner,{action:'enqueue-library',scope:'selection',ids,fields:['audio']});
+  assert.equal(state.tasks[0].scopeCount,9);assert.equal(state.enqueueResult.added,1);
+  assert.equal(a.command(owner,{action:'enqueue-library',scope:'selection',ids,fields:['audio']}).enqueueResult.added,0);
+  a.command(owner,{action:'studio-mode'});await a.tick();await a.tick();
+  assert.equal(runs.length,1);assert.deepEqual(runs[0].scopeIds,ids);
+  assert.equal(a.command(owner,{action:'cancel-parked'}).tasks.find(t=>t.parked).status,'cancelled');
+ }finally{await a.close();await rm(dir,{recursive:true,force:true});}
+});
+test('MusicBrainz indisponible : Deezer confirme les métadonnées sans masquer une erreur de pochette',async()=>{
+ const track={title:'Test',artist:'Recette',deezerId:'1',playlists:[]};
+ const out=await inspectVerification({track,fields:['identity','album','artwork']},{
+  policy,recording:async()=>{throw Error('MusicBrainz HTTP 403');},
+  metadata:async()=>({providerId:'1',album:'Album recette',artwork:'https://example.org/cover.png'}),
+  checkArtwork:async()=>{throw Error('Pochette HTTP 503');}
+ });
+ assert.equal(out.identity.status,'verified');assert.equal(out.album.status,'verified');
+ assert.equal(out.artwork.status,'temporary-error');assert.equal(out.artwork.source,'Deezer · pochette');
+});

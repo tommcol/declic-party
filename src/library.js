@@ -850,7 +850,8 @@ export class MusicLibrary extends DurableObject {
      this.db.exec('INSERT INTO library_automation_history (data) VALUES (?)',JSON.stringify({trackId:entry.id,title:card.track.title,artist:card.track.artist,at:new Date().toISOString(),taskId:job.automation.taskId,fields:Object.fromEntries(Object.keys(outcomes).filter(f=>card.records[f]?.signature===expected?.[f]&&card.records[f]?.status!=='manual').map(f=>[f,outcomes[f]])),before,after,guard:JSON.stringify(this.manualCorrections().get(entry.id)||null)}));
     }
     job.cursor++;job.processed+=entry.fields.length;
-    job.consecutiveErrors=Object.values(outcomes).some(r=>r.status==='temporary-error')?(job.consecutiveErrors||0)+1:0;
+    const remote=Object.values(outcomes).filter(r=>!['MP3 local','Index MP3 local','Classification locale','Catalogue'].includes(r.source)&&!['genre','artist','catalogue'].includes(r.source));
+    job.consecutiveErrors=remote.length&&remote.every(r=>r.status==='temporary-error')?(job.consecutiveErrors||0)+1:0;
     if(job.cursor>=job.queueLength)job.status='done';else if(job.consecutiveErrors>=3&&job.status==='running'){job.status='paused';job.pauseReason='Plusieurs erreurs temporaires : recherche suspendue pour protéger les fournisseurs.';job.retryAt=Date.now()+300000;}
     this.verificationSaveJob(job);
     this.db.exec('COMMIT');
@@ -1704,6 +1705,25 @@ export class MusicLibrary extends DurableObject {
   job.stage='enrich';job.revision++;this.saveDeezerJob(job);
   return this.deezerJobView(job);
  }
+ // The compact studio commits catalogue metadata once, then schedules the existing
+ // MusicBrainz-first verification engine for the newly added references only.
+ commitDeezerSimple(id,skipped){
+  const job=this.deezerJob();
+  if(!job||job.id!==id||job.stage!=='preview'||!Array.isArray(skipped))return {error:'Prévisualisation expirée.'};
+  const sourceIds=new Set(job.source.songs.map(s=>s.providerId));
+  if(skipped.some(p=>!sourceIds.has(p)))return {error:'Sélection invalide.'};
+  const ignored=new Set(skipped);
+  const source={...job.source,skippedProviders:[...ignored],songs:job.source.songs.filter(s=>!ignored.has(s.providerId))};
+  if(!source.songs.length)return {error:'Aucun titre à importer.'};
+  this.db.exec('BEGIN');
+  try{
+   const report=this.importDeezer(source);
+   if(!report){this.db.exec('ROLLBACK');return {error:'Limite de la bibliothèque atteinte.'};}
+   job.selected=[...new Set(source.songs.map(s=>s.providerId))];job.cursor=job.selected.length;job.revision++;
+   job.report={...report,userSkipped:job.source.songs.length-source.songs.length};job.stage='done';this.saveDeezerJob(job);
+   this.db.exec('COMMIT');return this.deezerJobView(job);
+  }catch(error){this.db.exec('ROLLBACK');throw error;}
+ }
  deezerJobBatch(id){
   const job=this.deezerJob();
   if(!job||job.id!==id||job.stage!=='enrich')return null;
@@ -1958,6 +1978,16 @@ export class MusicLibrary extends DurableObject {
    if(data.action==='exclude')ids.add(data.track);else ids.delete(data.track);
    item.filters.excluded=[...ids];
    this.db.exec('UPDATE library_playlist SET filters=? WHERE id=?',JSON.stringify(item.filters),item.id);return {playlist:item};
+  }
+  if(data.action==='rename'){
+   const name=typeof data.name==='string'?data.name.trim():'';
+   if(!item||item.imported||!name||name.length>80)return {error:'Nom ou playlist invalide.'};
+   this.db.exec('UPDATE library_playlist SET name=? WHERE id=?',name,item.id);return {ok:true};
+  }
+  if(data.action==='remove'){
+   if(!item?.filters.static||!Array.isArray(data.tracks)||data.tracks.length>100||data.tracks.some(id=>typeof id!=='string'))return {error:'Playlist classique requise.'};
+   const ids=new Set(data.tracks);item.filters.static=item.filters.static.filter(id=>!ids.has(id));
+   this.db.exec('UPDATE library_playlist SET filters=? WHERE id=?',JSON.stringify(item.filters),item.id);return {ok:true};
   }
   if(data.action==='delete'){
    if(!item||item.imported)return {error:'Playlist personnalisée inconnue.'};

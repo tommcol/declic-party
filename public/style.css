@@ -1517,3 +1517,35 @@ body:has(.mdesk){background:#030918}
  .mdesk .music-queue-content{position:absolute;bottom:100%;left:0;right:0;max-height:42dvh;overflow:auto;background:#0a2146;border:1px solid #427ac1;border-radius:10px;padding:12px;box-shadow:0 -8px 20px #0008}
  .mdesk dialog[data-library-complete]{margin:auto;max-height:90dvh;overflow:auto;width:min(560px,92vw);box-sizing:border-box}
 }
+
+/* Music Studio : fenêtres autonomes, bibliothèque fixe. */
+.mdesk dialog.ms-window{margin:auto;width:min(560px,94vw);max-height:92dvh;overflow:auto;box-sizing:border-box;background:#0a2146;color:#edf4ff;padding:18px;border-radius:12px}
+.mdesk dialog.ms-wide{width:min(1120px,96vw)}
+.ms-window>header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.ms-window>header h2{margin:0;font-size:1.35rem}
+.ms-window .ms-body{display:grid;gap:12px}
+.ms-window .ms-body label{display:grid;gap:4px;min-width:0}
+.ms-window input:not([type=checkbox]):not([type=range]),.ms-window select,.ms-window textarea{width:100%;min-width:0;box-sizing:border-box;color:#edf4ff;background:#08172e;border:1px solid #427ac1;border-radius:6px;padding:8px}
+.ms-window label:has(input[type=checkbox]){display:flex;align-items:center;gap:7px}
+.ms-window .ms-inline,.ms-window .ms-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.ms-window .ms-actions{justify-content:flex-end;position:sticky;bottom:0;background:#0a2146;padding:8px 0}
+.ms-window .ms-result{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #345478}
+.ms-window .ms-result span,.ms-window .ms-result strong{flex:1}
+.ms-window .ms-result img{height:44px;width:44px;object-fit:contain}
+.ms-window .ms-result small{display:block;white-space:normal;overflow-wrap:anywhere}
+.ms-window .ms-card-main{display:grid;grid-template-columns:1.2fr 1fr;gap:12px}
+.ms-window .ms-data{border:1px solid #345478;border-radius:9px;padding:12px;min-width:0}
+.ms-window .ms-data h3{margin:0 0 10px}
+.ms-window .ms-data:last-child{grid-column:1/-1}
+.ms-window .ms-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.ms-window .ms-checks{display:flex;flex-wrap:wrap;gap:8px;max-height:180px;overflow:auto}
+.ms-window .ms-visuals{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+.ms-window .ms-visuals>div{display:grid;gap:6px;align-content:start}
+.ms-window img,.ms-window .ms-empty{width:100%;height:130px;object-fit:contain;background:#08172e;border-radius:8px}
+.ms-window .ms-empty{display:grid;place-items:center;color:#a9c1e3}
+.ms-window .ms-image-preview img{height:240px}
+.ms-window canvas{max-width:100%;max-height:260px;object-fit:contain}
+.ms-window audio{width:min(100%,520px)}
+.ms-window .ms-lyric{display:grid;grid-template-columns:100px 1fr auto;gap:6px;margin:5px 0}
+.ms-window [data-notice]{color:#ffdc79;min-height:1em}
+@media(max-width:780px){.ms-window .ms-card-main{grid-template-columns:1fr}.ms-window .ms-fields{grid-template-columns:1fr}}

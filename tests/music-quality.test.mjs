@@ -60,5 +60,10 @@ test('SQLite et API : sélection groupée exacte, exclusion des autres titres et
  const second=await call('quality'),updated=second.rows.find(r=>r.id===a.id),untouched=second.rows.find(r=>r.id===b.id);
  assert.equal(qualityRow(updated).issue.includes('artwork'),false);assert.equal(qualityRow(untouched).issue.includes('artwork'),true);
  assert.equal(second.job.status,'done');
+ const source={id:'975002',name:'Import compact',songs:[{providerId:'975999',title:'Import inédit de recette',artist:'Artiste de recette'},{providerId:'975999',title:'Import inédit de recette',artist:'Artiste de recette'}]};
+ const preview=library.prepareDeezerJob(source),commit=library.commitDeezerSimple(preview.id,[]);
+ assert.equal(commit.stage,'done');assert.equal(commit.report.rows.filter(r=>r.status==='new').length,1);
+ assert.equal(library.allTracks().filter(r=>r.title===source.songs[0].title).length,1);
+ const repeated=library.prepareDeezerJob(source);assert.equal(library.commitDeezerSimple(repeated.id,[]).report.rows.filter(r=>r.status==='new').length,0);
  const repeat=await call('verifications',{action:'start',mode:'missing',ids:[a.id],fields:['artwork']});assert.equal(repeat.job.total,0);
 });

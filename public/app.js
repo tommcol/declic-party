@@ -940,6 +940,12 @@ function warmPlayerGame(key){
  }
 }
 function render(){
+ // Les anciens écrans de préparation ne sont plus des destinations.
+ if(role==='host'&&['music-hub','music-games','music-automation','work-posters','karaoke-studio','music-studio'].includes(view)){
+  const section=({'work-posters':'works','karaoke-studio':'karaoke','music-studio':'settings','music-automation':'settings'})[view]||'library';
+  viewBeforeLibrary=musicHubReturn&&!['music-hub','music-games','music-automation','work-posters','karaoke-studio','music-studio'].includes(musicHubReturn)?musicHubReturn:'home';
+  libraryLaunch={desk:true,initialSection:section};view='music-library';
+ }
  eveningPresence();
  if(role==='host'&&view==='setup'&&['music','cast'].includes(setupStep))scheduleMusicPreflight();
  if(role==='host'&&['salon','setup'].includes(view)&&activeEvening&&!activeEvening.locked&&!preflightPending&&(preflightRoom!==activeEvening.code||Date.now()-preflightAt>30000))void refreshPreflight();
@@ -1047,43 +1053,12 @@ function render(){
   }
  a.classList.toggle('party-interface',role!=='host'||view!=='home');
  if($('#catalog-player'))desk?.stop();
- if(role==='host'&&view==='music-hub'){
-  if($('#official-music-hub'))return;
-  a.innerHTML='<div class="shell"><main id="official-music-hub"></main></div>';
-  const region=$('#official-music-hub');
-  loadTool(region,()=>import('./music-studio-home.js'),module=>module.openMusicStudioHome(region,hostRequest,esc));
-  return;
- }
- if(role==='host'&&['music-games','music-automation'].includes(view)){
-  if($('#official-music-workspace'))return;
-  a.innerHTML='<div class="shell"><main id="official-music-workspace" class="music-library music-hub">'+musicWorkspaceMarkup(view==='music-games'?'games':'automation')+'</main></div>';
-  return;
- }
- if(role==='host'&&view==='work-posters'){
-  if($('#official-work-posters'))return;
-  a.innerHTML='<div class="shell"><main id="official-work-posters"></main></div>';
-  const region=$('#official-work-posters'),options={backToHub:['music-hub','music-library'].includes(musicToolReturn)};
-  loadTool(region,()=>import('./work-posters-editor.js'),module=>module.openWorkPosters(region,hostRequest,options));return;
- }
- if(role==='host'&&view==='karaoke-studio'){
-  if($('#official-karaoke-studio'))return;
-  a.innerHTML='<div class="shell"><main id="official-karaoke-studio"></main></div>';
-  const region=$('#official-karaoke-studio'),initial=karaokeStudioInitial;karaokeStudioInitial=null;
-  loadTool(region,()=>import('./karaoke-editor.js'),module=>module.openKaraokeStudio(region,hostRequest,initial));return;
- }
- if(role==='host'&&view==='music-studio'){
-  if($('#official-music-studio'))return;
-  a.innerHTML='<div class="shell"><main id="official-music-studio"></main></div>';
-  const region=$('#official-music-studio'),options={backToHub:musicToolReturn==='music-hub',backToLibrary:musicToolReturn==='music-library'};
-  loadTool(region,()=>import('./music-studio.js'),module=>module.openMusicStudio(region,hostRequest,esc,options));
-  return;
- }
  if(view==='music-library'){
   if($('#official-music-library'))return;
   a.innerHTML=`<div class="shell"><main id="official-music-library"></main></div>`;
   const region=$('#official-music-library');
   region.addEventListener('studio-tools',()=>{viewBeforeLibrary='music-hub';view='music-hub';render();});
-  region.addEventListener('legacy-music',()=>{catalogReturn='music-library';libraryLaunch={playlist:'mix'};view='catalog';render();});
+  region.addEventListener('studio-card',event=>{libraryLaunch={desk:true,trackId:event.detail.id};$('#app').innerHTML='';render();});
   region.addEventListener('music-analysis',()=>{musicToolReturn='music-library';libraryLaunch={playlist:'mix'};view='music-studio';render();});
   region.addEventListener('music-posters',()=>{musicToolReturn='music-library';libraryLaunch={playlist:'mix'};view='work-posters';render();});
   region.addEventListener('music-workspace',event=>{view=event.detail?.workspace==='games'?'music-games':'music-automation';render();});
@@ -1094,7 +1069,8 @@ function render(){
    select:(id,checked)=>{selectedPlaylists=checked?[...new Set([...selectedPlaylists,id])]:selectedPlaylists.filter(value=>value!==id);savePlaylistSelection();},
    invalidate:()=>{playlistGroups=null;vinylPreparation=undefined;blindPreparation=undefined;battlePreparation=undefined;cinemaPreparation=undefined;},match:matchSpecialTrack,checkPreview,cardGames:musicCardCompatibility
   };
-  loadTool(region,()=>import('./music-library.js'),module=>module.openMusicLibrary(region,hostRequest,esc,options));
+  if(options.desk)loadTool(region,()=>import('./music-workspace.js'),module=>module.openMusicWorkspace(region,hostRequest,esc,options));
+  else loadTool(region,()=>import('./music-library.js'),module=>module.openMusicLibrary(region,hostRequest,esc,options));
   return;
  }
  const form=$('#answer-form');if(form&&currentQ()&&(!game.mountain||form.dataset.question===currentQ().id))replyDraft[form.dataset.question||currentQ().id]={...replyDraft[form.dataset.question||currentQ().id],...Object.fromEntries(new FormData(form))};
@@ -3837,9 +3813,9 @@ document.addEventListener('change',event=>{
 });
 document.addEventListener('change',event=>{const input=event.target.closest('[data-cart-upload]');if(!input)return;void cartoucheurUpload(input.files?.[0],input.dataset.cartUpload);input.value='';});
 addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(!b||b.disabled)return;const act=b.dataset.action,v=b.dataset.value;
- if(act==='karaoke-studio'&&role==='host'){if(view==='music-library'&&libraryLaunch.desk)musicToolReturn='desk';karaokeStudioInitial=v||null;view='karaoke-studio';render();return;}
+ if(act==='karaoke-studio'&&role==='host'){viewBeforeLibrary=view==='music-library'?viewBeforeLibrary:view;libraryLaunch={desk:true,initialSection:'karaoke',localId:v||null};view='music-library';if($('#official-music-library'))$('#app').innerHTML='';render();return;}
  if(act==='reload-interface'){location.reload();return;}
- if(act==='karaoke-back'&&role==='host'){if(musicToolReturn==='desk'){musicToolReturn='';view='music-library';render();return;}if(musicToolReturn==='music-hub'){musicToolReturn='';view='music-hub';render();return;}libraryLaunch={initialSection:'library',playlist:'mix'};view='music-library';render();return;}
+ if(act==='karaoke-back'&&role==='host'){if(musicToolReturn==='desk'){musicToolReturn='';view='music-library';render();return;}if(musicToolReturn==='music-hub'){musicToolReturn='';view='music-hub';render();return;}libraryLaunch={desk:true,initialSection:'library',playlist:'mix'};view='music-library';render();return;}
  if(act.startsWith('karaoke-')&&game?.karaoke){e.preventDefault();const k=game.karaoke;if(act==='karaoke-config'){const f=$('[data-karaoke-config]');if(!f)return;const data=Object.fromEntries(new FormData(f));send({type:act,config:{...data,enabled:f.elements.enabled.checked}});}else {if(act==='karaoke-start'&&v==='force'&&!confirm('Fermer définitivement les réponses et lancer le karaoké ?'))return;send({type:act,key:k.key,force:act==='karaoke-start'&&v==='force',until:v});}return;}
  try{
  if(role==='cartoucheur'&&act==='cartoucheur-connect'){await connectCartoucheurWithCode();return;}
@@ -4069,25 +4045,18 @@ addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(
  if(act==='preflight-audio-confirm'&&role==='host'&&preflightAudioTest){preflightAudioConfirmed=preflightAudioTest;render();return;}
  if(act==='resume-evening'){await resumeEvening();return;}
  if(act==='settings'){view='settings';render();return;}
- if(role==='host'&&act==='music-hub'){if(view==='music-library')return;musicHubReturn=view;viewBeforeLibrary=view;libraryLaunch={initialSection:'library',desk:true};view='music-library';eveningPresence();await presenceTail;render();return;}
+ if(role==='host'&&act==='music-hub'){if(view==='music-library'&&libraryLaunch.desk)return;if(view!=='music-library'){musicHubReturn=view;viewBeforeLibrary=view;}else $('#app').innerHTML='';libraryLaunch={initialSection:'library',desk:true};view='music-library';eveningPresence();await presenceTail;render();return;}
  if(role==='host'&&act==='music-hub-back'){view=musicHubReturn||'home';render();return;}
  if(role==='host'&&act==='music-workspace-back'){view='music-hub';render();return;}
- if(role==='host'&&act==='music-section'&&v==='karaoke'){musicToolReturn='music-hub';view='karaoke-studio';render();return;}
- if(role==='host'&&act==='music-tool-back'){view=musicToolReturn||'settings';render();return;}
- if(role==='host'&&act==='music-catalog-back'){view=catalogReturn||'music-hub';catalogReturn='';render();return;}
  if(role==='host'&&act==='music-section'){
-  if(!['music-hub','music-automation','music-games'].includes(view))return;
-  if(v==='games'){view='music-games';}
-  else if(v==='automation'){view='music-automation';}
-  else if(v==='analysis'||v==='posters'){musicToolReturn=view;view=v==='analysis'?'music-studio':'work-posters';}
-  else if(v==='selection'){catalogReturn=view;view='catalog';}
-  else if(v.startsWith('track:')){libraryLaunch={initialSection:'track',trackId:v.slice(6),playlist:'mix'};viewBeforeLibrary='music-hub';view='music-library';}
-  else if(v.startsWith('resources:')){libraryLaunch={initialSection:'resource-issues',resourceIssue:v.slice(10)};viewBeforeLibrary='music-hub';view='music-library';}
-  else if(['library','playlists','live','discover','import','artwork','review','disney','classification','automation-assistant'].includes(v)){libraryLaunch={initialSection:v,...(v==='library'?{playlist:'mix'}:{})};viewBeforeLibrary=view==='music-hub'?view:'music-hub';view='music-library';}
-  render();return;
+  if(view!=='music-library')viewBeforeLibrary='home';
+  libraryLaunch={desk:true,initialSection:({karaoke:'karaoke',posters:'works',analysis:'settings',automation:'settings'})[v]||'library',...(v.startsWith('track:')?{trackId:v.slice(6)}:{})};
+  view='music-library';if($('#official-music-library'))$('#app').innerHTML='';render();return;
  }
- if(role==='host'&&act==='work-posters'){musicToolReturn=view==='music-hub'?'music-hub':'settings';view='work-posters';render();return;}
- if(role==='host'&&act==='music-studio'){musicToolReturn=view==='music-hub'?'music-hub':'settings';view='music-studio';eveningPresence();await presenceTail;render();return;}
+ if(role==='host'&&act==='music-tool-back'){view='music-hub';render();return;}
+ if(role==='host'&&act==='music-catalog-back'){view=catalogReturn||'music-hub';catalogReturn='';render();return;}
+ if(role==='host'&&act==='work-posters'){viewBeforeLibrary=view;libraryLaunch={desk:true,initialSection:'works'};view='music-library';render();return;}
+ if(role==='host'&&act==='music-studio'){viewBeforeLibrary=view;libraryLaunch={desk:true,initialSection:'settings'};view='music-library';eveningPresence();await presenceTail;render();return;}
  if(act==='home'){if(role!=='host')return;if(role==='host'&&game&&gameStatus(game)==='empty')publishLobbyPreview('welcome');view='home';void loadEvening();return;}
  if(act==='library'||act==='help'){view=act;render();return;}
  if(act==='teams-config'){send({type:act,count:Number(v)});return;}
@@ -4437,7 +4406,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
  if(view==='catalog'&&act!=='v2-preview'){desk?.stop();$('#catalog-player')?.classList.add('hidden');}
  if(act==='v3-buzz'){if(showAnimations&&game?.showAnimations!==false&&!matchMedia('(prefers-reduced-motion: reduce)').matches)navigator.vibrate?.(30);send({type:'buzz'});return;}
  if(act==='v2-catalog'&&role==='host'){catalogReturn='';view='catalog';render();}
- if(act==='music-library'&&role==='host'){libraryLaunch={playlist:'mix'};if(view!=='music-library'&&!(view==='music-studio'&&musicToolReturn==='music-library'))viewBeforeLibrary=view==='music-studio'?'settings':view;view='music-library';render();}
+ if(act==='music-library'&&role==='host'){libraryLaunch={playlist:'mix',desk:view!=='setup'};if(view!=='music-library'&&!(view==='music-studio'&&musicToolReturn==='music-library'))viewBeforeLibrary=view==='music-studio'?'settings':view;view='music-library';render();}
  if(act==='library-back'){playlistGroups=null;view=viewBeforeLibrary;render();}
  if(act==='v2-return'){view=role==='player'?'phone':'studio';render();}
  if(act==='v2-history'){if(role==='host'&&game?.settings?.autoHost&&game.phase!=='finished')return;view='history';render();}
