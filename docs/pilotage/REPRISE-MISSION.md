@@ -1,5 +1,10 @@
 # Reprise de la mission
 
+## Installation Windows x64 — 29 décembre 2026
+
+Version 2.0, show-experience 36228d5. [Exécution Windows réussie](https://github.com/tommcol/declic-party/actions/runs/52509700633), archive GitHub 18139369015. Le premier essai 1add238 omettait le dépôt Git masqué. Jeu, Node 22, npm, Git et outils audio embarqués. Neuf tests ciblés réussis. Installation silencieuse avec ancien lanceur seul, seconde installation avec conservation du fichier témoin, copie Git propre, démarrage par raccourci avec PATH limité, console 3099, pages 3101 et 3102 et arrêt confirmés. Ouverture automatique du navigateur désactivée pendant la recette. PC de Thomas et médias personnels non testés. Voir docs/INSTALLATION-MAINTENANCE.md.
+Contrôles annexes sur Linux, audit sans vulnérabilité signalée et test local-server réussi isolément après échec en groupe. Test navigateur browser-rehearsal.mjs ligne 67 à actualiser séparément, six commandes plus une aide au micro pendant les règles.
+
 ## Règles des huit jeux — 29 décembre 2026
 
 Base show-experience f5f5a47. Démonstration synchronisée facultative, récapitulatif permanent et départ manuel. Voir docs/REGIE-STATISTIQUES-TV.md. Vérifications sur Node 24, 436 tests réussis sur 437 en groupe, le test local-server.test.mjs dépassant 34 secondes a réussi isolément en 29,8 secondes. Audit local sans vulnérabilité signalée. Après correction du rafraîchissement de la régie, contrôle syntaxique et essai Chromium du Tyrolien avec rassemblement, pause, rôle TV, reprise sur mobile, fin de démo et départ manuel réussis. Essais sur matériel réel à faire.
