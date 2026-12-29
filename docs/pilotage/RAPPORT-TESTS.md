@@ -241,3 +241,7 @@ Base `9da569b59edbb55235bfb1a7516244a2d4bb91f2` + modifications de la console. S
 Contrôle général Linux : `npm run check` réussi (234 fichiers, compilation/chargement, 405 tests réussis sur 405). Le contrôle supplémentaire d’arrêt supervisé, ajouté après le lancement de cette campagne, passe dans la recette ciblée finale de neuf tests. Aucun résultat de compilation EXE ni de test matériel Windows n’est annoncé avant retour du workflow.
 
 - 26 décembre 2026 — **Installateur Windows compilé avec succès** : révision `5a9dc9fe6c969e5137cbfa315358e45e3a31207a`. Neuf tests ciblés réussis sous Windows Node 22.24.0, syntaxe Windows PowerShell et compilation Inno Setup réussies après correction de l’apostrophe et de l’encodage. [Téléchargement de l’artefact](https://github.com/tommcol/declic-party/actions/runs/52003242373/artifacts/17933093546). Prochaine action : installer sur le PC de Thomas et vérifier en conditions réelles. L’installation Batocera n’a pas été modifiée.
+
+## 29 décembre 2026 — Laboratoire Tyrolien sur fc24c86 avec modifications locales
+
+35 tests Tyrolien réussis, contrôle général 437/437, compilation locale et audit npm sans vulnérabilité signalée. Chromium sur serveur local temporaire, navigation depuis l’accueil, sept scènes, plein écran, pause, relecture et retour. Pas de débordement horizontal en 1280×720, 1920×1080, 390×844 et 844×390. Pas de requête réseau pendant la navigation entre scènes après chargement. Matériel réel et volume sonore non évalués.

@@ -92,6 +92,7 @@ export function home(context,...args){
    rehearsal.port?`<div class="host-actions">${homeCard('solo-open','play','Jouer en solo / tester','Huit jeux avec adversaires virtuels · espace séparé')}</div>`:''}
    <div class="host-secondary">
     ${homeCard('music-hub','music','Déclic Music Studio','Bibliothèque, imports et analyses',{disabled:changingEvening})}
+    <a class="host-card alpine-lab" href="/laboratoire.html"><span class="host-card-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 20 9 6l4 8 3-6 6 12ZM6 12l3 2 3-2M9 6V2h6l-2 2 2 2Z"/></svg></span><span><strong>Laboratoire</strong><small>Le Tyrolien · Démo 2,5D</small></span><span class="host-card-arrow">${homeIcon('arrow')}</span></a>
     ${homeCard('settings','gear','Paramètres et outils','Motion Studio et réglages',{disabled:changingEvening})}
    </div>
   </main>

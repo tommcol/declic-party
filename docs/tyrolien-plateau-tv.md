@@ -5,3 +5,7 @@ Décision : suppression de la carte générique pendant la partie, carte alpine 
 Première réalisation : personnage vectoriel original recoloré selon l'équipe, suspense d'environ 1,2 s puis gros plan animé et retour au plateau (4,5 s), chute/attaque distinctes, mélodie alpine synthétique via le canal d'effets existant. Aucun fichier vidéo Veo, aucun enregistrement de yodel : ces ressources cinématiques restent à produire. Les animations respectent les options de mouvement réduit ; une progression anticipée par l'animateur peut interrompre la scène. 
 
 Tests : ajout d'un test de sélection du véritable acteur et du mode sans animation. Validation visuelle réelle et audio à effectuer sur l'installation utilisateur ; aucune validation définitive à ce stade.
+
+## Aperçu indépendant du 29 décembre 2026
+
+Le lien Laboratoire ouvre une simulation locale en 1920 × 1080. Les chapitres illustrent verdict, marche, attaque, chute, duel et victoire avec les peintures, mascottes et bruitages du projet. Les manches entre la première élimination et le duel sont condensées. Le bouton de plein écran masque les commandes pendant la lecture. Toucher l’écran ou déplacer la souris pour les retrouver. Aucune modification du rendu TV en soirée.

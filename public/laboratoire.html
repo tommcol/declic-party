@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Le Tyrolien · Laboratoire Déclic Party</title>
+<link rel="stylesheet" href="/laboratoire.css">
+<header><a href="/">‹ Accueil</a><strong>Laboratoire</strong><span>Simulation · Aucune soirée connectée</span></header>
+<main>
+<canvas width="1920" height="1080" aria-label="Le Tyrolien, simulation à quatre équipes"></canvas>
+<section>
+<input type="range" min="0" max="39" step=".05" value="0" aria-label="Avancer dans la démonstration">
+<nav><button id="play" disabled>Chargement…</button>
+<select aria-label="Choisir une scène"></select>
+<button id="audio">Son activé</button><button id="full">Plein écran</button></nav>
+</section>
+</main>
+<p role="status">La dernière équipe monte. Après le sixième palier, c’est la chute !</p>
+<script type="module" src="/laboratoire.js"></script>
+</html>

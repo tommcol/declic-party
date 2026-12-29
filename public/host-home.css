@@ -137,7 +137,8 @@
 .host-actions + .host-actions { margin-top: 12px; }
 .host-actions > .host-card:only-child { grid-column: 1 / -1; width: min(100%, 440px); justify-self: center; }
 .host-secondary { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 12px; }
-.host-home .host-secondary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.host-home .alpine-lab { text-decoration:none; border-color:#c49b58; }
+.host-home .alpine-lab:hover { background:#17345a; }
 .host-card {
   display: flex;
   align-items: center;

@@ -114,3 +114,7 @@ Prochaine recette sur Windows et Batocera avec le catalogue réel. Contrôler le
 - Contrôle général Windows : `npm run check` réussi (405/405, compilation et 234 fichiers syntaxiques) ; contrôle ciblé final 9/9 incluant l’arrêt supervisé. Vérifier le workflow Installateur Windows puis récupérer son artefact avant essai sur PC.
 
 - 26 décembre 2026 — **Installateur Windows compilé avec succès** : révision `5a9dc9fe6c969e5137cbfa315358e45e3a31207a`. Neuf tests ciblés réussis sous Windows Node 22.24.0, syntaxe Windows PowerShell et compilation Inno Setup réussies après correction de l’apostrophe et de l’encodage. [Téléchargement de l’artefact](https://github.com/tommcol/declic-party/actions/runs/52003242373/artifacts/17933093546). Prochaine action : installer sur le PC de Thomas et vérifier en conditions réelles. L’installation Batocera n’a pas été modifiée.
+
+## 29 décembre 2026 — Laboratoire, Le Tyrolien
+
+Base show-experience fc24c86. Accueil à côté de Music Studio → /laboratoire.html. Démo scénarisée 39 s, quatre équipes virtuelles, calcul local par les fonctions pures de src/tyrolien.js. Aucune session ni écriture. Rendu Canvas dans alpine-scene.js, commandes et scénario dans laboratoire.js. Le plateau des parties reste inchangé. Voir RAPPORT-TESTS.md. Suite proposée après avis visuel de Thomas, vérifier sur Batocera et TV avant toute décision d’intégration.
