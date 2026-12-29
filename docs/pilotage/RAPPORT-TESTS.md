@@ -245,3 +245,7 @@ Contrôle général Linux : `npm run check` réussi (234 fichiers, compilation/c
 ## 29 décembre 2026 — Laboratoire Tyrolien sur fc24c86 avec modifications locales
 
 35 tests Tyrolien réussis, contrôle général 437/437, compilation locale et audit npm sans vulnérabilité signalée. Chromium sur serveur local temporaire, navigation depuis l’accueil, sept scènes, plein écran, pause, relecture et retour. Pas de débordement horizontal en 1280×720, 1920×1080, 390×844 et 844×390. Pas de requête réseau pendant la navigation entre scènes après chargement. Matériel réel et volume sonore non évalués.
+
+## 29 décembre 2026 — Son et laboratoire V2
+
+Contrôle général 437/437 sur base 59c55fa modifiée, audit local sans vulnérabilité signalée. Puis trois nouveaux tests et contrôle ciblé 43/43 après correction de la vitesse de lecture du profil cinéma. Chromium, tests browser-audio et browser-tyrolien-audio réussis. Vérification des quatre plans du Laboratoire et export de 39 secondes, pic audio du MP4 à −2,3 dBFS. Écoute sur matériel de soirée à confirmer.

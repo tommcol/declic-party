@@ -16,7 +16,7 @@ for(const path of new Set([...Object.keys(CARTOUCHEUR_SAMPLES).map(cartoucheurSa
  assets[path]={body:(await readFile(new URL('public'+path,import.meta.url))).toString('base64'),type:'audio/ogg',base64:true};
 }
 // The five stage paintings and six team mascots are bundled locally.
-for(const name of [...[5,6,7,8,9].map(n=>'mountain-'+n+'.webp'),...Array.from({length:6},(_,i)=>['actor-'+i+'.webp',...['fear','ready','relief'].map(e=>'face-'+i+'-'+e+'.webp')]).flat()]){
+for(const name of [...[0,1,2,3].map(n=>'lab-'+n+'.webp'),...[5,6,7,8,9].map(n=>'mountain-'+n+'.webp'),...Array.from({length:6},(_,i)=>['actor-'+i+'.webp',...['fear','ready','relief'].map(e=>'face-'+i+'-'+e+'.webp')]).flat()]){
  const file='tyrolien-art/'+name;
  assets['/'+file]={body:(await readFile(new URL('public/'+file,import.meta.url))).toString('base64'),type:'image/webp',base64:true};
 }

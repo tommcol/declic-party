@@ -1,6 +1,6 @@
 import {EffectQueue} from './av-runtime.js';
 import {playShowCue} from './show-audio.js';
-import {stageAccent,stageAudience,STAGE_ACCENT_FILES,STAGE_AUDIENCE_FILE} from './show-sound.js';
+import {broadcastLayers,effectFile,stageAccent,stageAudience,STAGE_ACCENT_FILES,STAGE_AUDIENCE_FILE} from './show-sound.js';
 
 const CARTOUCHEUR_VOICES=3;
 const CARTOUCHEUR_PEAK=.28;
@@ -310,16 +310,26 @@ export class SoundDesk {
    crowd.start(this.ctx.currentTime+audience.delay);
    if(type==='applause')return;
   }
-  playShowCue(this.ctx,type,this.effectGain);
+  const layers=broadcastLayers(type);
+  const ready=layers.length&&layers.every(([,name])=>this.stageAccents?.has(effectFile(name)));
+  const start=this.ctx.currentTime;
+  const playLayer=(file,level,offset,rate=1)=>{
+   const buffer=this.stageAccents?.get(file);
+   if(!buffer)return;
+   const source=this.ctx.createBufferSource(),gain=this.ctx.createGain();
+   source.buffer=buffer;
+   if(rate!==1)source.playbackRate.value=rate;
+   gain.gain.value=level*(this.source?.buffer ? .55 : 1);
+   source.connect(gain);gain.connect(this.effectGain);
+   source.onended=()=>{source.disconnect();gain.disconnect();};
+   source.start(start+offset);
+  };
+  if(ready){
+   for(const [offset,name,level,rate] of layers)playLayer(effectFile(name),level,offset,rate);
+   if(type.startsWith('alpine-'))return;
+  }else playShowCue(this.ctx,type,this.effectGain);
   const accent=stageAccent(type);
-  if(!accent||this.ctx.state!=='running')return;
-  const [file,level,offset]=accent,buffer=this.stageAccents?.get(file);
-  if(!buffer)return;
-  const source=this.ctx.createBufferSource(),gain=this.ctx.createGain();
-  source.buffer=buffer;gain.gain.value=level;
-  source.connect(gain);gain.connect(this.effectGain);
-  source.onended=()=>{source.disconnect();gain.disconnect();};
-  source.start(this.ctx.currentTime+offset);
+  if(accent&&this.ctx.state==='running')playLayer(...accent);
  }
  stopAudience(){
   try{this.audienceSource?.stop();}catch{}

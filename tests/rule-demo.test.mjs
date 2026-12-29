@@ -53,3 +53,13 @@ test('Les huit présentations suivent les réglages sans montrer de réponse',()
  }
  assert.match(ruleGuide({musicGame:'blind',mode:'usb'}).flat().join(' '),/Buzzez/);
 });
+
+test('TV concise, règles détaillées à la demande sur téléphone',()=>{
+ for(const musicGame of ['blind','bingo','timeline','covers','coversQuiz','survival','chain','tyrolien']){
+  const game={musicGame,question:{target:'artist'}};
+  const board=ruleBoard(game,'Test',String);
+  assert.doesNotMatch(board,/<footer|<p>|<small>|donnera le départ|Touchez|Écoutez/);
+  assert.match(ruleBoard(game,'Test',String,true),/<details[^>]*><summary>Règles détaillées/);
+  if(musicGame==='blind')assert.match(board,/>Artiste</);
+ }
+});

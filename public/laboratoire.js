@@ -1,3 +1,4 @@
+import {alpineFoley,effectFile} from './show-sound.js';
 import {loadArt,paint} from './alpine-scene.js';
 import {resolveTyrolienRound,resolveTyrolienAttack} from './alpine-rules.js';
 
@@ -40,12 +41,35 @@ function simulation(){
 }
 const story=simulation();
 let art,time=0,playing=false,last=0,frame,hideTimer;
-const cues=[[.1,'Bell'],[5,'Soft'],[6,'Soft'],[7,'Soft'],[13,'Bell'],[20,'Soft'],[27,'Soft'],[34,'Bell'],[35,'Bell']];
-for(const {start,teams,target} of story.scenes){
- if(teams[target].position===6)cues.push([start+.8,'Bell'],[start+2.7,'Soft']);
- else for(let i=1;i<=8;i++)cues.push([start+i*.4,i===8?'Bell':'Wood']);
+const cues=[[.05,'vent',.5],[.45,'cloche',.44],[5,'roulement',.44],[6.5,'impactSoft_medium_003',.45],
+ [13,'eclat',.44],[20,'roulement',.43],[27,'roulement',.5],[34,'final',.66],[34.28,'grand-soir-public',.55]];
+for(const {start,teams,target} of story.scenes)cues.push(...alpineFoley(teams[target].position===6,start));
+const clips=new Map(),sources=new Set();
+let context;
+async function loadSounds(){
+ if(!window.AudioContext)return;
+ context=new AudioContext();
+ await Promise.all([...new Set(cues.map(c=>c[1]))].map(async name=>{
+  const response=await fetch('/cartoucheur-audio/'+effectFile(name));
+  clips.set(name,await context.decodeAudioData(await response.arrayBuffer()));
+ }));
 }
-const clips=Object.fromEntries(['Wood','Bell','Soft'].map(key=>[key,new Audio('/cartoucheur-audio/impact'+key+(key==='Bell'?'_heavy_001':'_medium_002')+'.ogg')]));
+function schedule(){
+ for(const source of sources)source.stop();
+ sources.clear();
+ if(!context||!playing||muted)return;
+ context.resume().catch(()=>{});
+ const now=context.currentTime;
+ for(const [at,key,level,rate=1] of cues){
+  const buffer=clips.get(key),elapsed=Math.max(0,time-at)*rate;
+  if(!buffer||elapsed>=buffer.duration)continue;
+  const node=context.createBufferSource(),gain=context.createGain();
+  node.buffer=buffer;node.playbackRate.value=rate;gain.gain.value=level;
+  node.connect(gain);gain.connect(context.destination);sources.add(node);
+  node.onended=()=>{sources.delete(node);node.disconnect();gain.disconnect();};
+  node.start(now+Math.max(0,at-time),elapsed);
+ }
+}
 let muted=false;
 function draw(){
  if(!art)return;
@@ -55,12 +79,9 @@ function draw(){
  paint(canvas.getContext('2d'),art,story,time,reduced);
 }
 function tick(now){
- const prev=time;
+
  time=Math.min(end,time+(now-last)/1000);
  last=now;
- if(!muted)for(const [at,key] of cues)if(prev<at&&time>=at){
-  const clip=clips[key];clip.volume=key==='Bell'?.48:.32;clip.currentTime=0;clip.play().catch(()=>{});
- }
  draw();
  if(time>=end)run(false);else frame=requestAnimationFrame(tick);
 }
@@ -75,7 +96,8 @@ function run(on){
  if(on){
   if(time>=end)time=0;
   last=performance.now();frame=requestAnimationFrame(tick);
- }else for(const clip of Object.values(clips))clip.pause();
+ }
+ schedule();
  play.textContent=on?'Pause':time>=end?'Rejouer':time?'Reprendre':'Lancer la démo';
  reveal();
 }
@@ -84,7 +106,7 @@ menu.onchange=()=>{time=Number(menu.value);draw();$('p').textContent=chapters[me
 seek.oninput=()=>{time=Number(seek.value);draw();run(playing&&time<end);};
 sound.onclick=()=>{
  muted=!muted;sound.textContent=muted?'Son coupé':'Son activé';
- for(const clip of Object.values(clips))clip.muted=muted;
+ schedule();
 };
 const expanded=()=>document.fullscreenElement||main.classList.contains('expand');
 function resize(){full.textContent=expanded()?'Réduire':'Plein écran';reveal();}
@@ -105,5 +127,5 @@ document.onkeydown=e=>{
 document.onvisibilitychange=()=>{if(document.hidden)run(false);};
 menu.disabled=seek.disabled=true;
 try{
- art=await loadArt();draw();play.disabled=menu.disabled=seek.disabled=false;run(false);
+ [art]=await Promise.all([loadArt(),loadSounds().catch(()=>{})]);draw();play.disabled=menu.disabled=seek.disabled=false;run(false);
 }catch(error){$('p').textContent='Décor indisponible. Rechargez la page.';console.error(error);}

@@ -118,3 +118,7 @@ Prochaine recette sur Windows et Batocera avec le catalogue réel. Contrôler le
 ## 29 décembre 2026 — Laboratoire, Le Tyrolien
 
 Base show-experience fc24c86. Accueil à côté de Music Studio → /laboratoire.html. Démo scénarisée 39 s, quatre équipes virtuelles, calcul local par les fonctions pures de src/tyrolien.js. Aucune session ni écriture. Rendu Canvas dans alpine-scene.js, commandes et scénario dans laboratoire.js. Le plateau des parties reste inchangé. Voir RAPPORT-TESTS.md. Suite proposée après avis visuel de Thomas, vérifier sur Batocera et TV avant toute décision d’intégration.
+
+## 29 décembre 2026 — Son, règles et Tyrolien V2
+
+Base 59c55fa. Cartes de règles réduites aux pictogrammes et intitulés, détails à déplier sur téléphone, départ toujours piloté par la régie. Nouveaux effets locaux pour les jeux et le Laboratoire. Les quatre figurines retravaillées sont réservées au Laboratoire. Prochaine vérification sur enceintes et téléviseur de soirée. Voir RAPPORT-TESTS.md et docs/tyrolien-plateau-tv.md.

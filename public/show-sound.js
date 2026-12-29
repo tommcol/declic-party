@@ -1,4 +1,4 @@
-// Original short broadcast stings. No third-party recordings or audio downloads.
+// Synthesized stings remain available during startup and on decode failure.
 // All sounds use the existing effects channel. Never change excerpt gain or game clocks.
 const profiles={
  blind:{notes:[48,55,60,67,72],wave:'triangle',tempo:.14,texture:'brass', rhythm:[0,1,1.5,2.7,3.8]},
@@ -31,7 +31,7 @@ const accents={
  'alpine-summit':['impactBell_heavy_001.ogg',.27,.14],
 };
 export const STAGE_AUDIENCE_FILE='grand-soir-public.ogg';
-export const STAGE_ACCENT_FILES=Object.freeze([...new Set([...Object.values(accents).map(([file])=>file),STAGE_AUDIENCE_FILE])]);
+export const STAGE_ACCENT_FILES=Object.freeze([...new Set([...Object.values(accents).map(([file])=>file),STAGE_AUDIENCE_FILE,...['pas','vent','cloche','chute','roulement','final','eclat'].map(name=>'scene-'+name+'.ogg')])]);
 export function stageAudience(cue){
  if(cue==='applause')return {delay:0,level:.72};
  if(cue==='podium'||cue==='alpine-summit')return {delay:.23,level:.47};
@@ -120,4 +120,26 @@ export function playWorldCue(context,cue,destination){
   src.onended=()=>src.disconnect();src.start(start+hit.at);
  }
  return true;
+}
+
+// Seconds relative to the verdict. The lab starts at the first movement,
+// whereas the live show has two seconds of suspense before the ascent.
+export function alpineFoley(fall=false,offset=0){
+ const cues=fall?
+  [[0,'vent',.54],[.73,'cloche',.24],[.79,'chute',.53],[2.65,'impactSoft_medium_003',.58]]:
+  [[0,'vent',.28],...Array.from({length:8},(_,i)=>[.29+i*.4,'pas',.78,i%2?.91:1.04]),[3.17,'cloche',.48]];
+ return cues.map(([at,...args])=>[at+offset,...args]);
+}
+export const effectFile=name=>(name.includes('_')||name==='grand-soir-public'?name:'scene-'+name)+'.ogg';
+export function broadcastLayers(type){
+ if(['alpine-climb','alpine-attack','alpine-summit','alpine-fall'].includes(type)){
+  return [[.8,'roulement',.46],...alpineFoley(type==='alpine-fall',2)];
+ }
+ const [scope,game,kind]=type.split(':');
+ if(scope!=='world'||!Object.hasOwn(profiles,game))return [];
+ const rate={blind:1,bingo:1.13,timeline:.95,covers:1.05,coversQuiz:.90,survival:.82,chain:.92,tyrolien:1.08,soundtrack:.86}[game];
+ if(kind==='victory')return [[0,'final',.59,rate]];
+ if(kind==='suspense')return [[0,'roulement',.45,rate]];
+ if(kind==='reveal'||kind==='bank')return [[0,game==='tyrolien'?'cloche':'eclat',.39,rate]];
+ return [];
 }

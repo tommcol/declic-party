@@ -9,3 +9,7 @@ Tests : ajout d'un test de sélection du véritable acteur et du mode sans anima
 ## Aperçu indépendant du 29 décembre 2026
 
 Le lien Laboratoire ouvre une simulation locale en 1920 × 1080. Les chapitres illustrent verdict, marche, attaque, chute, duel et victoire avec les peintures, mascottes et bruitages du projet. Les manches entre la première élimination et le duel sont condensées. Le bouton de plein écran masque les commandes pendant la lecture. Toucher l’écran ou déplacer la souris pour les retrouver. Aucune modification du rendu TV en soirée.
+
+## Son et figurines — deuxième aperçu du 29 décembre
+
+Les quatre fichiers lab-0 à lab-3 sont des illustrations transparentes régénérées depuis les personnages existants, dédiées au Laboratoire. Les sept fichiers scene-*.ogg proviennent de deux créations Sound découpées et ajustées pour le projet, en complément des bruitages Kenney et du public déjà embarqués. Les fonctions alpineFoley et broadcastLayers définissent les départs et volumes. Les effets de la régie passent par le canal existant avec repli synthétique en cas de décodage incomplet. Les fichiers sources privés de génération ne sont pas distribués.

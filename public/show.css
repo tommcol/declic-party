@@ -3331,8 +3331,8 @@ html.cartoucheur-portrait .cartoucheur-pages button{padding:.1em .55em;font-size
 .tv-shell .lesson-tv{position:absolute;inset:115px 110px 90px;display:grid;align-content:center;font-size:30px;text-shadow:0 3px 8px #000b}
 .lesson-tv h1{font-size:82px}
 .lesson-tv .lesson-steps{grid-template-columns:repeat(3,minmax(0,1fr))}
-.lesson-tv article{padding:42px 28px;min-height:425px}
-.lesson-tv article span{font-size:72px;line-height:1.15;margin-bottom:24px}
+.lesson-tv article{padding:34px 22px;min-height:235px;display:grid;align-content:center}
+.lesson-tv article span{font-size:72px;line-height:1.15;margin-bottom:10px}
 .lesson-tv strong{font-size:42px;line-height:1.14;margin-top:12px}
 .lesson-tv p{font-size:33px}
 .lesson-phone{padding:18px 4px;font-size:16px}

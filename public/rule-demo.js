@@ -81,11 +81,22 @@ function lessonSymbol(id,index,icon,esc){
 
 export function ruleBoard(game,name,esc,phone=false){
  const steps=ruleGuide(game);
- const rows=steps.map(([icon,title,detail],i)=>`<article data-cue="${i}"><span aria-hidden="true">${lessonSymbol(game.musicGame,i,icon,esc)}</span><div><small>0${i+1}</small><strong>${esc(title)}</strong><p>${esc(detail)}</p></div></article>`).join('');
+ const blindTarget={artist:'Artiste',both:'Titre et artiste',artistTitle:'Titre'}[(game.question||game.questions?.[game.index])?.target]||'Titre';
+ const labels={
+  blind:['Extrait musical',game.mode==='usb'||game.input==='buzzer'?'Buzzer':game.input==='text'?'Réponse écrite':blindTarget,'Points'],
+  bingo:['Extrait musical','Case automatique','Carton plein'],
+  timeline:['Extrait musical','Ordre chronologique','Année de sortie'],
+  covers:['Extrait musical','Quatre pochettes','Une seule réponse'],
+  coversQuiz:['Extrait musical','Autre version','Interprète'],
+  survival:[game.settings?.survivalLives?steps[0][1]:'Vies','Perte de vie','Dernier survivant'],
+  chain:['Points en jeu','Mise en sécurité','Vote'],
+  tyrolien:['Départ en bas','Le dernier monte','Chute après le sommet']
+ }[game.musicGame];
+ const rows=steps.map(([icon,title],i)=>`<article data-cue="${i}"><span aria-hidden="true">${lessonSymbol(game.musicGame,i,icon,esc)}</span><div><strong>${esc(labels?.[i]||title)}</strong></div></article>`).join('');
  const details=game.musicGame==='blind'||game.musicGame==='chain'&&game.settings?.chainCycle===3?steps.map(s=>s[2]).join(' '):gameRuleSummary(game.musicGame)
   .replace('Avec les attaques activées, quatre premières places de suite permettent de faire monter un adversaire.',game.mountain?.bonuses?'Quatre premières places de suite permettent de faire monter un adversaire.':'');
  return `<section class="lesson ${phone?'lesson-phone':'lesson-tv'}" data-lesson="${esc(game.musicGame)}">
  <header>LES RÈGLES DU JEU</header><h1>${esc(name)}</h1><div class="lesson-steps">${rows}</div>
  ${phone?`<details data-personal-detail="rules"><summary>Règles détaillées</summary><p>${esc(details)}</p></details>`:''}
- <footer>L’animateur donnera le départ</footer></section>`;
+ </section>`;
 }
