@@ -547,7 +547,13 @@ export function returnToLobby(game, eveningTotals, teamResults=game.teamResults)
   teamResults,eveningTotals,completedGames:saveGameSnapshot(game),showAnimations:game.showAnimations,karaokeConfig:game.karaokeConfig,karaokeStats:game.karaokeStats,
   revision:(game.revision||0)+1,event:{type:'salon',id:randomUUID()}};
 }
+export function setRuleCue(game,action,now){
+ if(game.phase!=='lobby'||!game.musicGame||!game.questions?.[game.index]||!game.gameId||game.gameId!==action.gameId||
+    !Number.isInteger(action.step)||action.step< -1||action.step>2||typeof action.running!=='boolean'||action.running&&action.step===-1)return game;
+ return {...game,revision:(game.revision||0)+1,ruleCue:{step:action.step,running:action.running,at:now}};
+}
 export function applyAction(game, action, now=Date.now()) {
+ if(action.type==='rule-cue')return setRuleCue(game,action,now);
  // Une réponse Bingo ne modifie ni les cartons ni l'historique.
  const bingoMark=action.type==='bingo-mark'&&game.settings?.bingo&&game.mode==='phone'&&game.input==='qcm';
  const liveAnswer=action.type==='answer'&&game.phase==='playing'&&game.mode==='phone'&&(!game.settings?.bingo||game.settings?.bingoQcm);
@@ -963,7 +969,7 @@ export function publicGame(s,teamId){
   s.teams.reduce((counts,team)=>(counts[team.score]=(counts[team.score]||0)+1,counts),{})
  ).map(([correct,players])=>({correct:Number(correct),players})).reverse():undefined;
  const question=q?{id:s.settings?.bingo&&!revealed?bingoQuestionId(s):q.id,universe:q.universe,kind:q.kind,prompt:timeMode?(q.timelineWork?'Où placer cette œuvre sur la frise ?':'Où placer cette chanson sur la frise ?'):q.prompt,timeline:timeMode?undefined:q.timeline,options:timeMode?[]:s.input==='qcm'&&(!s.settings?.bingo||s.settings?.bingoQcm)?(q.options||[]).filter(option=>(revealed&&q.target==='coverChoice')||!myJoker?.hidden?.includes(option)):[],optionArtwork:s.input==='qcm'&&q.optionArtwork?q.optionArtwork.filter((_,index)=>(revealed&&q.target==='coverChoice')||!myJoker?.hidden?.includes(q.options[index])):undefined,emoji:q.emoji,duration:q.duration,cutAt:q.kind==='lyrics'?q.cutAt:undefined,points:q.points,target:q.target,musical:targets(q)[0]!=='answer',displayArtist:q.target==='artistTitle'?q.artist:undefined,artwork:q.target==='cover'||q.target!=='coverChoice'&&s.effect==='image'||revealed?q.artwork:undefined,...(revealed?{answer:q.answer,title:q.title,artist:q.artist,workPoster:q.workPoster,workPosterSource:q.workPosterSource,otherArtwork:q.otherArtwork,otherYear:q.otherYear,otherTitle:q.otherTitle,provider:q.provider,link:q.link,explanation:q.explanation,credit:q.credit,theme:q.theme,year:q.year}: {})}:null;
- return {audienceRound:teamId?undefined:audienceRoundStats(s),joker:teamId&&q&&!(s.settings?.survival&&timelineTeam?.eliminated)&&compatibleJokers(s,q).length&&s.phase!=='finished'?
+ return {ruleCue:s.phase==='lobby'?s.ruleCue:undefined,audienceRound:teamId?undefined:audienceRoundStats(s),joker:teamId&&q&&!(s.settings?.survival&&timelineTeam?.eliminated)&&compatibleJokers(s,q).length&&s.phase!=='finished'?
  {held:myJoker?.held,correct:myJoker?.correct||0,fastest:myJoker?.fastest||0,
   decade:myJoker?.decade,shield:s.settings?.survival&&myJoker?.armed==='shield'||undefined,retry:myJoker?.extraAttempt===true,
   canRetry:myJoker?.held==='retry'&&!!s.answers[teamId]?.attempts&&!s.answers[teamId]?.correct}:undefined,

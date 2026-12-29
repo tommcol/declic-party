@@ -23,3 +23,33 @@ test('Les extraits locaux ne sont jamais présentés comme des liens Deezer',()=
  assert.deepEqual(recordingCredit({provider:'Deezer',link:'https://example.com/'}),{label:'Extrait fourni par Deezer'});
  assert.equal(recordingCredit({}),null);
 });
+
+import {ruleFrame,ruleGuide,ruleBoard} from '../public/rule-demo.js';
+import {createGame,applyAction,publicGame} from '../public/engine.js';
+test('Présentation synchronisée, pause, reprise et attente sans lancement ni solution',()=>{
+ const game=createGame([{id:'q',kind:'audio',title:'SECRET',answer:'SECRET',target:'artist'}],['A'],'phone','qcm',{});
+ game.musicGame='blind';
+ const command={type:'rule-cue',step:0,running:true,gameId:game.gameId};
+ const live=applyAction(game,command,1000);
+ assert.equal(live.phase,'lobby');
+ const visible=publicGame(live);
+ assert.deepEqual([1000,7000,13000,19000,90000].map(now=>ruleFrame(visible.ruleCue,now)),[0,1,2,-1,-1]);
+ assert.doesNotMatch(ruleBoard(visible,'Blind test',String,true),/SECRET/);
+ const paused=applyAction(live,{...command,step:1,running:false},8000);
+ assert.equal(ruleFrame(paused.ruleCue,90000),1);
+ assert.equal(applyAction(game,{...command,step:3}),game);
+ assert.equal(applyAction(game,{...command,gameId:'ancien'}),game);
+ const playing=applyAction(paused,{type:'play'},95000);
+ assert.equal(playing.phase,'playing');
+ assert.equal(publicGame(playing).ruleCue,undefined);
+ assert.equal(applyAction(playing,command),playing);
+});
+test('Les huit présentations suivent les réglages sans montrer de réponse',()=>{
+ for(const musicGame of ['blind','bingo','timeline','covers','coversQuiz','survival','chain','tyrolien']){
+  const game={musicGame,settings:{chainCycle:6},mountain:{individual:true,bonuses:false}};
+  assert.equal(ruleGuide(game).length,3);
+  assert.equal(ruleBoard(game,'Test',String).match(/data-cue=/g).length,3);
+  if(musicGame==='tyrolien')assert.doesNotMatch(ruleBoard(game,'Test',String,true),/attaque/);
+ }
+ assert.match(ruleGuide({musicGame:'blind',mode:'usb'}).flat().join(' '),/Buzzez/);
+});

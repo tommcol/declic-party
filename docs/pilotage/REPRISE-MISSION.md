@@ -1,5 +1,9 @@
 # Reprise de la mission
 
+## Règles des huit jeux — 29 décembre 2026
+
+Base show-experience f5f5a47. Démonstration synchronisée facultative, récapitulatif permanent et départ manuel. Voir docs/REGIE-STATISTIQUES-TV.md. Vérifications sur Node 24, 436 tests réussis sur 437 en groupe, le test local-server.test.mjs dépassant 34 secondes a réussi isolément en 29,8 secondes. Audit local sans vulnérabilité signalée. Après correction du rafraîchissement de la régie, contrôle syntaxique et essai Chromium du Tyrolien avec rassemblement, pause, rôle TV, reprise sur mobile, fin de démo et départ manuel réussis. Essais sur matériel réel à faire.
+
 ## Parcours animateur Grand Soir — 29 décembre 2026
 
 Base show-experience 9c17df0. Accueil, salon avec TV et cartoucheur, huit affiches, format, musique (union ou croisement), équipes, programme local, régies A/C et accès au programme depuis les résultats. Voir docs/REGIE-STATISTIQUES-TV.md. Pas de migration ni de modification des données musicales.

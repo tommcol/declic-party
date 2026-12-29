@@ -8,7 +8,7 @@ import {GRAND_SOIR_LOGO,LOGO_ALT,shouldShowWaiting,waitingMarkup,tvInvitationMod
 import {karaokeHostMarkup,karaokePlayerMarkup,karaokeTVMarkup,updateKaraokeTV} from './karaoke-ui.js';
 import {uniqueMusicQuestions,returnToLobby,canCancelRound,canRestartRound,canSkipRound,bingoQuestionId,inChronologicalOrder,isOutOfCompetition,rehearsalAnswerKey} from './engine.js';
 import {qcmVerdictForGame} from './qcm-verdict.js';
-import {ruleDemoSteps,gameRuleSummary,gameExample,recordingCredit} from './rule-demo.js';
+import {ruleBoard,ruleGuide,ruleFrame,ruleDemoSteps,gameRuleSummary,gameExample,recordingCredit} from './rule-demo.js';
 import {musicPreflight} from './preflight-music.js';
 import {emptyMusicPool,compatiblePlaylistGroups as filterPlaylistGroups,requiredPlaylistSize,rouletteGameEligible,rouletteGameSettings} from './selection-plan.js';
 import {gameStatus,hostBack,liveGameWarning,afterGameState,roundStartKey,hostAutoStartAllowed,nextRoundStartKey,isEveningRegieView} from './host-navigation.js';
@@ -1034,7 +1034,7 @@ function render(){
   replaceChanged(a,role==='tv'?tvTeamCards(plan):teamCards(plan,role,teamId,esc),'team-cards');
   return;
  }
- if(role==='player'&&plan&&game.teamPlay&&game.phase==='lobby'&&myPlannedTeam()&&!wheel){
+ if(!showingRules()&&role==='player'&&plan&&game.teamPlay&&game.phase==='lobby'&&myPlannedTeam()&&!wheel){
   a.classList.add('party-interface');
   replaceChanged(a,teamCards(plan,role,teamId,esc),'team-cards');
   return;
@@ -1098,7 +1098,8 @@ function render(){
   const finalDetails=a.querySelector('.game-ceremony-scores');
   const finalScoresOpen=finalDetails?.open;
   const eveningScoresOpen=finalDetails?.querySelector('details')?.open;
-  const markup=tvScreen();
+  const markup=showingRules()&&!presentation?
+   '<main class="tv-shell"><div class="row tv-toolbar">'+tvAudioButton()+'<button class="btn" data-action="fullscreen">⛶ Plein écran</button></div>'+ruleBoard(game,gameName(game.musicGame),esc)+'</main>':tvScreen();
   if(markup===lastTvMarkup&&reduced===lastTvReduced&&a.firstElementChild===lastTvRoot){updateTVRound(a,game,roundNow());return;}
   const previousTimeline=new Map([...a.querySelectorAll('[data-tv-timeline-card]')].map(node=>[
    node.dataset.tvTimelineCard,node.getBoundingClientRect()
@@ -1985,6 +1986,38 @@ const deskCommandSlots=[
  ['Suivant', '.automatic-rescue,button[data-action="next"],button[data-action="chain-close-vote"],button[data-action="ty-next"]'],
  ['Fin de jeu', '.regie-exit,button[data-action="ty-stop"]']
 ];
+function arrangingTeams(){
+ return game?.phase==='lobby'&&currentQ()&&gameName(game.musicGame)&&(game.teamPlan?.open||game.teamPlan?.gather);
+}
+function showingRules(){
+ return game?.phase==='lobby'&&!!currentQ()&&!!gameName(game.musicGame)&&!game.teamPlan?.open&&!game.teamPlan?.gather;
+}
+function guideControls(rail){
+ const commands=[['demo','Lire la démo'],['previous','Règle précédente'],['forward','Règle suivante'],['summary','Vue d’ensemble']];
+ for(const [index,[value,label]] of commands.entries()){
+  const cell=rail.children[[1,3,4,5][index]];
+  if(cell.querySelector('button:not(:disabled),details'))continue;
+  cell.innerHTML='<button class="btn ghost" data-action="guide" data-value="'+value+'">'+label+'</button>';
+ }
+ const cue=document.createElement('div');
+ cue.className='lesson-mic';
+ rail.append(cue);
+}
+function refreshGuide(now){
+ if(!showingRules())return;
+ const frame=ruleFrame(game.ruleCue,now);
+ const board=document.querySelector('[data-lesson],.lesson-mic');
+ if(!board||board.dataset.frame===String(frame)&&board.dataset.at===String(game.ruleCue?.at))return;
+ board.dataset.at=game.ruleCue?.at;
+ const previous=board.dataset.frame;
+ board.dataset.frame=frame;
+ if(role!=='host')return;
+ const running=game.ruleCue?.running&&frame>=0;
+ const toggle=document.querySelector('[data-action="guide"][data-value="demo"]');
+ if(toggle)toggle.textContent=running?'Pause':frame<0?'Lire la démo':'Reprendre';
+ board.textContent=frame<0?'Au micro · Tout le monde a compris ? Lancez la première manche quand vous êtes prêt.':'Au micro · '+ruleGuide(game)[frame].slice(1).join(' — ');
+ if(running&&previous!==undefined&&previous!==String(frame))playOnAirCue(worldCue(game.musicGame,'tick')||'tick');
+}
 function mountDeskCommands(content){
  const rail=document.createElement('section');
  rail.className='desk-command-rail';
@@ -2009,6 +2042,10 @@ function mountDeskCommands(content){
   }
   rail.append(cell);
  }
+ if(arrangingTeams()){
+  const start=rail.querySelector('[data-action="play"]');
+  if(start){start.dataset.action='show-rules';start.textContent='Afficher les règles';}
+ }else if(showingRules())guideControls(rail);
  content.prepend(rail);
 }
 function renderDesk(root,markup){
@@ -2050,7 +2087,10 @@ function renderDesk(root,markup){
  const spectacleParent=live?supplement.parentElement:content.parentElement;
  if(spectacle.parentElement!==spectacleParent){spectacle.open=false;spectacleParent.append(spectacle);}
  content.parentElement.dataset.view=view;
- if(content.dataset.view!==view||content.deskMarkup!==markup){
+ // Les commandes des règles dépendent aussi du rassemblement, même si le HTML du jeu reste identique.
+ const guideMode=live?(arrangingTeams()?'teams':showingRules()?'rules':''):'';
+ if(content.dataset.view!==view||content.deskMarkup!==markup||content.guideMode!==guideMode){
+  content.guideMode=guideMode;
   const openPanels=['.gs-explain','.host-player-picker','.auto-choice','.evening-preflight','.automatic-rescue','.regie-exit','.regie-round-details','.regie-game-stats','#setup-invitations','details:has([data-desk-score-list="evening"])']
    .filter(selector=>content.querySelector(selector)?.open||supplement.querySelector(selector)?.open);
   const focusedCommand=content.querySelector('button:is([data-action="pause"],[data-action="resume"],[data-action="restart-round"],[data-action="cancel-round"],[data-action="skip"]):focus');
@@ -2853,6 +2893,7 @@ function personalDashboardMarkup(data){
  '<footer class="personal-next"><small>'+ (next?'PROCHAIN JEU':'ENTRACTE')+'</small><h2>'+esc(next?gameName(next):'La soirée continue')+'</h2><p>L’animateur prépare la suite…</p></footer></section>';
 }
 function personalPhoneScreen(){
+ if(showingRules())return '<main class="phone-shell">'+ruleBoard(game,gameName(game.musicGame),esc,true)+'</main>';
  const original=phoneScreen(),data=game?.personalDashboard;
  if(data&&['lobby','finished','paused'].includes(game.phase)&&(data.played||data.games.length)){
   const dashboard=personalDashboardMarkup(data);
@@ -3088,7 +3129,7 @@ let autoAttempt=null,pendingRoundStart=null;
 async function startStudioRound(automatic=false){
  const question=currentQ(), code=room, phase=game?.phase, connection=ws;
  const attemptKey=roundStartKey(game,code);
- if(busy||!question||!['lobby','ready'].includes(phase)||startConditions())return;
+ if(busy||!question||!['lobby','ready'].includes(phase)||arrangingTeams()||startConditions())return;
  if(automatic){
   if(!hostAutoStartAllowed(game,{room:code,connected,synced:connection?.stateReceived,audioUnlocked:desk.ctx?.state==='running',attempted:autoAttempt}))return;
   autoAttempt=attemptKey;
@@ -3877,6 +3918,7 @@ setInterval(()=>{
  if(voteClock&&wheel)setText(voteClock,Math.max(0,Math.ceil((wheel.deadline-now)/1000))+' s');
  if(role==='host'&&desk.source&&!tvAudioOwner)channel.postMessage({type:'show-energy',room,energy:desk.visualEnergy()});
  if(!game)return;const ph=game.phase;
+ if(ph==='lobby'&&(role!=='host'||view==='studio'))refreshGuide(now);
  if(game.karaoke?.active){const k=game.karaoke;
   if(role==='tv')updateKaraokeTV($('#app'),k,now,esc,stageSound());
   const clock=$('[data-karaoke-clock]');if(clock)setText(clock,Math.max(0,Math.ceil((k.endAt-now)/1000))+' s');
@@ -3938,6 +3980,14 @@ document.addEventListener('change',event=>{
 });
 document.addEventListener('change',event=>{const input=event.target.closest('[data-cart-upload]');if(!input)return;void cartoucheurUpload(input.files?.[0],input.dataset.cartUpload);input.value='';});
 addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(!b||b.disabled)return;const act=b.dataset.action,v=b.dataset.value;
+ if(role==='host'&&act==='guide'&&showingRules()){
+  const frame=ruleFrame(game.ruleCue,roundNow());
+  const running=v==='demo'&&!(game.ruleCue?.running&&frame>=0);
+  const step=v==='summary'?-1:v==='previous'?(frame<0?2:Math.max(0,frame-1)):v==='forward'?(frame===2?-1:frame+1):Math.max(0,frame);
+  if(running){void desk.unlock();playOnAirCue(worldCue(game.musicGame,'intro'));}
+  send({type:'rule-cue',step,running,gameId:game.gameId});
+  return;
+ }
  if(role==='host'&&act.startsWith('gs-')){grandSoirAction(act,v);return;}
  if(act==='karaoke-studio'&&role==='host'){viewBeforeLibrary=view==='music-library'?viewBeforeLibrary:view;libraryLaunch={desk:true,initialSection:'karaoke',localId:v||null};view='music-library';if($('#official-music-library'))$('#app').innerHTML='';render();return;}
  if(act==='reload-interface'){location.reload();return;}
@@ -4411,6 +4461,11 @@ addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(
    if(!beginPendingAnswer({value:v}))return;
   }
   send({type:'answer',answer:v});return;
+ }
+ if(act==='show-rules'&&role==='host'&&arrangingTeams()){
+  if(game.teamPlan.open)send({type:'teams-open',open:false});
+  if(game.teamPlan.gather)send({type:'teams-gather',active:false});
+  return;
  }
  if(act==='play'){await startStudioRound();return;}
  if(['pause','resume','good','bad','reveal','next','listen-more'].includes(act)){

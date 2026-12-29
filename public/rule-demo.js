@@ -34,3 +34,58 @@ export function recordingCredit(question){
  const link=typeof question.link==='string'&&/^https:\/\/www\.deezer\.com\//.test(question.link)?question.link:null;
  return {label:'Extrait fourni par Deezer',...(link?{link}:{})};
 }
+
+// Les trois temps de la démonstration sont indépendants du chrono du jeu.
+export function ruleFrame(cue,now){
+ if(!cue)return -1;
+ if(!cue.running)return cue.step;
+ const step=cue.step+Math.floor(Math.max(0,now-cue.at)/6000);
+ return step<3?step:-1;
+}
+
+export function ruleGuide(game){
+ const id=game.musicGame,q=game.question||game.questions?.[game.index],opts=game.settings||{};
+ const target={artist:'l’artiste',both:'le titre et l’artiste',artistTitle:'le titre'}[q?.target]||'le titre';
+ const buzz=game.mode==='usb'||game.input==='buzzer';
+ const choice=buzz?'Buzzez, puis donnez votre réponse à voix haute.':game.input==='text'?'Écrivez votre réponse et validez.':'Touchez la bonne réponse avant la fin du chrono.';
+ const year=game.timelineCards?.[0]?.year||opts.timelineAnchor?.year;
+ const lives=opts.survivalLives;
+ const guides={
+  blind:[['♫','Écoutez','Un extrait va démarrer.'],[buzz?'●':game.input==='text'?'Aa':'A B C D','Trouvez '+target,choice],['★','Marquez des points','Découvrez la solution et votre score à la révélation.']],
+  bingo:[['♫','À chaque extrait','Répondez même si le titre manque sur votre carton.'],['▦','La case se coche','Si le titre est sur votre carton, même en cas d’erreur.'],['★','Visez le carton plein','Une bonne réponse rapporte des points en plus des lignes.']],
+  timeline:[['♫','Écoutez','Repérez le style et l’époque du morceau.'],['↔','Placez le titre',year?'Avant ou après '+year+' ? Touchez le bon emplacement.':'Touchez le bon emplacement entre les années.'],['✓','Vérifiez la date',(game.timelineMode||opts.timelineMode)==='individual'?'Construisez votre propre frise.':'La frise commune avance à la révélation.']],
+  covers:[['♫','Écoutez','Reconnaissez le morceau.'],['▣','Observez','Comparez les quatre pochettes.'],['✓','Faites votre choix','Touchez la bonne image avant la fin du chrono.']],
+  coversQuiz:[['♫','Écoutez','Une version du morceau va jouer.'],['⇄','Changez de version','Suivez la consigne pour identifier l’autre interprète.'],['✓','Répondez','Touchez son nom, puis découvrez les deux versions.']],
+  survival:[['♥',lives?lives+' vie'+(lives>1?'s':'')+' au départ':'Gardez vos vies',choice],['−1','Attention au chrono','Sans protection, une erreur ou une absence coûte une vie.'],['★','Restez en jeu','À zéro vie, continuez hors classement.']],
+  chain:[[opts.chainCycle===3?'+':'+80','Gagnez des points','Une erreur ou une absence efface les points à risque.'],['▣','Sécurisez',opts.chainCycle===3?'Sécurisez pendant l’écoute, avant de répondre.':'À la révélation, touchez « Sécuriser » avant l’extrait suivant.'],['✓','Votez','Quand le vote s’ouvre, choisissez qui éliminer.']],
+  tyrolien:[['♫','Restez en bas',game.mountain?.individual?'Répondez vite et juste.':'Chacun répond pour son équipe.'],['↑','Le dernier monte','Sauf si tous répondent juste ou si les derniers sont à égalité.'],['↓','Évitez la chute','Au-delà du sommet, vous êtes éliminés.'+(game.mountain?.bonuses?' Quatre victoires de suite permettent une attaque.':'')]]
+ };
+ return guides[id]||ruleDemoSteps(id).map(([title,detail,icon])=>[icon,title,detail]);
+}
+
+// Illustrations fictives, sans dépendance au contenu des questions.
+function lessonSymbol(id,index,icon,esc){
+ const symbols={
+  'A B C D':'<path d="M7 6h32v18H7z M7 32h32v18H7z M47 32h32v18H47z"/><rect class="mark" x="47" y="6" width="32" height="18" rx="3" fill="currentColor"/><path stroke="#102a40" d="m55 14 6 6 11-11"/>',
+  '♫':'<path d="M29 40V13l35-8v27M29 21l35-8"/><g class="mark" fill="currentColor"><ellipse cx="20" cy="42" rx="9" ry="6"/><ellipse cx="55" cy="34" rx="9" ry="6"/></g>',
+  '↑':'<path d="M3 47h25V34h24V21h26"/><circle class="climb" fill="currentColor" cx="16" cy="37" r="6"/>',
+  '↓':'<path d="m3 43 23-33h25v37"/><circle class="drop" fill="currentColor" cx="64" cy="10" r="6"/>',
+  '↔':'<path d="M5 32h76M12 24v16m62 0V24"/><path class="mark" fill="currentColor" d="m43 38-9-15a10 10 0 1 1 18 0z"/>',
+  '▦':'<path d="M19 4h48v48H19z M35 4v48m16 0V4M19 20h48m0 16H19"/><path class="mark" fill="currentColor" d="M37 22h12v12H37z"/>',
+  '⇄':'<path class="mark" d="M10 15h64L63 5m11 10L63 25M76 41H12l11-10M12 41l11 10"/>'
+ };
+ if(id==='covers'&&index===1)symbols[icon]='<path d="M5 11h34v34H5zM47 11h34v34H47z"/><circle class="mark" cx="22" cy="28" r="10"/><path d="m50 41 13-21 14 21z"/>';
+ if(id==='chain'&&index===1)symbols[icon]='<rect x="25" y="23" width="36" height="28" rx="4"/><path class="mark" d="M32 22v-6a11 11 0 0 1 22 0v6M43 35v6"/>';
+ return symbols[icon]?`<svg viewBox="0 0 86 56" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">${symbols[icon]}</svg>`:esc(icon);
+}
+
+export function ruleBoard(game,name,esc,phone=false){
+ const steps=ruleGuide(game);
+ const rows=steps.map(([icon,title,detail],i)=>`<article data-cue="${i}"><span aria-hidden="true">${lessonSymbol(game.musicGame,i,icon,esc)}</span><div><small>0${i+1}</small><strong>${esc(title)}</strong><p>${esc(detail)}</p></div></article>`).join('');
+ const details=game.musicGame==='blind'||game.musicGame==='chain'&&game.settings?.chainCycle===3?steps.map(s=>s[2]).join(' '):gameRuleSummary(game.musicGame)
+  .replace('Avec les attaques activées, quatre premières places de suite permettent de faire monter un adversaire.',game.mountain?.bonuses?'Quatre premières places de suite permettent de faire monter un adversaire.':'');
+ return `<section class="lesson ${phone?'lesson-phone':'lesson-tv'}" data-lesson="${esc(game.musicGame)}">
+ <header>LES RÈGLES DU JEU</header><h1>${esc(name)}</h1><div class="lesson-steps">${rows}</div>
+ ${phone?`<details data-personal-detail="rules"><summary>Règles détaillées</summary><p>${esc(details)}</p></details>`:''}
+ <footer>L’animateur donnera le départ</footer></section>`;
+}

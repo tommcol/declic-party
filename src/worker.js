@@ -12,7 +12,7 @@ import {changeRoulette,rouletteView,rouletteIndex,rouletteAdvanceAt} from '../pu
 import {normalizeShowCue,cartoucheurSampleUrl} from '../public/spectacle.js';
 import {applyTyrolien,tyrolienView} from './tyrolien-room.js';
 import { DurableObject } from 'cloudflare:workers';
-import {preparePlayerDashboard,playerEveningDashboard,uniqueMusicQuestions,returnToLobby,hostPlayerControl,bingoQuestionId,createGame,applyAction,publicGame,publicRoundAnswer,normalizeQuizCredit,roundStatistics,BINGO_CARD_SIZE,BINGO_DRAW_SIZE,competitionRanking,eveningTotals,eveningGameResult,saveGameSnapshot,playedTrackIds,eveningDistinctions,musicPerformance} from '../public/engine.js';
+import {setRuleCue,preparePlayerDashboard,playerEveningDashboard,uniqueMusicQuestions,returnToLobby,hostPlayerControl,bingoQuestionId,createGame,applyAction,publicGame,publicRoundAnswer,normalizeQuizCredit,roundStatistics,BINGO_CARD_SIZE,BINGO_DRAW_SIZE,competitionRanking,eveningTotals,eveningGameResult,saveGameSnapshot,playedTrackIds,eveningDistinctions,musicPerformance} from '../public/engine.js';
 import {MusicLibrary,libraryRouteParams} from './library.js';
 export {MusicLibrary};
 import {musicRoute,libraryPreviews,deezerLibraryPlaylist,deezerLibraryMetadata,deezerDiscovery,deezerDiscoveryTrack,libraryPreviewMatch,resolveManualDeezerTrack,deezerVersionPreviews,resolveDeezerPlaylist} from './catalog.js';
@@ -1827,6 +1827,19 @@ export class PartyRoom extends DurableObject {
     for(const socket of this.ctx.getWebSockets()){
      if(socket.deserializeAttachment()?.role==='host')this.send(socket,{type:'question-display',questionId:m.questionId,player:a.team});
     }
+    return;
+   }
+   if(m.type==='rule-cue'){
+    if(a.role!=='host')throw Error('Action non autorisée');
+    const updated=await this.ctx.storage.transaction(async tx=>{
+     const latest=await tx.get('room');
+     if(!latest||latest.expires<=now||latest.tyrolien)throw Error('Jeu indisponible.');
+     const next=setRuleCue(latest,m,now);
+     if(next===latest)throw Error('Présentation indisponible.');
+     await tx.put('room',next);
+     return next;
+    });
+    this.broadcast(updated);
     return;
    }
    if(m.type==='show-preview'){

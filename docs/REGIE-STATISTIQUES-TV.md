@@ -27,3 +27,11 @@ Le choix du jeu inclut les règles et le format. La musique précède la vérifi
 À l’étape Départ, « ＋ Programme » conserve sur ce navigateur les réglages du jeu et les identifiants de playlists. Programme permet de réordonner, retirer ou préparer une entrée. Les effectifs restent ceux du salon courant. Le chargement ne démarre pas la manche. Les sélections importées doivent être enregistrées comme playlists. La clôture ne crée pas d’archive permanente des joueurs.
 
 En régie manuelle, A utilise la vue publique /tv?monitor=1, sans prise de contrôle audio. Le compteur local exclut le moniteur. C libère cette vue et privilégie les scores. Le mode animateur-joueur et la conduite automatique conservent leurs protections. Sur matériel limité, C évite le coût d’une deuxième scène TV.
+
+## Explication des règles avant le départ
+
+Une fois le jeu préparé, la TV et les téléphones présentent les trois consignes. Si le choix des équipes ou le rassemblement est ouvert, « Afficher les règles » le ferme sans lancer la manche. Les joueurs peuvent ouvrir le détail sur leur téléphone.
+
+La régie peut lire la démonstration (trois étapes de six secondes), la mettre en pause, reprendre au début de l’étape, naviguer entre les étapes ou revenir à la vue d’ensemble. La ligne « Au micro » reprend la consigne en cours. Les animations et les sons respectent les réglages existants.
+
+Le serveur conserve l’étape et son heure de départ dans la partie en attente. Chaque écran les relit après une reconnexion. La fin de la démonstration revient au récapitulatif sans envoyer de commande de jeu. Le départ reste manuel, y compris en conduite automatique. En USB, la régie transmet le même état à la TV locale.

@@ -3314,3 +3314,52 @@ html.cartoucheur-portrait .cartoucheur-pages button{padding:.1em .55em;font-size
 
 /* Repère du dernier effet demandé, même après avoir relâché le bouton. */
 .cartoucheur-shell .cartoucheur-button.gs-last{outline:3px solid #ffcf79;outline-offset:-4px;box-shadow:inset 0 0 25px #ffcf7933}
+
+/* Présentation avant la première manche */
+.lesson{--accent:#ffd681;color:#fff9ed;text-align:center}
+.lesson[data-lesson="tyrolien"],.lesson[data-lesson="survival"]{--accent:#8fe5d6}
+.lesson[data-lesson="coversQuiz"],.lesson[data-lesson="bingo"]{--accent:#ffba94}
+.lesson header,.lesson small,.lesson footer,.lesson article span{color:var(--accent);font-weight:750}
+.lesson header{letter-spacing:.18em}
+.lesson h1{margin:.18em 0 .55em;color:inherit;line-height:1.1}
+.lesson-steps{display:grid;gap:1em}
+.lesson article{border:2px solid #ffffff47;background:linear-gradient(150deg,#132f48f5,#061326fa);border-radius:1em;transition:background .28s,border-color .28s,transform .28s}
+.lesson article span,.lesson strong,.lesson small{display:block}
+.lesson p{color:#f4f4ef;line-height:1.32;margin:.45em 0 0}
+.lesson footer{margin-top:1.4em}
+.lesson[data-frame="0"] [data-cue="0"],.lesson[data-frame="1"] [data-cue="1"],.lesson[data-frame="2"] [data-cue="2"]{border-color:var(--accent);background:#193f57;box-shadow:inset 0 0 0 2px var(--accent)}
+.tv-shell .lesson-tv{position:absolute;inset:115px 110px 90px;display:grid;align-content:center;font-size:30px;text-shadow:0 3px 8px #000b}
+.lesson-tv h1{font-size:82px}
+.lesson-tv .lesson-steps{grid-template-columns:repeat(3,minmax(0,1fr))}
+.lesson-tv article{padding:42px 28px;min-height:425px}
+.lesson-tv article span{font-size:72px;line-height:1.15;margin-bottom:24px}
+.lesson-tv strong{font-size:42px;line-height:1.14;margin-top:12px}
+.lesson-tv p{font-size:33px}
+.lesson-phone{padding:18px 4px;font-size:16px}
+.lesson-phone h1{font-size:30px}
+.lesson-phone header{font-size:12px}
+.lesson-phone .lesson-steps{gap:10px}
+.lesson-phone article{display:grid;grid-template-columns:58px 1fr;align-items:center;text-align:left;padding:14px 10px}
+.lesson-phone article span{font-size:21px;text-align:center;padding-right:8px}
+.lesson-phone small{float:right}
+.lesson-phone strong{font-size:18px}
+.lesson-phone details{margin-top:12px;text-align:left;padding:12px 16px;background:#0b2138;border-radius:14px}
+.lesson-phone summary{cursor:pointer;font-weight:bold}
+.lesson-mic{grid-column:1/-1;color:#ffe1a1;font-size:15px;line-height:1.25}
+@media(prefers-reduced-motion:no-preference){
+ #app:not(.no-show-animation) .lesson-tv article{animation:lesson-in .48s ease-out backwards}
+ #app:not(.no-show-animation) .lesson-tv article:nth-child(2){animation-delay:.15s}
+ #app:not(.no-show-animation) .lesson-tv article:nth-child(3){animation-delay:.3s}
+ #app:not(.no-show-animation) .lesson-tv :is([data-frame="0"] [data-cue="0"],[data-frame="1"] [data-cue="1"],[data-frame="2"] [data-cue="2"]) span{animation:lesson-in .45s ease-out}
+}
+@keyframes lesson-in{from{opacity:0;transform:translateY(25px)}}
+.lesson article svg{height:1em;width:1.55em;vertical-align:middle}
+.lesson-phone article svg{font-size:28px}
+.lesson-tv footer,.lesson-tv header{justify-self:center;padding:.3em 1em;background:#071929e8;border-radius:2em}
+@media(prefers-reduced-motion:no-preference){
+ #app:not(.no-show-animation) .lesson :is([data-frame="0"] [data-cue="0"],[data-frame="1"] [data-cue="1"],[data-frame="2"] [data-cue="2"]) .mark{animation:lesson-in .6s ease-out}
+ #app:not(.no-show-animation) .lesson[data-frame="1"] .climb{animation:lesson-climb 2s both}
+ #app:not(.no-show-animation) .lesson[data-frame="2"] .drop{animation:lesson-drop 1.5s both}
+}
+@keyframes lesson-climb{50%{transform:translate(24px,-13px)}100%{transform:translate(48px,-26px)}}
+@keyframes lesson-drop{100%{transform:translate(9px,39px)}}
