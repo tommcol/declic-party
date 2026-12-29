@@ -55,9 +55,9 @@ import {EffectQueue,StageFrameMeter,publicStageVisuals} from '../public/av-runti
 test('Préchargement distant : décor et médias publics seulement, jamais la réponse suivante',()=>{
  const game={phase:'playing',question:{optionArtwork:['/public-a.webp','/public-b.webp']},
   questions:[{artwork:'/secret-actuel.webp'},{artwork:'/secret-suivant.webp',workPoster:'/secret-film.webp'}]};
- assert.deepEqual(publicStageVisuals(game,'gallery'),['/grand-soir-univers.webp','/public-a.webp','/public-b.webp']);
+ assert.deepEqual(publicStageVisuals(game,'gallery'),['/lab/covers.webp','/public-a.webp','/public-b.webp']);
  assert.deepEqual(publicStageVisuals({...game,phase:'reveal',question:{artwork:'/public-reveal.webp'}},'cinema'),['/jeux-plateaux.webp','/public-reveal.webp']);
- assert.deepEqual(publicStageVisuals({},'alpine-preview'),['/tyrolien-plateau.webp']);
+ assert.deepEqual(publicStageVisuals({},'alpine-preview'),['/tyrolien-art/mountain-6.webp']);
 });
 test('Quitter la TV annule les images en cours et vide la file',()=>{
  const images=[],warm=new VisualWarmup({makeImage:()=>{const image={removeAttribute(name){if(name==='src')this.src=undefined;}};images.push(image);return image;}});

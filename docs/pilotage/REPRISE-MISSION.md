@@ -1,5 +1,9 @@
 # Reprise de la mission
 
+## Grand Soir en partie — 29 décembre 2026
+
+Base show-experience fa5e3d6. Les huit décors du Laboratoire sont reliés à la régie et à la TV. Sept ouvertures audio locales avec fondu et arrêt au départ du morceau. Le Tyrolien garde sa signature alpine et utilise les six illustrations en jeu. Conserver les fichiers public/lab et public/tyrolien-art dans la distribution. Voir RAPPORT-TESTS.md et docs/tyrolien-plateau-tv.md. À contrôler en salle sur Batocera avec le son TV et les vrais extraits.
+
 ## Régie, Tyrolien et Reprises — 29 décembre 2026
 
 Base show-experience c40d636. Voir REGIE-STATISTIQUES-TV.md pour les cinq corrections. Node 24, dépendances d’exécution installées, compilation réussie et audit local sans vulnérabilité signalée. Contrôle général sur 449 tests, 447 réussites, délai serveur dépassé puis succès isolé en 32,8 s, ancienne attente sans bonus mise à jour pour la quatrième première place sans montée directe. Tests ciblés finaux 39/39. Chromium 131, deux participants simulés, révélation en automatique, sélection sans playlist, deux versions et maintien du verdict vérifiés avec sons témoins. Parcours équipes puis individuel testé sur la base précédente 9444f0e. À vérifier sur installation réelle avec les extraits du catalogue et la sortie TV.

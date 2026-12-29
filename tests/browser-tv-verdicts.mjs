@@ -173,6 +173,14 @@ try{
   display(fixture);
   const node=scene.locator(target);
   await node.first().waitFor({state:'attached'});
+  // Mesurer le calque temporaire avant les contrôles de mise en page.
+  if(id!=='soundtrack'){
+   const kind=verdictKinds[id]||'reveal';
+   const overlay=scene.locator(`.show-event-plane[data-effect="${kind}"]:not([hidden])`);
+   const samples=await sampleAct(overlay,kind);
+   assert.notEqual(samples[0],samples[1],id+' : la révélation évolue');
+   verdictSignatures.add(samples[1]);
+  }
   await checkVerdictContrast(id);
   if(id==='blind'){const panel=scene.locator('[data-qcm-verdict="true"]');await panel.waitFor();assert.equal(await panel.locator('.tv-qcm-card').count(),4);assert.equal(await panel.locator('[data-correct="true"]').getAttribute('data-votes'),'1');assert.equal(await panel.locator('[data-correct="false"][data-votes="0"]').count(),3);}
   const timing=await node.first().evaluate(element=>{
@@ -230,13 +238,6 @@ try{
   if(id==='timeline')assert.ok(await node.first().evaluate(element=>
    element.getAnimations().some(animation=>animation.effect.getTiming().delay===170)));
   if(id==='tyrolien')assert.equal(await scene.locator('.ty-climber.climbing').count(),1);
-  if(id!=='soundtrack'){
-   const kind=verdictKinds[id]||'reveal';
-   const overlay=scene.locator(`.show-event-plane[data-effect="${kind}"]:not([hidden])`);
-   const samples=await sampleAct(overlay,kind);
-   assert.notEqual(samples[0],samples[1],id+' : la révélation évolue');
-   verdictSignatures.add(samples[1]);
-  }
   if(captures&&id!=='soundtrack'){
    await television.waitForTimeout(id==='tyrolien'?4400:1450);
    await television.screenshot({path:join(captures,id+'-verdict.jpg'),type:'jpeg',quality:86});

@@ -5,16 +5,13 @@ export const GRAPHICS_LEVELS=Object.freeze({
  spectacular:{width:1920,height:1080,fps:60,gpu:true}
 });
 export const CINEMA_WORLDS=Object.freeze({plateau:0,studio:1,disco:2,chronology:3,duel:4,cinema:5,gallery:6,arena:7,chain:8,'alpine-preview':9});
-// The original production paintings, not replacement generated backgrounds.
-const atlasA='/jeux-plateaux.webp',atlasB='/grand-soir-univers.webp';
-const painting=(path,x=0,y=0,size=1)=>Object.freeze({path,crop:Object.freeze([x,y,size,size])});
-export const STAGE_PAINTINGS=Object.freeze({
- plateau:painting('/grand-soir-salon.webp'),studio:painting(atlasA,0,0,.5),disco:painting(atlasA,.5,0,.5),
- chronology:painting(atlasA,0,.5,.5),cinema:painting(atlasA,.5,.5,.5),
- duel:painting(atlasB,0,0,.5),gallery:painting(atlasB,.5,0,.5),
- arena:painting(atlasB,0,.5,.5),chain:painting(atlasB,.5,.5,.5),
- 'alpine-preview':painting('/tyrolien-plateau.webp')
-});
+import {stageArts} from './av-runtime.js';
+// Only the archived cinema set still occupies a quadrant of the old atlas.
+export const STAGE_PAINTINGS=Object.freeze(Object.fromEntries(
+ Object.entries(stageArts).map(([scene,path])=>[scene,Object.freeze({
+  path,crop:Object.freeze(scene==='cinema'?[.5,.5,.5,.5]:[0,0,1,1])
+ })])
+));
 export function graphicsLevel(value){return Object.hasOwn(GRAPHICS_LEVELS,value)?value:'spectacular';}
 const clamp=v=>Math.max(0,Math.min(1,v));
 export function stageSignals(state,clock,elapsed,verdict,entrance){

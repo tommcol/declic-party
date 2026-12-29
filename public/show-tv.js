@@ -10,6 +10,7 @@ function updateStageMotion(backdrop,...args){
  void preloadStageMotion().then(()=>{if(wantedStage.get(backdrop)===args&&backdrop.isConnected)stageMotion(backdrop,...args);}).catch(error=>console.error('Animation TV indisponible',error));
 }
 import {playWorldTransition,clearWorldTransition} from './show-broadcast.js';
+import {stageArts} from './av-runtime.js';
 import {updateShowIdentity} from './show-shared.js';
 const lobbySnapshots = new WeakMap();
 
@@ -86,6 +87,16 @@ export function updateShow(root, {role, game, wheel, ceremony, reduced, quality=
   backdrop.hidden = !scene && !alpine || role !== 'tv';
   backdrop.toggleAttribute('data-alpine-motion',alpine);
   backdrop.dataset.showScene = scene;
+  const painting=stageArts[scene];
+  if(painting?.startsWith('/lab/')||scene==='alpine-preview'){
+   if(backdrop.dataset.illustration!==scene){
+    backdrop.dataset.illustration=scene;
+    backdrop.style.setProperty('--studio-painting','url("'+painting+'")');
+   }
+  }else if(backdrop.dataset.illustration){
+   delete backdrop.dataset.illustration;
+   backdrop.style.removeProperty('--studio-painting');
+  }
   backdrop.dataset.showTheme = root.dataset.showTheme;
   backdrop.dataset.showPhase = root.dataset.showPhase;
   backdrop.classList.toggle('show-reduced', reduced);

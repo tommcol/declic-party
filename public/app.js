@@ -1541,8 +1541,8 @@ let lastWorldIntro=null;
 function publishLobbyPreview(stage){
  const preview=normalizeLobbyPreview(stage,config.musicGame);
  if(!preview)return;
- if(preview.stage==='welcome')lastWorldIntro=null;
- if(preview.stage==='world'&&lastWorldIntro!==preview.game&&gameStatus(game)==='active'&&game.phase==='lobby'&&!desk.source){
+ if(preview.stage==='welcome'){lastWorldIntro=null;desk.stopOpening();}
+ if(preview.stage==='world'&&lastWorldIntro!==preview.game&&game?.phase==='lobby'&&!desk.source){
   if(!tvAudioOwner)void desk.prepareStageAccents();
   lastWorldIntro=preview.game;playOnAirCue(worldCue(preview.game,'intro'));
  }

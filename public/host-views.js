@@ -11,19 +11,11 @@ export function trackRow(context,...args){
 }
 
 // Order matches the approved Grand Soir poster sheet, independent of game order.
-const posterShapes=[
-'<rect x="83" y="12" width="54" height="75" rx="27"/><path d="M68 58a42 42 0 0 0 84 0M110 101v20m-23 0h46M84 37h17m18 0h17M84 50h17m18 0h17M84 63h17m18 0h17"/>',
-[0,1,2].map((n)=>`<g transform="translate(${52+n*58} ${n==1?47:80})"><circle r="33"/><text y="11" stroke="none" fill="#ffe1a7" font-size="33" text-anchor="middle">${[7,22,9][n]}</text></g>`).join(''),
-'<circle cx="110" cy="68" r="52"/><circle cx="110" cy="68" r="43" stroke-dasharray="1 10.25"/><path d="M110 38v30l26 14M25 51h20m-35 15h35M26 81h19"/>',
-'<path d="M8 114l52-72 26 32m-28 40 62-93 66 93H8m138-57 17-17 49 74h-26M92 65l15-4 14 12 13-16 14 6M120 21V6h29l-4 6 4 7h-29"/>',
-'<circle cx="138" cy="66" r="53"/><circle cx="138" cy="66" r="38"/><circle cx="138" cy="66" r="13"/><path d="M29 15h104v104H29zM48 94l22-42 14 22 9-9 22 29z"/><circle cx="100" cy="41" r="9"/>',
-'<path d="M43 49q66-65 133 0l-2-26m2 26h-27M176 88q-67 65-133 0l2 26m-2-26h27M99 81V46l34-8v35"/><ellipse cx="87" cy="83" rx="12" ry="8"/><ellipse cx="121" cy="75" rx="12" ry="8"/>',
-'<g transform="rotate(-32 110 67)"><rect x="14" y="41" width="87" height="52" rx="26"/><rect x="119" y="41" width="87" height="52" rx="26"/><path d="M70 67h80M110 32V15m0 87v17"/></g>',
-'<path d="M110 115Q5 52 54 25q30-18 56 15 26-33 56-15 49 27-56 90z"/><path d="M19 66h61l13-18 16 39 15-29 10 8h67"/>'];
 const posterIds=['blind','bingo','timeline','tyrolien','covers','coversQuiz','chain','survival'];
 function poster(id){
  const i=posterIds.indexOf(id);
- return `<span class="gs-poster gs-art-${i}" aria-hidden="true"><svg viewBox="0 0 220 132" fill="#10263e" stroke="#ffe2a5" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">${posterShapes[i]||''}</svg></span>`;
+ if(i>=0)return `<span class="gs-poster gs-art-${i}" aria-hidden="true"><img src="${id==='tyrolien'?'/motion-studio/media/tyrolien.webp':'/lab/'+id+'-small.webp'}" alt=""></span>`;
+ return '';
 }
 
 export function musicGames(context,...args){

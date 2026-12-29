@@ -44,8 +44,8 @@ const sceneNames = {
   duel: 'Battle Stage',
   cinema: 'Ciné Palace',
   gallery: 'Vinyl Factory',
-  arena: 'Last One Standing',
-  chain: 'Réaction'
+  arena: 'Arène',
+  chain: 'La Chaîne'
 };
 
 export function showVenue(game, wheel, ceremony) {

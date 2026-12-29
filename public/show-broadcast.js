@@ -7,8 +7,8 @@ const worlds={
  duel:{name:'Battle Stage',style:'split',tone:'#e6ab83'},
  cinema:{name:'Ciné Palace',style:'film',tone:'#e5b981'},
  gallery:{name:'Vinyl Factory',style:'record',tone:'#c7d9c0'},
- arena:{name:'Last One Standing',style:'shutter',tone:'#d6a486'},
- chain:{name:'Réaction',style:'links',tone:'#d5b17b'},
+ arena:{name:'Arène',style:'shutter',tone:'#d6a486'},
+ chain:{name:'La Chaîne',style:'links',tone:'#d5b17b'},
  'alpine-preview':{name:'Le Tyrolien',style:'snow',tone:'#cee8f4'}
 };
 export const BROADCAST_WORLDS=Object.freeze(Object.keys(worlds));

@@ -386,3 +386,5 @@
 
 [data-team-admin] [data-gs-member]{display:inline-block;padding:6px 9px;margin:2px;background:#1a3b5f;border-radius:8px;cursor:grab;color:white}
 [data-team-admin] [data-gs-group]:hover{border-color:#ffcf79}
+.gs-poster img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:77% center}
+.gs-poster:has(img)::before{z-index:1;pointer-events:none}

@@ -257,6 +257,7 @@ export class SoundDesk {
   return Math.min(1,Math.sqrt(power/Math.max(1,count))*3.4);
  }
  play(limit=Infinity,elapsed){
+  this.stopOpening();
   if(!this.buffer||this.source||limit<=0||this.ctx?.state&&this.ctx.state!=='running')return;
   if(Number.isFinite(elapsed))this.offset=Math.max(0,elapsed)*this.rate;
   this.setLobbyAmbience(false);
@@ -295,6 +296,9 @@ export class SoundDesk {
    this.effectGain.gain.value=this.effects;
    this.effectGain.connect(this.destination());
   }
+  const opening=/^world:(blind|bingo|timeline|covers|coversQuiz|chain|survival):intro$/.exec(type);
+  if(opening){void this.playOpening(opening[1],type);return;}
+  if(type!=='arrival')this.stopOpening();
   const audience=stageAudience(type),buffered=this.stageAccents?.get(STAGE_AUDIENCE_FILE);
   if(audience&&buffered&&this.ctx.state==='running'){
    this.stopAudience();
@@ -335,7 +339,44 @@ export class SoundDesk {
   try{this.audienceSource?.stop();}catch{}
   this.audienceSource=null;
  }
+ stopOpening(){
+  const opening=this.opening;
+  if(!opening)return;
+  this.opening=null;
+  opening.request.abort();
+  if(opening.node){try{opening.node.stop();}catch{}}
+ }
+ async playOpening(id,type){
+  this.stopOpening();
+  if(this.source)return;
+  const ctx=this.ctx,bus=this.effectGain,request=new AbortController();
+  const opening=this.opening={request};
+  const timer=setTimeout(()=>request.abort(),1400);
+  try{
+   const response=await fetch('/lab/'+id+'.ogg',{signal:request.signal});
+   if(!response.ok)throw Error('Ouverture indisponible');
+   const buffer=await ctx.decodeAudioData(await response.arrayBuffer());
+   if(this.opening!==opening||this.source||ctx.state!=='running'||this.muted)return;
+   const node=opening.node=ctx.createBufferSource(),gain=ctx.createGain(),now=ctx.currentTime;
+   node.buffer=buffer;
+   gain.gain.setValueAtTime(.73,now);
+   gain.gain.setValueAtTime(.73,now+2.6);
+   gain.gain.linearRampToValueAtTime(0,now+3.4);
+   node.connect(gain);gain.connect(bus);
+   node.onended=()=>{
+    if(this.opening===opening)this.opening=null;
+    node.disconnect();gain.disconnect();
+   };
+   node.start(now,0,3.4);
+  }catch{
+   if(this.opening===opening&&!this.source&&!this.muted&&ctx.state==='running')playShowCue(ctx,type,bus);
+  }finally{
+   clearTimeout(timer);
+   if(this.opening===opening&&!opening.node)this.opening=null;
+  }
+ }
  stopCartoucheur(){
+  this.stopOpening();
   this.stopAudience();
   this.cartoucheurRoute?.abort();
   this.cartoucheurRoute=null;this.lastCue=null;

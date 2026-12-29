@@ -253,3 +253,9 @@ Contrôle général 437/437 sur base 59c55fa modifiée, audit local sans vulnér
 ## 29 décembre 2026 — Huit plateaux, base 92b236a modifiée
 
 Contrôle général 442 tests sur 442, 250 fichiers vérifiés, compilation et chargement réussis, aucune vulnérabilité signalée par npm audit. Chromium sur serveur local temporaire, navigation dans les huit démos, vérification des cinq distributions du Tyrolien, galerie et retour. Largeurs de 390, 820 et 1280 pixels sans débordement horizontal. Second passage à 390 pixels avec mouvement réduit, lecture par chapitre, pause, son, plein écran et retour, aucune requête API de partie ni WebSocket. Montage de présentation H.264/AAC de 72 secondes décodé intégralement, distinct des durées des démos. Aucun test sur TV physique ou sur Batocera.
+
+## 29 décembre 2026 — Plateaux Grand Soir en partie
+
+- Chromium, données simulées, base c40d636. Entrées et résultats des huit jeux, neuf verdicts avec le Cinéma archivé, quatre formats et mouvement réduit. Le test prélève le calque de révélation avant les mesures de contraste pour éviter de manquer sa disparition. Le passage des règles à la présentation relance bien l’ouverture. Contrôle visuel à 1280 × 720, six personnages à distance du QR code, six équipes au départ et vainqueur violet.
+- Après intégration de fa5e3d6, Chromium valide les gros plans de montée et de chute en qualité Spectaculaire, le décodage des sept ouvertures, leur interruption et les 36 jingles. Aucun test matériel sur téléviseur, Batocera ou sonorisation de salle.
+- Node 24, base fa5e3d6, npm run check réussi avec 450 tests sur 450. Audit local sans vulnérabilité signalée.

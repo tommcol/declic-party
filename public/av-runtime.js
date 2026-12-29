@@ -51,10 +51,10 @@ export class CueGate{
 
 // Only the authoritative public state and fixed scenery are supplied on a remote TV.
 // Never derive URLs from private host question arrays or send future answer-specific media.
-const stageArts=Object.freeze({
- studio:'/jeux-plateaux.webp',disco:'/jeux-plateaux.webp',chronology:'/jeux-plateaux.webp',
- cinema:'/jeux-plateaux.webp',duel:'/grand-soir-univers.webp',gallery:'/grand-soir-univers.webp',
- arena:'/grand-soir-univers.webp',chain:'/grand-soir-univers.webp','alpine-preview':'/tyrolien-plateau.webp',
+export const stageArts=Object.freeze({
+ studio:'/lab/blind.webp',disco:'/lab/bingo.webp',chronology:'/lab/timeline.webp',
+ cinema:'/jeux-plateaux.webp',duel:'/lab/coversQuiz.webp',gallery:'/lab/covers.webp',
+ arena:'/lab/survival.webp',chain:'/lab/chain.webp','alpine-preview':'/tyrolien-art/mountain-6.webp',
  plateau:'/grand-soir-salon.webp'
 });
 export function publicStageVisuals(game,scene){

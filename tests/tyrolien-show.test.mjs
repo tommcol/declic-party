@@ -95,3 +95,16 @@ test('Finale TV dédiée et décor sans reprise de la montée terminée',()=>{
  const markup=mountainPanel(completed,'tv',escape,true,12000);
  assert.doesNotMatch(markup,/class="ty-cinema"/);assert.doesNotMatch(markup,/ty-climber climbing/);
 });
+
+test('Les six mascottes HD suivent les équipes, la réaction mobile et la vraie victoire',()=>{
+ const cast=Array.from({length:6},(_,i)=>team(String(i),'Équipe '+i,0));
+ const game={...base,mountain:{...base.mountain,teams:cast,team:'5',loser:'5'}};
+ const tv=mountainPanel(game,'tv',escape,false);
+ for(let i=0;i<6;i++){
+  assert.ok(tv.includes('/tyrolien-art/lab-'+i+'.webp'));
+  assert.ok(tv.includes('/tyrolien-art/portrait-'+i+'.webp'));
+ }
+ assert.match(mountainReaction(game,escape,false),/portrait-5\.webp/);
+ assert.match(mountainPanel({...game,phase:'finished',mountain:{...game.mountain,winner:'4'}},'tv',escape,false),/class="ty-champion"[^>]+lab-4\.webp/);
+ assert.doesNotMatch(mountainPanel({...game,phase:'finished'},'tv',escape,false),/class="ty-champion"/);
+});

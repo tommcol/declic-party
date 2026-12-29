@@ -211,7 +211,7 @@ function snapshot(scene,game,now,silent){
   scene,phase,active,revealed,until,before,now,silent,sampled:performance.now(),event:eventSignature(scene,game),
   share:clamp(replies/(total||1)),
   alternate:Boolean(game?.question?.version==='cover'||game?.index%2),
-  introKey:['rules','world','cast'].includes(preview)?scene+':preview':null,
+  introKey:['rules','world','cast'].includes(preview)?scene+':'+preview:null,
   roundKey:JSON.stringify([scene,game?.gameId,game?.index,game?.question?.id,mountain?.round]),
  };
 }

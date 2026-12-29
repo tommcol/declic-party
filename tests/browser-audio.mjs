@@ -50,6 +50,10 @@ for(const file of STAGE_ACCENT_FILES){
  const path='/cartoucheur-audio/'+file;
  resources.set(path,['audio/ogg',await readFile(new URL('../public'+path,import.meta.url))]);
 }
+for(const id of ['blind','bingo','timeline','covers','coversQuiz','survival','chain']){
+ const path='/lab/'+id+'.ogg';
+ resources.set(path,['audio/ogg',await readFile(new URL('../public'+path,import.meta.url))]);
+}
 const server=createServer((request,response)=>{
  const asset=resources.get(request.url);
  if(!asset){response.writeHead(404).end();return;}
@@ -118,6 +122,18 @@ try{
   const resumed=!!desk.source&&desk.offset===1.5;
   desk.pause();
   const paused=desk.source===null;
+  for(const id of ['blind','bingo','timeline','covers','coversQuiz','survival','chain']){
+   desk.jingle(worldCue(id,'intro'));
+   for(let i=0;i<50&&!desk.opening?.node;i++)await new Promise(r=>setTimeout(r,20));
+   if(!desk.opening?.node?.buffer)throw Error('Ouverture manquante '+id);
+   desk.play(.12,1.1);
+   if(desk.opening||!desk.source)throw Error('Priorité à l’extrait '+id);
+   desk.pause();
+  }
+  desk.jingle(worldCue('blind','intro'));
+  desk.stopCartoucheur();
+  await new Promise(r=>setTimeout(r,80));
+  if(desk.opening)throw Error('Reprise tardive de l’ouverture');
   const silent=await error(2),corrupt=await error(3);
   await desk.ctx.close();
   return {first,silent,corrupt,started,offset,ended,resumed,paused,decoded,scheduled,excerptUnaffected,noCrowdAtOrdinaryReveal,recordedCrowd,replacedCrowd,stoppedCrowd,excerptUnderCrowd,disconnectedEffects,freshEffects};

@@ -37,13 +37,15 @@ test('all stage event renderers draw without DOM or game mutation',()=>{
 });
 
 import {STAGE_PAINTINGS} from '../public/show-cinema.js';
-test('the production paintings cover all ten worlds with distinct atlas quadrants',()=>{
+test('Les huit décors validés occupent toute la texture et conservent le cadrage en rendu léger',async()=>{
+ const {stageArts}=await import('../public/av-runtime.js');
+ const {access}=await import('node:fs/promises');
  assert.deepEqual(Object.keys(STAGE_PAINTINGS).sort(),Object.keys(CINEMA_WORLDS).sort());
- assert.equal(new Set(Object.values(STAGE_PAINTINGS).map(x=>JSON.stringify(x))).size,10);
- assert.deepEqual(STAGE_PAINTINGS.disco.crop,[.5,0,.5,.5]);
- assert.deepEqual(STAGE_PAINTINGS.chain.crop,[.5,.5,.5,.5]);
- for(const {path,crop:[x,y,w,h]} of Object.values(STAGE_PAINTINGS)){
-  assert.match(path,/^\/[^/]+\.webp$/);assert.ok(x>=0&&y>=0&&x+w<=1&&y+h<=1);
+ assert.equal(new Set(Object.values(STAGE_PAINTINGS).map(x=>x.path)).size,10);
+ for(const [scene,{path,crop}] of Object.entries(STAGE_PAINTINGS)){
+  assert.equal(path,stageArts[scene]);
+  assert.deepEqual(crop,scene==='cinema'?[.5,.5,.5,.5]:[0,0,1,1]);
+  await access(new URL('../public'+path,import.meta.url));
  }
 });
 

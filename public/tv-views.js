@@ -163,12 +163,15 @@ export function lobbyScreen(context,...args){
  const title=moment==='welcome'?'Le Grand Soir':moment==='break'?'Entracte':moment==='cast'?'Les participants':selected?.[1];
  const detail=moment==='break'?'La manche reprend au signal de la régie.':
   moment==='world'?showVenue({musicGame:gameId,phase:'ready',showPreview:presentation}):'';
+ const opening=moment==='world'&&selected;
+ const cast=opening&&gameId==='tyrolien'?Array.from({length:6},(_,i)=>`<img alt="" src="/tyrolien-art/lab-${i}.webp">`).join(''):'';
  const rules=moment==='rules'?gameRuleSummary(gameId):'';
  const count=game?.teams?.length||0;
- return `<main class="lobby-tv" data-lobby-moment="${moment==='rules'?'world':moment}" data-lobby-arrivals="${moment==='welcome'&&count>0}" data-rules="${moment==='rules'}">
+ return `<main class="lobby-tv${opening?' studio-opening':''}" data-lobby-moment="${moment==='rules'?'world':moment}" data-lobby-arrivals="${moment==='welcome'&&count>0}" data-rules="${moment==='rules'}">
   <div class="lobby-tv-actions">${tvAudioButton()}<button class="btn lobby-tv-fullscreen" data-action="fullscreen">⛶ Plein écran</button></div>
-  <div class="lobby-tv-title">${moment==='welcome'?'<span class="eyebrow">DÉCLIC PARTY</span>':''}
-   <h1>${esc(title)}</h1>${detail&&detail.trim().toLocaleLowerCase('fr')!==String(title||'').trim().toLocaleLowerCase('fr')?`<p>${esc(detail)}</p>`:''}
+  ${cast?'<div class="studio-cast" aria-hidden="true">'+cast+'</div>':''}
+  <div class="lobby-tv-title">${opening?'<span class="studio-brand">DÉCLIC PARTY</span>':''}${moment==='welcome'?'<span class="eyebrow">DÉCLIC PARTY</span>':''}
+   <h1>${esc(title)}</h1>${opening?'<div class="studio-wave" aria-hidden="true">'+Array.from({length:40},(_,i)=>'<i style="--height:'+Math.round(9+Math.abs(Math.sin(i*.4))*40)+'px;--delay:-'+i*73+'ms"></i>').join('')+'</div>':''}${detail&&detail.trim().toLocaleLowerCase('fr')!==String(title||'').trim().toLocaleLowerCase('fr')?`<p>${esc(detail)}</p>`:''}
    ${moment==='cast'?`<p>${count} participant${count===1?'':'s'}</p>`:''}</div>${rules?`<div class="lobby-rule-block"><span class="lobby-rule-label">PRINCIPE DU JEU</span><p class="lobby-rule-summary">${esc(rules)}</p>${ruleDemoMarkup(gameId)}</div>`:''}
   ${!['world','rules'].includes(moment)?lobbyCast():''}
   ${['welcome','cast'].includes(moment)&&game?.phase==='lobby'?tvInvitation():''}

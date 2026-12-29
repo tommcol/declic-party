@@ -3363,3 +3363,44 @@ html.cartoucheur-portrait .cartoucheur-pages button{padding:.1em .55em;font-size
 }
 @keyframes lesson-climb{50%{transform:translate(24px,-13px)}100%{transform:translate(48px,-26px)}}
 @keyframes lesson-drop{100%{transform:translate(9px,39px)}}
+
+/* Grand Soir — full-frame paintings shared by the TV and the Laboratory. */
+.show-backdrop[data-illustration][data-show-scene]>.show-artwork{
+ display:block;position:absolute;inset:0;width:100%;height:100%;transform:none;
+ background:#04101f var(--studio-painting) center / cover no-repeat;filter:none;
+}
+#app[data-show-role="tv"] .studio-opening{
+ display:flex;align-items:center;justify-content:flex-start;padding:0 105px;
+ height:1080px;min-height:0;background:linear-gradient(90deg,#030916ed,#03091665 43%,transparent 73%);
+}
+.studio-opening .lobby-tv-title{
+ display:flex;flex-direction:column;align-items:flex-start;text-align:left;width:48%;margin:0;
+}
+.studio-opening .studio-brand{
+ font:700 38px 'Barlow Condensed',sans-serif;letter-spacing:.28em;color:#ffdd91;
+ padding-bottom:22px;border-bottom:2px solid #efc87d;margin-bottom:84px;
+}
+.studio-opening .lobby-tv-title h1{
+ order:2;text-transform:uppercase;font:700 148px/.97 'Barlow Condensed',sans-serif;
+ color:#ffdf98;background:linear-gradient(#fff9e5,#ffe1a0 68%,#ebab52);
+ background-clip:text;-webkit-text-fill-color:transparent;text-shadow:none;
+}
+.studio-opening .lobby-tv-title p{order:1;margin:0 0 18px;font:700 52px 'Barlow Condensed',sans-serif;color:#f9dfad;text-transform:uppercase}
+.studio-opening .studio-wave{order:3;display:flex;align-items:center;gap:7px;height:60px;margin-top:64px}
+.studio-wave i{display:block;width:6px;border-radius:4px;height:var(--height);background:#ffdf98}
+.studio-cast{position:absolute;right:243px;top:98px;width:850px;height:885px;display:grid;grid-template-columns:repeat(3,1fr);align-content:center}
+.studio-cast img{width:100%;height:407px;object-fit:contain;filter:drop-shadow(0 16px 14px #0009)}
+.ty-full-show .ty-champion{position:absolute;right:190px;bottom:80px;height:820px;width:580px;object-fit:contain;z-index:4;filter:drop-shadow(0 18px 20px #000a)}
+.ty-phone-reaction-content img,.ty-cinema-emotion img{object-fit:contain;background:radial-gradient(ellipse,#344c67,#051327)}
+@media(prefers-reduced-motion:no-preference){
+ #app:not(.show-reduced,.no-show-animation) .studio-wave i{animation:studio-level .58s var(--delay) ease-in-out infinite alternate}
+ #app:not(.show-reduced,.no-show-animation) .ty-champion{animation:studio-hero .9s ease-out both}
+}
+@keyframes studio-level{to{transform:scaleY(.21)}}
+@keyframes studio-hero{from{opacity:0;transform:translateY(60px) scale(.8)}to{opacity:1;transform:none}}
+.ty-full-show .mountain-tv .ty-teams>div:has(.ty-team-portrait){
+ position:relative;padding-left:72px;min-height:75px;max-height:100px;
+ text-align:left;line-height:1.15;
+}
+.ty-full-show .ty-team-portrait{position:absolute;left:6px;bottom:2px;height:94%;width:60px;object-fit:contain;object-position:bottom}
+.ty-full-show .mountain-tv .ty-teams small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
