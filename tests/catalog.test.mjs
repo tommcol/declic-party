@@ -184,19 +184,39 @@ test('ISRC : ne prend ni une autre version ni une autre édition déjà choisie'
  }finally{globalThis.fetch=previous;}
 });
 
-test('preferEarliest : choisit la première sortie studio, gère les duos et suffixes VF/BO',async()=>{
+test('preferEarliest : choisit la première sortie studio (1982), garde les garde-fous et gère duos/BO/VF/live',async()=>{
  const {libraryPreviewMatch}=await import('../src/catalog.js');
  const previous=globalThis.fetch;
  const bjTracks=[
   {id:4603408,title:'Billie Jean',isrc:'USSM19902991',release_date:'2009-10-26',artist:{name:'Michael Jackson'},album:{id:10,title:"Michael Jackson's This Is It",cover_medium:'https://e-cdn-images.dzcdn.net/images/cover/a/250x250.jpg'},preview:'https://audio.dzcdn.net/a.mp3'},
-  {id:831313,title:'Billie Jean',isrc:'USSM19902991',release_date:'1983-08-01',artist:{name:'Michael Jackson'},album:{id:11,title:'Thriller',cover_medium:'https://e-cdn-images.dzcdn.net/images/cover/b/250x250.jpg'},preview:'https://audio.dzcdn.net/b.mp3'},
+  {id:831313,title:'Billie Jean',isrc:'USSM19902991',release_date:'1982-11-30',artist:{name:'Michael Jackson'},album:{id:11,title:'Thriller',cover_medium:'https://e-cdn-images.dzcdn.net/images/cover/b/250x250.jpg'},preview:'https://audio.dzcdn.net/b.mp3'},
   {id:8164626,title:'Billie Jean',isrc:'USSM18200001',release_date:'1995-06-16',artist:{name:'Michael Jackson'},album:{id:12,title:'HIStory',cover_medium:'https://e-cdn-images.dzcdn.net/images/cover/c/250x250.jpg'},preview:'https://audio.dzcdn.net/c.mp3'}
+ ];
+ const sixEditions=[1,2,3,4,5,6].map(n=>({id:900+n,title:'Classic',isrc:'FR000000000'+n,release_date:(n===6?'1980':'200'+n)+'-01-01',artist:{name:'Artist'},album:{id:90+n,title:n===6?'Debut':'Greatest Hits '+n,cover_medium:'https://e-cdn-images.dzcdn.net/images/cover/s'+n+'/250x250.jpg'},preview:'https://audio.dzcdn.net/s'+n+'.mp3'}));
+ const reissueOnly=[
+  {id:801,title:'Echo',isrc:'FR1111111111',release_date:'2010-01-01',artist:{name:'Band'},album:{id:81,title:'Best Of Band',cover_medium:'https://e-cdn-images.dzcdn.net/images/cover/r1/250x250.jpg'},preview:'https://audio.dzcdn.net/r1.mp3'},
+  {id:802,title:'Echo',isrc:'FR1111111112',release_date:'2015-01-01',artist:{name:'Band'},album:{id:82,title:'Echo (Remastered)',cover_medium:'https://e-cdn-images.dzcdn.net/images/cover/r2/250x250.jpg'},preview:'https://audio.dzcdn.net/r2.mp3'}
+ ];
+ const liveEditions=[
+  {id:751,title:'Stage (Live)',title_version:'Live',isrc:'FR2222222221',release_date:'2001-05-01',artist:{name:'Performer'},album:{id:75,title:'Stage Live 2001',cover_medium:'https://e-cdn-images.dzcdn.net/images/cover/l1/250x250.jpg'},preview:'https://audio.dzcdn.net/l1.mp3'},
+  {id:752,title:'Stage (Live)',title_version:'Live',isrc:'FR2222222222',release_date:'2008-05-01',artist:{name:'Performer'},album:{id:76,title:'Stage Live 2008',cover_medium:'https://e-cdn-images.dzcdn.net/images/cover/l2/250x250.jpg'},preview:'https://audio.dzcdn.net/l2.mp3'}
  ];
  const albums={
   10:{id:10,title:"Michael Jackson's This Is It",record_type:'album',release_date:'2009-10-26',artist:{name:'Michael Jackson'},genres:{data:[{name:'Pop'}]}},
-  11:{id:11,title:'Thriller',record_type:'album',release_date:'1983-08-01',artist:{name:'Michael Jackson'},genres:{data:[{name:'Pop'}]}},
-  12:{id:12,title:'HIStory',record_type:'compilation',release_date:'1995-06-16',artist:{name:'Michael Jackson'},genres:{data:[{name:'Pop'}]}}
+  11:{id:11,title:'Thriller',record_type:'album',release_date:'1982-11-30',artist:{name:'Michael Jackson'},genres:{data:[{name:'Pop'}]}},
+  12:{id:12,title:'HIStory',record_type:'compilation',release_date:'1995-06-16',artist:{name:'Michael Jackson'},genres:{data:[{name:'Pop'}]}},
+  81:{id:81,title:'Best Of Band',record_type:'compilation',release_date:'2010-01-01',artist:{name:'Band'},genres:{data:[]}},
+  82:{id:82,title:'Echo (Remastered)',record_type:'album',release_date:'2015-01-01',artist:{name:'Band'},genres:{data:[]}},
+  75:{id:75,title:'Stage Live 2001',record_type:'live',release_date:'2001-05-01',artist:{name:'Performer'},genres:{data:[]}},
+  76:{id:76,title:'Stage Live 2008',record_type:'live',release_date:'2008-05-01',artist:{name:'Performer'},genres:{data:[]}}
  };
+ const extraTracks=[
+  {id:714,title:'Bienvenue chez moi',isrc:'FRUM71801990',release_date:'2019-07-18',artist:{name:'Bigflo & Oli'},album:{id:20,title:'La vie de rêve',cover_medium:'https://e-cdn-images.dzcdn.net/images/cover/d/250x250.jpg'},preview:'https://audio.dzcdn.net/d.mp3'},
+  {id:724,title:'Libérée, Délivrée (De "La Reine des Neiges"/Bande Originale Française)',isrc:'USWD11366438',release_date:'2014-05-06',artist:{name:'Anaïs Delva'},album:{id:30,title:'La Reine des Neiges',cover_medium:'https://e-cdn-images.dzcdn.net/images/cover/e/250x250.jpg'},preview:'https://audio.dzcdn.net/e.mp3'},
+  {id:730,title:'Theme (feat. Guest) (From "Movie")',isrc:'USWD11366439',release_date:'2016-01-01',artist:{name:'Lead'},contributors:[{name:'Lead',role:'Main'},{name:'Guest',role:'Featured'}],album:{id:31,title:'Movie',cover_medium:'https://e-cdn-images.dzcdn.net/images/cover/f/250x250.jpg'},preview:'https://audio.dzcdn.net/f.mp3'},
+  {id:740,title:'Theme (Version française)',isrc:'FRWD11366440',release_date:'2016-01-01',artist:{name:'Solo'},album:{id:32,title:'VF Album',cover_medium:'https://e-cdn-images.dzcdn.net/images/cover/g/250x250.jpg'},preview:'https://audio.dzcdn.net/g.mp3'}
+ ];
+ const allTracks=[...bjTracks,...sixEditions,...reissueOnly,...liveEditions,...extraTracks];
  try{
   let quotaOnce=true;
   globalThis.fetch=async input=>{
@@ -207,25 +227,55 @@ test('preferEarliest : choisit la première sortie studio, gère les duos et suf
      if(quotaOnce){quotaOnce=false;return Response.json({error:{type:'Exception',code:4,message:'Quota limit exceeded'}});}
      return Response.json({data:bjTracks.map(({release_date,...r})=>r)});
     }
-    if(q==='Bienvenue chez moi Bigflo')return Response.json({data:[{id:714,title:'Bienvenue chez moi',isrc:'FRUM71801990',artist:{name:'Bigflo & Oli'},album:{id:20,title:'La vie de rêve',cover_medium:'https://e-cdn-images.dzcdn.net/images/cover/d/250x250.jpg'},preview:'https://audio.dzcdn.net/d.mp3'}]});
-    if(q==='Anaïs Delva Libérée, délivrée'||q==='Libérée, délivrée Anaïs Delva')return Response.json({data:[{id:724,title:'Libérée, Délivrée (De "La Reine des Neiges"/Bande Originale Française)',isrc:'USWD11366438',artist:{name:'Anaïs Delva'},album:{id:30,title:'La Reine des Neiges',cover_medium:'https://e-cdn-images.dzcdn.net/images/cover/e/250x250.jpg'},preview:'https://audio.dzcdn.net/e.mp3'}]});
+    if(q==='Artist Classic')return Response.json({data:sixEditions.map(({release_date,...r})=>r)});
+    if(q==='Band Echo')return Response.json({data:reissueOnly.map(({release_date,...r})=>r)});
+    if(q==='Performer Stage (Live)')return Response.json({data:liveEditions.map(({release_date,...r})=>r)});
+    if(q==='Bienvenue chez moi Bigflo')return Response.json({data:[extraTracks[0]]});
+    if(q==='Anaïs Delva Libérée, délivrée'||q==='Libérée, délivrée Anaïs Delva')return Response.json({data:[extraTracks[1]]});
+    if(q==='Theme Lead')return Response.json({data:[{...extraTracks[2],contributors:undefined}]});
+    if(q==='Theme Solo')return Response.json({data:[extraTracks[3]]});
     return Response.json({data:[]});
    }
    if(url.pathname.startsWith('/track/')){
     const id=url.pathname.split('/').pop();
-    const hit=[...bjTracks,{id:714,title:'Bienvenue chez moi',isrc:'FRUM71801990',release_date:'2019-07-18',artist:{name:'Bigflo & Oli'},album:{id:20,title:'La vie de rêve',cover_medium:'https://e-cdn-images.dzcdn.net/images/cover/d/250x250.jpg'},preview:'https://audio.dzcdn.net/d.mp3'},{id:724,title:'Libérée, Délivrée (De "La Reine des Neiges"/Bande Originale Française)',isrc:'USWD11366438',release_date:'2014-05-06',artist:{name:'Anaïs Delva'},album:{id:30,title:'La Reine des Neiges',cover_medium:'https://e-cdn-images.dzcdn.net/images/cover/e/250x250.jpg'},preview:'https://audio.dzcdn.net/e.mp3'}].find(x=>String(x.id)===id);
-    return Response.json(hit);
+    return Response.json(allTracks.find(x=>String(x.id)===id));
    }
-   if(url.pathname.startsWith('/album/'))return Response.json(albums[url.pathname.split('/').pop()]||{id:Number(url.pathname.split('/').pop()),record_type:'album',release_date:'2019-07-18',genres:{data:[]}});
+   if(url.pathname.startsWith('/album/')){
+    const id=url.pathname.split('/').pop();
+    return Response.json(albums[id]||{id:Number(id),record_type:'compilation',release_date:'2005-01-01',genres:{data:[]}});
+   }
    throw Error('Requête imprévue : '+url.pathname);
   };
   const bj=await deezerLibraryMetadata({id:'bj',title:'Billie Jean',artist:'Michael Jackson'},new Map(),undefined,{strictEdition:true,preferEarliest:true});
-  assert.equal(bj.providerId,'831313');assert.equal(bj.album,'Thriller');assert.equal(bj.releaseDate,'1983-08-01');
+  assert.equal(bj.providerId,'831313');assert.equal(bj.album,'Thriller');assert.equal(bj.releaseDate,'1982-11-30');
   assert.equal(bj.earliestSelected,true);assert.equal(bj.editionAmbiguous,false);assert.ok(bj.artwork);
+  // Locked album: preferEarliest must keep the requested edition.
+  const locked=await deezerLibraryMetadata({id:'bj-lock',title:'Billie Jean',artist:'Michael Jackson',album:"Michael Jackson's This Is It"},new Map(),undefined,{strictEdition:true,preferEarliest:true});
+  assert.equal(locked.providerId,'4603408');assert.equal(locked.earliestSelected,false);
+  // >5 unique albums where the original wasn't among the 5 examined: mark review, keep choices.
+  const partial=await deezerLibraryMetadata({id:'six',title:'Classic',artist:'Artist'},new Map(),undefined,{strictEdition:true,preferEarliest:true});
+  assert.equal(partial.earliestSelected,false);assert.equal(partial.editionAmbiguous,true);assert.ok(partial.choices.length>=5);
+  // All candidates are compilations/remasters: do not auto-validate.
+  const onlyReissues=await deezerLibraryMetadata({id:'reissue',title:'Echo',artist:'Band'},new Map(),undefined,{strictEdition:true,preferEarliest:true});
+  assert.equal(onlyReissues.earliestSelected,false);assert.equal(onlyReissues.editionAmbiguous,true);
+  // Live requested: live editions are NOT discarded as reissues.
+  const live=await deezerLibraryMetadata({id:'live',title:'Stage (Live)',artist:'Performer',versionType:'live'},new Map(),undefined,{strictEdition:true,preferEarliest:true});
+  assert.equal(live.providerId,'751');assert.equal(live.earliestSelected,true);
+  // Duo connector, VF editorial note, soundtrack suffix with/without feat., and VF title rejected when VO requested.
   assert.equal((await libraryPreviewMatch({title:'Bienvenue chez moi',artist:'Bigflo et Oli'})).hit.id,'714');
   assert.equal((await libraryPreviewMatch({title:'Libérée, délivrée',artist:'Anaïs Delva (VF)'})).hit.id,'724');
   const bo=await deezerLibraryMetadata({id:'bo',title:'Libérée, délivrée',artist:'Anaïs Delva (VF)'},new Map(),undefined,{strictEdition:true,preferEarliest:true});
   assert.equal(bo.providerId,'724');assert.ok(bo.artwork);
+  assert.equal((await libraryPreviewMatch({title:'Theme',artist:'Lead & Guest'})).hit.id,'730');
+  assert.equal((await libraryPreviewMatch({title:'Theme',artist:'Solo'})).status,'no-match');
+  const {inspectVerification}=await import('../src/music-verification-runner.js');
+  const fallbackRes=await inspectVerification({track:{title:'Echo',artist:'Band'},fields:['audio']},{
+   policy:{high:90,probable:65},
+   audio:async()=>({hit:{id:'801',preview:'/api/music/preview/801'},status:'found',metadata:null,fallbackAudio:true}),
+   checkAudio:()=>{throw Error('Extrait de secours ne doit pas être validé automatiquement');}
+  });
+  assert.equal(fallbackRes.audio.status,'review');
+  assert.equal(fallbackRes.audio.providerId,'801');
  }finally{globalThis.fetch=previous;}
 });
 

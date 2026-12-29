@@ -814,6 +814,8 @@ export class MusicLibrary extends DurableObject {
   const old=this.verificationRow(entry.id)||{records:{},values:{}};
   const next=structuredClone(old);
   const values=next.values||={};
+  const imported=[],reviewFields=[],missingFields=[],details={};
+  let sawTemporary=false;
   if(card){
    this.db.exec('CREATE TABLE IF NOT EXISTS library_verification (id TEXT PRIMARY KEY,data TEXT NOT NULL)');
    const save=()=>this.db.exec('INSERT INTO library_verification VALUES (?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data',entry.id,JSON.stringify(next));
@@ -830,9 +832,10 @@ export class MusicLibrary extends DurableObject {
      else if(f==='audio'&&['missing','review'].includes(result.status))this.clearPreviewFailure(entry.id);
      next.records[f]=recordResult(prior,{...result,providerSet:3},prior.signature);
      if(job.automation){const counts=job.counts||={};const bucket=counts[f]||={verified:0,review:0,missing:0,'temporary-error':0};bucket[result.status]=(bucket[result.status]||0)+1;}
-     if(result.status==='verified')job.recovered++;
-     else if(result.status==='review')job.review++;
-     else if(['temporary-error','missing'].includes(result.status))job.failed++;
+     if(result.status==='verified'){job.recovered++;imported.push(f);}
+     else if(result.status==='review'){job.review++;reviewFields.push(f);}
+     else if(['temporary-error','missing'].includes(result.status)){job.failed++;missingFields.push(f);if(result.status==='temporary-error')sawTemporary=true;}
+     if(result.status!=='verified'&&result.detail)details[f]=String(result.detail).slice(0,120);
      const key=f==='artwork'?card.track.albumResourceId:f==='poster'?card.track.primaryWork:null;
      if(key&&result.share===true)this.db.exec('INSERT INTO library_verification_shared VALUES (?,?) ON CONFLICT(key) DO UPDATE SET data=excluded.data',f+':'+key,JSON.stringify(result));
     }
@@ -849,6 +852,8 @@ export class MusicLibrary extends DurableObject {
      const after=this.automationSnapshot(entry.id);
      this.db.exec('INSERT INTO library_automation_history (data) VALUES (?)',JSON.stringify({trackId:entry.id,title:card.track.title,artist:card.track.artist,at:new Date().toISOString(),taskId:job.automation.taskId,fields:Object.fromEntries(Object.keys(outcomes).filter(f=>card.records[f]?.signature===expected?.[f]&&card.records[f]?.status!=='manual').map(f=>[f,outcomes[f]])),before,after,guard:JSON.stringify(this.manualCorrections().get(entry.id)||null)}));
     }
+    const rowStatus=sawTemporary?'temporary-error':missingFields.length?'missing':reviewFields.length?'review':imported.length?'verified':'skipped';
+    job.results=[...(Array.isArray(job.results)?job.results:[]),{id:entry.id,title:card.track.title,artist:card.track.artist,status:rowStatus,imported,review:reviewFields,missing:missingFields,...(Object.keys(details).length?{details}:{})}].slice(-200);
     job.cursor++;job.processed+=entry.fields.length;
     const remote=Object.values(outcomes).filter(r=>!['MP3 local','Index MP3 local','Classification locale','Catalogue'].includes(r.source)&&!['genre','artist','catalogue'].includes(r.source));
     job.consecutiveErrors=remote.length&&remote.every(r=>r.status==='temporary-error')?(job.consecutiveErrors||0)+1:0;
@@ -857,6 +862,7 @@ export class MusicLibrary extends DurableObject {
     this.db.exec('COMMIT');
    }catch(error){this.db.exec('ROLLBACK');throw error;}
   }else{
+   job.results=[...(Array.isArray(job.results)?job.results:[]),{id:entry.id,title:entry.title||entry.id,artist:entry.artist||'',status:'skipped',imported:[],review:[],missing:[]}].slice(-200);
    job.skipped+=entry.fields.length;job.cursor++;job.processed+=entry.fields.length;
    if(job.cursor>=job.queueLength)job.status='done';this.verificationSaveJob(job);
   }

@@ -88,3 +88,35 @@ test('un identifiant éditorial vérifié permet une affiche malgré un titre lo
  assert.ok(fetched.some(u=>u.includes('find/tt0325980')));
  assert.equal(result.posters.piratesdescaraibes.reference,'https://www.themoviedb.org/movie/22');
 });
+test('des résultats d’affiches ambigus sont proposés à vérifier au lieu d’être jetés',async t=>{
+ const dir=await mkdtemp(join(tmpdir(),'declic-affiches-review-'));t.after(()=>rm(dir,{recursive:true,force:true}));
+ const works=[{key:'dune',title:'Dune',tags:['films']}];
+ const fetcher=async url=>{
+  if(url.includes('themoviedb.org'))return {ok:true,json:async()=>({results:[{id:1,title:'Dune',release_date:'1984-12-14',poster_path:'/a.jpg'},{id:2,title:'Dune',release_date:'2021-10-22',poster_path:'/b.jpg'}]})};
+  return {ok:true,json:async()=>({search:[]})};
+ };
+ const service=createWorkPosterService(dir,{fetcher});
+ const result=await service.refresh(works,0,'token');
+ assert.equal(result.posters.dune,undefined);
+ assert.equal(result.attempts.dune.status,'review');
+ assert.equal(result.attempts.dune.withTMDB,true);
+ assert.equal(result.attempts.dune.candidates.length,2);
+});
+test('un échec sans clé TMDB est automatiquement retenté après ajout de la clé',async t=>{
+ const dir=await mkdtemp(join(tmpdir(),'declic-affiches-tmdb-retry-'));t.after(()=>rm(dir,{recursive:true,force:true}));
+ const works=[{key:'filmtest',title:'Film Test Unique',tags:['films']}];
+ let tmdbCalls=0;
+ const fetcher=async url=>{
+  if(url.includes('themoviedb.org')){tmdbCalls++;return {ok:true,json:async()=>({results:[{id:99,title:'Film Test Unique',release_date:'2010-05-01',poster_path:'/ok.jpg'}]})};}
+  return {ok:true,json:async()=>({search:[]})};
+ };
+ const service=createWorkPosterService(dir,{fetcher});
+ const first=await service.refresh(works,0,'');
+ assert.equal(first.attempts.filmtest.status,'missing');
+ assert.equal(first.attempts.filmtest.withTMDB,false);
+ assert.equal(tmdbCalls,0);
+ const second=await service.refresh(works,0,'tmdb-token');
+ assert.equal(tmdbCalls,1);
+ assert.equal(second.posters.filmtest.reference,'https://www.themoviedb.org/movie/99');
+});
+

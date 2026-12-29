@@ -225,8 +225,10 @@ async function verificationStep(owner,env,url,allowed){
        const match=await libraryPreviewMatch({...track,deezerId:m.providerId});
        if(match.hit?.id===m.providerId)return {hit:match.hit,status:match.status,metadata:m};
       }
-      const fallback=await libraryPreviewMatch({...track,deezerId:track.creditCorrected?null:track.deezerId,isrc:track.creditCorrected?null:track.isrc});
-      return fallback.hit?{hit:fallback.hit,status:fallback.status,metadata:m.providerId?m:{providerId:fallback.hit.id,albumId:null,album:null,isrc:null,earliestSelected:false,editionAmbiguous:true,recordingConsensus:false}}:{hit:null,status:fallback.status==='no-match'&&m.choices?.length?'ambiguous':fallback.status};
+      const editionLocked=Boolean((!track.creditCorrected&&track.deezerId)||(!track.creditCorrected&&track.isrc)||track.album||track.deezerAlbumId||track.deezerAssociation?.albumId);
+      if(editionLocked)return {hit:null,status:m.choices?.length?'ambiguous':'no-match',metadata:m};
+      const fallback=await libraryPreviewMatch({...track,deezerId:null,isrc:null});
+      return fallback.hit?{hit:fallback.hit,status:fallback.status,metadata:null,fallbackAudio:true}:{hit:null,status:fallback.status==='no-match'&&m.choices?.length?'ambiguous':fallback.status};
      },
      checkArtwork:async image=>{
       const target=new URL(image);if(target.protocol!=='https:'||!target.hostname.endsWith('.dzcdn.net'))throw Error('Adresse image non reconnue.');
@@ -247,7 +249,8 @@ async function verificationStep(owner,env,url,allowed){
       if(!work)return {status:'review',source:'Catalogue',detail:'Œuvre ou adaptation à confirmer'};
       const response=await env.workPosters.refresh([work],0,'',['retry','track','force','individual'].includes(next.job.mode));
       const poster=response.posters[work.key],attempt=response.attempts[work.key];
-      return poster?{status:'verified',source:poster.source||'Affiches cinéma / TV',detail:'Affiche de l’œuvre trouvée'+(poster.frenchTitle?' · Titre français proposé : '+poster.frenchTitle:''),...(poster.frenchTitle?{value:poster.frenchTitle}:{}),share:true}:{
+      return poster?{status:'verified',source:poster.source||'Affiches cinéma / TV',detail:'Affiche de l’œuvre trouvée'+(poster.frenchTitle?' · Titre français proposé : '+poster.frenchTitle:''),...(poster.frenchTitle?{value:poster.frenchTitle}:{}),share:true}:attempt?.status==='review'&&attempt.candidates?.length?{
+       status:'review',source:'Affiches cinéma / TV',detail:attempt.message||'Plusieurs affiches possibles : à vérifier',candidates:attempt.candidates,share:true}:{
        status:attempt?.status==='temporary'?'temporary-error':'missing',source:'Affiches cinéma / TV',detail:attempt?.message||'Aucune affiche trouvée',share:true};
      }
     }):{};
@@ -547,9 +550,10 @@ async function libraryRoute(req,env,url){
       const known=inventory.find(item=>item.key===legacyKey);
       const work={...known,key:row.id.slice(5),title:row.frenchTitle||row.title,tags:row.tags||known?.tags||[],year:row.year,type:row.type};
       const response=await env.workPosters.refresh([work],0,data.token||'',data.force===true);
-      const poster=response.posters[work.key];
+      const poster=response.posters[work.key],attempt=response.attempts[work.key];
       if(poster)candidates.push({image:poster.url,source:poster.source});
-      temporary=response.attempts[work.key]?.status==='temporary';
+      else if(attempt?.candidates?.length)for(const c of attempt.candidates)candidates.push({image:c.url,source:c.source});
+      temporary=attempt?.status==='temporary';
      }
     }catch{temporary=true;}
     const status=candidates.length?'review':temporary?'temporary':'missing';

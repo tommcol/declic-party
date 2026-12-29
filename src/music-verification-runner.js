@@ -165,10 +165,10 @@ export async function inspectVerification({track:t,fields,shared={}},services){
  else if(has('audio')){
   try{
    const confirmedTrack=recording?.trusted&&recording.isrc&&!t.isrc?{...t,isrc:recording.isrc}:t;
-   const {hit,status,metadata}=await services.audio(confirmedTrack);
+   const {hit,status,metadata,fallbackAudio}=await services.audio(confirmedTrack);
    if(hit){
     const confidence=services.policy?automationConfidence(confirmedTrack,metadata,services.policy):null;
-    if(confidence&&confidence.level!=='reliable')put('audio',verificationOutcome('review','Deezer','Extrait proposé : '+confidence.level,{providerId:hit.id,confidence}));
+    if(fallbackAudio||confidence&&confidence.level!=='reliable')put('audio',verificationOutcome('review','Deezer',fallbackAudio?'Extrait de secours proposé : à vérifier':'Extrait proposé : '+confidence.level,{providerId:hit.id,...(confidence?{confidence}:{})}));
     else {await services.checkAudio(hit);put('audio',verificationOutcome('verified','Deezer','Extrait accessible',{providerId:hit.id,explicit:hit.explicit,...(confidence?{confidence}:{})}));}
    }
    else put('audio',verificationOutcome(status==='ambiguous'?'review':'missing','Deezer',status==='unavailable'?'Version trouvée sans extrait':status==='ambiguous'?'Version à confirmer':'Aucun extrait correspondant'));
