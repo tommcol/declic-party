@@ -652,6 +652,19 @@ async function libraryRoute(req,env,url){
    return json(env.musicProviderSettings.save(data.keys));
   }catch(error){return json({error:'Configuration non enregistrée. Vérifiez les clés et le stockage local.'},400);}
  }
+ if(url.pathname==='/api/library/settings'){
+  if(env.DECLIC_LOCAL!=='true')return json({error:'Réglages locaux indisponibles.'},404);
+  if(req.method==='GET')return json({catalogMode:await library.catalogMode()});
+  if(req.method!=='POST'||req.headers.get('Origin')!==url.origin)return json({error:'Origine ou méthode refusée.'},403);
+  try{
+   const data=JSON.parse(await boundedText(req,4096));
+   if(data?.catalogMode!=='full'&&data?.catalogMode!=='custom')return json({error:'Mode de catalogue invalide.'},400);
+   const evening=await env.ROOMS.getByName('host:'+owner).evening('GET',{});
+   if(env.eveningActive?.()??Boolean(evening.body?.active))return json({error:'Clôturez la soirée avant de changer de catalogue.'},409);
+   const result=await library.setCatalogMode(data.catalogMode);
+   return json(result,result.ok?200:400);
+  }catch{return json({error:'Réglage non enregistré.'},400);}
+ }
  if(url.pathname==='/api/library/music-studio'){
   if(env.DECLIC_LOCAL!=='true'||!env.musicAssistant)return json({error:'Music Studio nécessite une installation locale.'},404);
   try{
@@ -937,7 +950,7 @@ async function libraryRoute(req,env,url){
     try{
      const hit=await resolveManualDeezerTrack(raw,{enrich:true});
      if(hit.isrc&&env.musicAssistant){
-      try{hit.firstRecordingReleaseYear=await env.musicAssistant.musicBrainzYear(hit.isrc,hit.title,hit.artist,{strict:true})||null;hit.originalYear=hit.versionType?null:hit.firstRecordingReleaseYear;hit.statuses.originalYear=hit.originalYear?'found':'missing';}
+      try{hit.firstRecordingReleaseYear=await env.musicAssistant.musicBrainzYear(hit.isrc,hit.title,hit.artist,{strict:true})||null;hit.originalYear=hit.versionType&&!['studio','remaster','radio'].includes(hit.versionType)?null:hit.firstRecordingReleaseYear;hit.statuses.originalYear=hit.originalYear?'found':'missing';}
       catch{hit.statuses.originalYear='temporary';}
      }else hit.statuses.originalYear='missing';
      for(const row of enrichmentProposal({},hit).fields)hit.statuses[row.field]=row.status;

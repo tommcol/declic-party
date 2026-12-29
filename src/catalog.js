@@ -62,7 +62,7 @@ export async function resolveManualDeezerTrack(value,{enrich=false}={}){
  const {genreLabels,albumArtist,releaseYear,releaseDate,releaseType,durationSeconds,metadataRetry}=metadata;
  const statuses={};
  for(const field of ['albumArtist','releaseDate','releaseYear','releaseType','genreLabels'])statuses[field]=metadataRetry?'temporary':(Array.isArray(metadata[field])?metadata[field].length:Boolean(metadata[field]))?'found':'missing';
- return {...hit,genreLabels,albumArtist,releaseYear,releaseDate,releaseType,durationSeconds,isrc:metadata.isrc,versionType:versionFromDeezer(item.title,item.title_version,releaseType),statuses};
+ return {...hit,genreLabels,albumArtist,releaseYear,releaseDate,releaseType,durationSeconds,isrc:metadata.isrc||hit.isrc||null,versionType:versionFromDeezer(item.title,item.title_version,releaseType),statuses};
 }
 
 export async function libraryPreviews(queries){

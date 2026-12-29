@@ -146,3 +146,20 @@ test('Deezer complète les métadonnées de l’édition lorsque MusicBrainz ne 
  assert.equal(r.album.fill.albumArtist,'Lorie');assert.equal(r.album.fill.releaseYear,2002);
  assert.equal(r.identifiers.fill.versionType,'radio');assert.equal(r.identifiers.fill.durationSeconds,200);
 });
+test('Remaster et radio edit sont équivalents au studio avec ISRC concordant ; live reste distinct',async()=>{
+ const {musicBrainzMatch}=await import('../local/music-assistant.mjs');
+ const {enrichmentProposal}=await import('../src/deezer-enrichment.js');
+ const mb={count:1,recordings:[{id:'11111111-1111-1111-1111-111111111111',title:'Billie Jean (Remastered 2009)',isrcs:['USSM19902991','USSM18200001'],'first-release-date':'1982-11-30','artist-credit':[{name:'Michael Jackson',joinphrase:''}],releases:[]}]};
+ assert.equal(musicBrainzMatch(mb,'ussm19902991','Billie Jean','Michael Jackson'),1982);
+ assert.equal(musicBrainzMatch(mb,'USSM19902991','Billie Jean (Radio Edit)','Michael Jackson'),1982);
+ assert.equal(musicBrainzMatch(mb,'USSM19902991','Billie Jean (Live)','Michael Jackson'),0);
+ assert.equal(matchVerificationRecording(mb,{title:'Billie Jean',artist:'Michael Jackson',isrc:'USSM19902991',versionType:'studio'})?.isrc,'USSM19902991');
+ assert.equal(matchVerificationRecording(mb,{title:'Billie Jean',artist:'Michael Jackson',recordingMbid:'11111111-1111-1111-1111-111111111111',versionType:'studio'})?.isrc,'USSM19902991');
+ const remasterProposal=enrichmentProposal({title:'Billie Jean',artist:'Michael Jackson',versionType:'studio'},{id:'1',title:'Billie Jean',artist:'Michael Jackson',versionType:'remaster',isrc:'USSM19902991',originalYear:1982});
+ assert.equal(remasterProposal.warnings.length,0);
+ assert.equal(remasterProposal.fields.find(f=>f.field==='isrc')?.selected,true);
+ assert.equal(remasterProposal.fields.find(f=>f.field==='originalYear')?.selected,true);
+ const liveProposal=enrichmentProposal({title:'Billie Jean',artist:'Michael Jackson',versionType:'studio'},{id:'2',title:'Billie Jean',artist:'Michael Jackson',versionType:'live',isrc:'USSM19902992',originalYear:1982});
+ assert.ok(liveProposal.warnings.length>0);
+});
+

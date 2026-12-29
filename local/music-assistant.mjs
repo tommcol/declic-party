@@ -1,7 +1,7 @@
 import {creditKey,creditParts,equalCredits} from '../src/music-credits.js';
 import {createKaraokeStore} from './karaoke-store.mjs';
 import {encodeSharedAnalysis,decodeSharedAnalysis} from './music-analysis-transfer.mjs';
-import {inferVersion} from '../public/music-versions.js';
+import {inferVersion,baseVersionTitle} from '../public/music-versions.js';
 import {matchVerificationRecording} from './musicbrainz-verification.mjs';
 export {matchVerificationRecording} from './musicbrainz-verification.mjs';
 import {unlink,readdir,realpath,stat,readFile,writeFile,rename,mkdir} from 'node:fs/promises';
@@ -56,8 +56,15 @@ function cachedLookup(cache,key,load,ttl=86400000,max=256){
 }
 export function musicBrainzMatch(data,isrc,title,artist){
  const exact=value=>String(value||'').normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
- if(!Array.isArray(data?.recordings)||Number(data.count)>25)return 0;
- const matches=data.recordings.filter(r=>r.isrcs?.includes(isrc)&&exact(r.title)===exact(title)&&musicBrainzCredits(r,artist));
+ const stdVersion=value=>!value||['studio','remaster','radio'].includes(value);
+ const titleOk=(a,b)=>{
+  if(exact(a)===exact(b))return true;
+  const va=inferVersion({title:a}),vb=inferVersion({title:b});
+  return stdVersion(va)&&stdVersion(vb)&&exact(baseVersionTitle(a))===exact(baseVersionTitle(b));
+ };
+ const code=String(isrc||'').toUpperCase();
+ if(!Array.isArray(data?.recordings)||(!code&&Number(data.count)>25))return 0;
+ const matches=data.recordings.filter(r=>r.isrcs?.some(x=>String(x).toUpperCase()===code)&&titleOk(r.title,title)&&musicBrainzCredits(r,artist));
  const years=matches.map(r=>Number(String(r['first-release-date']||'').match(/^\d{4}/)?.[0]));
  if(!years.length||years.some(y=>!Number.isInteger(y)||y<1900||y>new Date().getFullYear()))return 0;
  return new Set(years).size===1?years[0]:0;

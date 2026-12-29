@@ -62,16 +62,23 @@ async function openProviderSettings(box,request){
   finally{save.disabled=close.disabled=false;dialog.oncancel=null;}
  };
 }
-export function createDesk({root,escape:e,button,request,preview,selection,complete,refresh,advanced,category,playlists,changed,remove,modern=false}){
- let field='title',query='',filter=0,page=0,letter='',order='title',list='',active=[],tracks=[],favorites=new Set();
+export function createDesk({root,escape:e,button,request,preview,selection,complete,refresh,advanced,category,playlists,changed,remove,modern=false,onCatalogMode}){
+ let field='title',query='',filter=0,page=0,letter='',order='title',list='',active=[],tracks=[],favorites=new Set(),catalogMode='full',catalogCounts={full:null,custom:null};
  try{favorites=new Set(JSON.parse(localStorage.getItem('declic.stars')||'[]'));}catch{}
  const $=s=>root.querySelector(s);
  const action=(name,key,value='',extra='')=>'<button type="button" data-do="'+key+'" value="'+e(String(value))+'" '+extra+'>'+name+'</button>';
  const filters=['Tous','✓ Vérifiés','! À compléter','× Infos manquantes'];
  const letters=['','#',...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'];
+ const catalogOption=(mode,label,count)=>label+(typeof count==='number'?' ('+count.toLocaleString('fr')+')':'');
+ function syncCatalogSelect(){
+  const sel=$('[data-catalog-mode]');if(!sel)return;
+  sel.options[0].textContent=catalogOption('full','Catalogue intégré',catalogCounts.full);
+  sel.options[1].textContent=catalogOption('custom','Catalogue personnalisé',catalogCounts.custom);
+  sel.value=catalogMode;
+ }
  function mount(extra){
  root.innerHTML=`<section class="mdesk">
- <header><button data-action="library-back">← Retour</button><h1>Bibliothèque musicale</h1><div class="provider-header"><b data-total></b> ${action('Clés API','providers')}</div></header>
+ <header><button data-action="library-back">← Retour</button><h1>Bibliothèque musicale</h1><div class="provider-header">${onCatalogMode?'<select aria-label="Catalogue actif" title="Basculer entre le catalogue intégré et le catalogue personnalisé (imports Deezer & MP3 uniquement)" data-catalog-mode><option value="full">Catalogue intégré</option><option value="custom">Catalogue personnalisé</option></select>':''}<b data-total></b> ${action('Clés API','providers')}</div></header>
  <nav>${button('＋ Deezer','discover')}${button('Playlist Deezer','assistant')}${action('Importer des MP3','mp3')}${button('Playlists','smart-home')}${button('Catalogue ⇅','classification-transfer')}${button('Visuels','browse-mode','works')}${modern?button('Karaoké','karaoke'):'<button data-action="karaoke-studio">Karaoké</button>'}${button('Titres exclus','library-excluded')+action('Plus ···','advanced')}</nav>
  <div class="msearch"><input type="text" aria-label="Recherche musicale" placeholder="Rechercher un titre, un artiste, un groupe…" maxlength="160">
  ${action('Titre','field','title')}${action('Artiste','field','artist')}
@@ -87,6 +94,18 @@ export function createDesk({root,escape:e,button,request,preview,selection,compl
  input.oninput=()=>{query=input.value;page=0;draw()};
  $('[data-order]').onchange=ev=>{order=ev.target.value;page=0;draw()};
  $('[data-list]').onchange=ev=>{list=ev.target.value;page=0;draw()};
+ const modeSelect=$('[data-catalog-mode]');
+ if(modeSelect){
+  syncCatalogSelect();
+  modeSelect.onchange=async ev=>{
+   const next=ev.target.value==='custom'?'custom':'full';
+   if(next===catalogMode)return;
+   modeSelect.disabled=true;
+   try{await onCatalogMode(next);}
+   catch{modeSelect.value=catalogMode;}
+   finally{if(modeSelect.isConnected)modeSelect.disabled=false;}
+  };
+ }
  $('audio').onerror=()=>{if(box.isConnected)$('[data-library-message]').textContent='Source indisponible. Vérifie la fiche du titre.'};
  box.onclick=async ev=>{
   if(ev.target.closest('[data-action],[data-library]')&&!ev.target.closest('dialog'))$('audio')?.pause();
@@ -168,11 +187,16 @@ export function createDesk({root,escape:e,button,request,preview,selection,compl
  <td>${action('▷','play',t.id,'aria-label="Écouter '+e(t.title)+'" '+(preview(t)?.url?'':'disabled'))}</td>
  <td><button data-library="edit-music" value="${id}">${e(t.title)}</button></td><td>${e(t.artist)}</td><td>${Number(t.year)||'—'}</td><td>${tags.map(tag=>'<small>'+e(tag)+'</small>').join('')}</td>
  <td>${action(['','✓ ','! ','× '][state]+e(reason),'single',t.id,'class="s'+state+'" title="Compléter cette fiche"')}</td><td>${action(favorites.has(t.id)?'★':'☆','star',t.id,'aria-label="Favori"')}</td></tr>`
- }).join('')+'</tbody></table>'+(active.length?'':'<p>Aucun titre pour ces critères.</p>')+'</div><div class="mpage">'+action('‹','page',-1,page?'':'disabled')+' '+(page+1)+' / '+(last+1)+' '+action('›','page',1,page===last?'disabled':'')+'</div>';
+ }).join('')+'</tbody></table>'+(active.length?'':'<p>'+(catalogMode==='custom'&&!tracks.length?'Catalogue personnalisé vide : importez une playlist Deezer, ajoutez des titres via ＋ Deezer ou importez des MP3. Le catalogue intégré reste conservé.':'Aucun titre pour ces critères.')+'</p>')+'</div><div class="mpage">'+action('‹','page',-1,page?'':'disabled')+' '+(page+1)+' / '+(last+1)+' '+action('›','page',1,page===last?'disabled':'')+'</div>';
  if(page===Number(pane.dataset.page))pane.firstChild.scrollTop=scroll;
  pane.dataset.page=page;
  }
- return {mount,filtered:()=>active,update(items,status,tags){
+ return {mount,filtered:()=>active,setCatalogMode(mode,fullCount,customCount){
+  catalogMode=mode==='custom'?'custom':'full';
+  if(typeof fullCount==='number')catalogCounts.full=fullCount;
+  if(typeof customCount==='number')catalogCounts.custom=customCount;
+  syncCatalogSelect();
+ },update(items,status,tags){
  const ids=new Set(items.map(t=>t.id));for(const id of selection)if(!ids.has(id))selection.delete(id);
  tracks=items.map(t=>{const [state,reason]=status(t);return {t,state,reason,text:fold(t.title+' '+t.artist),titleInitial:musicInitial(t.title),artistInitial:musicInitial(t.artist),tags:tags(t)}});
  draw();return active;

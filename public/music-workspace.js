@@ -34,6 +34,7 @@ export async function openMusicWorkspace(root,request,e,options={}){
    [summary,tracks]=await Promise.all([request('/api/library'),getAll()]);
    if(!root.isConnected)return;
    const cat=q('[data-list]');if(cat){const old=cat.value;cat.innerHTML='<option value="">Toutes les catégories</option>'+category();cat.value=old;}
+   desk.setCatalogMode(summary.catalogMode||'full',summary.fullCount,summary.customCount);
    draw();options.invalidate?.();
    try{const a=await request(endpoints.mp3+'?action=library-status');quality=new Map((a.quality||[]).map(t=>[t.id,t]));lyrics=new Map((a.lyrics||[]).map(t=>[t.localId,t]));if(root.isConnected)draw();}catch{/* metadata remains visible */}
   })().finally(()=>refreshing=null);return refreshing;
@@ -284,15 +285,27 @@ export async function openMusicWorkspace(root,request,e,options={}){
   q('[data-list]',d).innerHTML=rows.map(t=>'<div class="ms-result">'+e(t.title+' — '+t.artist)+button('Réintégrer','restore-title',t.id)+'</div>').join('')||'<p>Aucun titre exclu.</p>';
  }
  function settings(){
-  const d=modal('Réglages','<p>MusicBrainz prioritaire · Deezer, Cover Art Archive et autres services en complément.</p><p>Les clés se trouvent dans le bouton Clés API de la bibliothèque.</p><label>Dossier à configurer <select data-folder-kind><option value="root">Bibliothèque MP3</option><option value="share">Dossier partagé analyses</option></select></label><label>Chemin sur le serveur <input data-path placeholder="Chemin du dossier"></label><label>Code du serveur si nécessaire <input type="password" data-code autocomplete="off"></label>'+btn('Configurer le dossier','folder')+btn('Indexer les MP3 du dossier','index')+'<hr>'+btn('Annuler les anciens traitements','cancel-old')+'<div data-info></div>');
+  const d=modal('Réglages','<p>MusicBrainz prioritaire · Deezer, Cover Art Archive et autres services en complément.</p><p>Les clés se trouvent dans le bouton Clés API de la bibliothèque.</p><p>Catalogue actif : <strong>'+(summary.catalogMode==='custom'?'Catalogue personnalisé (imports Deezer & MP3 uniquement)':'Catalogue intégré')+'</strong>. Changez de catalogue depuis le menu en haut à droite sans rien supprimer.</p><label>Dossier à configurer <select data-folder-kind><option value="root">Bibliothèque MP3</option><option value="share">Dossier partagé analyses</option></select></label><label>Chemin sur le serveur <input data-path placeholder="Chemin du dossier"></label><label>Code du serveur si nécessaire <input type="password" data-code autocomplete="off"></label>'+btn('Configurer le dossier','folder')+btn('Indexer les MP3 du dossier','index')+'<hr>'+btn('Annuler les anciens traitements','cancel-old')+'<div data-info></div>');
   const showFolders=async()=>{try{const current=await post(endpoints.mp3,{action:'folder-settings',code:q('[data-code]',d).value});q('[data-info]',d).textContent='MP3 : '+(current.root||'non configuré')+' · Synchronisation : '+(current.share||'non configurée');}catch{q('[data-info]',d).textContent='Code du serveur requis pour consulter les dossiers.';}};void showFolders();
   bind(d,'folder',async()=>{const path=q('[data-path]',d).value.trim();if(!path)throw Error('Renseigne le chemin du dossier sur le serveur.');await post(endpoints.mp3,{action:'folder-save',kind:q('[data-folder-kind]',d).value,path,code:q('[data-code]',d).value});await showFolders();message(d,'Dossier enregistré.');});
   bind(d,'index',async()=>{let offset=0;do{const r=await post(endpoints.mp3,{action:'index',offset});offset=r.next;message(d,(r.total||0)+' fichiers · indexation');}while(offset!==null&&offset!==undefined);await refresh();message(d,'Indexation terminée.');});
   bind(d,'cancel-old',async()=>{if(!confirm('Annuler les anciennes demandes suspendues ? Les résultats restent enregistrés.'))return;await post(endpoints.queue,{action:'cancel-parked'});await pollQueue();message(d,'Anciennes demandes annulées.');});
  }
- const desk=createDesk({root,escape:e,button,request,preview,selection,complete,refresh:()=>void refresh().catch(err=>notify(err.message)),advanced:settings,category,playlists:playlistList,changed:refresh,remove,modern:true});
+ async function changeCatalogMode(mode){
+  try{
+   await post('/api/library/settings',{catalogMode:mode});
+   selection.clear();
+   await refresh();
+   notify(mode==='custom'?'Catalogue personnalisé actif : '+tracks.length.toLocaleString('fr')+' titre(s). Le catalogue intégré reste conservé.':'Catalogue intégré actif : '+tracks.length.toLocaleString('fr')+' titre(s).');
+  }catch(err){
+   desk.setCatalogMode(summary?.catalogMode||'full',summary?.fullCount,summary?.customCount);
+   notify(err.message||'Impossible de changer de catalogue.');
+   throw err;
+  }
+ }
+ const desk=createDesk({root,escape:e,button,request,preview,selection,complete,refresh:()=>void refresh().catch(err=>notify(err.message)),advanced:settings,category,playlists:playlistList,changed:refresh,remove,modern:true,onCatalogMode:changeCatalogMode});
  root.innerHTML='<p>Chargement de la bibliothèque…</p>';
- try{summary=await request('/api/library');if(!root.isConnected)return;desk.mount('');if(!summary.localAudio){notify('Le Music Studio nécessite une installation locale.');return;}queueState=await post(endpoints.queue,{action:'studio-mode'});renderQueue(queueState);await refresh();}catch(err){root.textContent=err.message;return;}
+ try{summary=await request('/api/library');if(!root.isConnected)return;desk.mount('');desk.setCatalogMode(summary.catalogMode||'full',summary.fullCount,summary.customCount);if(!summary.localAudio){notify('Le Music Studio nécessite une installation locale.');return;}queueState=await post(endpoints.queue,{action:'studio-mode'});renderQueue(queueState);await refresh();}catch(err){root.textContent=err.message;return;}
  root.addEventListener('click',async ev=>{
   const b=ev.target.closest('[data-library]');if(!b||b.disabled)return;
   const action=b.dataset.library,id=b.value;ev.stopPropagation();

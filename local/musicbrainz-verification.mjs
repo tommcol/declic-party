@@ -15,10 +15,11 @@ const releaseType=r=>{
 };
 function titleMatches(r,track,trusted){
  if(norm(r.title)===norm(track.title))return true;
- // A neutral catalogue title may omit an explicit recording suffix. Only an
+ // A neutral catalogue title may omit a remaster/radio suffix. Only an
  // independent identifier can authorize the match, never a textual guess.
  const actual=inferVersion({title:r.title}),expected=inferVersion(track);
- return trusted&&actual==='radio'&&(!expected||expected==='radio')&&norm(baseVersionTitle(r.title))===norm(track.title);
+ const std=v=>!v||['studio','radio','remaster'].includes(v);
+ return trusted&&['radio','remaster'].includes(actual)&&std(expected)&&norm(baseVersionTitle(r.title))===norm(baseVersionTitle(track.title));
 }
 function chooseRelease(r,track){
  const releases=(r.releases||[]).filter(x=>uuid(x.id)&&(!track.releaseMbid||x.id===track.releaseMbid)&&(!track.album||norm(x.title)===norm(track.album))&&(!track.albumArtist||!artist(x)||norm(artist(x))===norm(track.albumArtist))&&(!track.releaseYear||!yearOf(x.date)||yearOf(x.date)===track.releaseYear)&&(!track.releaseType||!releaseType(x)||releaseType(x)===track.releaseType));
@@ -44,12 +45,12 @@ export function matchVerificationRecording(data,track){
  const rows=Array.isArray(data?.recordings)?data.recordings:[];
  const trusted=Boolean(id||code);
  const exact=rows.filter(r=>uuid(r.id)&&matchingCredits(r,track.artist)&&(!id||r.id===id)&&(!code||r.isrcs?.some(x=>String(x).toUpperCase()===code))&&titleMatches(r,track,trusted));
- if((Number(data?.count)>25&&!id)||exact.length!==1)return null;
+ if((Number(data?.count)>25&&!id&&!code)||exact.length!==1)return null;
  const r=exact[0],release=chooseRelease(r,track),codes=[...new Set((r.isrcs||[]).filter(isrc).map(x=>x.toUpperCase()))];
  const positive=rows=>[...new Set((rows||[]).filter(g=>typeof g.name==='string'&&g.name.length<=100&&g.count>0).map(g=>g.name))].slice(0,8);
  const genres=positive(r.genres),tags=genres.length?[]:positive(r.tags);
  return {trusted,recordingMbid:r.id,year:yearOf(r['first-release-date']),genres:genres.length?genres:tags,genresConfirmed:!!genres.length,
   album:release?.title||null,releaseMbid:release?.id||null,albumArtist:release?artist(release)||null:null,releaseYear:yearOf(release?.date)||null,releaseDate:dateOf(release?.date),releaseType:release?releaseType(release):null,
   versionType:inferVersion({title:r.title,releaseType:release?releaseType(release):null}),durationSeconds:Number.isFinite(r.length)&&r.length>0&&r.length<=86400000?Math.round(r.length/1000):null,
-  isrc:code||(codes.length===1?codes[0]:null)};
+  isrc:code||codes[0]||null};
 }
