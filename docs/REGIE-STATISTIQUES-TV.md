@@ -11,3 +11,9 @@ Le bilan affiche les premiers ex æquo ensemble et n’attribue pas un vainqueur
 136 tests Node.js 22.23.5, dont records, égalité, série, réponse partielle et interruption. Chromium vérifie le rendu des barres et le plateau fixe 16:9 aux résolutions 1280 × 1024, 1920 × 1080 et 3840 × 2160. Ces essais emploient des écrans simulés.
 
 Retour arrière. Utiliser `git revert` sur le commit du lot. Aucune migration.
+
+## Repères en soirée — 29 décembre 2026
+
+À l’accueil, le bouton doré reprend la soirée récupérable. Sur le plateau d’attente téléphone, le dernier inscrit apparaît avec son avatar et le nombre d’inscrits. Le QR et le décor restent en place.
+
+En régie, la jauge compte les participants encore en compétition ayant tenté une réponse. En Blind test QCM, la commande de révélation passe en or quand tous ont répondu pendant la fenêtre de jeu, hors seconde chance. Sur le téléphone, la confirmation du choix reste distincte du verdict, affiché à la révélation. Les points restent ceux du serveur.

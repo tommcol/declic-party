@@ -162,20 +162,20 @@
 .host-card-primary {
   min-height: 108px;
   padding: 14px clamp(14px, 2.2vw, 24px);
-  border-color: #ad94ec;
-  background: linear-gradient(105deg, #342660f5, #201b49f5);
+  border-color: #93aac9;
+  background: linear-gradient(105deg, #203b59f5, #102338f5);
   box-shadow: 0 8px 25px #06041580;
 }
 .host-card-primary strong { font: 700 clamp(1.42rem, 2.6vw, 2.25rem)/1.05 var(--soir-title); }
-.host-card-primary[data-action="create-evening"]:enabled {
+.host-actions > .host-card-primary:first-child:enabled {
   color: #201428;
   border-color: #fff0c5;
   background: linear-gradient(115deg, #fff0c5, #ffcd78 80%);
   box-shadow: 0 7px 28px #c47f343a;
 }
-.host-card-primary[data-action="create-evening"]:enabled :is(small, .host-card-icon, .host-card-arrow) { color: #3d2543; }
-.host-card-primary[data-action="create-evening"]:enabled .host-card-icon { background: #fff4d2aa; border-color: #54345152; }
-.host-card-primary[data-action="create-evening"]:enabled:hover { box-shadow: 0 0 27px #ffd28980; }
+.host-actions > .host-card-primary:first-child:enabled :is(small, .host-card-icon, .host-card-arrow) { color: #3d2543; }
+.host-actions > .host-card-primary:first-child:enabled .host-card-icon { background: #fff4d2aa; border-color: #54345152; }
+.host-actions > .host-card-primary:first-child:enabled:hover { box-shadow: 0 0 27px #ffd28980; }
 .host-card:disabled {
   color: #d5d0e7;
   border-color: #9186af58;

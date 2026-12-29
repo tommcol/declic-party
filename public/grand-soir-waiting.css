@@ -50,3 +50,13 @@
 [data-tv-join-overlay="rules"] svg { width:168px; }
 [data-tv-join-overlay="manual"] svg { width:210px; }
 [data-tv-join-overlay="waiting"] { bottom:175px; right:100px; }
+
+.gs-arrivals:not(:empty) {
+ position:absolute; bottom:64px; left:37%; transform:translateX(-50%);
+ display:flex; align-items:center; gap:22px; white-space:nowrap; max-width:1240px;
+ padding:14px 36px; border:2px solid #d5a656; border-radius:60px;
+ background:linear-gradient(110deg,#35220d,#100e0b); color:#fff6dd; font-size:38px;
+}
+.gs-arrivals strong { color:#ffda8b; padding-right:22px; border-right:1px solid #b98d4a; }
+.gs-arrivals span:last-child { overflow:hidden; text-overflow:ellipsis; }
+.grand-soir-waiting:has(.gs-arrivals:not(:empty)) .gs-wait-equalizer { visibility:hidden; }

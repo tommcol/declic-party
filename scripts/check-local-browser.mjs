@@ -58,7 +58,11 @@ try{
  await auditContrast(mobile,'inscription smartphone');
  await mobile.run(`document.querySelector("#join-name").value="Joueur mobile";document.querySelectorAll("[name=avatar]")[4].checked=true;document.querySelector("#join-form").requestSubmit();true`);
  await mobile.has('Vous êtes dans la place');await tv.has('Joueur mobile');
- await tablet.run('document.querySelector("#join-code").value='+JSON.stringify(code)+';document.querySelector("#join-name").value="Joueur tablette";document.querySelector("#join-form").requestSubmit();true');await tablet.has('Vous êtes dans la place');
+ // Both test tabs share Chromium storage. Simulate a second device without resuming the first player.
+ const playerKey=JSON.stringify('declic.player.'+code);
+ const savedPlayer=await mobile.run('localStorage.getItem('+playerKey+')');
+ await tablet.run('localStorage.removeItem('+playerKey+')');
+ await tablet.run('document.querySelector("#join-code").value='+JSON.stringify(code)+';document.querySelector("#join-name").value="Joueur tablette";document.querySelector("#join-form").requestSubmit();true');await tablet.has('Vous êtes dans la place');await tv.has('Joueur tablette');
  const question={id:'qa-browser',kind:'question',target:'title',universe:'music',prompt:'Reconnaissez ce titre',title:'Titre test',artist:'Artiste test',answer:'Titre test',options:['Titre test','Faux'],points:100,duration:15};
  await api('/api/rooms','POST',{room:code,token,questions:[question],input:'qcm',musicGame:'blind'});
  await host.click('[data-action=resume-evening]');
@@ -66,6 +70,7 @@ try{
  await tv.has('Reconnaissez ce titre');await mobile.has('Reconnaissez ce titre');
  await mobile.click('[data-action=answer][data-value="Titre test"]');
  await mobile.has('Réponse reçue');
+ await mobile.has("Choix validé");
  await host.has('Laissez les joueurs répondre.');
  await auditContrast(mobile,'confirmation smartphone');
  await auditContrast(host,'régie pendant la manche');
@@ -97,6 +102,7 @@ try{
  await host.has('Laissez les joueurs répondre.');
  assert.equal(await host.run('document.activeElement.dataset.action'),'pause');
  await host.click('[data-action=reveal]');await tv.has('Artiste test');await mobile.has('Votre choix');
+ await mobile.has("Bonne réponse !");await tablet.has("Sans réponse");
  await host.click('[data-action=desk-tab][data-value=assistant]');await host.has('Assistant local');
  await host.click('[data-action=next]');
  await host.has('Bilan de la partie');await tv.has('Podium du Grand Studio');
@@ -140,10 +146,18 @@ try{
  await mobile.call('Network.enable');
  await mobile.call('Network.emulateNetworkConditions',{offline:true,latency:0,downloadThroughput:0,uploadThroughput:0});
  await mobile.call('Network.emulateNetworkConditions',{offline:false,latency:0,downloadThroughput:-1,uploadThroughput:-1});
+ await mobile.run('localStorage.setItem('+playerKey+','+JSON.stringify(savedPlayer)+')');
  await mobile.go('/join?code='+code);await mobile.has('Joueur mobile');
+ await until(()=>mobile.run('document.querySelector(".phone-score")?.innerText.includes("Joueur mobile")'),'reprise du bon joueur');
  await api('/api/evening','DELETE',{expected:code});
- await host.click('[data-action=evening-archives]');await host.has('Historique des soirées');
- await host.click('[data-action=archive-open]');await host.has('Jeux et playlists');
+ // Closed evenings are deliberately no longer archived.
+ assert.ok(!(await api('/api/evening')).active);
+ assert.deepEqual((await api('/api/evening?history')).history,[]);
+ const archived=await fetch(origin+'/api/evening?archive='+code,{headers:{Origin:origin,Authorization:'Bearer '+key}});
+ assert.equal(archived.status,404);
+ await host.go('/');
+ await host.has('Créer une nouvelle soirée');
+ assert.equal(await host.run('document.querySelectorAll("[data-action=evening-archives],[data-action=archive-open]").length'),0);
  assert.deepEqual(pauses,[]);
- console.log(JSON.stringify({pass:true,devices:['1440x900','390x844','768x1024','1920x1080','3840x2160'],reveal:true,assistant:true,archive:true,frames}));
+ console.log(JSON.stringify({pass:true,devices:['1440x900','390x844','768x1024','1920x1080','3840x2160'],reveal:true,assistant:true,closedWithoutArchive:true,frames}));
 }finally{for(const ws of links)ws.close();browser.kill('SIGTERM');await app.close();await wait(250);await rm(temp,{recursive:true,force:true});}

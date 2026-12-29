@@ -40,7 +40,7 @@ function avatarPicker(){
 }
 export function joinScreen(room,joinMessage=''){
  return `<main class="phone-shell player-entry">
-  <div class="brand"><span aria-hidden="true">ϟ</span>Déclic Party</div>
+  <img class="join-logo" src="/grand-soir-logo.webp" alt="Déclic Party — Grand Soir" width="200" height="113">
   <section class="joincard">
    <h1>Rejoindre la soirée</h1>
    <form id="join-form" aria-describedby="join-message">
@@ -49,11 +49,11 @@ export function joinScreen(room,joinMessage=''){
     <input id="join-code" name="code" required minlength="8" maxlength="8" autocapitalize="characters" spellcheck="false" placeholder="EX. ABCD2345" value="${esc(room||'')}" autocomplete="off">
     <label class="field-label" for="join-name">Pseudo affiché sur la TV</label>
     <input id="join-name" name="name" required maxlength="24" placeholder="Ex. Renard rock" autocomplete="nickname">
-    <details class="join-avatars"><summary>Choisir un avatar</summary>${avatarPicker()}</details>
+    <details class="join-avatars"><summary>Mon avatar <strong data-avatar-label>Au hasard</strong></summary>${avatarPicker()}</details>
     <button class="btn primary full" type="submit">Rejoindre la soirée →</button>
    </form>
   </section>
-  <p class="caption">Le son est diffusé dans la salle.</p>
+  <p class="caption">Gardez cette page ouverte. Le son est diffusé dans la salle.</p>
  </main>`;
 }
 export function readPlayerSession(code){

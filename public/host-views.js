@@ -61,7 +61,7 @@ export function home(context,...args){
    </section>
    <div class="host-actions">
     ${active?homeCard('resume-evening','play','Reprendre la soirée','Participants et scores conservés',{prominent:true,disabled:!ready}):''}
-    ${homeCard('create-evening','plus',active?'Abandonner la soirée et en créer une nouvelle':'Créer une nouvelle soirée',active?'Confirmation nécessaire':'Choisir le premier jeu',{prominent:true,disabled:!ready})}
+    ${homeCard('create-evening','plus','Créer une nouvelle soirée',active?'Abandon de la soirée actuelle après confirmation':'Choisir le premier jeu',{prominent:true,disabled:!ready})}
    </div>
    ${rehearsal.active?
    `<a class="btn ghost" href="${esc(rehearsalUrl(rehearsal.livePort))}">Retour à la vraie soirée</a>

@@ -3266,3 +3266,48 @@ html.cartoucheur-portrait .cartoucheur-pages button{padding:.1em .55em;font-size
 
 /* In Eco the original painted scenery remains; avoid concurrent decorative sweeps. */
 .show-backdrop[data-quality="light"] :is(.show-artwork,.show-wash,.show-set-motion,.show-beam,.show-set-piece,.show-floor){animation:none!important;}
+
+/* Le Grand Soir, de l'invitation au verdict. */
+.phone-shell.player-entry .join-logo {
+ display:block; margin:0 auto; width:clamp(128px,25svh,240px); height:auto;
+}
+.player-entry .joincard {
+ border:1px solid #947044; background:linear-gradient(150deg,#1c344b,#0d1d30);
+ box-shadow:0 12px 36px #0005;
+}
+.player-entry #join-code { text-transform:uppercase; letter-spacing:.13em; font-weight:700; color:#ffe2a6; }
+.player-entry .join-avatars > summary strong { color:#ffe2a6; padding-left:.5em; font-size:.9em; }
+.player-entry .avatar-picker input + span { background:#102036; color:#fff; border-color:#536981; }
+.player-entry .avatar-picker input:checked + span { border-color:#ffd483; background:#47361e; color:#fff1cd; }
+.player-entry .avatar-picker input:focus-visible + span { outline-color:white; }
+.phone-shell .choice-receipt {
+ display:grid; gap:8px; padding:16px; margin:14px auto; border:1px solid #509890;
+ border-radius:16px; background:#0c302f; color:#aeefdb; overflow-wrap:anywhere;
+}
+.choice-receipt strong { font-size:1.35rem; line-height:1.2; color:white; }
+.choice-receipt small { color:#d5e8e3; }
+.phone-shell .choice-verdict {
+ width:fit-content; margin:0 auto 16px; padding:7px 16px; border-radius:24px;
+ font-weight:800; background:#ffdfaa; color:#35230d;
+}
+.phone-shell .choice-verdict[data-verdict="right"] { background:#a3ead2; color:#072c28; }
+.phone-shell .choice-verdict[data-verdict="wrong"] { background:#ffc6b8; color:#471913; }
+.phone-shell .stage-content:has(.choice-verdict) :is(h2,.round-points) { color:#ffdf9a; overflow-wrap:anywhere; }
+
+/* Les commandes restent à leur place pendant la manche. */
+.desk-shell[data-live-desk]:has([data-all-ready="true"]) .desk-command-rail [data-action="reveal"]:enabled,
+.desk-shell[data-live-desk] .desk-command-rail [data-action="next"]:enabled {
+ background:linear-gradient(110deg,#ffedbb,#ffc365); color:#251806; border-color:#ffdf95;
+}
+.desk-shell[data-live-desk] .regie-controls > .desk-solution {
+ padding:clamp(12px,2vh,26px); background:linear-gradient(115deg,#34291d,#151c29);
+ color:#fff2da; font-size:clamp(16px,1.35vw,22px); overflow-wrap:anywhere;
+}
+.desk-shell .desk-solution small { color:#ffd48d; letter-spacing:.1em; }
+.desk-shell .desk-solution strong { display:block; font:700 clamp(24px,2.4vw,42px)/1.1 var(--soir-title); margin-top:6px; }
+.desk-solution strong + br { display:none; }
+.regie-round-status > [role="status"] { color:#ffe2a6; font-size:1.13rem; }
+.regie-round-status [data-regie-next] { font-size:.94rem; line-height:1.35; color:#fff; }
+.regie-round-status [data-regie-next] strong { display:block; color:#ffda90; font-size:.76rem; letter-spacing:.06em; text-transform:uppercase; }
+.regie-responses { display:flex; flex-wrap:wrap; justify-content:space-between; gap:6px; margin:5px 0; color:#b5eddd; }
+.regie-responses progress { width:100%; height:7px; accent-color:#80dbbf; }
