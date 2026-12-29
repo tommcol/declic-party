@@ -12,6 +12,10 @@ function CheckedGit {
 CheckedGit clone --no-hardlinks --single-branch -b show-experience . "$out\app"
 CheckedGit -C "$out\app" remote set-url origin https://github.com/tommcol/declic-party.git
 if ((CheckedGit -C "$out\app" rev-parse HEAD) -ne (CheckedGit rev-parse HEAD)) { throw 'Version incorrecte' }
+# Inno ignore les répertoires cachés lors de la collecte par joker.
+attrib.exe -H "$out\app\.git"
+Move-Item -Force "$out\app\.git" "$out\repository"
+if (!(Test-Path "$out\repository\HEAD")) { throw 'Révision Git absente' }
 Copy-Item node_modules "$out\app\node_modules" -Recurse
 $node = Split-Path (Get-Command node.exe).Source
 Copy-Item "$node\node.exe","$node\LICENSE" "$out\runtime"

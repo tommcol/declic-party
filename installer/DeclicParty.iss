@@ -21,6 +21,7 @@ Source: "output\bundle\runtime\*"; DestDir: "{app}\runtime"; Flags: ignoreversio
 Source: "output\bundle\git\*"; DestDir: "{app}\git"; Flags: ignoreversion recursesubdirs
 Source: "output\bundle\LICENSE*"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 Source: "output\bundle\app\*"; DestDir: "{app}\app"; Flags: ignoreversion recursesubdirs createallsubdirs uninsneveruninstall; Check: NewApp
+Source: "output\bundle\repository\*"; DestDir: "{app}\app\.git"; Flags: ignoreversion recursesubdirs createallsubdirs uninsneveruninstall; Check: NewApp
 Source: "start-windows.cmd"; DestDir: "{app}"; Flags: ignoreversion
 [Icons]
 Name: "{autodesktop}\Déclic Party"; Filename: "{app}\start-windows.cmd"; WorkingDir: "{app}"
