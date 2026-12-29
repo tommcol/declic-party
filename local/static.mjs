@@ -43,7 +43,7 @@ function prepare(assets){
    if(gzip.length<bytes.length)variants.gzip=representation(gzip,'gzip');
    if(br.length<bytes.length)variants.br=representation(br,'br');
   }
-  const csp="default-src 'self'; script-src 'self'"+(asset.scriptHashes?.length?' '+asset.scriptHashes.join(' '):'')+"; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https://*.dzcdn.net https://*.deezer.com https://www.originalfilmart.com https://printedoriginals.com https://static.tvmaze.com https://image.tmdb.org https://upload.wikimedia.org https:; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'self'; base-uri 'self'; form-action 'self'";
+  const csp="default-src 'self'; script-src 'self'"+(asset.scriptHashes?.length?' '+asset.scriptHashes.join(' '):'')+"; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https://*.dzcdn.net https://*.deezer.com https://www.originalfilmart.com https://printedoriginals.com https://static.tvmaze.com https://image.tmdb.org https://upload.wikimedia.org https:; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'self' https://aistudio.google.com https://*.google.com https://*.run.app https://*.usercontent.goog; base-uri 'self'; form-action 'self'";
   entries.set(path,{variants,type:asset.type,headers:{'Content-Type':asset.type,'X-Content-Type-Options':'nosniff','Referrer-Policy':'same-origin','Permissions-Policy':'camera=(), microphone=(), geolocation=()','Content-Security-Policy':csp}});
  }
  for(const [path,asset] of Object.entries(assets)){

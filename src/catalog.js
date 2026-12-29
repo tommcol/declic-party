@@ -1,4 +1,4 @@
-import {creditKey,creditParts,equalCredits} from './music-credits.js';
+import {cleanArtistCredit,creditKey,creditParts,equalCredits} from './music-credits.js';
 import {versionFromDeezer} from './deezer-enrichment.js';
 import {baseVersionTitle} from '../public/music-versions.js';
 const THEMES={
@@ -11,10 +11,21 @@ const THEMES={
 };
 const reply=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
 const catalogError=()=>reply({error:'Le catalogue Deezer est momentanément indisponible. Vos questions et fichiers personnels restent disponibles.'},502);
-async function deezer(path,params={}){
+async function deezer(path,params={},attempt=0){
  const url=new URL('https://api.deezer.com'+path);for(const [k,v]of Object.entries(params))url.searchParams.set(k,String(v));
  const key=new Request(url),cache=globalThis.caches?.default;let response=await cache?.match(key);
- if(!response){response=await fetch(url,{headers:{Accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(10000)});if(!response.ok)throw Object.assign(Error('Catalogue indisponible'),response.status===404?{providerCode:800}:{});if(!response.headers.get('content-type')?.includes('json'))throw Error('Réponse non JSON');const raw=await boundedProviderBody(response,600000);const data=JSON.parse(raw);if(data.error)throw Object.assign(Error('Deezer '+String(data.error.type||'API')+': '+String(data.error.message||'indisponible').slice(0,140)),{providerCode:data.error.code});await cache?.put(key,new Response(raw,{headers:{'Content-Type':'application/json','Cache-Control':'public, max-age=300'}}));return data;}
+ if(!response){
+  response=await fetch(url,{headers:{Accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(10000)});
+  if(!response.ok)throw Object.assign(Error('Catalogue indisponible'),response.status===404?{providerCode:800}:{});
+  if(!response.headers.get('content-type')?.includes('json'))throw Error('Réponse non JSON');
+  const raw=await boundedProviderBody(response,600000);const data=JSON.parse(raw);
+  if(data.error){
+   if(data.error.code===4&&attempt<2){await new Promise(resolve=>setTimeout(resolve,1200*(attempt+1)));return deezer(path,params,attempt+1);}
+   throw Object.assign(Error('Deezer '+String(data.error.type||'API')+': '+String(data.error.message||'indisponible').slice(0,140)),{providerCode:data.error.code});
+  }
+  await cache?.put(key,new Response(raw,{headers:{'Content-Type':'application/json','Cache-Control':'public, max-age=300'}}));
+  return data;
+ }
  return response.json();
 }
 async function boundedProviderBody(response,max){const reader=response.body.getReader();let size=0;const chunks=[];try{while(true){const {value,done}=await reader.read();if(done)break;size+=value.byteLength;if(size>max){await reader.cancel();throw Error('Réponse trop grande');}chunks.push(value);}}finally{reader.releaseLock();}const bytes=new Uint8Array(size);let at=0;for(const b of chunks){bytes.set(b,at);at+=b.byteLength;}return new TextDecoder().decode(bytes);}
@@ -72,10 +83,17 @@ export function previewSearchTitle(reference){
  return work&&wrapped&&musicExact(wrapped[1])===musicExact(work)?wrapped[2].trim():title;
 }
 const guestSuffix=/\s+\(\s*(?:feat\.?|featuring|ft\.?|duet with|with)\s+([^()]+)\)\s*$/i;
-const providerTitleParts=item=>{const title=String(item.title||''),guest=title.match(guestSuffix);return {title:guest?title.slice(0,guest.index):title,guests:guest?creditParts(guest[1]):[]};};
+const soundtrackSuffix=/\s*\(\s*(?:de\s+[«"“]|from\s+[«"“]|bande originale|original motion picture|soundtrack|version fran[çc]aise)[^()]*\)\s*$/i;
+const providerTitleParts=item=>{let title=String(item.title||'').trim();let cleaned;do{cleaned=title;title=title.replace(soundtrackSuffix,'').trim();}while(title!==cleaned);const guest=title.match(guestSuffix);return {title:guest?title.slice(0,guest.index).trim():title,guests:guest?creditParts(guest[1]):[]};};
+function deezerArtistMatches(rowArtist,wantedArtist){
+ const cleaned=cleanArtistCredit(wantedArtist),candidate=cleanArtistCredit(rowArtist);
+ if(creditKey(candidate)===creditKey(cleaned))return true;
+ if(equalCredits(cleaned,[candidate]))return true;
+ return creditParts(cleaned).map(creditKey).includes(creditKey(candidate));
+}
 function deezerCreditMatch(item,reference){
- const wanted=reference.artist,primary=item.artist?.name;
- if(creditKey(primary)===creditKey(wanted))return true;
+ const wanted=cleanArtistCredit(reference.artist),primary=cleanArtistCredit(item.artist?.name);
+ if(creditKey(primary)===creditKey(wanted)||equalCredits(wanted,[primary]))return true;
  const contributors=(item.contributors||[]).filter(v=>!v.role||/^(main|featured|artist)$/i.test(v.role)).map(v=>v.name);
  const guests=providerTitleParts(item).guests;
  // A suffix describes a collaboration, not a remix or live version.
@@ -84,7 +102,7 @@ function deezerCreditMatch(item,reference){
 }
 function deezerTitleMatch(item,reference){
  const wanted=musicExact(previewSearchTitle(reference)),parts=providerTitleParts(item);
- return musicExact(item.title)===wanted||parts.guests.length>0&&musicExact(parts.title)===wanted||identifiedRadioTitle(item,reference,previewSearchTitle(reference));
+ return musicExact(item.title)===wanted||musicExact(parts.title)===wanted||identifiedRadioTitle(item,reference,previewSearchTitle(reference));
 }
 function deezerVersionMatch(item,reference){
  const version=versionFromDeezer(providerTitleParts(item).title,item.title_version,null);
@@ -92,7 +110,7 @@ function deezerVersionMatch(item,reference){
 }
 const deezerCandidateMatch=(item,reference)=>deezerTitleMatch(item,reference)&&deezerCreditMatch(item,reference)&&deezerVersionMatch(item,reference);
 export async function libraryPreviewMatch(reference){
- const title=previewSearchTitle(reference),artist=String(reference.artist||''),primary=creditParts(artist)[0]||artist;
+ const title=previewSearchTitle(reference),artist=cleanArtistCredit(reference.artist),primary=creditParts(artist)[0]||artist;
  let found=false,uncertain=false;
  if(/^\d{1,20}$/.test(reference.deezerId||'')){
   try{const item=await deezer('/track/'+reference.deezerId);if(String(item.id)===reference.deezerId&&deezerCandidateMatch(item,reference)){found=true;const mapped=track(item);if(mapped)return {status:'found',hit:mapped};}}
@@ -107,10 +125,10 @@ export async function libraryPreviewMatch(reference){
  let details=0;
  const candidates=response.data.filter(row=>deezerTitleMatch(row,reference)).sort((a,b)=>Number(musicExact(b.title)===musicExact(title))-Number(musicExact(a.title)===musicExact(title)));
  for(const row of candidates){
-  const name=creditKey(row.artist?.name);
-  if(name!==creditKey(artist)&&!creditParts(artist).map(creditKey).includes(name))continue;
+  if(!deezerArtistMatches(row.artist?.name,artist))continue;
   let item=row;
-  if(name!==creditKey(artist)||reference.isrc){
+  const exactArtist=creditKey(cleanArtistCredit(row.artist?.name))===creditKey(artist)||equalCredits(artist,[row.artist?.name]);
+  if(!exactArtist||reference.isrc){
    if(details++>=8){uncertain=true;continue;}
    if(!/^\d{1,20}$/.test(String(row.id||'')))continue;
    try{item=await deezer('/track/'+row.id);}catch(error){if(error.providerCode===800)continue;throw error;}
@@ -137,23 +155,29 @@ async function deezerImportAlbum(id,batch){
  if(String(value.id)===id){if(playlistAlbumMemo.size>=500)playlistAlbumMemo.delete(playlistAlbumMemo.keys().next().value);playlistAlbumMemo.set(id,{value,until:Date.now()+3600000});}
  return value;
 }
+const reissueAlbumPattern=/\b(?:best of|greatest hits|anthology|collection|essential|gold|ultimate|deluxe|super deluxe|anniversary|remaster(?:ed)?|live|karaoke|tribute|soundtrack|motion picture|this is it|hits|legacy|playlist|compil|coffret|intégrale|l['’]essentiel)\b/i;
+function earliestIsoDate(...values){
+ const valid=values.filter(v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number(v.slice(0,4))>=1900).sort();
+ return valid[0]||'9999-99-99';
+}
 export async function deezerLibraryMetadata(input, albumCache, suppliedTrack, options={}){
- let providerId=input.deezerId,t=suppliedTrack,editionAmbiguous=false,recordingConsensus=false,choices=[];
- if(!providerId&&validMusicIsrc(input.isrc)&&creditParts(input.artist).length<=1){
+ let providerId=input.deezerId,t=suppliedTrack,editionAmbiguous=false,recordingConsensus=false,earliestSelected=false,choices=[];
+ const canAutoEarliest=Boolean(options.preferEarliest&&!input.deezerId&&!input.isrc&&!input.album&&!input.deezerAlbumId&&!input.deezerAssociation?.albumId);
+ if(!providerId&&validMusicIsrc(input.isrc)&&creditParts(cleanArtistCredit(input.artist)).length<=1){
   try{const item=await deezer('/track/isrc:'+input.isrc.toUpperCase());
    if(sameMusicIsrc(input.isrc,item.isrc)&&deezerCandidateMatch(item,input)&&matchingMetadataEdition(item,input)&&/^\d{1,20}$/.test(String(item.id))){t=item;providerId=String(item.id);}
   }catch(error){if(error.providerCode!==800)throw error;}
  }
  if(!providerId){
-  const artist=String(input.artist||''),parts=creditParts(artist),multi=parts.length>1;
-  const found=await deezer('/search',{q:(multi?previewSearchTitle(input)+' '+parts[0]:artist+' '+input.title).slice(0,180),limit:40});
+  const artist=cleanArtistCredit(input.artist),parts=creditParts(artist),multi=parts.length>1;
+  const found=await deezer('/search',{q:(multi?previewSearchTitle(input)+' '+parts[0]:artist+' '+previewSearchTitle(input)).slice(0,180),limit:40});
   if(!Array.isArray(found.data))throw Error('Réponse Deezer invalide.');
-  const rows=[...new Map(found.data.filter(row=>deezerTitleMatch(row,input)&&/^\d{1,20}$/.test(String(row.id))&&(creditKey(row.artist?.name)===creditKey(artist)||multi&&parts.map(creditKey).includes(creditKey(row.artist?.name)))).map(row=>[String(row.id),row])).values()];
+  const rows=[...new Map(found.data.filter(row=>deezerTitleMatch(row,input)&&/^\d{1,20}$/.test(String(row.id))&&deezerArtistMatches(row.artist?.name,artist)).map(row=>[String(row.id),row])).values()];
   let matches=rows;
   if(multi||options.strictEdition&&input.isrc){
-   if(rows.length>10)return {id:input.id,choices:rows.slice(0,8).map(row=>({providerId:String(row.id),album:String(row.album?.title||'').slice(0,120)}))};
+   if(rows.length>10&&!canAutoEarliest)return {id:input.id,choices:rows.slice(0,8).map(row=>({providerId:String(row.id),album:String(row.album?.title||'').slice(0,120)}))};
    matches=[];
-   for(const row of rows){
+   for(const row of rows.slice(0,canAutoEarliest?5:10)){
     let detail;try{detail=await deezer('/track/'+row.id);}catch(error){if(error.providerCode===800)continue;throw error;}
     if(String(detail.id)===String(row.id)&&deezerCandidateMatch(detail,input))matches.push(detail);
    }
@@ -164,15 +188,51 @@ export async function deezerLibraryMetadata(input, albumCache, suppliedTrack, op
   else if(input.album&&(input.isrc||matches.some(row=>musicExact(row.album?.title)===musicExact(input.album))))matches=matches.filter(row=>musicExact(row.album?.title)===musicExact(input.album));
   const keyOf=row=>{const url=libraryArtwork(row.album?.cover_medium||row.album?.cover_big);return url&&(url.match(/\/images\/cover\/([^/]+)\//i)?.[1]||url);};
   const coverKeys=matches.map(keyOf);
-  if(matches.length!==1&&(options.strictEdition||!matches.length||coverKeys.some(key=>!key)||new Set(coverKeys).size!==1)){
-   // Identical ISRCs can establish the recording, but not an arbitrary cover.
+  if(matches.length===0)return {id:input.id,choices:[]};
+  if(matches.length!==1&&(options.strictEdition||coverKeys.some(key=>!key)||new Set(coverKeys).size!==1)){
    const codes=new Set(matches.map(row=>String(row.isrc||'').toUpperCase()));
-   if(!options.strictEdition||matches.length<2||codes.size!==1||!(/^[A-Z]{2}[A-Z0-9]{3}\d{7}$/.test([...codes][0])))return {id:input.id,choices:candidateChoices()};
-   recordingConsensus=true;editionAmbiguous=true;choices=candidateChoices();
-   matches.sort((a,b)=>Number(Boolean(track(b)))-Number(Boolean(track(a)))||String(a.release_date||'9999').localeCompare(String(b.release_date||'9999'))||Number(a.id)-Number(b.id));
+   const sameIsrc=matches.length>=2&&codes.size===1&&/^[A-Z]{2}[A-Z0-9]{3}\d{7}$/.test([...codes][0]);
+   if(canAutoEarliest){
+    const seenAlbums=new Set(),unique=[];
+    for(const row of matches){
+     const aid=String(row.album?.id||row.id);
+     if(seenAlbums.has(aid))continue;
+     seenAlbums.add(aid);unique.push(row);
+    }
+    const baseTitle=musicExact(previewSearchTitle(input));
+    unique.sort((a,b)=>Number(reissueAlbumPattern.test(a.album?.title||''))-Number(reissueAlbumPattern.test(b.album?.title||''))||Number(musicExact(b.album?.title)===baseTitle)-Number(musicExact(a.album?.title)===baseTitle)||Number(Boolean(track(b)))-Number(Boolean(track(a)))||Number(a.id)-Number(b.id));
+    const pool=unique.slice(0,5);
+    const cache=albumCache||new Map();
+    const valid=[];
+    for(const row of pool){
+     let detail=row;
+     if(!detail.release_date){try{const fetched=await deezer('/track/'+row.id);if(String(fetched.id)===String(row.id)&&deezerCandidateMatch(fetched,input))detail=fetched;}catch(error){if(error.providerCode===800)continue;if(error.providerCode===4)break;}}
+     let album=null;
+     const aid=String(detail.album?.id||'');
+     if(/^\d{1,20}$/.test(aid)){try{album=await deezerImportAlbum(aid,cache);}catch(error){if(error.providerCode===4)break;}}
+     const effectiveDate=earliestIsoDate(detail.release_date,album?.release_date);
+     const isCompilation=album?.record_type==='compilation'||reissueAlbumPattern.test(detail.album?.title||'');
+     valid.push({detail,album,effectiveDate,isCompilation,hasPreview:Boolean(track(detail)),hasCover:Boolean(libraryArtwork(detail.album?.cover_medium||detail.album?.cover_big))});
+    }
+    if(!valid.length)return {id:input.id,choices:candidateChoices()};
+    valid.sort((a,b)=>a.effectiveDate.localeCompare(b.effectiveDate)||Number(a.isCompilation)-Number(b.isCompilation)||Number(b.hasPreview)-Number(a.hasPreview)||Number(b.hasCover)-Number(a.hasCover)||Number(a.detail.id)-Number(b.detail.id));
+    t=valid[0].detail;
+    providerId=String(t.id);
+    earliestSelected=true;
+    recordingConsensus=sameIsrc;
+    editionAmbiguous=false;
+    choices=candidateChoices();
+   }else{
+    // Identical ISRCs can establish the recording, but not an arbitrary cover.
+    if(!options.strictEdition||!sameIsrc)return {id:input.id,choices:candidateChoices()};
+    recordingConsensus=true;editionAmbiguous=true;choices=candidateChoices();
+    matches.sort((a,b)=>Number(Boolean(track(b)))-Number(Boolean(track(a)))||String(a.release_date||'9999').localeCompare(String(b.release_date||'9999'))||Number(a.id)-Number(b.id));
+   }
   }
-  providerId=String(matches[0].id);
-  if(multi||options.strictEdition&&input.isrc)t=matches[0];
+  if(!providerId){
+   providerId=String(matches[0].id);
+   if(multi||options.strictEdition&&input.isrc)t=matches[0];
+  }
  }
  if(!/^\d{1,20}$/.test(providerId))throw Error('Référence Deezer invalide.');
  try{t=t||await deezer('/track/'+providerId);}
@@ -186,8 +246,10 @@ export async function deezerLibraryMetadata(input, albumCache, suppliedTrack, op
   if(String(album.id)!==albumId)genreRetry=true;
   else {genreLabels=(album.genres?.data||[]).map(g=>String(g.name||'').trim().slice(0,100)).filter(Boolean).slice(0,12);albumLabel=String(album.label||'').slice(0,180);albumArtist=String(album.artist?.name||'').slice(0,180);albumYear=Number(String(album.release_date||'').match(/^\d{4}/)?.[0])||0;releaseDate=/^\d{4}-\d{2}-\d{2}$/.test(album.release_date||'')?album.release_date:null;releaseType=['album','single','ep','compilation','live','soundtrack'].includes(album.record_type)?album.record_type:null;}
  }catch(error){genreRetry=error.providerCode!==800;}
+ const firstTrackDate=/^\d{4}-\d{2}-\d{2}$/.test(t.release_date||'')?t.release_date:null;
+ if(earliestSelected&&firstTrackDate&&(!releaseDate||firstTrackDate<releaseDate)){releaseDate=firstTrackDate;albumYear=Number(firstTrackDate.slice(0,4))||albumYear;}
 
- return {id:input.id,providerId,editionAmbiguous,recordingConsensus,choices,albumId:/^\d{1,20}$/.test(albumId)?albumId:null,album:String(t.album?.title||'').slice(0,180),genreLabels,albumLabel,albumArtist,releaseDate,releaseYear:albumYear>=1900&&albumYear<=new Date().getFullYear()?albumYear:null,releaseType,versionType:versionFromDeezer(providerTitleParts(t).title,t.title_version,releaseType),durationSeconds:Number.isFinite(t.duration)&&t.duration>=0?t.duration:null,metadataRetry:genreRetry,artwork:libraryArtwork(t.album?.cover_medium||t.album?.cover_big),explicit:!!t.explicit_lyrics,
+ return {id:input.id,providerId,editionAmbiguous,recordingConsensus,earliestSelected,choices,albumId:/^\d{1,20}$/.test(albumId)?albumId:null,album:String(t.album?.title||'').slice(0,180),genreLabels,albumLabel,albumArtist,releaseDate,releaseYear:albumYear>=1900&&albumYear<=new Date().getFullYear()?albumYear:null,releaseType,versionType:versionFromDeezer(providerTitleParts(t).title,t.title_version,releaseType),durationSeconds:Number.isFinite(t.duration)&&t.duration>=0?t.duration:null,metadataRetry:genreRetry,artwork:libraryArtwork(t.album?.cover_medium||t.album?.cover_big),explicit:!!t.explicit_lyrics,
   hasPreview:Boolean(track(t)),isrc:/^[A-Z]{2}[A-Z0-9]{3}\d{7}$/i.test(t.isrc||'')?String(t.isrc).toUpperCase():null,proposedYear:Number.isInteger(year)&&year>=1900&&year<=new Date().getFullYear()?year:0};
 }
 // Catalogue discovery includes records whose excerpts are unavailable.

@@ -183,3 +183,49 @@ test('ISRC : ne prend ni une autre version ni une autre édition déjà choisie'
   const result=await deezerLibraryMetadata(input,new Map(),undefined,{strictEdition:true});assert.equal(result.providerId,undefined);
  }finally{globalThis.fetch=previous;}
 });
+
+test('preferEarliest : choisit la première sortie studio, gère les duos et suffixes VF/BO',async()=>{
+ const {libraryPreviewMatch}=await import('../src/catalog.js');
+ const previous=globalThis.fetch;
+ const bjTracks=[
+  {id:4603408,title:'Billie Jean',isrc:'USSM19902991',release_date:'2009-10-26',artist:{name:'Michael Jackson'},album:{id:10,title:"Michael Jackson's This Is It",cover_medium:'https://e-cdn-images.dzcdn.net/images/cover/a/250x250.jpg'},preview:'https://audio.dzcdn.net/a.mp3'},
+  {id:831313,title:'Billie Jean',isrc:'USSM19902991',release_date:'1983-08-01',artist:{name:'Michael Jackson'},album:{id:11,title:'Thriller',cover_medium:'https://e-cdn-images.dzcdn.net/images/cover/b/250x250.jpg'},preview:'https://audio.dzcdn.net/b.mp3'},
+  {id:8164626,title:'Billie Jean',isrc:'USSM18200001',release_date:'1995-06-16',artist:{name:'Michael Jackson'},album:{id:12,title:'HIStory',cover_medium:'https://e-cdn-images.dzcdn.net/images/cover/c/250x250.jpg'},preview:'https://audio.dzcdn.net/c.mp3'}
+ ];
+ const albums={
+  10:{id:10,title:"Michael Jackson's This Is It",record_type:'album',release_date:'2009-10-26',artist:{name:'Michael Jackson'},genres:{data:[{name:'Pop'}]}},
+  11:{id:11,title:'Thriller',record_type:'album',release_date:'1983-08-01',artist:{name:'Michael Jackson'},genres:{data:[{name:'Pop'}]}},
+  12:{id:12,title:'HIStory',record_type:'compilation',release_date:'1995-06-16',artist:{name:'Michael Jackson'},genres:{data:[{name:'Pop'}]}}
+ };
+ try{
+  let quotaOnce=true;
+  globalThis.fetch=async input=>{
+   const url=new URL(input);
+   if(url.pathname==='/search'){
+    const q=url.searchParams.get('q');
+    if(q==='Michael Jackson Billie Jean'){
+     if(quotaOnce){quotaOnce=false;return Response.json({error:{type:'Exception',code:4,message:'Quota limit exceeded'}});}
+     return Response.json({data:bjTracks.map(({release_date,...r})=>r)});
+    }
+    if(q==='Bienvenue chez moi Bigflo')return Response.json({data:[{id:714,title:'Bienvenue chez moi',isrc:'FRUM71801990',artist:{name:'Bigflo & Oli'},album:{id:20,title:'La vie de rêve',cover_medium:'https://e-cdn-images.dzcdn.net/images/cover/d/250x250.jpg'},preview:'https://audio.dzcdn.net/d.mp3'}]});
+    if(q==='Anaïs Delva Libérée, délivrée'||q==='Libérée, délivrée Anaïs Delva')return Response.json({data:[{id:724,title:'Libérée, Délivrée (De "La Reine des Neiges"/Bande Originale Française)',isrc:'USWD11366438',artist:{name:'Anaïs Delva'},album:{id:30,title:'La Reine des Neiges',cover_medium:'https://e-cdn-images.dzcdn.net/images/cover/e/250x250.jpg'},preview:'https://audio.dzcdn.net/e.mp3'}]});
+    return Response.json({data:[]});
+   }
+   if(url.pathname.startsWith('/track/')){
+    const id=url.pathname.split('/').pop();
+    const hit=[...bjTracks,{id:714,title:'Bienvenue chez moi',isrc:'FRUM71801990',release_date:'2019-07-18',artist:{name:'Bigflo & Oli'},album:{id:20,title:'La vie de rêve',cover_medium:'https://e-cdn-images.dzcdn.net/images/cover/d/250x250.jpg'},preview:'https://audio.dzcdn.net/d.mp3'},{id:724,title:'Libérée, Délivrée (De "La Reine des Neiges"/Bande Originale Française)',isrc:'USWD11366438',release_date:'2014-05-06',artist:{name:'Anaïs Delva'},album:{id:30,title:'La Reine des Neiges',cover_medium:'https://e-cdn-images.dzcdn.net/images/cover/e/250x250.jpg'},preview:'https://audio.dzcdn.net/e.mp3'}].find(x=>String(x.id)===id);
+    return Response.json(hit);
+   }
+   if(url.pathname.startsWith('/album/'))return Response.json(albums[url.pathname.split('/').pop()]||{id:Number(url.pathname.split('/').pop()),record_type:'album',release_date:'2019-07-18',genres:{data:[]}});
+   throw Error('Requête imprévue : '+url.pathname);
+  };
+  const bj=await deezerLibraryMetadata({id:'bj',title:'Billie Jean',artist:'Michael Jackson'},new Map(),undefined,{strictEdition:true,preferEarliest:true});
+  assert.equal(bj.providerId,'831313');assert.equal(bj.album,'Thriller');assert.equal(bj.releaseDate,'1983-08-01');
+  assert.equal(bj.earliestSelected,true);assert.equal(bj.editionAmbiguous,false);assert.ok(bj.artwork);
+  assert.equal((await libraryPreviewMatch({title:'Bienvenue chez moi',artist:'Bigflo et Oli'})).hit.id,'714');
+  assert.equal((await libraryPreviewMatch({title:'Libérée, délivrée',artist:'Anaïs Delva (VF)'})).hit.id,'724');
+  const bo=await deezerLibraryMetadata({id:'bo',title:'Libérée, délivrée',artist:'Anaïs Delva (VF)'},new Map(),undefined,{strictEdition:true,preferEarliest:true});
+  assert.equal(bo.providerId,'724');assert.ok(bo.artwork);
+ }finally{globalThis.fetch=previous;}
+});
+

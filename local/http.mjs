@@ -15,7 +15,8 @@ export function requestURL(req){
  const host=req.headers.host;
  if(typeof host!=='string'||!host||/[\s\\/@?#]/.test(host))throw Error('Hôte invalide');
  if(typeof req.url!=='string'||!req.url.startsWith('/')||req.url.startsWith('//')||/[\\#\x00-\x20\x7f]/.test(req.url)||/%(?![0-9a-f]{2})/i.test(req.url))throw Error('Adresse invalide');
- return new URL('http://'+host+req.url);
+ const proto=String(req.headers['x-forwarded-proto']||'').split(',')[0].trim()==='https'?'https':'http';
+ return new URL(proto+'://'+host+req.url);
 }
 export function asRequest(req){
  const url=requestURL(req);

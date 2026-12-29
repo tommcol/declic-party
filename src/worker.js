@@ -193,7 +193,8 @@ async function verificationStep(owner,env,url,allowed){
     if(!allowed())return {job:next.job};
     const policy=next.job.automation?.settings;
     let candidate;
-    const metadata=async(track,fields)=>{const m=await (candidate??=deezerLibraryMetadata({...track,deezerId:track.creditCorrected?null:track.deezerId},new Map(),undefined,{albumDetails:fields.includes("genre")||fields.includes("album"),strictEdition:true}));return m;};
+    const albumCache=new Map();
+    const metadata=async(track,fields)=>{const m=await (candidate??=deezerLibraryMetadata({...track,deezerId:track.creditCorrected?null:track.deezerId},albumCache,undefined,{albumDetails:fields.includes("genre")||fields.includes("album"),strictEdition:true,preferEarliest:true}));return m;};
     const results=t?await inspectVerification(next,{
      mp3Configured:env.musicAssistant?.configured()?.mp3Configured,
      classify:async track=>{
@@ -219,9 +220,13 @@ async function verificationStep(owner,env,url,allowed){
      year:(isrc,track)=>env.musicAssistant.musicBrainzYear(isrc,track.title,track.artist,{strict:true}),
      audio:async track=>{
       if(!policy)return libraryPreviewMatch({...track,deezerId:track.creditCorrected?null:track.deezerId,isrc:track.creditCorrected?null:track.isrc});
-      const m=await metadata(track,[]);if(!m.providerId)return {hit:null,status:m.choices?.length?'ambiguous':'no-match'};
-      const match=await libraryPreviewMatch({...track,deezerId:m.providerId});
-      return {hit:match.hit?.id===m.providerId?match.hit:null,status:match.status,metadata:m};
+      const m=await metadata(track,[]);
+      if(m.providerId){
+       const match=await libraryPreviewMatch({...track,deezerId:m.providerId});
+       if(match.hit?.id===m.providerId)return {hit:match.hit,status:match.status,metadata:m};
+      }
+      const fallback=await libraryPreviewMatch({...track,deezerId:track.creditCorrected?null:track.deezerId,isrc:track.creditCorrected?null:track.isrc});
+      return fallback.hit?{hit:fallback.hit,status:fallback.status,metadata:m.providerId?m:{providerId:fallback.hit.id,albumId:null,album:null,isrc:null,earliestSelected:false,editionAmbiguous:true,recordingConsensus:false}}:{hit:null,status:fallback.status==='no-match'&&m.choices?.length?'ambiguous':fallback.status};
      },
      checkArtwork:async image=>{
       const target=new URL(image);if(target.protocol!=='https:'||!target.hostname.endsWith('.dzcdn.net'))throw Error('Adresse image non reconnue.');
@@ -585,7 +590,11 @@ async function libraryRoute(req,env,url){
     }catch{failed++;attempts.push({key:row.key,status:'temporary'});}
    }
   }else{
-   const found=await Promise.allSettled(inventory.batch.map(deezerLibraryMetadata)),rows=[];
+   const albumCache=new Map(),found=[];
+   for(let i=0;i<inventory.batch.length;i+=2){
+    found.push(...await Promise.allSettled(inventory.batch.slice(i,i+2).map(item=>deezerLibraryMetadata(item,albumCache,undefined,{preferEarliest:true}))));
+   }
+   const rows=[];
    found.forEach((result,index)=>{
     const row=inventory.batch[index];
     if(result.status==='rejected'){failed++;attempts.push({key:row.key,status:'temporary'});}

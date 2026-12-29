@@ -19,6 +19,7 @@ export function automationConfidence(track,candidate,policy){
  if(expected&&candidate.albumId&&String(expected)!==String(candidate.albumId))return {score:0,level:'uncertain',criteria:['Édition différente']};
  if(track.album&&candidate.album&&candidateNorm(track.album)!==candidateNorm(candidate.album))score=Math.min(score,64);
  if(candidate.recordingConsensus&&!track.isrc&&!id&&!track.album&&!expected){score=Math.max(score,90);criteria.push('Même ISRC dans plusieurs éditions concordantes : enregistrement identifié');}
+ if(candidate.earliestSelected&&!track.isrc&&!id&&!track.album&&!expected){score=Math.max(score,90);criteria.push('Première sortie identifiée (titre, artiste et version exacts)');}
  score=Math.min(score,100);
  return {score,level:score>=policy.high?'reliable':score>=policy.probable?'probable':'uncertain',criteria};
 }
@@ -132,7 +133,7 @@ export async function inspectVerification({track:t,fields,shared={}},services){
      const r=verificationCompareValue(t.album,m.album);
      putMetadata('album',sameEdition&&!t.releaseMbid?{...r,fill:albumFill(m)}:{...r,status:'review',detail:'Édition différente ou à confirmer'});
     }
-    if(need.includes('identifiers'))putMetadata('identifiers',{...verificationCompareValue(t.isrc,m.isrc),fill:{...presentEntries(m,['isrc']),...(String(t.deezerId||'')===String(m.providerId)||t.isrc&&m.isrc&&t.isrc.toUpperCase()===m.isrc.toUpperCase()?presentEntries(m,['versionType','durationSeconds']):{})}});
+    if(need.includes('identifiers'))putMetadata('identifiers',{...verificationCompareValue(t.isrc,m.isrc),fill:{...presentEntries(m,['isrc']),...(String(t.deezerId||'')===String(m.providerId)||m.earliestSelected||t.isrc&&m.isrc&&t.isrc.toUpperCase()===m.isrc.toUpperCase()?presentEntries(m,['versionType','durationSeconds']):{})}});
     if(need.includes('genre')&&m.editionAmbiguous)putMetadata('genre',verificationOutcome('review','Deezer','Genre de l’édition proposée à confirmer',{value:m.genreLabels}));
     else if(need.includes('genre'))putMetadata('genre',m.metadataRetry?verificationTemporary('Deezer','Informations album temporairement indisponibles'):{...verificationCompareValue(t.genreLabels,m.genreLabels),fill:{genreLabels:m.genreLabels}});
     if(need.includes('year')){
