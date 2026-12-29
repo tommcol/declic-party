@@ -930,6 +930,7 @@ async function libraryRoute(req,env,url){
     return json(result,result.ok?200:409);
    }
    let record=data.force===true?null:await library.deezerEnrichmentCache(key);
+   if(record?.hit?.isrc&&record.hit.statuses?.originalYear==='temporary')record=null;
    const cached=Boolean(record);
    if(!record){
     let result;
