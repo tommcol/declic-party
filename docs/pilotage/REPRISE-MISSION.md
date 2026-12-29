@@ -1,5 +1,9 @@
 # Reprise de la mission
 
+## Music Studio — 29 décembre 2026
+
+Révision testée 3a93bfd sur show-experience. Réparation Deezer et recherche des reprises documentées dans ARCHITECTURE.md. Tests ciblés 5/5 puis npm run check 447/447, audit:local sans vulnérabilité signalée sous Node 24. Services simulés, aucune donnée réelle modifiée. À vérifier sur installation locale avec playlist réelle, écoute et affichage des propositions.
+
 ## Installation Windows x64 — 29 décembre 2026
 
 Version 2.0, show-experience 36228d5. [Exécution Windows réussie](https://github.com/tommcol/declic-party/actions/runs/52509700633), archive GitHub 18139369015. Le premier essai 1add238 omettait le dépôt Git masqué. Jeu, Node 22, npm, Git et outils audio embarqués. Neuf tests ciblés réussis. Installation silencieuse avec ancien lanceur seul, seconde installation avec conservation du fichier témoin, copie Git propre, démarrage par raccourci avec PATH limité, console 3099, pages 3101 et 3102 et arrêt confirmés. Ouverture automatique du navigateur désactivée pendant la recette. PC de Thomas et médias personnels non testés. Voir docs/INSTALLATION-MAINTENANCE.md.

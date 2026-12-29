@@ -82,4 +82,21 @@ test('Import Deezer : snapshot, sélection, reprise persistante, versions, ordre
  assert.equal((await request('')).deezerSources.find(s=>s.sourceId==='99').name,'Ma playlist');
  assert.equal((await request('/tracks?playlist=mix&review=genre&q=Nouveau+après')).total,1);
  await action('undo');assert.equal((await request('/tracks?playlist='+id)).total,4);
+
+ const missing=track(81007,'Réparation','test',{preview:null});
+ remote=[missing];
+ const draft3=await action('prepare',{id:'99'});
+ await action('commit-simple',{jobId:draft3.id,skipped:[]});
+ byId.set('81007',track(81007,'Réparation','test',{isrc:'FRABC2600007'}));
+ async function repair(){
+  const preview=await action('prepare',{id:'99'});
+  await action('start',{jobId:preview.id,skipped:[]});
+  return (await action('step',{jobId:preview.id})).report;
+ }
+ const fixed=await repair();
+ assert.equal(fixed.added,0);assert.equal(fixed.repaired,1);
+ assert.equal(fixed.recoveredAudio,1);assert.equal(fixed.recoveredIsrc,1);
+ const restoredTrack=(await request('/tracks?playlist=mix&q=Réparation')).tracks.find(t=>t.artist==='test');
+ assert.equal(restoredTrack.isrc,'FRABC2600007');assert.ok(restoredTrack.preview);
+ assert.equal((await repair()).repaired,0);
 });

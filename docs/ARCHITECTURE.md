@@ -46,3 +46,6 @@ Si le serveur est indisponible, vérifier service, port, connexion et espace dis
 ## Périmètre du chantier 05
 
 Le code des anciennes interfaces `public/solo.html` et `public/solo.js`, non distribuées par le build, a été retiré ; l'URL historique reste redirigée vers l'accueil et les tests du moteur solo conservés. Les prototypes documentés, données historiques de quiz, ressources artistiques et laboratoires restent conservés. Les grandes CSS et modules Music Studio ne sont pas réécrits : leur découpage exige des vérifications visuelles et fonctionnelles spécifiques. La dépendance serveur `ws` est mise à jour indépendamment des outils Cloudflare de développement.
+
+### Music Studio — réparation par import Deezer
+Sur une playlist, le studio utilise le traitement par lots existant si des détails manquent. Une référence identique peut compléter une fiche sans changer son identifiant. Les conflits et sélections manuelles restent protégés. Le bilan compare les données disponibles avant et après import, sans tester la lecture à distance. Le bouton « Original et reprises » utilise les relations MusicBrainz et leur cache. Les vérifications d’identité, d’identifiants ou d’année consultent aussi les relations des titres studio disposant d’un ISRC. Une proposition nécessite confirmation et présence des deux titres dans la bibliothèque.

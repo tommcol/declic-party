@@ -259,8 +259,8 @@ async function verificationStep(owner,env,url,allowed){
     if(!allowed())return {job:next.job};
     const result=await library.verificationFinish(next.job.id,next.job.cursor,expected,results);
     // Reuse the persistent relation cache; never look up without a reliable recording code.
-    if(t?.isrc&&['live','unplugged','acoustic'].includes(t.versionType)&&next.fields?.some(f=>['identity','identifiers','year'].includes(f))&&env.musicAssistant&&allowed()){
-     try{const item=await library.musicRelationTrack(t.id);if(item&&!item.result){const relation=await env.musicAssistant.musicBrainzVersions(item);if(allowed())await library.saveMusicRelations(item.id,item.isrc,relation);}}catch{/* External lookup unavailable; no invented relation. */}
+    if(t&&next.fields?.some(f=>['identity','identifiers','year'].includes(f))&&env.musicAssistant&&allowed()){
+     try{const item=await library.musicRelationTrack(t.id);if(item?.isrc&&!item.result&&!item.confirmedCover){const relation=await env.musicAssistant.musicBrainzVersions(item);if(allowed())await library.saveMusicRelations(item.id,item.isrc,relation);}}catch{/* External lookup unavailable; no invented relation. */}
     }
     return result;
    }finally{verificationBusy.delete(owner);}
