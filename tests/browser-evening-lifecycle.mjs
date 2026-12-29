@@ -26,6 +26,8 @@ try{
  });
  assert.equal(centered,true);
  await page.locator('[data-action="create-evening"]:enabled').click();
+ await page.locator('.evening-salon').waitFor();
+ await page.locator('[data-action="salon-choose"]:enabled').click();
  await page.locator('#music-games').waitFor();
  const diagnostic=page.locator('.evening-preflight');
  await diagnostic.locator('summary').click();
@@ -68,6 +70,8 @@ try{
  assert.equal((await api()).active.code,initial);
  await page.locator('[data-action="create-evening"]').click();
  await page.locator('[data-action="confirm-evening"]').click();
+ await page.locator('.evening-salon').waitFor();
+ await page.locator('[data-action="salon-choose"]:enabled').click();
  await page.locator('#music-games').waitFor();
  assert.notEqual((await api()).active.code,initial);
  await page.reload();

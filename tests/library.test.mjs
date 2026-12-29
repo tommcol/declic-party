@@ -205,6 +205,13 @@ test('Le catalogue local croise les filtres, conserve les références et retrou
  }
  assert.equal((await request('/tracks?origin=to-edit',undefined,undefined,400)).error,'Recherche ou filtres invalides.');
  assert.equal((await request('/tracks?origin=intl&artists='+santa.id)).total,0);
+ const combined=await request('/candidates?playlist=fr&playlist=rock&combine=mix');
+ const union=new Set();
+ for(const id of ['fr','rock']){
+  for(const track of (await request('/candidates?playlist='+id)).tracks)union.add(track.id);
+ }
+ assert.equal(combined.tracks.length,union.size);
+ assert.deepEqual(new Set(combined.tracks.map(t=>t.id)),union);
  const shortcut=await request('/candidates?playlist=fr&playlist=rock&playlist=1980');
  assert.deepEqual(shortcut.tracks,(await request('/candidates?'+filtered[0][0])).tracks);
  const filters={origin:['fr'],genres:['rock'],period:['1980']};

@@ -31,6 +31,8 @@ try {
 
  await host.goto(origin);
  await host.locator('[data-action="create-evening"]').click();
+ await host.locator('.evening-salon').waitFor();
+ await host.locator('[data-action="salon-choose"]:enabled').click();
  await host.locator('#music-games').waitFor();
  const hostKey=await host.evaluate(()=>JSON.parse(localStorage.getItem('declic.hostKey')));
  const response=await fetch(origin+'/api/evening',{headers:{Authorization:'Bearer '+hostKey}});
@@ -198,9 +200,9 @@ try {
   assert.ok(layout.content<=layout.width+1);
  }
  await phone.getByRole('button',{name:/Piano/}).click();
- await phone.getByRole('status').filter({hasText:'Réponse reçue · Piano'}).waitFor();
+ await phone.getByRole('status').filter({hasText:'Réponse reçue'}).locator('strong').filter({hasText:/^Piano$/}).waitFor();
  await phone.reload();
- await phone.getByRole('status').filter({hasText:'Réponse reçue · Piano'}).waitFor();
+ await phone.getByRole('status').filter({hasText:'Réponse reçue'}).locator('strong').filter({hasText:/^Piano$/}).waitFor();
  send({type:'reveal',questionId:question.id});
  await phone.getByRole('heading',{name:'Piano',exact:true}).waitFor();
  send({type:'spectacle',effect:'card',title:'Résultats de la manche',distribution:[1,0,0,0]});
@@ -211,7 +213,13 @@ try {
  assert.equal(await bars.locator('i').first().evaluate(node=>node.style.getPropertyValue('--bar-share')),'1');
  for(const [width,height] of [[1280,1024],[1920,1080],[3840,2160]]){
   await television.setViewportSize({width,height});
-  await television.waitForFunction(expected=>Math.abs(document.querySelector('iframe').getBoundingClientRect().width-expected)<2,Math.min(width,height*16/9));
+  // Keep the production CSP intact. Poll the rectangle from the test process.
+  const deadline=Date.now()+10000;
+  while(Date.now()<deadline){
+   const bounds=await television.locator('iframe').boundingBox();
+   if(bounds&&Math.abs(bounds.width-Math.min(width,height*16/9))<2)break;
+   await new Promise(resolve=>setTimeout(resolve,80));
+  }
   const canvas=await television.locator('iframe').boundingBox();
   assert.ok(Math.abs(canvas.width/canvas.height-16/9)<.002);
   assert.ok(Math.abs(canvas.width-Math.min(width,height*16/9))<2);
@@ -249,6 +257,8 @@ try {
  assert.equal((await fetch(origin+'/api/evening?archive='+code,{headers:{Authorization:'Bearer '+hostKey}})).status,404);
  await host.goto(origin);
  await host.locator('[data-action="create-evening"]').click();
+ await host.locator('.evening-salon').waitFor();
+ await host.locator('[data-action="salon-choose"]:enabled').click();
  await host.locator('#music-games').waitFor();
  assert.deepEqual(await host.evaluate(()=>JSON.parse(localStorage.getItem('declic.playlistSelection'))),[]);
  const fresh=await (await fetch(origin+'/api/evening',{headers:{Authorization:'Bearer '+hostKey}})).json();

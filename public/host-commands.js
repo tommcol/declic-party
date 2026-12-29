@@ -33,7 +33,7 @@ export async function loadVinylArtworkPool(ctx){
 
 export function vinylSelectionKey(ctx){
  const imported=!ctx.selectedPlaylists.length&&ctx.config.catalogFrom==='explorer'?ctx.catalogPool.tracks.map(track=>track.id):[];
- return JSON.stringify([ctx.selectedPlaylists,imported,ctx.config.count,ctx.config.duration,ctx.config.difficulty,ctx.config.themes,ctx.explicitPreference,ctx.wheelPrefs.avoidSongs]);
+ return JSON.stringify([ctx.config.combine,ctx.selectedPlaylists,imported,ctx.config.count,ctx.config.duration,ctx.config.difficulty,ctx.config.themes,ctx.explicitPreference,ctx.wheelPrefs.avoidSongs]);
 }
 
 export async function exactVinylArtwork(ctx,track){
@@ -86,7 +86,7 @@ export function vinylSelectionError(ctx,playable,required){
 }
 
 export function blindKey(ctx){
- return JSON.stringify([ctx.selectedPlaylists,ctx.config.mode,ctx.config.input,ctx.config.challenge,ctx.config.count,ctx.config.duration,ctx.config.difficulty,ctx.config.settings.listening,ctx.config.themes,ctx.explicitPreference,ctx.wheelPrefs.avoidSongs]);
+ return JSON.stringify([ctx.config.combine,ctx.selectedPlaylists,ctx.config.mode,ctx.config.input,ctx.config.challenge,ctx.config.count,ctx.config.duration,ctx.config.difficulty,ctx.config.settings.listening,ctx.config.themes,ctx.explicitPreference,ctx.wheelPrefs.avoidSongs]);
 }
 
 export async function prepareBlind(ctx){
@@ -117,7 +117,7 @@ export async function prepareBlind(ctx){
 }
 
 export function cinemaKey(ctx){
- return JSON.stringify([ctx.selectedPlaylists,ctx.config.catalogFrom,ctx.config.soundtrackCategory,ctx.config.soundtrackChoices,ctx.config.count,ctx.config.duration,ctx.explicitPreference,ctx.wheelPrefs.avoidSongs]);
+ return JSON.stringify([ctx.config.combine,ctx.selectedPlaylists,ctx.config.catalogFrom,ctx.config.soundtrackCategory,ctx.config.soundtrackChoices,ctx.config.count,ctx.config.duration,ctx.explicitPreference,ctx.wheelPrefs.avoidSongs]);
 }
 
 export async function prepareCinema(ctx){
@@ -135,7 +135,7 @@ export async function prepareCinema(ctx){
 }
 
 export function battleKey(ctx){
- return JSON.stringify([ctx.selectedPlaylists,ctx.config.coversDirection,ctx.config.count,ctx.config.duration,ctx.explicitPreference,ctx.wheelPrefs.avoidSongs]);
+ return JSON.stringify([ctx.config.combine,ctx.selectedPlaylists,ctx.config.coversDirection,ctx.config.count,ctx.config.duration,ctx.explicitPreference,ctx.wheelPrefs.avoidSongs]);
 }
 
 export async function prepareBattle(ctx){
@@ -290,6 +290,7 @@ export async function resolvePlaylistSelection(ctx,selection,{allowPartial=false
  const desired=['tyrolien','survival'].includes(ctx.config.musicGame)?(0,ctx.musicalPreparationCount)(ctx.config):required;
  const settings={...ctx.config,count:required,...(ctx.config.musicGame==='covers'?{challenge:'coverChoice',artworkPool:ctx.vinylArtworkPool}:{})};
  const params=new URLSearchParams(selection.map(([id])=>['playlist',id]));
+ if(ctx.config.combine==='mix')params.set('combine','mix');
  const {tracks:references}=await (0,ctx.hostRequest)('/api/library/candidates?'+params);
  const screenSelected=(0,ctx.isScreenSelection)(selection.map(([id])=>id));
  const screenMode=screenSelected&&!['covers','timeline','coversQuiz'].includes(settings.musicGame);

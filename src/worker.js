@@ -1783,7 +1783,7 @@ export class PartyRoom extends DurableObject {
     }
    }
    if(m.type==='host'){if(hash!==s.hostHash)throw Error('Accès animateur refusé');a.role='host';ws.serializeAttachment(a);this.sendState(ws,s,a);return;}
-   if(m.type==='tv'){a.role='tv';ws.serializeAttachment(a);this.sendState(ws,s,a);this.publishPresence(s);return;}
+   if(m.type==='tv'){a.role='tv';a.monitor=m.monitor===true;ws.serializeAttachment(a);this.sendState(ws,s,a);this.publishPresence(s);return;}
    if(m.type==='join'){
     if(a.role==='player'){this.sendState(ws,s,a);return;}
     const {room,player,joined}=await this.joinParticipant(m,now);

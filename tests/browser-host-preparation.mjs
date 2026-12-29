@@ -34,6 +34,17 @@ try{
  host.on('request',request=>{if(request.url().includes('/api/library/candidates?'))candidateRequests++;});
  await host.goto(origin);
  await host.locator('[data-action="create-evening"]:enabled').click();
+ await host.locator('.evening-salon').waitFor();
+ for(const [action,path] of [['screen','/tv'],['cartoucheur-open','/cartoucheur']]){
+  const control=host.locator('.desk-quick-actions [data-action="'+action+'"]');
+  await control.waitFor();
+  const [popup]=await Promise.all([host.waitForEvent('popup'),control.click()]);
+  await popup.waitForURL(url=>url.pathname===path);
+  if(action==='cartoucheur-open')await popup.locator('.cartoucheur-status').filter({hasText:'Connecté'}).waitFor();
+  await popup.close();
+  if(action==='cartoucheur-open')await host.locator('[data-action="close-modal"]').click();
+ }
+ await host.locator('[data-action="salon-choose"]:enabled').click();
  await host.locator('#music-games').waitFor();
  const credential=await host.evaluate(()=>JSON.parse(localStorage.getItem('declic.hostKey')));
  const headers={origin,authorization:'Bearer '+credential,'content-type':'application/json'};
@@ -84,6 +95,8 @@ try{
  await host.locator('.playlist-chip').first().click();
  await host.locator('[data-key="source"][data-value="demo"]').click();
  await host.locator('.setup-music [data-action="setup-step"][data-value="cast"]').click();
+ await host.locator('[data-action="gs-add"]').click();
+ await host.locator('#gs-plan [data-action="gs-load"]').click();
  await host.locator('[data-action="teams-config"][data-value="2"]').click();
  await host.locator('[data-team-admin]').getByText('3 participant(s) · 2 équipes · 0 sans équipe',{exact:true}).waitFor();
  await host.locator('.setup-launch [data-action="launch"]').click();
@@ -115,6 +128,10 @@ try{
  assert.equal(blind.teamPlan.groups.length,2,'Compositions conservées');
  assert.deepEqual(blind.teams.map(t=>t.id),ty.teams.map(t=>t.id));
  await host.reload();await host.locator('[data-action="resume-evening"]:enabled').click();
+ await host.locator('[data-action="gs-layout"][data-value="tv"]').click();
+ await host.frameLocator('.gs-monitor').frameLocator('iframe').locator('#app').waitFor();
+ await host.locator('[data-action="gs-layout"][data-value="scores"]').click();
+ assert.equal(await host.locator('.gs-monitor').count(),0);
  await host.locator('.desk-command-rail [data-action="play"]:enabled').click();
  const first=await state(s=>s.musicGame==='blind'&&s.phase==='playing'&&s.index===0,'Blind test première manche');
  await sleep(Math.max(0,first.startAt-Date.now())+100);

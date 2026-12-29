@@ -1,5 +1,11 @@
 # Reprise de la mission
 
+## Parcours animateur Grand Soir — 29 décembre 2026
+
+Base show-experience 9c17df0. Accueil, salon avec TV et cartoucheur, huit affiches, format, musique (union ou croisement), équipes, programme local, régies A/C et accès au programme depuis les résultats. Voir docs/REGIE-STATISTIQUES-TV.md. Pas de migration ni de modification des données musicales.
+
+Node 24.24, npm ci --omit=dev, npm run check (435/435), audit local (0 vulnérabilité). Chromium 131 logiciel sur dossiers temporaires. Création et reprise, appairage du cartoucheur, fenêtre TV, programme, Tyrolien puis Blind test, bascule A/C et enchaînement automatique vérifiés. Préparation tactile émulée en 390 × 844 sans dépassement horizontal. Contrôler ensuite le son réel, la fluidité du retour TV et les gestes sur matériel Windows et Batocera. Aucune mesure de charge à 300 joueurs sur cette révision.
+
 ## Accueil, conduite et verdicts — 29 décembre 2026
 
 Base show-experience 4df5eb5. Reprise prioritaire, accueil TV du dernier inscrit, avatar et confirmation mobile, verdict QCM, jauge et commandes de régie. Voir docs/REGIE-STATISTIQUES-TV.md. Recette navigateur alignée sur la clôture sans archive. Aucun changement de règles, de scores ni de catalogue.

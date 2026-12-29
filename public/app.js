@@ -750,7 +750,7 @@ channel.onmessage=e=>{
   if(publicState.mode==='phone'&&publicState.roomCode){
    if(tvSessionMode==='usb')return;
    if(room&&room!==publicState.roomCode)return;
-   if(!room){tvSessionCode=publicState.roomCode;room=publicState.roomCode;auth={type:'tv'};connect();return;}
+   if(!room){tvSessionCode=publicState.roomCode;room=publicState.roomCode;auth={type:'tv',monitor:publicMonitor};connect();return;}
   }else if(room)return;
   if(publicState.tvAudioOwner!==undefined){tvAudioOwner=publicState.tvAudioOwner;if(tvAudioEnabled&&tvAudioOwner!==tvInstanceId){tvAudioEnabled=false;desk.stopCartoucheur();desk.resetExcerpt();audioLoading=null;audioReady=false;}}
   if(!game&&['reveal','finished'].includes(publicState.phase))tvRecovery.recover(publicState);
@@ -878,7 +878,8 @@ function handleCartoucheurCommand(message){
  void playing.catch(error=>toast(error.message||'Son indisponible : vérifiez la sortie audio.'));
 }
 async function launchCartoucheur(){
- await desk.unlock();if(!tvAudioOwner)void desk.prepareStageAccents();const popup=window.open('about:blank','declic-cartoucheur','popup,width=1200,height=760');if(!popup){toast('Autorisez l’ouverture de la fenêtre cartoucheur dans votre navigateur.');return;}
+ const popup=window.open('about:blank','declic-cartoucheur','popup,width=1200,height=760');if(!popup){toast('Autorisez l’ouverture de la fenêtre cartoucheur dans votre navigateur.');return;}
+ void desk.unlock().then(()=>{if(!tvAudioOwner)void desk.prepareStageAccents();}).catch(()=>toast('Activez le son depuis la régie.'));
  if(role==='host'&&room&&auth?.type==='host'){try{const paired=await hostRequest('/api/cartoucheur/pair','POST',{room,roomToken:auth.token});const target=new URL('/cartoucheur',location.origin);target.hash=new URLSearchParams({room,token:paired.token}).toString();popup.location=target.href;const address=new URL('/cartoucheur',location.origin).href;const displayCode=paired.code.slice(0,8)+'-'+paired.code.slice(8);modal(`<div class="top"><h2>Cartoucheur prêt</h2><button class="iconbtn" data-action="close-modal" aria-label="Fermer">×</button></div><p>Sur la tablette, ouvrez cette adresse et ajoutez-la aux favoris :</p><div class="cartoucheur-address-row"><input id="cartoucheur-address" aria-label="Adresse fixe du cartoucheur" readonly value="${esc(address)}"><button class="btn ghost" data-action="cartoucheur-copy-address">Copier l’adresse</button></div><p class="cartoucheur-access-code"><span>Code cartoucheur</span><strong>${esc(displayCode)}</strong></p><p class="help">Saisissez ce code sur la tablette. Il change à chaque soirée. La fenêtre de commande reste ouverte sur cet ordinateur.</p>`);}catch(error){popup.close();toast(error.message||'Impossible d’associer le cartoucheur.');}}
  else{cartoucheurLocal=true;popup.location=new URL('/cartoucheur#local=1',location.origin).href;}
 }
@@ -1726,13 +1727,13 @@ async function refreshPreflight(){
  finally{preflightPending=false;if(['salon','setup'].includes(view))render();}
 }
 let musicPreflightKey='',musicPreflightRows=[],musicPreflightFlight=false;
-const selectionDiagnosticKey=()=>JSON.stringify([activeEvening?.code,config.musicGame,config.count,config.timelineCount,config.challenge,config.coversDirection,config.source,explicitPreference,[...selectedPlaylists].sort()]);
+const selectionDiagnosticKey=()=>JSON.stringify([activeEvening?.code,config.musicGame,config.count,config.timelineCount,config.challenge,config.coversDirection,config.source,explicitPreference,config.combine,[...selectedPlaylists].sort()]);
 async function refreshMusicPreflight(key){
  if(view!=='setup'||selectionDiagnosticKey()!==key||busy||musicPreflightFlight)return;
  musicPreflightFlight=true;musicPreflightKey=key;musicPreflightRows=[];
  const settings={...config},ids=[...selectedPlaylists],screen=isScreenSelection(ids);
  try{
-  const {tracks}=await hostRequest('/api/library/candidates?'+new URLSearchParams(ids.map(id=>['playlist',id])));
+  const {tracks}=await hostRequest('/api/library/candidates?'+new URLSearchParams(ids.map(id=>['playlist',id]))+(settings.combine==='mix'?'&combine=mix':''));
   if(selectionDiagnosticKey()!==key||view!=='setup')return;
   const result=musicPreflight(tracks,{required:requiredPlaylistSize(settings),covers:settings.musicGame==='covers',screen,
    eligible:t=>(!explicitPreference||!t.preview?.explicit)&&(!t.manualAudio||t.preview)&&Boolean(specialEntry(t))&&(!screen||['covers','timeline','coversQuiz'].includes(settings.musicGame)||t.work&&!t.workUnconfirmed)});
@@ -1769,11 +1770,13 @@ function eveningSalon(){
  const count=game?.tyrolien?.participants?.length??game?.teams?.length??0;
  const connectedRoom=Boolean(game&&code&&(game.mode==='usb'||connected));
  return `<main class="game-setup evening-salon" aria-label="Salon de la soirée">
- <section class="qcard"><span class="eyebrow">${rehearsal.active?'RÉPÉTITION':'LE GRAND SOIR'} · SOIRÉE ACTIVE</span><h1>Salon de la soirée</h1>
+ <section class="qcard gs-salon-stage"><span class="eyebrow">${rehearsal.active?'RÉPÉTITION':'LE GRAND SOIR'} · SOIRÉE ACTIVE</span><h1>Salon de la soirée</h1>
  <p>${count} participant(s) · ${connectedRoom?'Session conservée':'Connexion à vérifier'}</p>
- ${code&&game?.mode!=='usb'?invitationMarkup(code):''}${hostPlayerSelector()}
- <p class="help">Changer d’écran ne clôture ni le jeu, ni la soirée. Les joueurs et leurs points sont conservés.</p></section>
- <section class="qcard"><h2>${status==='active'?esc(title)+' · Jeu en cours':status==='finished'?esc(title)+' · Jeu terminé':'Prêts pour le prochain jeu ?'}</h2>
+ ${code&&game?.mode!=='usb'?invitationMarkup(code):''}
+ <div class="gs-guests">${deskPlayers().slice(-8).map(player=>`<span>${avatarBadge(player)} ${esc(player.name)}</span>`).join('')}</div>
+ ${hostPlayerSelector()}
+ <p class="help">Les invités peuvent continuer à rejoindre pendant la préparation.</p></section>
+ <section class="qcard"><h2>${status==='active'?esc(title)+' · Jeu en cours':status==='finished'?esc(title)+' · Jeu terminé':'On joue à quoi ?'}</h2>
  ${status==='active'?'<p class="help">Revenez à la régie pour gérer la manche ou terminer le jeu. Une manche non mise en pause continue normalement.</p>':''}
  <div class="row">
  ${status==='active'?'<button class="btn primary" data-action="salon-resume">Reprendre le jeu</button>':status==='finished'?'<button class="btn primary" data-action="salon-choose">Choisir le prochain jeu</button><button class="btn ghost" data-action="salon-resume">Résultats du jeu précédent</button>':`<button class="btn primary" data-action="salon-choose" ${connectedRoom?'':'disabled'}>Choisir un jeu</button>`}
@@ -1786,13 +1789,14 @@ function eveningSalon(){
 }
 
 function resetMusicForNextGame(){
+ queuedEntry=null;config.combine='cross';playlistSearch='';playlistPage=0;
  pendingRoundStart=null;
  selectedPlaylists=[];catalogPool=emptyMusicPool();config.catalogFrom='themes';persistPool();savePlaylistSelection();saveConfig();
  playlistShortlist=null;surprisePending=false;
  blindPreparation=undefined;cinemaPreparation=undefined;battlePreparation=undefined;vinylPreparation=undefined;
 }
 function nextGameActions(){
- return `<section class="qcard next-game-actions"><h2>Fin de jeu</h2><p>${roundSummary(game)}</p><div class="row">
+ return `<section class="qcard next-game-actions"><h2>Fin de jeu</h2><button class="btn ghost" data-action="gs-program">Programme de la soirée</button><p>${roundSummary(game)}</p><div class="row">
  <button class="btn primary" data-action="surprise-total">✨ Surprise totale</button>
  <button class="btn ghost" data-action="roulette-game" data-value="automatic">Roulette du prochain jeu</button>
  <button class="btn ghost" data-action="roulette-game" data-value="vote">Vote pour le prochain jeu</button>
@@ -1864,6 +1868,100 @@ function roundExitControls(phase, question){
  <button class="btn ghost full" data-action="stop">Terminer le jeu et afficher les résultats</button>
  <button class="btn bad full" data-action="leave-game">Abandonner la partie et revenir au salon</button></details>`;
 }
+// The programme stores game options and playlist IDs only. Room credentials,
+ // media, team rosters and scores always come from the current evening.
+let queuedEntry=null,deskLayout=read('declic.layout','scores')==='tv'?'tv':'scores';
+function updateGrandSoir(shell,live){
+ const manual=live&&!game?.hostPlayer&&!game?.settings?.autoHost;
+ if(live&&shell.dataset.gsView!=='studio'&&manual&&game?.phase!=='finished'){
+  deskTab=deskLayout==='scores'?'scores':'round';
+ }
+ shell.dataset.gsView=view;
+ shell.dataset.gsLayout=manual?deskLayout:'';
+ for(const button of shell.querySelectorAll('[data-action="gs-layout"]')){
+  button.hidden=!manual;
+  button.setAttribute('aria-pressed',String(button.dataset.value===deskLayout));
+ }
+ shell.querySelector('.desk-quick-actions [data-action="gs-program"]').hidden=live&&gameStatus(game)==='active';
+ let frame=shell.querySelector('.gs-monitor');
+ if(!manual||deskLayout!=='tv'){frame?.remove();return;}
+ if(!frame){
+  frame=document.createElement('iframe');
+  frame.title='Retour TV en direct';
+  frame.className='gs-monitor';frame.tabIndex=-1;
+  frame.allow="autoplay 'none'";
+  shell.querySelector('.desk-under').append(frame);
+ }
+ const link=monitorLink();
+ if(frame.getAttribute('src')!==link)frame.src=link;
+}
+function programme(){
+ const entries=read('declic.programme',[]);
+ return Array.isArray(entries)?entries.filter(x=>x&&Array.isArray(x.ids)&&x.settings&&MUSIC_GAMES.some(([id])=>id===x.game)):[];
+}
+function showProgramme(entries){
+ let dialog=document.querySelector('#gs-plan');
+ if(!dialog){
+  dialog=document.createElement('dialog');dialog.id='gs-plan';
+  document.body.append(dialog);
+  dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+ }
+ const last=read('declic.plan.last.'+room,null);
+ const next=entries.findIndex(x=>x.id===last)+1;
+ const button=(act,label,i,disabled=false)=>`<button class="btn ghost" data-action="gs-${act}" data-value="${i}" ${disabled?'disabled':''}>${label}</button>`;
+ dialog.innerHTML=`<form method="dialog"><button class="btn ghost">Fermer</button></form>
+ <span class="eyebrow">LE GRAND SOIR</span><h2>Programme de la soirée</h2>
+ <p>Enregistré sur ce navigateur. Pour ajouter un jeu, choisissez sa musique puis « ＋ Programme » à l’étape Départ.</p>
+ ${entries.map((x,i)=>`<section class="gs-item"><strong>${i+1} · ${esc(gameName(x.game))}</strong>
+ <p>${esc(x.label)}</p><div class="row">${button('up','↑',i,!i)}${button('down','↓',i,i===entries.length-1)}${button('remove','Retirer',i)}
+ ${button('load',i===next?'Suite · préparer →':'Préparer',i,!game||gameStatus(game)==='active'||!availableGame(x.game))}</div></section>`).join('')}
+ ${button('choose','＋ Choisir un autre jeu',0,!game||gameStatus(game)==='active')}`;
+ if(!dialog.open)dialog.showModal();
+}
+function grandSoirAction(action,value){
+ if(action==='gs-layout'){
+  deskLayout=value==='tv'?'tv':'scores';write('declic.layout',deskLayout);
+  deskTab=deskLayout==='scores'?'scores':'round';render();return;
+ }
+ if(busy)return;
+ if(action==='gs-combine'){
+  config.combine=value==='mix'?'mix':'cross';
+  blindPreparation=vinylPreparation=battlePreparation=cinemaPreparation=undefined;
+  catalogPool=emptyMusicPool();config.catalogFrom='themes';persistPool();saveConfig();savePlaylistSelection();render();return;
+ }
+ const list=programme(),i=Number(value);
+ if(action==='gs-program'){showProgramme(list);return;}
+ if(gameStatus(game)==='active'||!game)return;
+ if(action==='gs-add'){
+  if(view!=='setup'||!config.musicGame)return;
+  if(config.catalogFrom==='explorer'&&!selectedPlaylists.length){toast('Enregistrez la sélection comme playlist avant de l’ajouter.');return;}
+  const settings=structuredClone(Object.fromEntries([...gamePreferenceKeys,'combine'].map(k=>[k,config[k]])));
+  const label=selectedPlaylists.map(id=>playlistIndex().get(id)?.name||id).join(' + ')||(config.source==='demo'?'Découverte musicale':'Sélection par défaut');
+  list.push({id:randomUUID(),game:config.musicGame,settings,ids:[...selectedPlaylists],label});
+ }else if(action==='gs-choose'||action==='gs-load'){
+  if(game.mode!=='usb'&&!connected){toast('Reconnectez la soirée.');return;}
+  const x=list[i];
+  if(action==='gs-load'&&(!x||!availableGame(x.game)))return;
+  document.querySelector('#gs-plan')?.close();
+  desk.stop();resetMusicForNextGame();view='setup';setupStep='game';
+  if(action==='gs-load'){
+   queuedEntry=x.id;
+   gamePreferences[x.game]=Object.fromEntries(gamePreferenceKeys.filter(k=>Object.hasOwn(x.settings,k)).map(k=>[k,x.settings[k]]));
+   config.combine=x.settings.combine==='mix'?'mix':'cross';
+   selectedPlaylists=[...x.ids];savePlaylistSelection();
+   selectGame(x.game,false);setupStep='cast';syncSetupTeams();
+  }
+  publishSetupPreview();render();return;
+ }else if(list[i]){
+  if(action==='gs-remove')list.splice(i,1);
+  else{
+   const j=i+(action==='gs-up'?-1:1);
+   if(!list[j])return;
+   [list[i],list[j]]=[list[j],list[i]];
+  }
+ }else return;
+ write('declic.programme',list);showProgramme(list);
+}
 function monitorLink(){
  const monitorCode=game?.mode==='usb'||activeEvening?.usb?.state?null:room||activeEvening?.code;
  return monitorCode?'/tv?monitor=1&code='+encodeURIComponent(monitorCode):'/tv?monitor=1';
@@ -1916,7 +2014,7 @@ function mountDeskCommands(content){
 function renderDesk(root,markup){
  if(!root.querySelector('.desk-shell')){
   root.innerHTML=`<div class="desk-shell shell">${header()}<div class="desk-layout">
-   <div class="desk-main"><div class="desk-tv-actions"><div class="desk-quick-actions"><button class="btn ghost" data-action="app-back">← Retour</button><button class="btn ghost" data-desk-salon data-action="evening-salon">Salon</button><button class="btn ghost" data-action="screen">Écran TV</button><button class="btn ghost" data-action="tv-invitation" hidden>Afficher le QR code</button><button class="btn ghost" data-action="cartoucheur-open">Cartoucheur</button>${rehearsal.active&&soloMode&&room?`<a class="btn ghost" href="/join?code=${esc(room)}" target="_blank" rel="noopener">Mon écran joueur</a>`:''}</div><span>${rehearsal.active&&soloMode?'Solo / essais · résultats séparés des soirées.':'Répète l’action TV pour ouvrir plusieurs écrans.'}</span></div><div class="desk-under"><div class="desk-content"></div>${deskSpectacle()}</div></div>
+   <div class="desk-main"><div class="desk-tv-actions"><div class="desk-quick-actions"><button class="btn ghost" data-action="gs-program">Programme</button><button class="btn ghost" data-action="gs-layout" data-value="tv">A · Retour TV</button><button class="btn ghost" data-action="gs-layout" data-value="scores">C · Compétition</button><button class="btn ghost" data-action="app-back">← Retour</button><button class="btn ghost" data-desk-salon data-action="evening-salon">Salon</button><button class="btn ghost" data-action="screen">Écran TV</button><button class="btn ghost" data-action="tv-invitation" hidden>Afficher le QR code</button><button class="btn ghost" data-action="cartoucheur-open">Cartoucheur</button>${rehearsal.active&&soloMode&&room?`<a class="btn ghost" href="/join?code=${esc(room)}" target="_blank" rel="noopener">Mon écran joueur</a>`:''}</div><span>${rehearsal.active&&soloMode?'Solo / essais · résultats séparés des soirées.':'Répète l’action TV pour ouvrir plusieurs écrans.'}</span></div><div class="desk-under"><div class="desk-content"></div>${deskSpectacle()}</div></div>
    <aside class="desk-side" aria-label="Console de suivi">
     <div class="desk-live"></div>
     <div class="desk-tabs" aria-label="Panneaux de régie">${[
@@ -1946,13 +2044,14 @@ function renderDesk(root,markup){
  shell.toggleAttribute('data-safe-desk',live&&Boolean(game?.hostPlayer||game?.settings?.autoHost));
  if(!live&&['round','scores','show','events'].includes(deskTab)||view==='setup'&&deskTab==='teams'&&!sharedTeamsSelected())deskTab='participants';
  const content=root.querySelector('.desk-content');
+ updateGrandSoir(shell,live);
  const supplement=root.querySelector('.desk-supplement');
  const spectacle=root.querySelector('.desk-spectacle');
  const spectacleParent=live?supplement.parentElement:content.parentElement;
  if(spectacle.parentElement!==spectacleParent){spectacle.open=false;spectacleParent.append(spectacle);}
  content.parentElement.dataset.view=view;
  if(content.dataset.view!==view||content.deskMarkup!==markup){
-  const openPanels=['.host-player-picker','.auto-choice','.evening-preflight','.automatic-rescue','.regie-exit','.regie-round-details','.regie-game-stats','#setup-invitations','details:has([data-desk-score-list="evening"])']
+  const openPanels=['.gs-explain','.host-player-picker','.auto-choice','.evening-preflight','.automatic-rescue','.regie-exit','.regie-round-details','.regie-game-stats','#setup-invitations','details:has([data-desk-score-list="evening"])']
    .filter(selector=>content.querySelector(selector)?.open||supplement.querySelector(selector)?.open);
   const focusedCommand=content.querySelector('button:is([data-action="pause"],[data-action="resume"],[data-action="restart-round"],[data-action="cancel-round"],[data-action="skip"]):focus');
   const search=content.querySelector('#setup-playlist-search:focus');
@@ -2117,7 +2216,7 @@ function renderDeskSide(){
   $('.desk-spectacle').hidden=true;
   return;
  }
- const summary=game?regieRoundStatus()+(liveDesk?'':regieMic()):'';
+ const summary=view==='salon'&&gameStatus(game)==='empty'?`<section class="regie-round-status"><strong>Accueil des invités</strong><p>${game?.network?.tv?game.network.tv+' écran(s) TV connecté(s)':'Ouvrez Écran TV pour afficher le QR code.'}</p></section>`:view==='setup'?`<section class="regie-round-status"><strong>${esc(setupStep==='game'?'Choix du jeu':gameName(config.musicGame))}</strong><p>${setupStep==='game'?'Les inscriptions restent ouvertes.':setupStep==='music'?'Choisissez une ou plusieurs playlists.':setupStep==='cast'?'Vérifiez les participants avant le départ.':'Adaptez les règles à votre groupe.'}</p></section>`:game?regieRoundStatus()+(liveDesk?'':regieMic()):'';
  if(live.deskMarkup!==summary){live.deskMarkup=summary;live.innerHTML=summary;}
  for(const tab of document.querySelectorAll('.desk-tabs button')){
   tab.setAttribute('aria-pressed',String(tab.dataset.value===(deskTab==='teams'?'participants':deskTab)));
@@ -3226,7 +3325,7 @@ async function changeEvening(end=false,reuse=false){
   activeEvening=active;useEveningHistory();
   if(active)document.querySelector('#declic-music-preview-dock [data-preview-close]')?.click();
   write('declic.hostSessionChanged',id);
-  if(active)openHostRoom(active,[],'normal','setup');
+  if(active)openHostRoom(active,[],'normal',reuse?'setup':'salon');
   else await loadEvening();
  }catch(error){
   toast([403,409].includes(error.status)?error.message:'Impossible de vérifier la modification. Vérifiez votre connexion.');
@@ -3461,7 +3560,7 @@ async function discoverTVSession(){
    if(room!==session.code||tvSessionMode==='usb'||!ws){
     if(room!==session.code||tvSessionMode==='usb'){game=null;wheel=null;ceremony=null;localLobbyPreview=null;lastEvent=null;desk.resetExcerpt();audioLoading=null;audioReady=false;visualWarmup.clear();tvVisualKey=null;localWarmVisuals=[];}
     tvSessionCode=session.code;tvSessionMode='phone';tvUSBRevision=null;
-    room=session.code;auth={type:'tv'};connect();
+    room=session.code;auth={type:'tv',monitor:publicMonitor};connect();
    }else{tvSessionCode=session.code;tvSessionMode='phone';}
   }
  }catch{/* Temporary disconnect: never replace an active stage with idle. */}
@@ -3839,6 +3938,7 @@ document.addEventListener('change',event=>{
 });
 document.addEventListener('change',event=>{const input=event.target.closest('[data-cart-upload]');if(!input)return;void cartoucheurUpload(input.files?.[0],input.dataset.cartUpload);input.value='';});
 addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(!b||b.disabled)return;const act=b.dataset.action,v=b.dataset.value;
+ if(role==='host'&&act.startsWith('gs-')){grandSoirAction(act,v);return;}
  if(act==='karaoke-studio'&&role==='host'){viewBeforeLibrary=view==='music-library'?viewBeforeLibrary:view;libraryLaunch={desk:true,initialSection:'karaoke',localId:v||null};view='music-library';if($('#official-music-library'))$('#app').innerHTML='';render();return;}
  if(act==='reload-interface'){location.reload();return;}
  if(act==='karaoke-back'&&role==='host'){if(musicToolReturn==='desk'){musicToolReturn='';view='music-library';render();return;}if(musicToolReturn==='music-hub'){musicToolReturn='';view='music-hub';render();return;}libraryLaunch={desk:true,initialSection:'library',playlist:'mix'};view='music-library';render();return;}
@@ -3852,7 +3952,10 @@ addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(
   if(document.activeElement===document.body)$('.cartoucheur-bank')?.focus({preventScroll:true});
   return;
  }
- if(role==='cartoucheur'&&act==='cartoucheur-fire'){cartoucheurFire(b.dataset.kind,v,b.dataset.id);return;}
+ if(role==='cartoucheur'&&act==='cartoucheur-fire'){
+  for(const last of document.querySelectorAll('.cartoucheur-button.gs-last'))last.classList.remove('gs-last');
+  b.classList.add('gs-last');
+  cartoucheurFire(b.dataset.kind,v,b.dataset.id);return;}
  if(role==='cartoucheur'&&act==='cartoucheur-remove'){await cartoucheurDelete(v||b.dataset.id);return;}
  if(role==='cartoucheur'&&act==='cartoucheur-edit'){cartoucheurEdit=!cartoucheurEdit;render();return;}
  if(role==='cartoucheur'&&act==='cartoucheur-fullscreen'){if(!document.fullscreenElement)await document.documentElement.requestFullscreen();else await document.exitFullscreen();return;}
@@ -4099,8 +4202,9 @@ addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(
   }catch{/* L’affichage coloré fonctionne dans la fenêtre. */}
   return;
  }
- if(act==='music-game'){surprisePending=false;selectGame(v);return;}
+ if(act==='music-game'){queuedEntry=null;surprisePending=false;selectGame(v);return;}
  if(act==='setup-step'){
+  if(v!=='game'&&!config.musicGame)return;
   if(v==='music'&&Date.now()-playlistLoadedAt>60000&&!playlistRequest)playlistGroups=null;
   setupStep=v;
   publishSetupPreview();
@@ -4480,6 +4584,26 @@ const gameIcons={
  covers:'<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
  survival:'<path d="m13 2-9 12h7l-1 8 10-12h-7z"/>'
 };
+// Reuse the same host-authorized command as the accessible move form.
+let draggedTeamMember=null;
+document.addEventListener('dragstart',event=>{
+ const member=event.target.closest?.('[data-team-admin] [data-gs-member]');
+ if(role!=='host'||!member||!event.dataTransfer)return;
+ draggedTeamMember=member.dataset.gsMember;
+ event.dataTransfer.setData('text/plain',member.textContent);
+ event.dataTransfer.effectAllowed='move';
+});
+document.addEventListener('dragover',event=>{
+ if(draggedTeamMember&&event.target.closest?.('[data-team-admin] [data-gs-group]'))event.preventDefault();
+});
+document.addEventListener('dragend',()=>{draggedTeamMember=null;});
+document.addEventListener('drop',event=>{
+ const target=event.target.closest?.('[data-team-admin] [data-gs-group]');
+ if(role!=='host'||!target||!draggedTeamMember||game?.teamPlan?.mode!=='manual')return;
+ event.preventDefault();
+ send({type:'teams-choose',player:draggedTeamMember,group:target.dataset.gsGroup});
+ draggedTeamMember=null;
+});
 function syncSetupTeams(){
  if(game?.mode!=='phone'||!['lobby','finished'].includes(game.phase))return;
  if(sharedTeamsSelected()){
@@ -4508,6 +4632,7 @@ function fixedGameMusic(id=config.musicGame){
  return ['timeline','coversQuiz','soundtrack'].includes(id);
 }
 function recordLaunch(){
+ if(queuedEntry){write('declic.plan.last.'+room,queuedEntry);queuedEntry=null;}
  write('declic.lastEveningSettings',eveningSettingsSnapshot());
  if(config.musicGame==='blind')blindPreparation=undefined;
  if(config.musicGame==='soundtrack')cinemaPreparation=undefined;
@@ -4962,7 +5087,7 @@ if(location.pathname==='/cartoucheur'){
 else if(location.pathname==='/tv'){
  role='tv';view='tv';
  room=(params.get('code')||'').toUpperCase();
- if(/^[A-Z2-9]{8}$/.test(room)){auth={type:'tv'};connect();}
+ if(/^[A-Z2-9]{8}$/.test(room)){auth={type:'tv',monitor:publicMonitor};connect();}
  else{room=null;channel.postMessage({type:'request'});}
  void discoverTVSession();
  setInterval(discoverTVSession,1800);

@@ -244,3 +244,144 @@
 .host-home .host-main>section.control select{background:#101b2c;color:#fff3dc;border:1px solid #bca77d;min-height:44px;}
 .host-home .host-main>section.control select option{background:#101b2c;color:#fff3dc;}
 .host-home .host-main>section.control .btn:disabled{opacity:.55;}
+
+/* Grand Soir – poste animateur. La TV et les téléphones gardent leur scène. */
+.host-home,.desk-shell[data-gs-view],#gs-plan{
+ --gs-gold:#ffcf79;--gs-muted:#c1d3e4;--gs-edge:#ffffff24;--gs-panel:#10263d;
+ color:#f8fafc;font-family:Arial,sans-serif;
+}
+.host-home,.party-interface:has(.desk-shell[data-gs-view]){
+ background:radial-gradient(ellipse at 68% 0,#173959,transparent 65%),#071323;
+}
+.host-home .host-welcome{
+ isolation:isolate;position:relative;text-align:left;overflow:hidden;padding:clamp(24px,4vw,70px);
+ border-radius:22px;border:1px solid #eab56b55;
+ background:repeating-radial-gradient(circle at 75% 55%,transparent 0 41px,#eab56b22 42px,transparent 44px),linear-gradient(120deg,#07172d,#124269)
+}
+.host-home .host-main{width:min(1360px,100%);margin:auto;padding:3vh 0;align-content:center}
+.host-welcome .host-official-logo{position:static;transform:none;display:block;width:clamp(108px,12vw,190px);margin:0;height:auto}
+.host-home .host-welcome h1,.desk-shell .desk-content :is(h1,[data-setup-heading]){
+ font:normal clamp(30px,3vw,48px)/1.08 Georgia,serif;text-transform:none;letter-spacing:-.025em;color:#fff8eb;margin:0 0 12px;
+}
+.host-home .host-welcome h1{font-size:clamp(48px,6.8vw,112px)}
+.host-welcome em{color:var(--gs-gold)}
+.host-home .host-welcome p{max-width:54%}
+.host-welcome:after,.gs-sleeve:after,.gs-salon-stage:after{
+ content:"";position:absolute;z-index:-1;right:4%;width:40%;aspect-ratio:1;top:50%;transform:translateY(-46%) rotate(-18deg);border-radius:50%;
+ background:radial-gradient(circle,#071d32 1%,#ebbf79 1.2% 2%,transparent 2.2% 13%,#dfb36a 13.3% 13.7%,#0d4867 14% 20%,#f0c37c 20.3% 21%,transparent 21.3%),repeating-radial-gradient(circle,#ffffff14 0 1px,transparent 2px 4px),repeating-conic-gradient(#020a18,#2d4d69 25deg,#020914 54deg,#060d1b 90deg);
+ box-shadow:0 20px 70px #000b,0 0 0 2px #dca35d
+}
+.desk-shell[data-gs-view] .desk-tv-actions>span,.desk-shell[data-gs-view]>.footer{display:none}
+.desk-shell[data-gs-view] .desk-quick-actions{width:100%;gap:6px}
+.desk-shell .desk-quick-actions [data-action=screen]{margin-left:auto;color:#ffda90;border-color:#ffc26a99}
+.desk-shell .desk-quick-actions [data-action=cartoucheur-open]{color:#ffda90;border-color:#ffc26a99;order:5}
+.desk-shell .desk-quick-actions [data-action=app-back]{order:-2}
+.desk-shell .desk-quick-actions [data-desk-salon]{order:-1}
+.desk-shell[data-gs-view] .btn,#gs-plan button{font:600 14px/1.2 Arial,sans-serif;min-height:39px;padding:8px 12px;border-radius:10px}
+.desk-shell[data-gs-view] .btn.ghost,#gs-plan button{background:#142c45;color:#edf6ff;border:1px solid #ffffff30}
+.desk-shell[data-gs-view] .btn:is(:hover,[aria-pressed=true]),#gs-plan button:hover{border-color:var(--gs-gold);color:var(--gs-gold);background:#353437}
+.desk-shell[data-gs-view] .btn.primary,#gs-plan [data-action=gs-load]{background:linear-gradient(115deg,#ffe1a3,#f1b757);border-color:#ffda90;color:#142235;font-weight:700}
+.desk-shell[data-gs-view] :is(.desk-side,.qcard,.desk-spectacle,.playlist-selected,.regie-round-status),#gs-plan{background:linear-gradient(135deg,#162d45,#0d2036);border:1px solid var(--gs-edge);border-radius:16px}
+.desk-shell[data-gs-view] .brand span{background:#f9c974;color:#10243a}
+.desk-shell[data-gs-view] .desk-content .game-setup{display:flex;flex-direction:column;gap:10px;margin:0;padding:0}
+.desk-shell .game-setup>:is(.evening-preflight,.host-player-picker,#setup-invitations){margin:0;padding:9px 13px;font-size:14px;order:5}
+.desk-shell .game-setup>:is(.evening-preflight,.host-player-picker,#setup-invitations)[open]{order:0}
+.desk-shell[data-gs-view] .desk-steps{display:flex;gap:8px;margin:0;padding:0}
+.desk-shell[data-gs-view] .desk-steps li{font-size:14px;padding:7px 12px}
+.desk-shell[data-gs-view] .desk-steps li[aria-current]{background:#423929;color:var(--gs-gold);border-color:#ffda90}
+.desk-shell .game-setup :is(.game-picker-grid,.playlist-quick){display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.gs-art-0{--gs-color:#116596}.gs-art-1{--gs-color:#ad4339}.gs-art-2{--gs-color:#19736a}.gs-art-3{--gs-color:#216ca5}
+.gs-art-4{--gs-color:#9a532c}.gs-art-5{--gs-color:#b43854}.gs-art-6{--gs-color:#355696}.gs-art-7{--gs-color:#1b7967}
+.desk-shell .game-picker-grid .game-picker-card,.desk-shell .game-setup .playlist-choice{
+ padding:0;display:flex;flex-direction:column;align-items:stretch;justify-content:start;gap:0;overflow:hidden;border:1px solid var(--gs-edge);
+ border-radius:15px;min-width:0;min-height:0;background:linear-gradient(135deg,#162d45,#0d2036);text-align:left;color:white;
+}
+.desk-shell .game-picker-grid .game-picker-card:is(:hover,[aria-pressed=true]),.desk-shell .playlist-choice:has([aria-pressed=true].playlist-tile){border-color:var(--gs-gold);box-shadow:0 0 0 1px var(--gs-gold)}
+.gs-poster,.gs-sleeve{display:grid;place-items:center;position:relative;height:clamp(63px,10vh,166px);overflow:hidden;isolation:isolate;
+ background:radial-gradient(ellipse at 50% 120%,#ffffff44,transparent 70%),repeating-conic-gradient(from 25deg at 50% 120%,#fff1 0 4deg,transparent 4deg 15deg),linear-gradient(130deg,var(--gs-color),#08132799),var(--gs-color)}
+.gs-poster svg{position:absolute;height:92%;width:92%;filter:drop-shadow(0 5px 5px #0005)}
+.gs-poster:before{content:"";position:absolute;inset:8px;border:1px solid #ffdfa777;border-bottom:0;border-radius:10px 10px 0 0}
+.desk-shell .game-picker-card strong{padding:9px 11px 4px;font:bold 17px/1.15 Arial,sans-serif}
+.desk-shell .game-picker-card small{display:block;margin:0;padding:0 11px 10px;color:var(--gs-muted);font:13px/1.25 Arial,sans-serif}
+.desk-shell .game-picker-grid .game-picker-card:not([data-action=music-game]){grid-column:span 2;align-items:center;flex-direction:row;justify-content:center;min-height:44px}
+.desk-shell .game-picker-grid .game-picker-card:not([data-action=music-game]) strong{padding:8px;font-size:15px}
+.desk-shell .gs-music{display:grid;grid-template-columns:minmax(0,1fr) minmax(230px,30%);gap:10px;align-items:start}
+.desk-shell .gs-music>*{grid-column:1;min-width:0;margin:0}
+.desk-shell .gs-music .gs-adjust{grid-column:2;grid-row:1}
+.desk-shell .gs-music .playlist-selected{grid-column:2;grid-row:2/5;max-height:29vh;overflow:auto;padding:14px}
+.desk-shell .gs-music .setup-launch-actions{grid-column:2;grid-row:5;align-self:start}
+.desk-shell .gs-music .setup-launch-actions .btn{width:100%;min-height:52px;font-size:17px}
+.desk-shell .gs-music #setup-playlist-results{grid-column:1/-1;overflow:auto;max-height:47vh;padding:3px;scrollbar-color:#45617b transparent}
+.desk-shell .gs-music :is(.playlist-tabs,.playlist-modes){gap:5px;flex-wrap:wrap}
+.desk-shell .gs-music :is(.playlist-tabs,.playlist-modes) .btn{min-height:34px;padding:7px 9px;font-size:13px}
+.desk-shell .game-setup .playlist-choice{position:relative}
+.desk-shell .game-setup .playlist-choice .playlist-tile{padding:0;display:flex;flex-direction:column;align-items:stretch;gap:4px;flex:1;background:none;border:none;text-align:left;min-height:0}
+.gs-sleeve{height:65px;font:italic bold 29px Georgia;color:white;width:100%;text-shadow:0 2px 5px #000}
+.gs-sleeve:after{width:50%;right:-6%}
+.desk-shell .playlist-choice .playlist-tile :is(small,strong){padding:0 10px;line-height:1.3}
+.desk-shell .playlist-choice .playlist-tile small{color:var(--gs-muted);padding-bottom:6px}
+.desk-shell .playlist-choice .playlist-tile.active strong:before{content:"✓ ";color:var(--gs-gold)}
+.desk-shell .playlist-choice .playlist-star{position:absolute;top:5px;right:5px;background:#0b1c2fdf;color:#ffda90}
+.gs-start,.gs-review{display:flex;gap:12px;flex-wrap:wrap}
+.gs-review .btn{flex:1;min-width:145px;white-space:normal;overflow-wrap:anywhere}
+.gs-review small{display:block;color:var(--gs-gold);margin-bottom:5px}
+.gs-start,.gs-continue{position:sticky;bottom:6px;z-index:3;box-shadow:0 0 16px #0a1626}
+.gs-start .full{flex:1;min-width:180px}
+.desk-shell .evening-salon>.qcard{margin:0;padding:16px}
+.desk-shell .evening-salon .gs-salon-stage{
+ position:relative;isolation:isolate;overflow:hidden;padding:clamp(20px,3vw,50px);
+ background:repeating-radial-gradient(circle at 85% 50%,transparent 0 32px,#eab56b22 33px,transparent 35px),linear-gradient(120deg,#07172d,#124269)
+}
+.gs-salon-stage:after{opacity:.55;right:-6%;pointer-events:none}
+.gs-salon-stage .host-player-picker{margin:10px 0}
+.gs-guests{display:flex;flex-wrap:wrap;gap:8px;max-width:90%}
+.gs-guests span{display:inline-flex;align-items:center;gap:6px;max-width:100%;overflow-wrap:anywhere}
+.gs-guests :is(img,svg){width:34px;height:34px}
+.desk-shell .evening-salon [data-action=salon-choose]{font-size:18px;padding:14px 28px}
+.desk-shell .gs-start{background:#10263d;padding:7px;border-radius:12px}
+.desk-shell .game-setup[data-step=cast]{scroll-padding-bottom:72px}
+.desk-shell .game-setup[data-step=cast] :is(button,input,select){scroll-margin-bottom:78px}
+.host-home .host-welcome img.host-official-logo{margin:0 0 12px;width:clamp(105px,11vw,180px);height:auto;max-height:100px;object-fit:contain}
+
+.desk-shell[data-gs-view] .desk-layout{min-width:0}
+#gs-plan{width:min(92vw,640px);padding:24px;max-height:88dvh;overflow:auto;color:white}
+#gs-plan form{float:right}#gs-plan::backdrop{background:#020a19bb}
+.gs-item{padding:15px 0;border-top:1px solid #ffffff25}
+#gs-plan p{color:#c1d3e4;margin:8px 0 14px}
+.desk-shell[data-gs-layout=tv] .desk-under[data-view=studio]{display:grid;grid-template-columns:minmax(0,1fr) minmax(200px,32%);gap:10px}
+.desk-shell[data-gs-layout=tv] .desk-content{display:contents}
+.desk-shell[data-gs-layout=tv] .desk-command-rail{grid-column:1/-1;grid-row:1}
+.desk-shell[data-gs-layout=tv] .desk-content>main{grid-column:2;grid-row:2}
+.gs-monitor{grid-column:1;grid-row:2;width:100%;aspect-ratio:16/9;border:1px solid #ddb762;border-radius:12px;pointer-events:none}
+@media(min-width:1001px){
+ .desk-shell[data-gs-view]:not([data-live-desk]){padding:10px 2vw;max-width:1660px}
+ .desk-shell[data-gs-view]:not([data-live-desk]) .desk-layout{grid-template-columns:minmax(0,1fr) clamp(270px,24vw,365px);gap:18px}
+ .desk-shell[data-gs-view] .topbar{min-height:44px;margin:0 0 8px;padding:0}
+ .desk-shell .game-setup[data-step=game] .game-picker-grid{grid-auto-rows:auto}
+ .desk-shell .gs-music:has(#setup-playlist-results) .playlist-selected{grid-row:2/4}
+ .desk-shell .gs-music:has(#setup-playlist-results) [data-action=playlist-filters]{grid-column:2;grid-row:4}
+ .desk-shell .gs-music:has(#setup-playlist-results) [data-action=playlist-open][data-value=mix]{grid-column:2;grid-row:6}
+ .desk-shell .gs-music .playlist-tabs{display:flex;flex-wrap:wrap}
+ .desk-shell .gs-music .field-label{gap:4px}
+ .desk-shell .gs-music .field-label input{min-height:38px;padding:8px}
+ .desk-shell .gs-music [data-action=playlist-category]{min-height:30px}
+ .desk-shell .gs-music .setup-launch-actions .btn{min-height:42px}
+ .desk-shell .gs-music #setup-playlist-results{max-height:42vh}
+ .desk-shell .gs-music:has(#setup-playlist-results){grid-auto-flow:row dense}
+ .desk-shell .gs-music:not(:has(#setup-playlist-results)) .setup-launch-actions{grid-row:2}
+}
+@media(max-width:1000px){
+ .desk-shell[data-gs-view] .desk-layout,.desk-shell[data-gs-layout=tv] .desk-under[data-view=studio]{display:flex;flex-direction:column}
+ .desk-shell[data-gs-view] :is(.desk-main,.desk-side){width:100%;min-width:0}
+ .desk-shell .game-setup :is(.game-picker-grid,.playlist-quick){grid-template-columns:repeat(2,minmax(0,1fr))}
+ .desk-shell .gs-music{display:flex;flex-direction:column;align-items:stretch}
+ .desk-shell .gs-music .setup-launch-actions{order:2;position:sticky;bottom:6px;z-index:3}
+ .desk-shell .gs-music .playlist-selected{order:1}
+ .desk-shell .gs-music #setup-playlist-results{max-height:42vh}
+ .desk-shell .desk-quick-actions [data-action=screen]{margin:0}
+ .desk-shell[data-gs-view] .desk-quick-actions .btn{font-size:13px;padding:8px}
+ .host-welcome:after{right:-22%;width:65%}
+}
+
+[data-team-admin] [data-gs-member]{display:inline-block;padding:6px 9px;margin:2px;background:#1a3b5f;border-radius:8px;cursor:grab;color:white}
+[data-team-admin] [data-gs-group]:hover{border-color:#ffcf79}

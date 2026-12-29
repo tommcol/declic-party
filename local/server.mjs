@@ -74,7 +74,7 @@ export function createLocalServer({worker, PartyRoom, MusicLibrary}, directory, 
       const clients=new Set();
       const metrics={received:0,sent:0,bytesReceived:0,bytesSent:0,fullStates:0,deltas:0,heartbeats:0,reconnects:0,errors:0,queueMax:0,processingMs:0,processed:0,bufferedMax:0};
       let heartbeat;
-      const snapshot=()=>({...metrics,connections:clients.size,tv:[...clients].filter(ws=>ws.deserializeAttachment()?.role==='tv').length,pending:entry.pending});
+      const snapshot=()=>({...metrics,connections:clients.size,tv:[...clients].filter(ws=>{const a=ws.deserializeAttachment();return a?.role==='tv'&&!a.monitor;}).length,pending:entry.pending});
       const ctx={
         storage:storage.room(name),
         getWebSockets:()=>[...clients],

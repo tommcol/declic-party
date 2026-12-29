@@ -12,9 +12,11 @@ export function teamCards(plan,role,player,esc){
  ${role==='player'&&(plan.mode!=='free'||!plan.open)?'<p>L’animateur prépare la répartition.</p>':''}</header>
  <div class="team-grid">${plan.groups.map(group=>{
   const remaining=group.capacity-group.members.length;
-  const names=group.members.slice(0,6).map(member=>esc(member.name)).join(', ');
+  const manual=role==='host'&&plan.mode==='manual';
+  const names=group.members.slice(0,6).map(member=>manual?
+   `<span draggable="true" data-gs-member="${esc(member.id)}">${esc(member.name)}</span>`:esc(member.name)).join(manual?' ':', ');
   const more=group.members.slice(6);
-  return `<article class="team-card" style="${style(group)}">
+  return `<article class="team-card" ${manual?`data-gs-group="${esc(group.id)}"`:''} style="${style(group)}">
    <h3><span aria-hidden="true">${esc(group.icon)}</span> ${esc(group.name)}</h3>
    <div><strong>${group.members.length} / ${group.capacity}</strong> joueurs</div>
    <progress aria-label="Places occupées" value="${group.members.length}" max="${group.capacity||1}"></progress>
@@ -51,7 +53,7 @@ export function teamHost(plan,{editable,tyrolien,participantCount,gatherable},es
   ${plan&&editable?`<h4>2. Comment répartir les joueurs ?</h4><div class="row">${Object.entries(labels).map(([id,label])=>`<button class="btn ghost" data-action="teams-mode" data-value="${id}" aria-pressed="${plan.mode===id}">${label}</button>`).join('')}
    ${plan.mode==='free'?`<button class="btn ghost" data-action="teams-open" aria-pressed="${plan.open}">${plan.open?'Fermer le choix des équipes':'Ouvrir le choix des équipes'}</button>`:''}
    <button class="btn ghost" data-action="teams-shuffle">${plan.mode==='auto'?'Mélanger à nouveau':'Répartir automatiquement'}</button></div>
-   <p class="help">${plan.mode==='auto'?'Les équipes sont équilibrées automatiquement.':plan.mode==='free'?'Les joueurs choisissent sur leur téléphone lorsque le choix est ouvert.':'Déplacez les joueurs dans les équipes ci-dessous.'}</p>
+   <p class="help">${plan.mode==='auto'?'Les équipes sont équilibrées automatiquement.':plan.mode==='free'?'Les joueurs choisissent sur leur téléphone lorsque le choix est ouvert.':'Glissez un prénom dans une équipe ou utilisez le formulaire Déplacer un joueur.'}</p>
    <h4>3. Vérifier la composition</h4>
    ${gap>1?`<p role="status">Écart actuel de ${gap} joueurs entre les équipes.</p>`:''}
    ${plan.unassigned.length?`<p>Sans équipe · ${plan.unassigned.slice(0,8).map(member=>esc(member.name)).join(', ')}${plan.unassigned.length>8?` et ${plan.unassigned.length-8} autres`:''}</p>`:''}

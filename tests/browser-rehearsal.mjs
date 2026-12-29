@@ -297,7 +297,7 @@ try {
   assert.equal(await host.locator(`.playlist-add[data-value="${playlist}"]`).textContent(),'Consulter');
   await tabTo('.setup-music [data-action="setup-step"][data-value="cast"]');
   await host.keyboard.press('Enter');
-  assert.equal(await currentHeading('Participants'),true);
+  assert.equal(await currentHeading('Prêt à jouer ?'),true);
   console.log('Chromium : jeu, règles, recherche et sélection de playlist, puis participants au clavier.');
   const response=await fetch(origin+'/api/rehearsal/players',{
    method:'POST',headers:{origin,authorization,'Content-Type':'application/json'},

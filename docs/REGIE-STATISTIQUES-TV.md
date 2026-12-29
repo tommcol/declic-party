@@ -17,3 +17,13 @@ Retour arrière. Utiliser `git revert` sur le commit du lot. Aucune migration.
 À l’accueil, le bouton doré reprend la soirée récupérable. Sur le plateau d’attente téléphone, le dernier inscrit apparaît avec son avatar et le nombre d’inscrits. Le QR et le décor restent en place.
 
 En régie, la jauge compte les participants encore en compétition ayant tenté une réponse. En Blind test QCM, la commande de révélation passe en or quand tous ont répondu pendant la fenêtre de jeu, hors seconde chance. Sur le téléphone, la confirmation du choix reste distincte du verdict, affiché à la révélation. Les points restent ceux du serveur.
+
+## Conduite Grand Soir — 29 décembre 2026
+
+La création ouvre le salon. Écran TV ouvre une sortie publique et Cartoucheur ouvre immédiatement une fenêtre puis demande son appairage. Fermer le dialogue de la tablette laisse le cartoucheur ouvert. La dernière touche sollicitée a un contour doré.
+
+Le choix du jeu inclut les règles et le format. La musique précède la vérification des participants. En mode manuel, le croisement historique combine les catégories par intersection. Mélanger utilise leur union sans doublons. Sélectionner une carte ne lance pas de vérification audio. Le glisser-déposer manuel des prénoms visibles et le formulaire de déplacement utilisent la même commande serveur.
+
+À l’étape Départ, « ＋ Programme » conserve sur ce navigateur les réglages du jeu et les identifiants de playlists. Programme permet de réordonner, retirer ou préparer une entrée. Les effectifs restent ceux du salon courant. Le chargement ne démarre pas la manche. Les sélections importées doivent être enregistrées comme playlists. La clôture ne crée pas d’archive permanente des joueurs.
+
+En régie manuelle, A utilise la vue publique /tv?monitor=1, sans prise de contrôle audio. Le compteur local exclut le moniteur. C libère cette vue et privilégie les scores. Le mode animateur-joueur et la conduite automatique conservent leurs protections. Sur matériel limité, C évite le coût d’une deuxième scène TV.

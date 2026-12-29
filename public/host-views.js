@@ -10,12 +10,28 @@ export function trackRow(context,...args){
  return (function trackRow(t,inPool=false){const added=catalogPool.tracks.some(v=>v.id===t.id);return `<article class="track-row"><img src="${esc(t.artwork||'')}" alt="" loading="lazy"><div><strong>${esc(t.title)}</strong><small>${esc(t.artist)} ${t.explicit?'<b class="explicit">E</b>':''}</small><a href="${esc(t.link)}" target="_blank" rel="noopener noreferrer">Sur Deezer ↗</a></div><button class="btn ghost" data-action="v2-preview" data-value="${esc(t.id)}" aria-label="Écouter ${esc(t.title)}">▶</button><button class="btn ${inPool?'ghost':added?'good':'primary'}" data-action="${inPool?'v2-remove-track':'v2-add-track'}" data-value="${esc(t.id)}" ${!inPool&&added?'disabled':''}>${inPool?'Retirer':added?'✓ Ajouté':'＋ Ajouter'}</button></article>`;})(...args);
 }
 
+// Order matches the approved Grand Soir poster sheet, independent of game order.
+const posterShapes=[
+'<rect x="83" y="12" width="54" height="75" rx="27"/><path d="M68 58a42 42 0 0 0 84 0M110 101v20m-23 0h46M84 37h17m18 0h17M84 50h17m18 0h17M84 63h17m18 0h17"/>',
+[0,1,2].map((n)=>`<g transform="translate(${52+n*58} ${n==1?47:80})"><circle r="33"/><text y="11" stroke="none" fill="#ffe1a7" font-size="33" text-anchor="middle">${[7,22,9][n]}</text></g>`).join(''),
+'<circle cx="110" cy="68" r="52"/><circle cx="110" cy="68" r="43" stroke-dasharray="1 10.25"/><path d="M110 38v30l26 14M25 51h20m-35 15h35M26 81h19"/>',
+'<path d="M8 114l52-72 26 32m-28 40 62-93 66 93H8m138-57 17-17 49 74h-26M92 65l15-4 14 12 13-16 14 6M120 21V6h29l-4 6 4 7h-29"/>',
+'<circle cx="138" cy="66" r="53"/><circle cx="138" cy="66" r="38"/><circle cx="138" cy="66" r="13"/><path d="M29 15h104v104H29zM48 94l22-42 14 22 9-9 22 29z"/><circle cx="100" cy="41" r="9"/>',
+'<path d="M43 49q66-65 133 0l-2-26m2 26h-27M176 88q-67 65-133 0l2 26m-2-26h27M99 81V46l34-8v35"/><ellipse cx="87" cy="83" rx="12" ry="8"/><ellipse cx="121" cy="75" rx="12" ry="8"/>',
+'<g transform="rotate(-32 110 67)"><rect x="14" y="41" width="87" height="52" rx="26"/><rect x="119" y="41" width="87" height="52" rx="26"/><path d="M70 67h80M110 32V15m0 87v17"/></g>',
+'<path d="M110 115Q5 52 54 25q30-18 56 15 26-33 56-15 49 27-56 90z"/><path d="M19 66h61l13-18 16 39 15-29 10 8h67"/>'];
+const posterIds=['blind','bingo','timeline','tyrolien','covers','coversQuiz','chain','survival'];
+function poster(id){
+ const i=posterIds.indexOf(id);
+ return `<span class="gs-poster gs-art-${i}" aria-hidden="true"><svg viewBox="0 0 220 132" fill="#10263e" stroke="#ffe2a5" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">${posterShapes[i]||''}</svg></span>`;
+}
+
 export function musicGames(context,...args){
  const {MUSIC_GAMES,availableGame,config,homeIcon,rehearsal,selectionControls,selectionPanel,soloMode}=context;
  return (function musicGames(){
- return `<section id="music-games"><h1 data-setup-heading tabindex="-1">On joue à quoi ?</h1>${rehearsal.active&&soloMode?`<p class="help">${soloMode==='alone'?'Solo individuel : cinq jeux. Pour les trois jeux compétitifs, choisissez le mode avec adversaires depuis l’accueil.':soloMode==='humans'?'Répétition avec vos téléphones : rejoignez la soirée avec le code.':'Solo avec trois adversaires virtuels : les huit jeux sont disponibles.'}</p>`:''}<div class="game-picker-grid">${MUSIC_GAMES.filter(([id])=>availableGame(id)).map(([id,name,description])=>
+ return `<section id="music-games"><h1 data-setup-heading tabindex="-1">On joue à quoi ?</h1>${rehearsal.active&&soloMode?`<p class="help">${soloMode==='alone'?'Solo individuel : cinq jeux. Pour les trois jeux compétitifs, choisissez le mode avec adversaires depuis l’accueil.':soloMode==='humans'?'Répétition avec vos téléphones : rejoignez la soirée avec le code.':'Solo avec trois adversaires virtuels : les huit jeux sont disponibles.'}</p>`:''}<div class="game-picker-grid">${MUSIC_GAMES.filter(([id])=>availableGame(id)).sort(([a],[b])=>posterIds.indexOf(a)-posterIds.indexOf(b)).map(([id,name,description])=>
  `<button class="game-picker-card" data-action="music-game" data-value="${id}" aria-pressed="${config.musicGame===id}">
- <span class="game-picker-icon">${homeIcon(id)}</span><strong>${name}</strong><small>${description}</small></button>`).join('')}<button class="game-picker-card" data-action="selection-panel" data-value="game" aria-expanded="${selectionPanel==='game'}"><span class="game-picker-icon">🎲</span><strong>Roulette / Vote</strong></button><button class="game-picker-card" data-action="surprise-total"><span class="game-picker-icon">✨</span><strong>Surprise totale</strong></button></div>${selectionPanel==='game'?selectionControls('game'):''}</section>`;
+ ${poster(id)}<strong>${name}</strong><small>${description}</small></button>`).join('')}<button class="game-picker-card" data-action="selection-panel" data-value="game" aria-expanded="${selectionPanel==='game'}"><span class="game-picker-icon">🎲</span><strong>Roulette / Vote</strong></button><button class="game-picker-card" data-action="surprise-total"><span class="game-picker-icon">✨</span><strong>Surprise totale</strong></button></div>${selectionPanel==='game'?selectionControls('game'):''}</section>`;
 })(...args);
 }
 
@@ -56,12 +72,12 @@ export function home(context,...args){
   <main class="host-main">
    <section class="host-welcome" aria-labelledby="host-title">
     <img class="host-official-logo" src="${GRAND_SOIR_LOGO}" alt="${LOGO_ALT}" width="1671" height="941">
-    <h1 id="host-title">Que la fête commence !</h1>
+    <h1 id="host-title">Le Grand <em>Soir</em></h1>
     <p>PC pour animer, TV pour regarder, téléphone pour jouer.</p>
    </section>
    <div class="host-actions">
     ${active?homeCard('resume-evening','play','Reprendre la soirée','Participants et scores conservés',{prominent:true,disabled:!ready}):''}
-    ${homeCard('create-evening','plus','Créer une nouvelle soirée',active?'Abandon de la soirée actuelle après confirmation':'Choisir le premier jeu',{prominent:true,disabled:!ready})}
+    ${homeCard('create-evening','plus','Créer une nouvelle soirée',active?'Abandon de la soirée actuelle après confirmation':'Accueillir les participants',{prominent:true,disabled:!ready})}
    </div>
    ${rehearsal.active?
    `<a class="btn ghost" href="${esc(rehearsalUrl(rehearsal.livePort))}">Retour à la vraie soirée</a>
@@ -137,8 +153,8 @@ export function setupScreen(context,...args){
  const fixedMusic=fixedGameMusic();
  return `<main class="game-setup" id="multiplayer" data-step="${setupStep}">
  <ol class="desk-steps" aria-label="Préparation du jeu">
-  ${[['game','Jeu et règles'],['music','Playlists'],['cast','Lancer']].map(([step,label])=>
-   `<li ${step===setupStep||step==='game'&&setupStep==='rules'?'aria-current="step"':''}><button type="button" class="setup-step-link" data-action="setup-step" data-value="${step}">${label}</button></li>`).join('')}
+  ${[['game','01 · Jeu'],['music','02 · Musique'],['cast','03 · Départ']].map(([step,label])=>
+   `<li ${step===setupStep||step==='game'&&setupStep==='rules'?'aria-current="step"':''}><button type="button" class="setup-step-link" data-action="setup-step" data-value="${step}" ${step!=='game'&&!config.musicGame?'disabled':''}>${label}</button></li>`).join('')}
  </ol>
  <details class="qcard" id="setup-invitations" ${invitationsOpen?'open':''}><summary>Paramètres de la soirée${invite?' et invitations':''}</summary>
  <button class="btn ghost" data-action="toggle-show" aria-pressed="${showAnimations}">${showAnimations?'Animations actives':'Animations coupées'}</button>
@@ -146,7 +162,7 @@ export function setupScreen(context,...args){
  </details>
  ${setupStep==='game'?musicGames():''}
  ${setupStep==='rules'?`<section class="qcard show-rules"><h2 data-setup-heading tabindex="-1">Mode et règles · ${esc(MUSIC_GAMES.find(([id])=>id===config.musicGame)?.[1]||'Blind test')}</h2>
- ${setupGameRules()}
+ <details class="settings-details gs-explain"><summary>Règles et exemple</summary>${setupGameRules()}</details>
  ${fixedMusic?musicGameSettings():''}
  ${config.musicGame==='blind'?`<p>${blindModeLabel(config.mode,config.input)}</p>${config.mode==='phone'?inputSettings():''}`:''}
  ${questionSetup()}
@@ -158,15 +174,19 @@ export function setupScreen(context,...args){
  </details>
  ${config.musicGame==='tyrolien'?`<div class="two-fields"><label>Paliers<select data-config="mountainLevels">${[5,6,7,8,9].map(n=>`<option value="${n}" ${n===Math.max(5,Math.min(9,Number(config.mountainLevels)||6))?'selected':''}>${n} paliers</option>`).join('')}</select></label><label>Attaques<select data-config="mountainAttacks"><option value="on">Activées</option><option value="off" ${config.mountainAttacks==='off'?'selected':''}>Désactivées</option></select></label></div>`:''}
  <details class="settings-details" id="advanced-setup" ${advancedOpen?'open':''}><summary>Réglages avancés</summary>${setupAdvanced(fixedMusic)}</details>
- <button class="btn primary" data-action="setup-step" data-value="music">Choisir la musique →</button></section>`:''}
- ${setupStep==='music'?`<section class="setup-music">
+ <button class="btn primary gs-continue" data-action="setup-step" data-value="music">Choisir la musique →</button></section>`:''}
+ ${setupStep==='music'?`<section class="setup-music gs-music">
  
- <h2 data-setup-heading tabindex="-1">On écoute quoi ?</h2>
+ <h2 data-setup-heading tabindex="-1">On écoute quoi ?</h2><button class="btn ghost gs-adjust" data-action="setup-step" data-value="rules">Modifier le jeu et ses règles</button>
  ${config.musicGame==='tyrolien'?choiceButtons('Source musicale','source',[['catalog','Playlists'],['demo','Découverte musicale']],config.source):''}
  ${config.musicGame==='tyrolien'&&config.source==='demo'?'<p>Mélodies de découverte de Déclic Party.</p>':playlistSetup()}
- <div class="row setup-launch-actions">${sharedTeamsSelected()?'<button class="btn primary" data-action="setup-step" data-value="cast">Former les équipes →</button>':`<button class="btn primary" data-action="launch" ${busy?'disabled':''}>${busy?'Préparation du jeu…':'Démarrer le jeu →'}</button><button class="btn ghost" data-action="setup-step" data-value="cast">Vérifier les participants</button>`}</div>${launchError?`<p role="alert">${esc(launchError)}</p>`:''}</section>`:''}
+ <div class="row setup-launch-actions"><button class="btn primary" data-action="setup-step" data-value="cast">${sharedTeamsSelected()?'Former les équipes →':'Vérifier la partie →'}</button></div>${launchError?`<p role="alert">${esc(launchError)}</p>`:''}</section>`:''}
  ${setupStep==='cast'?`<section class="qcard setup-launch">
- <h2 data-setup-heading tabindex="-1">Participants</h2>
+ <h2 data-setup-heading tabindex="-1">Prêt à jouer ?</h2>
+ <div class="gs-review">
+ <button class="btn ghost" data-action="setup-step" data-value="rules"><small>Jeu et format · modifier</small>${esc(MUSIC_GAMES.find(([id])=>id===config.musicGame)?.[1]||'Jeu')} · ${sharedTeamsSelected()?'En équipes':config.mode==='usb'?'Buzzers USB':config.participation==='shared-device'?'Un téléphone par équipe':'Individuel'}</button>
+ <button class="btn ghost" data-action="setup-step" data-value="music"><small>Musique · modifier</small>${esc(selectedPlaylists.map(id=>playlistIndex().get(id)?.name||verifiedPlaylists[id]?.name||id).join(' + ')||(config.source==='demo'?'Découverte musicale':fixedMusic?'Sélection du jeu':'Ambiances par défaut'))}</button>
+ </div><h3>Participants</h3>
  <div class="row show-cast">${(config.mode==='phone'?game?.teams||[]:config.teams).map(team=>`<span>${avatarBadge(team)} ${esc(team.name)}</span>`).join('')||'<p>En attente des joueurs.</p>'}</div>
  ${config.mode==='phone'&&sharedTeamsSelected()?teamAdmin()+previousTeamGames():''}
  ${game?.phase==='finished'?`<button class="textbtn" data-action="ceremony">${ceremony?'Fermer le podium de la soirée':'Afficher le podium de la soirée'}</button>`:''}
@@ -174,7 +194,7 @@ export function setupScreen(context,...args){
  <p class="mini">${esc(MUSIC_GAMES.find(([id])=>id===config.musicGame)?.[1]||'Jeu à choisir')} · ${esc(selectedPlaylists.map(id=>playlistIndex().get(id)?.name||verifiedPlaylists[id]?.name).filter(Boolean).join(', ')||(fixedMusic?'Sélection du jeu':'Ambiances par défaut'))}</p>
  ${setupStartConditions()}
  ${launchError?`<p role="alert">${esc(launchError)}</p>`:''}
- <button class="btn primary full" data-action="launch" ${busy?'disabled':''}>${busy?'Vérification des extraits…':'Préparer le jeu'}</button>
+ <div class="gs-start"><button class="btn ghost" data-action="gs-add">＋ Programme</button><button class="btn primary full" data-action="launch" ${busy?'disabled':''}>${busy?'Vérification des extraits…':'Préparer le jeu →'}</button></div>
  </section>`:''}${wheel?`<div class="setup-roulette-overlay">${rouletteMarkup()}</div>`:''}</main>`;
 })(...args);
 }
@@ -277,10 +297,10 @@ export function playlistSetup(context,...args){
  ${preferredModes.playlist!=='manual'?`<button class="btn primary" data-action="roulette-playlist" data-value="${preferredModes.playlist}">Lancer le choix musical</button>`:''}
  ${!chosen.length&&['automatic','participatory'].includes(mode)?`<button class="btn ghost" data-action="roulette-playlist-category" data-value="${mode}">Tirer par catégorie</button>`:''}</div>
  <div class="playlist-selected"><div class="row playlist-selected-header"><strong>Playlists sélectionnées · ${chosen.length}</strong>
- ${chosen.length>1&&mode==='manual'?'<small>Les catégories différentes se croisent.</small>':''}
+ ${chosen.length>1&&mode==='manual'?`<div class="row gs-combine"><button class="btn ghost" data-action="gs-combine" data-value="mix" aria-pressed="${config.combine==='mix'}">Mélanger</button><button class="btn ghost" data-action="gs-combine" data-value="cross" aria-pressed="${config.combine!=='mix'}">Croiser</button></div><small>${config.combine==='mix'?'Tous les titres, sans doublons.':'Intersection entre catégories, union dans chaque catégorie.'}</small>`:''}
  ${chosen.length?'<button class="textbtn" data-action="playlist-clear">Tout retirer</button>':''}</div>
  <div class="row">${chosen.map(({id,name})=>`<button class="playlist-chip" data-action="playlist-toggle" data-value="${esc(id)}" aria-label="Retirer ${esc(name)}"><span>${esc(name)}</span><span aria-hidden="true">×</span></button>`).join('')||`<p class="mini">${emptySelection}</p>`}</div></div>
- <button class="btn primary" data-action="playlist-filters">Créer une playlist par filtres</button>
+ <button class="btn ghost" data-action="playlist-filters">Créer une playlist par filtres</button>
  <label class="field-label">Rechercher une playlist<input id="setup-playlist-search" type="search" value="${esc(playlistSearch)}"></label>
  <div class="playlist-tabs" aria-label="Catégories musicales">${categories.map(({id,name,icon})=>`<button class="btn ghost" data-action="playlist-category" data-value="${id}" aria-pressed="${id===playlistCategory&&!playlistSearch}"><span aria-hidden="true">${esc(icon)}</span><span>${esc(name)}</span></button>`).join('')}</div>
  <button class="textbtn" data-action="playlist-open" data-value="mix">Consulter toutes les musiques</button>
@@ -295,7 +315,7 @@ export function playlistTile(context,...args){
  const minimum=requiredPlaylistSize(config);
  const short=item.references<minimum;
  return `<div class="playlist-choice" data-cover-theme="${playlistShowTheme([item.id])}"><button class="theme-card playlist-tile ${pressed?'active':''}" data-action="playlist-toggle" data-value="${esc(item.id)}" aria-pressed="${pressed}">
- <span class="playlist-icon" aria-hidden="true">${esc(item.icon)}</span><strong>${esc(item.name)}</strong>
+ <span class="gs-sleeve gs-art-${Array.from(item.id).reduce((n,c)=>(n+c.charCodeAt(0))%8,0)}" aria-hidden="true">${esc(item.name.match(/(?:19|20)\d{2}/)?.[0]||item.icon)}</span><strong>${esc(item.name)}</strong>
  <small>${item.references} titres au catalogue${short?` · ${minimum} requis pour le tirage`:''}</small></button>
  <button class="btn ghost playlist-add" data-action="playlist-open" data-value="${esc(item.id)}" aria-label="Consulter ${esc(item.name)}">Consulter</button>
  ${verifiedPlaylists[item.id]?.tracks.length?`<small>${verifiedPlaylists[item.id].tracks.length} extraits vérifiés précédemment</small>`:''}
