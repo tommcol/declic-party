@@ -260,9 +260,10 @@ export function mountainPanel(game, role, esc, animate, now=Date.now()) {
      </div>`:''}
     ${finale}${g.suddenDeath&&!finished?'<p class="ty-sudden-death">DÉPARTAGE · LES PLUS BAS RESTENT EN COURSE</p>':''}${message&&!finished?`<p class="ty-live-message${stageOutcome?' ty-verdict-tv':''}" data-moment="${moment.kind}"${stageOutcome?` style="--alpine-elapsed:${elapsed}ms"`:''} role="status">${stageOutcome?`<strong>${message}</strong><span>${subject.eliminated?'Équipe hors course':`Palier ${subject.position} / ${g.levels}`}</span>`:message}</p>`:''}
     ${host?mountainExplanation(game).map(note=>`<p class="ty-round-reason">${esc(note)}</p>`).join(''):''}
+    ${g.bonuses&&g.phase==='result'&&g.beneficiary?`<p class="ty-round-reason" role="status">Attaque débloquée · ${teamName(g.beneficiary)} · 4/4 · ${targets.length===1?'Cible automatique':'Vote à venir'}</p>`:''}
     ${clock?vote:''}
     ${host&&best&&game.phase==='reveal'?`<p class="ty-round-leader">Meilleure performance · <b>${best}</b></p>`:''}
-    ${team?`<p class="ty-player-team" style="--team:${team.color}">${esc(team.icon)} ${teamName(team.id)} · ${position(team)}
+    ${team?`<p class="ty-player-team" style="--team:${team.color}">${esc(team.icon)} ${teamName(team.id)} · ${position(team)}${g.bonuses&&!team.eliminated?` · Attaque ${team.streak}/4`: ''}
     ${team.eliminated?' · Vous continuez hors compétition !':''}</p>`:''}
     ${host||tv&&!finished||finished&&!tv?`<div class="ty-teams">${g.teams.map(item=>{
       const row=g.results.find(result=>result.id===item.id);

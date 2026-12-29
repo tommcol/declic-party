@@ -64,3 +64,7 @@
 ### Recette du 27 décembre 2026 — F04, F06, F15, F48
 
 Voir [navigation de soirée](../navigation-soiree.md) et [reprise](REPRISE-MISSION.md). Les nouveaux tests navigateur couvrent le choix des équipes propre au jeu, la conservation de l’univers TV, l’absence de contrôle d’extrait à la sélection, le démarrage suivant avec les garanties audio et la régie remplissant sa fenêtre à trois résolutions. Les limites de la recette physique et de la charge réelle demeurent ouvertes.
+
+## 29 décembre 2026 — Cinq retours de soirée
+
+Révélation manuelle après les réponses, choix indépendant du mode, attaque du Tyrolien, sélection et comparaison des Reprises. Voir REGIE-STATISTIQUES-TV.md et tests/browser-reprises.mjs. Contrôle physique du son sur TV à prévoir.

@@ -135,18 +135,43 @@ export async function prepareCinema(ctx){
 }
 
 export function battleKey(ctx){
- return JSON.stringify([ctx.config.combine,ctx.selectedPlaylists,ctx.config.coversDirection,ctx.config.count,ctx.config.duration,ctx.explicitPreference,ctx.wheelPrefs.avoidSongs]);
+ return JSON.stringify([ctx.config.coversDirection,ctx.config.count,ctx.config.duration,ctx.explicitPreference,ctx.wheelPrefs.avoidSongs]);
 }
 
 export async function prepareBattle(ctx){
  const key=(0,ctx.battleKey)();
  if(ctx.battlePreparation?.key===key)return ctx.battlePreparation.questions;
  ctx.config.explicit=!ctx.explicitPreference;
- if(ctx.selectedPlaylists.length){
-  const names=(0,ctx.playlistIndex)();
-  await (0,ctx.resolvePlaylistSelection)(ctx.selectedPlaylists.map(id=>[id,names.get(id)?.name||id]),{allowPartial:true});
+ const {tracks}=await (0,ctx.hostRequest)('/api/library/candidates?playlist=mix');
+ const byId=new Map(tracks.map(t=>[t.id,t]));
+ const keyFor=(title,artist)=>[title,artist].map(ctx.workKey).join('|');
+ const recordings=new Map();
+ for(const t of tracks)if(t.preview?.preview)recordings.set(keyFor(t.title,t.artist),t);
+ const playable=t=>t?.preview?.preview&&(ctx.config.explicit||!(t.explicit||t.preview.explicit));
+ const audio=t=>({...t.preview,referenceId:t.id,year:t.year||t.preview.year,artwork:t.artwork||t.preview.artwork});
+ const pairs=[];
+ for(const cover of tracks){
+  if(!playable(cover))continue;
+  const relation=cover.confirmedCover;
+  const entry=relation?[cover.title,cover.artist,relation.artist,relation.title,cover.title]:(0,ctx.coverEntry)(cover.title,cover.artist);
+  if(!entry)continue;
+  const original=relation?byId.get(relation.originalId):recordings.get(keyFor(entry[3]||entry[0],entry[2]));
+  if(!playable(original)||original.preview.preview===cover.preview.preview)continue;
+  pairs.push({entry,track:audio(cover),originalTrack:audio(original)});
  }
- const questions=await (0,ctx.loadSpecialQuestions)('coversQuiz',ctx.selectedPlaylists.length>0);
+ const played=new Set(ctx.eveningUsage.songs.map(String));
+ const used=row=>Number([row.track,row.originalTrack].some(t=>played.has(String(t.id))));
+ const ordered=(0,ctx.shuffle)(pairs);
+ if(ctx.wheelPrefs.avoidSongs)ordered.sort((a,b)=>used(a)-used(b));
+ const verified=[];
+ for(let i=0;i<ordered.length&&verified.length<ctx.config.count;i+=4){
+  const checks=await Promise.allSettled(ordered.slice(i,i+4).map(async row=>{
+   await Promise.all([row.track,row.originalTrack].map(t=>(0,ctx.checkPreview)(t.preview)));
+   return row;
+  }));
+  verified.push(...checks.filter(x=>x.status==='fulfilled').map(x=>x.value));
+ }
+ const questions=(0,ctx.specialQuestions)('coversQuiz',(0,ctx.orientCoverEntries)(verified.slice(0,ctx.config.count),ctx.config.coversDirection),ctx.config);
  if(key!==(0,ctx.battleKey)())throw Error('La sélection a changé. Relancez la vérification.');
  ctx.battlePreparation={key,questions};
  return questions;
@@ -213,7 +238,7 @@ export async function launch(ctx,verifiedDuos){if(ctx.busy)return;
  }
  if(!blind&&!covers&&!special&&ctx.config.source==='catalog'&&ctx.config.universe==='music'&&(!ctx.catalogPool.tracks.length||ctx.config.catalogFrom!=='explorer'&&ctx.catalogPool.themeKey!==ctx.config.themes.join(',')))await (0,ctx.loadThemes)();
  const selection=special==='soundtrack'?(ctx.config.soundtrackCategory||'soundtrack'):special;
- let qs=demoMountain?ctx.DEMO.filter(q=>q.kind==='audio').map(q=>({...q,title:q.answer,artist:q.id==='m2'?'Ludwig van Beethoven':'Traditionnel',titleAliases:q.aliases,target:'title'})):selection==='coversQuiz'?(verifiedDuos||await (0,ctx.prepareBattle)()):special==='soundtrack'?await (0,ctx.prepareCinema)():selection?await (0,ctx.loadSpecialQuestions)(selection,ctx.selectedPlaylists.length>0):covers?await (0,ctx.prepareVinyl)():blind?await (0,ctx.prepareBlind)():(0,ctx.selectedQuestions)();if(!qs.length)throw Error(covers?'Choisissez des titres issus d’au moins quatre albums différents.':ctx.config.challenge==='artistTitle'?'Il faut au moins 4 titres du même artiste pour ce défi. Recherchez un artiste dans Les musiques.':'Aucun contenu jouable dans cette sélection. Ajoutez des titres ou choisissez Découverte.');
+ let qs=demoMountain?ctx.DEMO.filter(q=>q.kind==='audio').map(q=>({...q,title:q.answer,artist:q.id==='m2'?'Ludwig van Beethoven':'Traditionnel',titleAliases:q.aliases,target:'title'})):selection==='coversQuiz'?(verifiedDuos||await (0,ctx.prepareBattle)()):special==='soundtrack'?await (0,ctx.prepareCinema)():selection?await (0,ctx.loadSpecialQuestions)(selection,ctx.selectedPlaylists.length>0):covers?await (0,ctx.prepareVinyl)():blind?await (0,ctx.prepareBlind)():(0,ctx.selectedQuestions)();if(!qs.length)throw Error(selection==='coversQuiz'?'Aucun duo complet. Vérifiez les deux extraits et le lien original/reprise dans Music Studio.':covers?'Choisissez des titres issus d’au moins quatre albums différents.':ctx.config.challenge==='artistTitle'?'Il faut au moins 4 titres du même artiste pour ce défi. Recherchez un artiste dans Les musiques.':'Aucun contenu jouable dans cette sélection. Ajoutez des titres ou choisissez Découverte.');
  qs=(0,ctx.uniqueMusicQuestions)(qs);
  if(bingo){
   if(qs.length<ctx.BINGO_DRAW_SIZE)throw Error('Choisissez au moins 40 chansons avec un extrait disponible.');
@@ -263,7 +288,7 @@ export async function launch(ctx,verifiedDuos){if(ctx.busy)return;
   const {id,title,artist,year}=timelineOpening;
   timelineAnchor={id,title,artist,year};
  }
- const clean=questions.map(({mediaKey,mediaType,notes,audioUrl,...q})=>q);
+ const clean=questions.map(({mediaKey,mediaType,notes,audioUrl,otherAudioUrl,...q})=>q);
  const existing={room:ctx.activeEvening.code,token:ctx.activeEvening.token};
  const effect=bingo||special?'normal':ctx.config.effect;
  const data=await (0,ctx.requestRoom)({...existing,questions:clean,playlist:ctx.selectedPlaylists.map(id=>(0,ctx.playlistIndex)().get(id)?.name||id),mountain:mountain?{levels:Math.max(5,Math.min(9,Number(ctx.config.mountainLevels)||6)),bonuses:ctx.config.mountainAttacks!=='off',individual:ctx.config.participation==='individual'}:undefined,input:ctx.config.input,musicGame:ctx.config.musicGame,showAnimations:ctx.showAnimations,showTheme,teamPlay:(0,ctx.sharedTeamsSelected)(),randomTeamCount:(0,ctx.sharedTeamsSelected)()?ctx.game?.teamPlan?.groups.length||2:0,settings:{...ctx.config.settings,autoHost:ctx.config.settings.autoHost&&(0,ctx.automaticChoicesAvailable)(),survival,survivalSuddenDeath:survival,bingo,bingoQcm:bingo,chain,chainCycle:chain?6:undefined,timelineMode:timelineAnchor?(ctx.config.timelineMode||'collective'):undefined,timelineAnchor,listening:bingo||chain?'continuous':ctx.config.settings.listening},effect});

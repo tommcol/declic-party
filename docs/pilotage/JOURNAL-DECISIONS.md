@@ -19,3 +19,7 @@
 | 26 décembre 2026 | Élargir le transfert IA externe au catalogue Music Studio, sans transfert audio | JSON v2 avec métadonnées, références et liens existants, sélection, contrôle de fraîcheur, protection des corrections et retour arrière. Les nouveaux médias sont proposés par identifiant Deezer puis vérifiés via les métadonnées du fournisseur ; aucune URL arbitraire et aucun remplacement automatique de média existant. |
 | 26 décembre 2026 | Compléter l’installateur Windows existant sans remplacer les services Batocera | Gestion locale sur 3099, Grand Soir 3101 / répétition 3102 ; contrôle d’arrêt supervisé, sauvegardes manuelles hors dépôt, restauration limitée à la même révision et conservation des dossiers précédents. Réutilisation de la mise à jour existante. |
 | 27 décembre 2026 | Mode de participation propre au jeu ; préparation audio au lancement plutôt qu’à la sélection | Les compositions restent disponibles ; l’animateur ne subit ni le mode précédent ni des vérifications répétitives. Le clic Question suivante prépare puis démarre la manche dès que les garanties audio sont réunies. La régie utilise sa fenêtre, seule la TV conserve le canevas fixe. |
+
+## 29 décembre 2026 — Conduite des jeux
+
+La sélection directe sur téléphone repart en individuel. Un jeu explicitement programmé conserve son format. La première place unique au temps moyen compte pour l’attaque même en cas de sans-faute général. Les Reprises utilisent des duos complets du catalogue et rendent la main à la régie lors d’une réécoute.

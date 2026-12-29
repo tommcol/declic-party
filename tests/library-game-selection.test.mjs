@@ -67,3 +67,22 @@ test('Vinyl : une réserve suffisante privilégie des artistes distincts et éca
  assert.ok(!q.optionArtwork.includes(forbidden.artwork));
  assert.equal(q.optionArtwork.filter(v=>[peers[0].artwork,peers[1].artwork].includes(v)).length,1);
 });
+
+import {prepareBattle,battleKey} from '../public/host-commands.js';
+import {coverEntry} from '../public/catalog.js';
+test('Reprises sans playlist : double écoute, sélection confirmée, exclusion des duos incomplets',async()=>{
+ const row=i=>({...track(i),preview:track(i)});
+ const rows=[row(1),row(2),row(3),row(4),row(5)];
+ for(const i of [1,3])rows[i].confirmedCover={originalId:rows[i-1].id,title:rows[i-1].title,artist:rows[i-1].artist};
+ for(const direction of ['cover','original']){
+  const ctx={config:{count:5,coversDirection:direction},selectedPlaylists:['ancienne'],explicitPreference:true,
+   hostRequest:async url=>{assert.equal(url,'/api/library/candidates?playlist=mix');return {tracks:rows};},
+   shuffle:items=>items,workKey:x=>x,eveningUsage:{songs:[]},wheelPrefs:{avoidSongs:true},coverEntry,
+   checkPreview:async path=>{if(path.endsWith('/3'))throw Error('Indisponible');},
+   orientCoverEntries,specialQuestions,battleKey:()=>battleKey(ctx)};
+  const questions=await prepareBattle(ctx);
+  assert.equal(questions.length,1);
+  assert.equal(questions[0].audioUrl,track(direction==='cover'?2:1).preview);
+  assert.equal(questions[0].otherAudioUrl,track(direction==='cover'?1:2).preview);
+ }
+});

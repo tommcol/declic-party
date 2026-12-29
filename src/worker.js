@@ -1973,7 +1973,11 @@ export class PartyRoom extends DurableObject {
     const receipts=s.answerReceipts?.questionId===receiptQuestion?s.answerReceipts.players:{};
     if(requestId&&receiptQuestion===m.questionId&&receipts?.[a.team]?.includes(requestId))return {room:s,changed:false};
     const act=(action)=>s.mountain?applyMountain(s,action,now):applyAction(s,action,now);
-    if(m.type==='host-player-advance'&&a.role==='player'){
+    if(m.type==='battle-hold'&&a.role==='host'&&s.phase==='reveal'&&s.nextAt&&
+       s.questions[s.index]?.target==='coversQuiz'&&s.questions[s.index].id===m.questionId){
+     s={...s,nextAt:0,revision:s.revision+1};
+    }
+    else if(m.type==='host-player-advance'&&a.role==='player'){
      const control=hostPlayerControl(s,a.team,now);
      const expected=s.settings?.bingo&&s.phase==='playing'?bingoQuestionId(s):s.questions[s.index]?.id;
      if(!control||m.questionId!==expected||now<control.notBefore)throw Error('Commande indisponible : attendez la fin des réponses ou du verdict.');

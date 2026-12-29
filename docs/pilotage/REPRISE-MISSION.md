@@ -1,5 +1,9 @@
 # Reprise de la mission
 
+## Régie, Tyrolien et Reprises — 29 décembre 2026
+
+Base show-experience c40d636. Voir REGIE-STATISTIQUES-TV.md pour les cinq corrections. Node 24, dépendances d’exécution installées, compilation réussie et audit local sans vulnérabilité signalée. Contrôle général sur 449 tests, 447 réussites, délai serveur dépassé puis succès isolé en 32,8 s, ancienne attente sans bonus mise à jour pour la quatrième première place sans montée directe. Tests ciblés finaux 39/39. Chromium 131, deux participants simulés, révélation en automatique, sélection sans playlist, deux versions et maintien du verdict vérifiés avec sons témoins. Parcours équipes puis individuel testé sur la base précédente 9444f0e. À vérifier sur installation réelle avec les extraits du catalogue et la sortie TV.
+
 ## Music Studio — 29 décembre 2026
 
 Révision testée 3a93bfd sur show-experience. Réparation Deezer et recherche des reprises documentées dans ARCHITECTURE.md. Tests ciblés 5/5 puis npm run check 447/447, audit:local sans vulnérabilité signalée sous Node 24. Services simulés, aucune donnée réelle modifiée. À vérifier sur installation locale avec playlist réelle, écoute et affichage des propositions.

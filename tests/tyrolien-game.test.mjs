@@ -186,3 +186,21 @@ test('Tyrolien : épuisement sans recyclage et sans vainqueur inventé',()=>{
  room=applyMountain(room,{type:'next'},Math.max(room.endAt+1,room.mountain.showUntil||0));
  assert.equal(room.phase,'finished');assert.equal(room.finishReason,'interrupted');assert.equal(room.history.length,1);assert.equal(room.questions.length,1);assert.ok(!room.mountain.winner);
 });
+
+test('Quatre sans-faute collectifs avec une équipe plus rapide déclenchent le vote sans montée préalable',()=>{
+ let room=fixture(3);
+ for(let i=1;i<=4;i++){
+  for(const [id,ms] of [['p0',100],['p3',120],['p1',200],['p2',300]])room=answer(room,id,true,ms);
+  room=applyMountain(room,{type:'reveal'},room.startAt+400);
+  assert.equal(room.mountain.loser,null);
+  assert.equal(room.mountain.teams[0].streak,i);
+  if(i<4)room=playReady(applyMountain(room,{type:'next'},room.startAt+500),room.startAt+600);
+ }
+ assert.equal(room.mountain.beneficiary,'0');
+ room=applyMountain(room,{type:'next'},room.startAt+500);
+ assert.equal(room.mountain.phase,'vote');
+ room=applyMountain(room,{type:'ty-vote',player:'p0',value:'2'},room.nextAt-100);
+ room=applyMountain(room,{type:'ty-tick'},room.nextAt);
+ assert.deepEqual(room.mountain.teams.map(t=>t.position),[0,0,1]);
+ assert.equal(room.mountain.teams[0].streak,0);
+});

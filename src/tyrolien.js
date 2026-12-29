@@ -50,7 +50,7 @@ export function resolveTyrolienRound(teams, roster, answers, { levels, bonuses }
   }
   const updated = moved.map(team => ({
     ...team,
-    streak: bonuses && !allCorrect && !team.eliminated && team.id === winner ? (team.streak || 0) + 1 : 0
+    streak: bonuses && !team.eliminated && team.id === winner ? (team.streak || 0) + 1 : 0
   }));
   return { teams: updated, ranking, loser, winner: null, bonus: updated.find(team => team.streak === 4)?.id ?? null };
 }

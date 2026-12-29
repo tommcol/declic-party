@@ -478,6 +478,7 @@ function previousTeamGames(){
 }
 function teamAdmin(){
  if(!game||game.mode!=='phone'||!safeTeamPhases.includes(game.phase))return '';
+ if(view==='studio'&&!game.teamPlay&&!game.tyrolien)return '';
  const editable=game.phase!=='paused';
  return teamHost(game.teamPlan,{editable,tyrolien:view==='setup'?config.musicGame==='tyrolien':Boolean(game.tyrolien||game.mountain),
   participantCount:game.teamPlan?.total??game.teams?.length??game.tyrolien?.participants?.length??0,
@@ -702,6 +703,9 @@ channel.addEventListener('message',({data})=>{
  if(data.type==='tv-audio-heartbeat-ack'&&role==='tv'&&tvAudioEnabled&&data.owner===tvInstanceId)tvLease.renew(tvInstanceId);
  if(data.type==='tv-audio-mix'&&role==='tv'&&tvAudioEnabled&&tvAudioOwner===tvInstanceId&&data.owner===tvInstanceId){
   desk.setLevel('excerpt',data.excerpt);desk.setLevel('effects',data.effects);if(typeof data.muted==='boolean'){desk.muted=data.muted;if(desk.muted)desk.stopCartoucheur();}
+ }
+ if(data.type==='battle-listen'&&role==='tv'&&tvAudioEnabled&&tvAudioOwner===tvInstanceId&&data.owner===tvInstanceId){
+  void listenBattle(data.questionId,data.url).catch(error=>toast(error.message));
  }
  if(data.type==='tv-audio-ready'&&role==='host'&&data.owner===tvAudioOwner)tvAudioReady=data.questionId;
  if(data.type==='tv-jingle'&&role==='tv'&&tvAudioEnabled&&tvAudioOwner===tvInstanceId&&data.owner===tvInstanceId)desk.jingle(data.cue);
@@ -1802,7 +1806,7 @@ function nextGameActions(){
  <button class="btn ghost" data-action="roulette-game" data-value="automatic">Roulette du prochain jeu</button>
  <button class="btn ghost" data-action="roulette-game" data-value="vote">Vote pour le prochain jeu</button>
  <button class="btn ghost" data-action="new-game">Choisir le prochain jeu</button>
- ${game?.tyrolien?'':'<button class="btn ghost" data-action="replay-playlist">Rejouer avec une autre playlist</button>'}
+ ${game?.tyrolien||game?.musicGame==='coversQuiz'?'':'<button class="btn ghost" data-action="replay-playlist">Rejouer avec une autre playlist</button>'}
  <button class="btn ghost" data-action="evening-salon">Revenir au salon</button>
  <button class="btn ghost" data-action="game-podium">Podium du jeu · TV</button>
  <button class="btn ghost" data-action="ceremony" data-value="ranking">Classement général · TV</button>
@@ -1935,9 +1939,9 @@ function grandSoirAction(action,value){
  if(gameStatus(game)==='active'||!game)return;
  if(action==='gs-add'){
   if(view!=='setup'||!config.musicGame)return;
-  if(config.catalogFrom==='explorer'&&!selectedPlaylists.length){toast('Enregistrez la sélection comme playlist avant de l’ajouter.');return;}
+  if(config.musicGame!=='coversQuiz'&&config.catalogFrom==='explorer'&&!selectedPlaylists.length){toast('Enregistrez la sélection comme playlist avant de l’ajouter.');return;}
   const settings=structuredClone(Object.fromEntries([...gamePreferenceKeys,'combine'].map(k=>[k,config[k]])));
-  const label=selectedPlaylists.map(id=>playlistIndex().get(id)?.name||id).join(' + ')||(config.source==='demo'?'Découverte musicale':'Sélection par défaut');
+  const label=config.musicGame==='coversQuiz'?'Duos automatiques':selectedPlaylists.map(id=>playlistIndex().get(id)?.name||id).join(' + ')||(config.source==='demo'?'Découverte musicale':'Sélection par défaut');
   list.push({id:randomUUID(),game:config.musicGame,settings,ids:[...selectedPlaylists],label});
  }else if(action==='gs-choose'||action==='gs-load'){
   if(game.mode!=='usb'&&!connected){toast('Reconnectez la soirée.');return;}
@@ -2041,6 +2045,23 @@ function mountDeskCommands(content){
    cell.append(placeholder);
   }
   rail.append(cell);
+ }
+ if(game?.phase==='playing'&&game.mode==='phone'&&game.input!=='buzzer'&&roundNow()>=game.startAt){
+  const {received,total}=deskAnswerCount();
+  if(total&&received===total){
+   const reveal=rail.children[3].querySelector('button');
+   reveal.disabled=false;reveal.dataset.action='reveal';reveal.className='btn primary';
+   reveal.textContent='Révéler la réponse';
+  }
+ }
+ if(game?.phase==='reveal'&&currentQ()?.target==='coversQuiz'&&!game.karaoke?.active){
+  const q=currentQ(),original=battleIsOriginal(q);
+  for(const [index,version,label] of [[0,'original','▶ Original'],[1,'cover','▶ Reprise'],[3,'stop','Arrêter l’écoute']]){
+   const button=document.createElement('button');
+   button.className='btn ghost';button.dataset.action='battle-listen';button.dataset.value=version;
+   button.textContent=label;button.disabled=version!=='stop'&&!(original===(version==='original')?questionPreview(q):q.otherAudioUrl);
+   rail.children[index].replaceChildren(button);
+  }
  }
  if(arrangingTeams()){
   const start=rail.querySelector('[data-action="play"]');
@@ -2478,7 +2499,7 @@ function regieRoundStatus(){
   reveal:'Révélation', finished:'Résultats'
  }[phase];
  const {received,total}=deskAnswerCount();
- const complete=game.mode==='phone'&&game.input==='qcm'&&game.musicGame==='blind'&&
+ const complete=game.mode==='phone'&&game.input!=='buzzer'&&
   windowNow==='open'&&total>0&&received===total&&!game.joker?.retry;
  const nextAction=busy?'Attendez la fin de la vérification audio.':{
   lobby:issue?'Terminez l’inscription ou la répartition des équipes.':q?'Démarrer la première manche.':'Choisir et préparer un jeu.',
@@ -2969,6 +2990,10 @@ function broadcastTV(){
 }
 let lastShowLeader=null;
 async function receive(){
+ if(battlePlayback&&!battleActive()){
+  battlePlayback=null;
+  if(desk.id?.startsWith('duo-'))desk.resetExcerpt();
+ }
  if(needsTyrolien()&&!tyrolienUI.value){
   const state=game;
   renderTyrolienLoading();
@@ -3028,18 +3053,18 @@ async function receive(){
 
  if(role==='host'&&game.phase==='reveal')rememberExcerptResult();
  if(role==='host'&&['lobby','finished'].includes(game.phase)){desk.clearPrefetch();warmKey=null;}
- if(role==='host'&&game.phase!=='playing'&&!game.karaoke?.active&&!(game.phase==='lobby'&&desk.id===game.settings?.timelineAnchor?.id))desk.pause();
+ if(role==='host'&&game.phase!=='playing'&&!battleActive()&&!game.karaoke?.active&&!(game.phase==='lobby'&&desk.id===game.settings?.timelineAnchor?.id))desk.pause();
  lastEvent=ev?.id;
  if(role==='tv'){
   const sessionEpoch=tvSessionEpoch;const snapshot=game;
-  if(game.phase!=='playing'&&!game.karaoke?.active)desk.pause();
+  if(game.phase!=='playing'&&!battleActive()&&!game.karaoke?.active)desk.pause();
   render();
   const q=currentQ();
   if(tvAudioEnabled&&tvAudioOwner===tvInstanceId&&q&&(['lobby','ready','playing','paused'].includes(game.phase)||game.karaoke?.active)&&(q.audioUrl||q.mediaKey||q.notes||game.karaoke?.mediaUrl)){
    try{await ensureAudio(q);if(audioReady&&desk.id===q.id)channel.postMessage({type:'tv-audio-ready',owner:tvInstanceId,questionId:q.id});}catch(error){audioError=error.message;toast(error.message);}
   }
   if(!game||game!==snapshot||sessionEpoch!==tvSessionEpoch)return;
-  if(game.phase!=='playing'&&!game.karaoke?.active)desk.pause();
+  if(game.phase!=='playing'&&!battleActive()&&!game.karaoke?.active)desk.pause();
  }
  if(view!=='home'&&role!=='tv'){
   const table=$('.bingo-table');
@@ -3069,6 +3094,21 @@ async function receive(){
   reactAvatars($('#app'),motions);
  }
  await prepareImage();if(role==='host'){broadcastTV();}
+}
+let battlePlayback=null;
+function battleActive(){
+ return battlePlayback&&game?.phase==='reveal'&&!game.karaoke?.active&&currentQ()?.id===battlePlayback.id&&currentQ()?.target==='coversQuiz';
+}
+async function listenBattle(id,url){
+ if(game?.phase!=='reveal'||game.karaoke?.active||currentQ()?.id!==id||currentQ()?.target!=='coversQuiz')return;
+ battlePlayback=null;desk.resetExcerpt();audioLoading=null;audioReady=false;
+ if(!url)return;
+ if(!/^\/api\/music\/(?:preview\/\d{1,20}|local\/[a-f0-9]{32}(?:\/\d{1,3})?)$/.test(url))throw Error('Extrait invalide.');
+ const request=battlePlayback={id};
+ const clip={id:'duo-'+id,audioUrl:url};
+ await desk.load(clip,null,'normal');
+ if(request!==battlePlayback||!battleActive()||desk.id!==clip.id||!desk.buffer)return;
+ desk.play(desk.buffer.duration,0);
 }
 async function playTimelineAnchor(){
  const anchor=game?.settings?.timelineAnchor;
@@ -3162,7 +3202,7 @@ async function playTyrolienClip(){
  }
 }
 function send(action){
- const guarded=role==='host'&&game&&(/^(?:play|pause|resume|reveal|next|timeline-next|stop|skip|cancel-round|restart-round|leave-game|listen-more|judge|adjust|ty-(?:start|pause|resume|next|reveal|stop))$/.test(action.type));
+ const guarded=role==='host'&&game&&(/^(?:battle-hold|play|pause|resume|reveal|next|timeline-next|stop|skip|cancel-round|restart-round|leave-game|listen-more|judge|adjust|ty-(?:start|pause|resume|next|reveal|stop))$/.test(action.type));
  if(guarded){
   const key=JSON.stringify([action.type,action.value,action.team,action.part,action.delta]);
   if(lastDeskCommand?.key===key&&performance.now()-lastDeskCommand.at<500)return;
@@ -3810,7 +3850,7 @@ function connect(){
     resumeOnConnect=false;
     if(game.showPreview){
      if(game.showPreview.game&&config.musicGame!==game.showPreview.game)selectGame(game.showPreview.game,false);
-     setupStep={cast:'cast',world:'music',rules:'rules'}[game.showPreview.stage]||'game';
+     setupStep={cast:'cast',world:config.musicGame==='coversQuiz'?'rules':'music',rules:'rules'}[game.showPreview.stage]||'game';
      view='setup';
     }else if(gameStatus(game)==='empty')view='salon';
    }
@@ -4028,7 +4068,7 @@ addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(
   if(act==='app-back'&&view==='music-library'){view=viewBeforeLibrary||'setup';render();return;}
   const next=act==='evening-salon'?{view:'salon',step:setupStep}:hostBack(view,setupStep,Boolean(activeEvening||room));
   if(next.view==='salon'&&view==='studio'&&liveGameWarning(game)&&!window.confirm('La manche continue si elle n’est pas en pause. Revenir au salon sans quitter le jeu ?'))return;
-  view=next.view;setupStep=next.step;
+  view=next.view;setupStep=next.step==='music'&&config.musicGame==='coversQuiz'?'rules':next.step;
   if(next.preview)publishSetupPreview();
   if(next.view==='home'&&game&&gameStatus(game)==='empty')publishLobbyPreview('welcome');
   render();return;
@@ -4254,7 +4294,7 @@ addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(
  }
  if(act==='music-game'){queuedEntry=null;surprisePending=false;selectGame(v);return;}
  if(act==='setup-step'){
-  if(v!=='game'&&!config.musicGame)return;
+  if(v!=='game'&&!config.musicGame||v==='music'&&config.musicGame==='coversQuiz')return;
   if(v==='music'&&Date.now()-playlistLoadedAt>60000&&!playlistRequest)playlistGroups=null;
   setupStep=v;
   publishSetupPreview();
@@ -4391,6 +4431,14 @@ addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(
   send({type:'next',questionId:currentQ()?.id});
   return;
  }
+ if(act==='battle-listen'&&role==='host'&&game.phase==='reveal'&&currentQ()?.target==='coversQuiz'){
+  const q=currentQ();
+  const url=v==='stop'?null:battleIsOriginal(q)===(v==='original')?questionPreview(q):q.otherAudioUrl;
+  if(url&&game.nextAt)send({type:'battle-hold',questionId:q.id});
+  if(tvAudioOwner)channel.postMessage({type:'battle-listen',owner:tvAudioOwner,questionId:q.id,url});
+  else await listenBattle(q.id,url);
+  return;
+ }
  if(act==='timeline-anchor'){await playTimelineAnchor();return;}
  if(act==='new-game'){desk.stop();resetMusicForNextGame();setupStep='game';view='setup';publishLobbyPreview('welcome');render();return;}
  if(act==='tv-audio'&&role==='tv'){
@@ -4473,6 +4521,7 @@ addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(
   if(act==='pause'&&game.phase==='playing'&&roundNow()<game.startAt)return;
   const round=currentQ()?.id, phase=game.phase;
   if(act==='reveal'&&(game?.musicGame==='blind'||game?.settings?.bingo||game?.settings?.survival||game?.settings?.chain||game?.mountain||['coverChoice','coversQuiz','soundtrack'].includes(currentQ()?.target))&&roundNow()<game.startAt)return;
+  if(act==='reveal'){send({type:'reveal',questionId:round});return;}
   await desk.unlock();
   if((act==='resume'&&game.mountain?.pausedReveal===undefined)||act==='listen-more'){await desk.unlock();await ensureAudio();}
   if(currentQ()?.id!==round||game.phase!==phase)return;
@@ -4671,12 +4720,16 @@ function syncSetupTeams(){
 function selectGame(v,publish=true){
   if(!availableGame(v))return;
   if(v==='tyrolien')warmTyrolien();
+  if(v==='coversQuiz'){
+   selectedPlaylists=[];savePlaylistSelection();surprisePending=false;catalogMessage='';battlePreparation=undefined;
+  }
   setupStep='rules';
   if(v==='timeline'){selectedPlaylists=selectedPlaylists.filter(id=>!isChronologyPlaylist(id));savePlaylistSelection();if(playlistCategory==='decades')playlistCategory='genres';}
   advancedOpen=false;customQuestionCount=false;
   Object.assign(config,{musicGame:v,universe:'music',source:'catalog',challenge:v==='covers'?'coverChoice':'title',effect:'normal',input:'qcm',
    count:10,duration:30,difficulty:'balanced',explicit:false,participation:'individual',timelineMode:'collective',timelineCount:5,
    soundtrackCategory:'soundtrack',soundtrackChoices:4,coversDirection:'cover',settings:gameSettings()},gamePreferences[v]);
+  if(!queuedEntry)config.participation='individual';
   if(!['blind','tyrolien'].includes(v)){config.input='qcm';config.source='catalog';}
   if(rehearsal.active&&soloMode){config.mode='phone';config.input='qcm';config.participation='individual';config.settings.listening='continuous';config.settings.autoHost=automaticChoicesAvailable();config.settings.autoNext=true;config.settings.autoNextSeconds=8;}
   config.explicit=!explicitPreference;saveConfig();
@@ -4722,7 +4775,7 @@ async function sendWheelStart(kind,mode,shortlist,categoryFirst){
  let options=kind==='game'?MUSIC_GAMES
   .filter(([id])=>availableGame(id))
   .filter(([id])=>!wheelGameSelection.length||wheelGameSelection.includes(id))
-  .filter(([id])=>!surprisePending||preferredModes.playlist==='manual'||compatiblePlaylistGroups(rouletteGameSettings(id,gamePreferences[id])).length)
+  .filter(([id])=>id==='coversQuiz'||!surprisePending||preferredModes.playlist==='manual'||compatiblePlaylistGroups(rouletteGameSettings(id,gamePreferences[id])).length)
   .filter(([id])=>rouletteGameEligible(id,{players:game?.teams?.length||0,mode:config.mode,allowPracticeFill:rehearsal.active&&soloMode==='humans'}))
   .map(([id,name])=>({id,name})):byCategory?groups:groups.flatMap(group=>group.playlists);
  if(!options.length)throw Error(kind==='game'?'Aucun jeu compatible avec ces filtres.':'Aucune playlist assez fournie pour ce jeu.');

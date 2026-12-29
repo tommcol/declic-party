@@ -35,3 +35,11 @@ Une fois le jeu préparé, la TV et les téléphones présentent les trois consi
 La régie peut lire la démonstration (trois étapes de six secondes), la mettre en pause, reprendre au début de l’étape, naviguer entre les étapes ou revenir à la vue d’ensemble. La ligne « Au micro » reprend la consigne en cours. Les animations et les sons respectent les réglages existants.
 
 Le serveur conserve l’étape et son heure de départ dans la partie en attente. Chaque écran les relit après une reconnexion. La fin de la démonstration revient au récapitulatif sans envoyer de commande de jeu. Le départ reste manuel, y compris en conduite automatique. En USB, la régie transmet le même état à la TV locale.
+
+## Conduite des manches et Reprises — 29 décembre 2026
+
+Sur téléphone, après la dernière réponse des participants encore en lice, la régie propose « Révéler la réponse », y compris en conduite automatique. Le décompte et les contrôles du serveur restent actifs. Un nouveau choix de jeu repart en individuel sur téléphone. Le programme conserve le format enregistré et la composition des équipes reste disponible pour un prochain jeu collectif.
+
+Dans le Tyrolien, quatre premières places consécutives sans égalité déclenchent une attaque si les attaques sont activées. Quand tous répondent juste, le temps moyen départage la première place et personne ne monte au titre de la dernière place. Avec deux équipes en lice, la cible est automatique. À partir de trois, les membres de l’équipe bénéficiaire votent pendant dix secondes.
+
+Pour les Reprises, choisir le sens puis passer au départ. Les duos identifiés par le catalogue ou confirmés dans Music Studio nécessitent deux extraits distincts disponibles. La régie propose Original, Reprise et Arrêter l’écoute à la révélation. Une réécoute suspend l’enchaînement automatique pour ce verdict. Passer manuellement à la suite. Les références audio de comparaison restent dans la sauvegarde du navigateur animateur.

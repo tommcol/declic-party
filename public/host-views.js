@@ -152,9 +152,11 @@ export function setupScreen(context,...args){
  return (function setupScreen(){
  const invite=room&&auth?.type==='host'&&config.mode==='phone';
  const fixedMusic=fixedGameMusic();
+ const battle=config.musicGame==='coversQuiz';
+ const steps=battle?[['game','01 · Jeu'],['cast','02 · Départ']]:[['game','01 · Jeu'],['music','02 · Musique'],['cast','03 · Départ']];
  return `<main class="game-setup" id="multiplayer" data-step="${setupStep}">
  <ol class="desk-steps" aria-label="Préparation du jeu">
-  ${[['game','01 · Jeu'],['music','02 · Musique'],['cast','03 · Départ']].map(([step,label])=>
+  ${steps.map(([step,label])=>
    `<li ${step===setupStep||step==='game'&&setupStep==='rules'?'aria-current="step"':''}><button type="button" class="setup-step-link" data-action="setup-step" data-value="${step}" ${step!=='game'&&!config.musicGame?'disabled':''}>${label}</button></li>`).join('')}
  </ol>
  <details class="qcard" id="setup-invitations" ${invitationsOpen?'open':''}><summary>Paramètres de la soirée${invite?' et invitations':''}</summary>
@@ -175,7 +177,7 @@ export function setupScreen(context,...args){
  </details>
  ${config.musicGame==='tyrolien'?`<div class="two-fields"><label>Paliers<select data-config="mountainLevels">${[5,6,7,8,9].map(n=>`<option value="${n}" ${n===Math.max(5,Math.min(9,Number(config.mountainLevels)||6))?'selected':''}>${n} paliers</option>`).join('')}</select></label><label>Attaques<select data-config="mountainAttacks"><option value="on">Activées</option><option value="off" ${config.mountainAttacks==='off'?'selected':''}>Désactivées</option></select></label></div>`:''}
  <details class="settings-details" id="advanced-setup" ${advancedOpen?'open':''}><summary>Réglages avancés</summary>${setupAdvanced(fixedMusic)}</details>
- <button class="btn primary gs-continue" data-action="setup-step" data-value="music">Choisir la musique →</button></section>`:''}
+ <button class="btn primary gs-continue" data-action="setup-step" data-value="${battle?'cast':'music'}">${battle?'Vérifier la partie':'Choisir la musique'} →</button></section>`:''}
  ${setupStep==='music'?`<section class="setup-music gs-music">
  
  <h2 data-setup-heading tabindex="-1">On écoute quoi ?</h2><button class="btn ghost gs-adjust" data-action="setup-step" data-value="rules">Modifier le jeu et ses règles</button>
@@ -186,7 +188,7 @@ export function setupScreen(context,...args){
  <h2 data-setup-heading tabindex="-1">Prêt à jouer ?</h2>
  <div class="gs-review">
  <button class="btn ghost" data-action="setup-step" data-value="rules"><small>Jeu et format · modifier</small>${esc(MUSIC_GAMES.find(([id])=>id===config.musicGame)?.[1]||'Jeu')} · ${sharedTeamsSelected()?'En équipes':config.mode==='usb'?'Buzzers USB':config.participation==='shared-device'?'Un téléphone par équipe':'Individuel'}</button>
- <button class="btn ghost" data-action="setup-step" data-value="music"><small>Musique · modifier</small>${esc(selectedPlaylists.map(id=>playlistIndex().get(id)?.name||verifiedPlaylists[id]?.name||id).join(' + ')||(config.source==='demo'?'Découverte musicale':fixedMusic?'Sélection du jeu':'Ambiances par défaut'))}</button>
+ ${battle?'<p>Duos original et reprise · sélection automatique</p>':`<button class="btn ghost" data-action="setup-step" data-value="music"><small>Musique · modifier</small>${esc(selectedPlaylists.map(id=>playlistIndex().get(id)?.name||verifiedPlaylists[id]?.name||id).join(' + ')||(config.source==='demo'?'Découverte musicale':fixedMusic?'Sélection du jeu':'Ambiances par défaut'))}</button>`}
  </div><h3>Participants</h3>
  <div class="row show-cast">${(config.mode==='phone'?game?.teams||[]:config.teams).map(team=>`<span>${avatarBadge(team)} ${esc(team.name)}</span>`).join('')||'<p>En attente des joueurs.</p>'}</div>
  ${config.mode==='phone'&&sharedTeamsSelected()?teamAdmin()+previousTeamGames():''}
@@ -273,10 +275,10 @@ export function battlePreparationStatus(context,...args){
  if(config.musicGame!=='coversQuiz')return '';
  const prepared=battlePreparation?.key===battleKey()?battlePreparation.questions.length:null;
  const shortage=prepared!==null&&prepared<config.count;
- return `<div class="battle-preparation"><p role="status">${busy?'Vérification des duos…':prepared!==null?`${prepared} / ${config.count} duos avec extrait vérifié`:esc(catalogMessage)||'Vérifiez les duos dans le sens choisi.'}</p><div class="row">
+ return `<div class="battle-preparation"><p role="status">${busy?'Vérification des duos…':prepared!==null?`${prepared} / ${config.count} duos avec les deux extraits vérifiés`:esc(catalogMessage)||'Vérifiez les duos dans le sens choisi.'}</p><div class="row">
  <button class="btn ghost" data-action="battle-check" ${busy?'disabled':''}>Vérifier les duos</button>
  ${shortage&&!busy?`${prepared>0?`<button class="btn primary" data-action="battle-play-verified">Jouer avec ${prepared===1?'le duo vérifié':`les ${prepared} duos vérifiés`}</button>`:''}
- ${setupStep==='cast'?'<button class="btn ghost" data-action="setup-step" data-value="music">Ajouter des playlists</button>':''}`:''}</div></div>`;
+ <p>Vérifiez les deux versions dans Music Studio ou réduisez le nombre de manches.</p>`:''}</div></div>`;
 })(...args);
 }
 
