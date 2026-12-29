@@ -20,17 +20,25 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - run: npm ci --omit=dev
       - run: node --test tests/system-update.test.mjs tests/system-update-launcher.test.mjs tests/windows-backup.test.mjs tests/windows-manager.test.mjs
-      - name: Vérifier Windows PowerShell (utilisé par Setup)
+      - name: Vérifier la préparation Windows
         shell: powershell
         run: |
           $tokens = $null; $errors = $null
           [System.Management.Automation.Language.Parser]::ParseFile("$pwd/installer/install-windows.ps1",[ref]$tokens,[ref]$errors) | Out-Null
           if ($errors.Count) { throw ($errors | Out-String) }
+      - name: Assembler le jeu et les outils hors ligne
+        shell: pwsh
+        run: |
+          choco install ffmpeg -y --no-progress
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          ./installer/install-windows.ps1
       - name: Compiler l'installateur
         shell: pwsh
         run: |
@@ -38,6 +46,9 @@ jobs:
           if (!(Test-Path $iscc)) { choco install innosetup -y --no-progress }
           & $iscc installer/DeclicParty.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Installer deux fois et démarrer depuis le Bureau
+        shell: pwsh
+        run: ./installer/test-setup.ps1
       - uses: actions/upload-artifact@v4
         with:
           name: Declic-Party-Setup

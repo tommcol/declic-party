@@ -1,38 +1,53 @@
 ﻿[Setup]
 AppId=DeclicParty.GrandSoir
 AppName=Déclic Party
-AppVersion=1.1
+AppVersion=2.0
+ArchitecturesAllowed=x64compatible
+SetupLogging=yes
 DefaultDirName={localappdata}\Programs\Declic Party
 DisableDirPage=yes
 DefaultGroupName=Déclic Party
 PrivilegesRequired=lowest
 OutputDir=output
 OutputBaseFilename=Declic-Party-Setup
-Compression=lzma2
+Compression=lzma2/fast
 SolidCompression=yes
 WizardStyle=modern
 UninstallDisplayName=Déclic Party (données conservées)
 [Languages]
 Name: "french"; MessagesFile: "compiler:Languages\French.isl"
 [Files]
-Source: "install-windows.ps1"; DestDir: "{app}"; Flags: ignoreversion
+Source: "output\bundle\runtime\*"; DestDir: "{app}\runtime"; Flags: ignoreversion recursesubdirs
+Source: "output\bundle\git\*"; DestDir: "{app}\git"; Flags: ignoreversion recursesubdirs
+Source: "output\bundle\LICENSE*"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
+Source: "output\bundle\app\*"; DestDir: "{app}\app"; Flags: ignoreversion recursesubdirs createallsubdirs uninsneveruninstall; Check: NewApp
 Source: "start-windows.cmd"; DestDir: "{app}"; Flags: ignoreversion
 [Icons]
 Name: "{autodesktop}\Déclic Party"; Filename: "{app}\start-windows.cmd"; WorkingDir: "{app}"
 Name: "{group}\Déclic Party"; Filename: "{app}\start-windows.cmd"; WorkingDir: "{app}"
 [Run]
 Filename: "{cmd}"; Parameters: "/C ""{app}\start-windows.cmd"""; Description: "Démarrer Déclic Party"; Flags: postinstall nowait skipifsilent
+[Dirs]
+Name: "{userdocs}\Declic Party\MP3"; Flags: uninsneveruninstall
+Name: "{userdocs}\Declic Party\Karaokes"; Flags: uninsneveruninstall
+Name: "{userdocs}\Declic Party\Jingles"; Flags: uninsneveruninstall
+Name: "{userdocs}\Declic Party\Effets-sonores"; Flags: uninsneveruninstall
 [Code]
-procedure CurStepChanged(CurStep: TSetupStep);
-var ResultCode: Integer;
+var Fresh: Boolean;
+
+function NewApp: Boolean;
 begin
-  if CurStep = ssPostInstall then
-  begin
-    if not Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
-      '-NoProfile -ExecutionPolicy Bypass -File "' + ExpandConstant('{app}\install-windows.ps1') + '"',
-      ExpandConstant('{app}'), SW_SHOW, ewWaitUntilTerminated, ResultCode) then
-      RaiseException('Impossible de lancer la préparation de Déclic Party.');
-    if ResultCode <> 0 then
-      RaiseException('La préparation de Déclic Party a échoué. Les données existantes sont conservées.');
-  end;
+  Result := Fresh;
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var Path: String;
+begin
+  Path := ExpandConstant('{app}\app');
+  Fresh := not DirExists(Path);
+  Result := '';
+  if not Fresh then
+    if not (FileExists(Path + '\scripts\windows-manager.mjs') and
+            FileExists(Path + '\.git\HEAD') and FileExists(Path + '\node_modules\ws\package.json')) then
+      Result := 'Installation incomplète. Fermez Déclic Party et renommez le dossier ' + Path + ' en app-ancien avant de réessayer. Vos fichiers sont conservés.';
 end;
