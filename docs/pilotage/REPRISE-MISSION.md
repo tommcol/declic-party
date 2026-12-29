@@ -122,3 +122,7 @@ Base show-experience fc24c86. Accueil à côté de Music Studio → /laboratoire
 ## 29 décembre 2026 — Son, règles et Tyrolien V2
 
 Base 59c55fa. Cartes de règles réduites aux pictogrammes et intitulés, détails à déplier sur téléphone, départ toujours piloté par la régie. Nouveaux effets locaux pour les jeux et le Laboratoire. Les quatre figurines retravaillées sont réservées au Laboratoire. Prochaine vérification sur enceintes et téléviseur de soirée. Voir RAPPORT-TESTS.md et docs/tyrolien-plateau-tv.md.
+
+## 29 décembre 2026 — Laboratoire, huit jeux et six personnages
+
+Base show-experience 92b236a. Le Laboratoire propose les huit démos hors soirée. public/studio-scene.js gère les sept nouveaux plateaux, alpine-demo.js calcule la simulation à deux à six équipes, alpine-scene.js dessine le Tyrolien. Médias locaux, chargement à la demande. Voir docs/tyrolien-plateau-tv.md et RAPPORT-TESTS.md. En attente de l’avis de Thomas sur les rendus et d’un essai sur TV avant intégration éventuelle dans les parties.

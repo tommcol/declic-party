@@ -1,14 +1,15 @@
 import {ALPINE_ART} from './tyrolien-ui.js';
 
 const {points,stairs}=ALPINE_ART[6];
-const colors=['#ff6656','#63c7ff','#75eeb4','#ffcb59'],names=['Rouges','Bleus','Verts','Jaunes'];
+const colors=['#ff6656','#63c7ff','#75eeb4','#ffcb59','#d7aaff','#ff9943'],names=['Rouges','Bleus','Verts','Jaunes','Violets','Oranges'];
+const faceX=[.54,.56,.58,.55,.5,.5];
 const gold='#ffda8b',white='#fffcf0',navy='#05152c';
 const clamp=x=>Math.max(0,Math.min(1,x)),lerp=(a,b,t)=>a+(b-a)*t;
 function smooth(x){x=clamp(x);return x*x*(3-2*x);}
 const rand=i=>Math.abs(Math.sin(i*238.32+45)*8347)%1;
 export async function loadArt(){
  const art={};
- const files=['mountain-6',...names.flatMap((_,i)=>['lab-'+i,...['fear','ready','relief'].map(m=>'face-'+i+'-'+m)])];
+ const files=['mountain-6',...names.map((_,i)=>'lab-'+i)];
  await Promise.all([document.fonts.load('bold 60px Barlow'),...files.map(async key=>{
   const img=new Image();img.src='/tyrolien-art/'+key+'.webp';await img.decode();art[key]=img;
  })]);
@@ -50,15 +51,15 @@ export function paint(c,art,story,time,reduced){
   c.beginPath();c.ellipse(X,Y,w,h,0,0,Math.PI*2);c.fillStyle=color;c.fill();
  }
  function portrait(i,m,X,Y,r){
-  const pic=art['face-'+i+'-'+m];
+  const pic=art['lab-'+i];
   oval(X,Y,r+5,r+5,colors[i]);c.save();c.beginPath();c.arc(X,Y,r,r,0,Math.PI*2);c.clip();
-  const k=2*r/Math.min(pic.width,pic.height);
-  c.drawImage(pic,X-pic.width*k/2,Y-pic.height*k/2,pic.width*k,pic.height*k);c.restore();
+  const k=4.5*r/pic.height;
+  c.drawImage(pic,X-pic.width*k*faceX[i],Y-pic.height*k*.245,pic.width*k,pic.height*k);c.restore();
  }
  function actor(i,X,Y,h,step=0,angle=0){
   const pic=art['lab-'+i],w=h*pic.width/pic.height;
   c.save();c.translate(X,Y);c.rotate(angle);
-  const hip=[.76,.75,.75,.78][i],mid=[.51,.50,.54,.52][i];
+  const hip=[.76,.75,.75,.78,.76,.76][i],mid=[.51,.50,.54,.52,.50,.50][i];
   const stride=Math.sin(step);
   c.translate(-w/2,-h-9*Math.abs(stride)-h*.008*Math.sin(t*3+i));
   if(!step)c.drawImage(pic,0,0,w,h);
@@ -100,13 +101,13 @@ export function paint(c,art,story,time,reduced){
  glow(1345,177,106+12*Math.sin(t*3),'#ffb43899');
  for(const [a,b] of points)glow(a,b,78+12*Math.sin(t*2+a),'#ffd87b50');
  if(!intro&&!win){
-  for(const i of [0,1,2,3].filter(i=>i!==target).concat(target)){
+  for(const i of teams.map((_,i)=>i).filter(i=>i!==target).concat(target)){
    const team=teams[i],active=i===target;
    if(team.eliminated||(active&&fall&&age>=2.75))continue;
    const [a,b]=active?[x,y]:points[team.position];
    const same=teams.filter(v=>!v.eliminated&&v.position===team.position);
    const shift=(same.indexOf(team)-(same.length-1)/2)*98;
-   const offset=active?shift*(1-smooth(progress+.5)):shift;
+   const offset=active?shift*(1-smooth(progress)):shift;
    const split=teams.some(v=>!v.eliminated&&v.position===level+1);
    const lateral=split&&!fall?smooth((progress-2)/1.2)*49:0;
    const X=a+offset+(active?lateral:team.position===level+1?-lateral:0);
@@ -129,23 +130,26 @@ export function paint(c,art,story,time,reduced){
  if(intro||win){
   const m=win?time-34:time;
   const hero=story.champion;
-  for(const i of win?[hero]:[0,1,2,3]){
-   const X=win?1430:[1196,1500,1032,1740][i],h=win?790:[641,585,410,425][i];
-   const Y=win?981:[941,941,982,982][i];
+  const large=story.count>4;
+  const order=large?[0,1,4,2,3,5]:[0,1,2,3];
+  for(const i of win?[hero]:order.filter(i=>i<story.count)){
+   const X=win?1430:large?[1040,1375,1010,1350,1695,1690][i]:[1196,1560,1032,1730][i];
+   const h=win?850:large?[560,583,414,435,545,410][i]:[641,585,410,425][i];
+   const Y=win?981:large?[754,737,1006,1006,754,1006][i]:[941,941,982,982][i];
    glow(X,Y-h/2,h*.67,i===hero?'#58c5ff87':'#ffb44970');
    oval(X,Y,h*.37,31,'#03102297');
    actor(i,X,Y,h*(1+(reduced?0:.035*smooth(m/5))),0,win?.025*Math.sin(t*3):0);
   }
   if(win)for(let i=0;i<6;i++)burst(230+rand(i)*1480,100+rand(i+6)*400,(m-.72*i)/1.8,120,350);
-  const center=471;
+  const center=large&&!win?417:471;
   c.save();c.translate(center,329);
   c.strokeStyle=gold;c.lineWidth=4;c.beginPath();
   for(const side of [-1,1]){c.moveTo(side*324,0);c.lineTo(side*108,0);c.lineTo(side*57,-49);c.lineTo(side*33,-26);c.lineTo(0,-80);}
   c.stroke();c.restore();
   text('D É C L I C    P A R T Y',center,395,42,gold,'center');
-  text(win?'VICTOIRE':'LE TYROLIEN',center,602,win?214:178,gradient(0,475,0,610,'#fffbed','#ffdc91','#dd8c34'),'center',814);
+  text(win?'VICTOIRE':'LE TYROLIEN',center,602,win?214:178,gradient(0,475,0,610,'#fffbed','#ffdc91','#dd8c34'),'center',large&&!win?750:814);
   text(win?'LES BLEUS':'LA COURSE DES CIMES',center,697,68,white,'center');
-  if(!win)text('Quatre équipes  •  Six paliers',center,798,41,'#bfdbf6','center');
+  if(!win)text(story.count+' équipes  •  6 paliers',center,798,41,'#bfdbf6','center');
  }else{
   const attack=start===15;
   const done=age>=landing;
@@ -157,19 +161,19 @@ export function paint(c,art,story,time,reduced){
   portrait(who,attack&&age<0?'ready':'fear',174,437,86);
   text('Les '+names[who],291,431,72,colors[who]);
   text(attack&&age<0?'4 premières places de suite':fall?done?'Hors course':'Au bord du vide':('Palier '+level+'  →  '+(level+1)),293,489,36);
-  if(attack)text('Vote des Bleus  •  2 voix sur 3 contre les Verts',82,603,34,gold);
+  if(attack)text('Vote des Bleus  •  '+(story.count===2?'3 voix sur 3':'2 voix sur 3')+' contre les '+names[target],82,603,34,gold);
   else if(age<0)text(start===29?'Quelques manches plus tard…':'La dernière équipe monte !',82,604,43,gold);
   else if(fall&&!done)text('Le septième pas est de trop…',82,604,41,gold);
   else if(!fall)text('Derniers de la manche',82,604,41,gold);
-  for(let i=0;i<4;i++){
+  for(let i=0;i<teams.length;i++){
    const team=teams[i],out=team.eliminated||(done&&i===target&&fall);
-   const X=68+i*451;
+   const width=Math.min(455,1800/teams.length),X=960-width*teams.length/2+i*width+6;
    c.save();if(out)c.globalAlpha=.66;
-   c.fillStyle=navy;c.beginPath();c.roundRect(X,906,428,124,23);c.fill();
+   c.fillStyle=navy;c.beginPath();c.roundRect(X,906,width-12,124,23);c.fill();
    c.strokeStyle=i===target?gold:'#58728a';c.lineWidth=i===target?4:1;c.stroke();
-   portrait(i,out||i===target?'fear':'relief',X+67,968,44);
-   text(names[i],X+131,963,43,colors[i]);
-   text(out?'Éliminés':age<0&&!attack?current.correct[i]+' / 3 bonnes réponses':'Palier '+(team.position+Number(done&&i===target))+' sur 6',X+132,1005,31);
+   portrait(i,out||i===target?'fear':'relief',X+55,968,38);
+   text(names[i],X+112,963,41,colors[i]);
+   text(out?'Éliminés':age<0&&!attack?current.correct[i]+' sur 3':'Palier '+(team.position+Number(done&&i===target))+' sur 6',X+112,1005,29);
    c.restore();
   }
  }

@@ -13,3 +13,9 @@ Le lien Laboratoire ouvre une simulation locale en 1920 × 1080. Les chapitres i
 ## Son et figurines — deuxième aperçu du 29 décembre
 
 Les quatre fichiers lab-0 à lab-3 sont des illustrations transparentes régénérées depuis les personnages existants, dédiées au Laboratoire. Les sept fichiers scene-*.ogg proviennent de deux créations Sound découpées et ajustées pour le projet, en complément des bruitages Kenney et du public déjà embarqués. Les fonctions alpineFoley et broadcastLayers définissent les départs et volumes. Les effets de la régie passent par le canal existant avec repli synthétique en cas de décodage incomplet. Les fichiers sources privés de génération ne sont pas distribués.
+
+## Laboratoire des huit plateaux — 29 décembre 2026
+
+Depuis l’accueil, Laboratoire ouvre un choix de huit démonstrations. Chaque lien pointe vers une vue locale de laboratoire.html, sans connexion à une soirée. Les sept nouveaux plateaux affichent chacun une introduction, un extrait original de huit secondes, le suspense et une révélation fictive. Les titres, dates, scores et pochettes sont des exemples. Les images des décors ont été créées pour le projet, les courts extraits instrumentaux proviennent d’une création Sound découpée et normalisée. Les miniatures évitent de charger les sept grands décors au démarrage.
+
+Pour le Tyrolien, les six personnages proviennent de six générations transparentes distinctes de 1 024 × 1 536, converties en WebP sans réduction des dimensions. Le bouton Portraits les affiche séparément. Le sélecteur de deux à six équipes adapte la distribution, le vote et le déroulement de la partie fictive, avec six paliers et les règles de src/tyrolien.js. La version à deux équipes comporte une riposte avant le duel. Les calques de jambes se déplacent sur les coordonnées du tableau existant. Les personnages des parties réelles restent inchangés.

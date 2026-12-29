@@ -20,3 +20,25 @@ main:fullscreen,main.expand{position:fixed;inset:0;width:100%;height:100dvh;z-in
  header span{display:none}body{font-size:15px}main{width:100%}nav{gap:5px;flex-wrap:wrap}
  button,select{padding:9px 6px;flex:auto}p{padding:0 12px}
 }
+#foyer{max-width:1640px;width:94%;margin:auto}
+h1{text-align:center;font-size:clamp(34px,6vh,82px);margin:2vh 0 3vh;color:#fff4d8}
+#studios{display:grid;grid-template-columns:repeat(4,1fr);gap:clamp(10px,1.3vw,24px)}
+#studios a{position:relative;overflow:hidden;padding:0;isolation:isolate;border:1px solid #b49860;border-radius:15px;height:clamp(195px,35vh,425px);display:flex;flex-direction:column;justify-content:end;background:#07101d}
+#studios img,#studios a:after{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:77% center;z-index:-2}
+#studios a:after{content:'';background:linear-gradient(transparent 28%,#02081744 46%,#020817f7);z-index:-1}
+#studios strong,#studios small{padding:0 6%;text-shadow:0 3px 8px #000}
+#studios strong{font-size:clamp(24px,2.4vw,47px);color:white;line-height:1;margin:7px 0 7%}
+#studios small{text-transform:uppercase;letter-spacing:.14em;color:#ffdd94;font-size:clamp(14px,1.1vw,22px)}
+#studios a:is(:focus-visible,:hover){border-color:#ffdf94;box-shadow:0 0 24px #ffcd7933}
+@media(prefers-reduced-motion:no-preference){#studios img{transition:transform .45s}#studios a:is(:focus-visible,:hover) img{transform:scale(1.075)}}
+@media(max-width:950px){#studios{grid-template-columns:repeat(2,1fr)}#studios a{height:clamp(174px,24vh,280px)}nav{flex-wrap:wrap;gap:6px}nav>*{font-size:15px;padding:8px}}
+@media(max-width:520px){#studios strong{font-size:22px}#studios small{font-size:11px;letter-spacing:.07em}}
+dialog{background:radial-gradient(ellipse,#26567a,#050f20 76%);color:inherit;width:100%;height:100%;max-width:100%;max-height:100%;border:0;padding:0}
+dialog[open]{display:flex;align-items:center;justify-content:center}
+dialog::backdrop{background:#010a17}
+dialog button{font-size:32px;min-width:42px}
+#close{position:absolute;top:3%;right:3%}
+figure{height:96%;margin:0;text-align:center;width:65%}
+figure img{height:90%;width:100%;object-fit:contain}
+figcaption{font-size:clamp(18px,4vh,58px)}
+[hidden]{display:none!important}
