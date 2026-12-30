@@ -132,6 +132,10 @@ try{
  await host.frameLocator('.gs-monitor').frameLocator('iframe').locator('#app').waitFor();
  await host.locator('[data-action="gs-layout"][data-value="scores"]').click();
  assert.equal(await host.locator('.gs-monitor').count(),0);
+ await host.locator('.desk-live').filter({hasText:'Mode individuel'}).waitFor();
+ await host.locator('[data-action="desk-tab"][data-value="participants"]').click();
+ assert.equal(await host.locator('[data-team-admin],.team-results,[data-action="desk-tab"][data-value="teams"]').count(),0);
+ await host.locator('[data-action="desk-tab"][data-value="scores"]').click();
  await host.locator('.desk-command-rail [data-action="play"]:enabled').click();
  const first=await state(s=>s.musicGame==='blind'&&s.phase==='playing'&&s.index===0,'Blind test première manche');
  await sleep(Math.max(0,first.startAt-Date.now())+100);

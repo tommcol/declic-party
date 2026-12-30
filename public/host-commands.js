@@ -296,6 +296,10 @@ export async function launch(ctx,verifiedDuos){if(ctx.busy)return;
   const {revision}=await (0,ctx.eveningRequest)('PUT',{code:ctx.activeEvening.code,revision:ctx.usbRevision,id:(0,ctx.randomUUID)(),state:null});
   ctx.usbRevision=revision;ctx.activeEvening.usb={state:null,revision};
  }
+ // Local display only: one phone represents one side, with no shared roster.
+ if(ctx.config.participation==='shared-device'&&['blind','covers','coversQuiz'].includes(ctx.config.musicGame)){
+  for(const question of questions)question.sharedDevice=true;
+ }
  (0,ctx.recordLaunch)();
  (0,ctx.openHostRoom)(data,timelineOpening?[timelineOpening,...questions]:questions,effect,'studio');
  }catch(e){ctx.launchError=e.message||'Impossible de préparer la partie.';ctx.view='setup';}finally{ctx.busy=false;(0,ctx.render)();}

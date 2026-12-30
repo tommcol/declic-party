@@ -108,3 +108,11 @@ test('Les six mascottes HD suivent les équipes, la réaction mobile et la vraie
  assert.match(mountainPanel({...game,phase:'finished',mountain:{...game.mountain,winner:'4'}},'tv',escape,false),/class="ty-champion"[^>]+lab-4\.webp/);
  assert.doesNotMatch(mountainPanel({...game,phase:'finished'},'tv',escape,false),/class="ty-champion"/);
 });
+
+test('En individuel, le Tyrolien présente les joueurs sans les appeler équipes',()=>{
+ const game={...base,mountain:{...base.mountain,individual:true,team:'a'}};
+ for(const text of [mountainExplanation(game).join(' '),mountainReaction(game,escape,false),mountainPanel({...game,phase:'finished'},'host',escape,false)]){
+  assert.ok(text);
+  assert.doesNotMatch(text,/équipe/i);
+ }
+});

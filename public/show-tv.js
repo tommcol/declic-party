@@ -378,6 +378,7 @@ function liveRoundDetail(game,active){
   case 'tyrolien':{
    const mountain=game.mountain;
    const danger=mountain?.teams.filter(team=>!team.eliminated&&team.position===mountain.levels).length??0;
+   if(mountain?.individual&&danger)return danger+(danger===1?' joueur':' joueurs')+' au bord du précipice';
    return danger===1?'1 équipe au bord du précipice':danger>1?danger+' équipes au bord du précipice':'Course aux paliers';
   }
   default:

@@ -43,3 +43,7 @@ Sur téléphone, après la dernière réponse des participants encore en lice, l
 Dans le Tyrolien, quatre premières places consécutives sans égalité déclenchent une attaque si les attaques sont activées. Quand tous répondent juste, le temps moyen départage la première place et personne ne monte au titre de la dernière place. Avec deux équipes en lice, la cible est automatique. À partir de trois, les membres de l’équipe bénéficiaire votent pendant dix secondes.
 
 Pour les Reprises, choisir le sens puis passer au départ. Les duos identifiés par le catalogue ou confirmés dans Music Studio nécessitent deux extraits distincts disponibles. La régie propose Original, Reprise et Arrêter l’écoute à la révélation. Une réécoute suspend l’enchaînement automatique pour ce verdict. Passer manuellement à la suite. Les références audio de comparaison restent dans la sauvegarde du navigateur animateur.
+
+## Mode de participation — 30 décembre 2026
+
+La régie indique le mode actif pendant le jeu. En individuel, la liste des participants remplace tout ancien onglet Équipes. La composition et les résultats des équipes restent conservés pour une utilisation ultérieure en mode équipes. Ils ne déterminent ni le mode ni les scores individuels. Le Tyrolien adapte les consignes, les réactions et le classement au mode choisi.

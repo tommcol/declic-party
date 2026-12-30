@@ -1,5 +1,9 @@
 # Reprise de la mission
 
+## Mode individuel en régie — 30 décembre 2026
+
+Base show-experience 530e48c. Mode actif explicite, anciennes équipes masquées en individuel et textes du Tyrolien adaptés. Aucun changement de calcul des scores. Contrôles réussis sur la correction principale (451 tests, audit local et parcours Chromium de préparation avec rechargement). Mention complémentaire du téléphone partagé contrôlée en syntaxe. À confirmer sur les appareils de salle.
+
 ## Grand Soir en partie — 29 décembre 2026
 
 Base show-experience fa5e3d6. Les huit décors du Laboratoire sont reliés à la régie et à la TV. Sept ouvertures audio locales avec fondu et arrêt au départ du morceau. Le Tyrolien garde sa signature alpine et utilise les six illustrations en jeu. Conserver les fichiers public/lab et public/tyrolien-art dans la distribution. Voir RAPPORT-TESTS.md et docs/tyrolien-plateau-tv.md. À contrôler en salle sur Batocera avec le son TV et les vrais extraits.

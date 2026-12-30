@@ -224,7 +224,7 @@ export function regieLiveInstruction(game){
   soundtrack:'Laissez les joueurs identifier l’œuvre.',
   survival:'Laissez les joueurs encore en lice répondre.',
   chain:'Rappelez que les joueurs peuvent sécuriser leurs points.',
-  tyrolien:'Laissez les équipes répondre.'
+  tyrolien:game.mountain?.individual?'Laissez les joueurs répondre.':'Laissez les équipes répondre.'
  })[game.musicGame]||'Laissez les joueurs répondre.';
 }
 

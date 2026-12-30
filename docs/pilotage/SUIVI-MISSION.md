@@ -68,3 +68,7 @@ Voir [navigation de soirée](../navigation-soiree.md) et [reprise](REPRISE-MISSI
 ## 29 décembre 2026 — Cinq retours de soirée
 
 Révélation manuelle après les réponses, choix indépendant du mode, attaque du Tyrolien, sélection et comparaison des Reprises. Voir REGIE-STATISTIQUES-TV.md et tests/browser-reprises.mjs. Contrôle physique du son sur TV à prévoir.
+
+## 30 décembre 2026 — F04
+
+Le passage du Tyrolien en équipes au Blind test individuel masque la gestion et l’historique des équipes, y compris après rechargement. Vérifié dans tests/browser-host-preparation.mjs.

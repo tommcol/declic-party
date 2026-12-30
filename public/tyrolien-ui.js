@@ -64,7 +64,7 @@ export function mountainReaction(game,esc,animate=true,now=Date.now()){
  const index=mascotIndex(team,g.teams);
  const key=JSON.stringify([game.gameId||'',g.round||g.roundsPlayed||game.index||0,g.phase,actor,team.id,team.position,team.eliminated,g.showStartedAt||0]);
  const headline=outcome==='relief'?'Ouf !':outcome==='fall'?'Aaaaaah !':'Oh non, on monte !';
- const message=outcome==='relief'?'Votre équipe reste sur son palier.':outcome==='fall'?'Votre équipe quitte la course. Continuez à jouer hors compétition !':fearMessages[fear];
+ const message=outcome==='relief'?(g.individual?'Vous restez sur votre palier.':'Votre équipe reste sur son palier.'):outcome==='fall'?(g.individual?'Vous quittez la course. Continuez à jouer hors compétition !':'Votre équipe quitte la course. Continuez à jouer hors compétition !'):fearMessages[fear];
  const color=/^#[0-9a-f]{6}$/i.test(team.color||'')?team.color:'#d39b58';
  return `<aside class="ty-phone-reaction" data-ty-reaction-key="${esc(key)}" data-outcome="${outcome}" data-fear="${fear}" data-animate="${animate}" data-wait="${wait>0}" style="--team:${color};--reveal-wait:${wait}ms;${fearStyle(fearIntensity(team.position,g.levels))}" role="status"><div class="ty-phone-wait">Qui va monter ?</div><div class="ty-phone-reaction-content"><img src="${faceUrl(index)}" alt="" draggable="false"><div><small>${esc(team.name)}</small><strong>${headline}</strong><span>${message}</span><b>${team.eliminated?'Hors course':`Palier ${team.position} / ${g.levels}`}</b></div></div></aside>`;
 }
@@ -193,6 +193,15 @@ export function mountainExplanation(game){
   const attacker=name(moment.attacker);
   const beneficiary=name(mountain.beneficiary);
   const notes=[];
+  if(mountain.individual){
+    if(moment.kind==='vote'&&beneficiary)notes.push(`${beneficiary} choisit qui faire monter.`);
+    else if(actor&&attacker)notes.push(`L’attaque de ${attacker} fait monter ${actor} d’un palier.`);
+    else if(actor&&['climb','fall'].includes(moment.kind))notes.push(`${actor} monte d’un palier après une dernière place sans égalité.`);
+    else if(moment.kind==='result'&&mountain.results.length>=2)notes.push(mountain.results.every(r=>r.correct===r.players)?'Tous ont répondu juste. Personne ne monte.':'Égalité en dernière position. Personne ne monte.');
+    if(moment.kind==='fall'&&actor)notes.push(`${actor} chute.`);
+    if(mountain.phase==='result'&&beneficiary)notes.push(`${beneficiary} débloque une attaque après quatre premières places consécutives.`);
+    return notes;
+  }
   if(moment.kind==='vote'&&beneficiary){
     notes.push(`L’équipe « ${beneficiary} » a remporté quatre manches de suite. Elle vote pour choisir la cible de l’attaque.`);
   }else if(moment.kind==='attack'||moment.kind==='fall'&&moment.attacker!=null){
@@ -218,11 +227,11 @@ export function mountainPanel(game, role, esc, animate, now=Date.now()) {
   const actor=teamName(moment.actor);
   const attacker=teamName(moment.attacker);
   const message={
-    fall:attacker?`${attacker} attaque · ${actor} tombe`:`${actor} tombe et quitte la course par équipes`,
+    fall:attacker?`${attacker} attaque · ${actor} tombe`:`${actor} tombe et quitte la course`,
     attack:`${attacker} fait monter ${actor}`,
-    vote:`${actor} choisit l’équipe à faire monter`,
+    vote:`${actor} choisit qui faire monter`,
     climb:`${actor} monte d’un palier`,
-    podium:g.winner?`${actor} remporte la partie !`:'Classement des équipes',
+    podium:g.winner?`${actor} remporte la partie !`:g.individual?'Classement individuel':'Classement des équipes',
     pause:'La manche reprend au signal de la régie.'
   }[moment.kind];
   const leaders=g.results[0];
@@ -246,7 +255,7 @@ export function mountainPanel(game, role, esc, animate, now=Date.now()) {
   const order=[...leadersAtStop,...g.eliminated.slice().reverse()];
   const champion=g.teams.find(item=>item.id===g.winner);
   const finale=finished&&tv?`${champion?'<img class="ty-champion" alt="" src="'+actorUrl(mascotIndex(champion,g.teams))+'">':''}<section class="ty-finale" data-alpine-finale="${champion?'victory':'standings'}"><span class="eyebrow">LE TYROLIEN · FIN DE PARTIE</span><h1>${champion?teamName(champion.id):'Classement final'}</h1><p>${champion?`Victoire · ${champion.position===0?'au pied de la montagne':`palier ${champion.position} / ${g.levels}`}`:'La course s’arrête ici'}</p><div class="ty-finale-order">${order.map((id,i)=>{const item=g.teams.find(t=>t.id===id);return `<div style="--team:${item.color}"><b>${champion?i+1+'. ':''}${esc(item.icon||'')} ${teamName(id)}</b><span>${item.eliminated?'Hors course':`Palier ${item.position}`}</span></div>`;}).join('')}</div></section>`:'';
-  const ranking=finished&&!tv?`<h3>Classement des équipes</h3><div class="ty-podium">${order.map((id,i)=>
+  const ranking=finished&&!tv?`<h3>${g.individual?'Classement individuel':'Classement des équipes'}</h3><div class="ty-podium">${order.map((id,i)=>
     `<div><strong>${g.winner?`${i+1}. `:''}${teamName(id)}${!g.winner&&leadersAtStop.includes(id)?' · En course à l’arrêt':''}</strong></div>`).join('')}</div>`:'';
   return `<section class="mountain-panel ${host?'mountain-desk':tv?'mountain-tv':''}">
     ${(host||tv)&&!(tv&&finished)?`<header class="ty-live-header"><div><span class="eyebrow">LE TYROLIEN · MANCHE ${round}</span><h2>${moment.label}</h2></div>
@@ -256,7 +265,7 @@ export function mountainPanel(game, role, esc, animate, now=Date.now()) {
       ${tv&&['climb','attack','fall','podium'].includes(moment.kind)?'<i class="ty-summit-flare" aria-hidden="true"></i>':''}
       ${tv?alpineCinema(game,esc,animate&&(!g.showUntil||now<g.showUntil)):''}
      </div>`:''}
-    ${finale}${g.suddenDeath&&!finished?'<p class="ty-sudden-death">DÉPARTAGE · LES PLUS BAS RESTENT EN COURSE</p>':''}${message&&!finished?`<p class="ty-live-message${stageOutcome?' ty-verdict-tv':''}" data-moment="${moment.kind}"${stageOutcome?` style="--alpine-elapsed:${elapsed}ms"`:''} role="status">${stageOutcome?`<strong>${message}</strong><span>${subject.eliminated?'Équipe hors course':`Palier ${subject.position} / ${g.levels}`}</span>`:message}</p>`:''}
+    ${finale}${g.suddenDeath&&!finished?'<p class="ty-sudden-death">DÉPARTAGE · LES PLUS BAS RESTENT EN COURSE</p>':''}${message&&!finished?`<p class="ty-live-message${stageOutcome?' ty-verdict-tv':''}" data-moment="${moment.kind}"${stageOutcome?` style="--alpine-elapsed:${elapsed}ms"`:''} role="status">${stageOutcome?`<strong>${message}</strong><span>${subject.eliminated?'Hors course':`Palier ${subject.position} / ${g.levels}`}</span>`:message}</p>`:''}
     ${host?mountainExplanation(game).map(note=>`<p class="ty-round-reason">${esc(note)}</p>`).join(''):''}
     ${g.bonuses&&g.phase==='result'&&g.beneficiary?`<p class="ty-round-reason" role="status">Attaque débloquée · ${teamName(g.beneficiary)} · 4/4 · ${targets.length===1?'Cible automatique':'Vote à venir'}</p>`:''}
     ${clock?vote:''}
