@@ -75,6 +75,9 @@ try{
 
  await page.locator('.mdesk input[aria-label="Recherche musicale"]').fill('californication');
  await page.locator('.mdesk tbody').getByText('Californication',{exact:true}).first().waitFor();
+ await page.locator('[data-gap]').selectOption('lyrics');
+ assert.equal(await page.locator('.mdesk tbody tr').count(),0);
+ await page.locator('[data-gap]').selectOption('');
  const calRows=page.locator('.mdesk tbody tr');
  const count=await calRows.count();assert.ok(count>0);
  await page.locator('.mdesk [data-do="complete"]').click();
@@ -98,6 +101,14 @@ try{
  });
  await page.locator('.mdesk [data-do="complete"]').click();await treatment.getByText('9 titre(s)').waitFor();await treatment.getByRole('button',{name:'Lancer'}).click();
  await treatment.waitFor({state:'detached'});assert.deepEqual(new Set(submitted.ids),new Set(nine));assert.equal(submitted.scope,'selection');
+ for(const kind of ['retry','relations']){
+  await page.locator('.mdesk [data-do="complete"]').click();
+  await treatment.locator('[data-kind]').selectOption(kind);
+  await treatment.getByRole('button',{name:'Lancer'}).click();
+  await treatment.waitFor({state:'detached'});
+  assert.deepEqual(new Set(submitted.ids),new Set(nine));
+  assert.equal(submitted[kind],true);
+ }
  await page.unroute('**/api/library/automation');
  for(const id of nine)await page.locator('.mdesk [data-do="pick"][value="'+id+'"]').uncheck();
  await page.locator('.mdesk input[aria-label="Recherche musicale"]').fill('californication');await selected.check();

@@ -220,6 +220,13 @@ async function verificationStep(owner,env,url,allowed){
      year:(isrc,track)=>env.musicAssistant.musicBrainzYear(isrc,track.title,track.artist,{strict:true}),
      audio:async track=>{
       if(!policy)return libraryPreviewMatch({...track,deezerId:track.creditCorrected?null:track.deezerId,isrc:track.creditCorrected?null:track.isrc});
+      if(track.alternatePreviewId&&track.isrc&&!track.manualAudio&&!track.creditCorrected){
+       const alternate=await deezerLibraryMetadata({...track,deezerId:track.alternatePreviewId},albumCache,undefined,{albumDetails:false});
+       if(alternate.hasPreview&&alternate.isrc===track.isrc&&alternate.providerId===track.alternatePreviewId){
+        const match=await libraryPreviewMatch({...track,deezerId:alternate.providerId});
+        if(match.hit?.id===alternate.providerId)return {...match,metadata:alternate,alternate:true};
+       }
+      }
       const m=await metadata(track,[]);
       if(m.providerId){
        const match=await libraryPreviewMatch({...track,deezerId:m.providerId});
@@ -260,7 +267,7 @@ async function verificationStep(owner,env,url,allowed){
     const result=await library.verificationFinish(next.job.id,next.job.cursor,expected,results);
     // Reuse the persistent relation cache; never look up without a reliable recording code.
     if(t&&next.fields?.some(f=>['identity','identifiers','year'].includes(f))&&env.musicAssistant&&allowed()){
-     try{const item=await library.musicRelationTrack(t.id);if(item?.isrc&&!item.result&&!item.confirmedCover){const relation=await env.musicAssistant.musicBrainzVersions(item);if(allowed())await library.saveMusicRelations(item.id,item.isrc,relation);}}catch{/* External lookup unavailable; no invented relation. */}
+     try{const item=await library.musicRelationTrack(t.id);if(item?.isrc&&!item.result&&!item.confirmedCover){const relation=await env.musicAssistant.musicBrainzVersions(item);if(allowed())await library.saveMusicRelations(item.id,item.isrc,relation,item);}}catch{/* External lookup unavailable; no invented relation. */}
     }
     return result;
    }finally{verificationBusy.delete(owner);}
@@ -274,6 +281,25 @@ async function automationRun(owner,task,allowed,env){
   return {cleaned:true};
  }
  if(!allowed())return {};
+ if(task.kind==='relations'){
+  const cursor=task.cursor||0,total=task.scopeIds.length;
+  if(cursor>=total)return {done:true};
+  const item=await library.musicRelationTrack(task.scopeIds[cursor]);
+  let result=item?.result;
+  if(item&&!item.confirmedCover&&!result){
+   try{result=await env.musicAssistant.musicBrainzVersions(item);}
+   catch(error){
+    const attempts=(task.attempts||0)+1;
+    if(attempts>3)throw error;
+    return {paused:true,attempts,autoResumeAt:Date.now()+60000*attempts,pauseReason:'MusicBrainz indisponible. Reprise sur le même titre.'};
+   }
+   if(!allowed())return {};
+   await library.saveMusicRelations(item.id,item.isrc,result,item);
+  }
+  const found=Boolean(result?.versions?.some(v=>v.kind===(result.sourceIsCover?'related':'cover')));
+  const matches=found?[...(task.matches||[]),{id:item.id,title:item.title,artist:item.artist}].slice(-100):task.matches;
+  return {cursor:cursor+1,total,matches,attempts:0,found:(task.found||0)+Number(found),done:cursor+1>=total};
+ }
  if(task.kind==='studio'){
   const stage=task.stage||0;
   if(stage===0){
@@ -678,7 +704,7 @@ async function libraryRoute(req,env,url){
     const result=await env.musicAssistant.studio(action,{offset:url.searchParams.get('offset')||0,localId:url.searchParams.get('localId')||''});
     if(action==='library-status'){
      const snapshot=await library.qualitySnapshot();
-     return json({...result,lyrics:env.musicAssistant.karaokeList().map(({localId,available,status})=>({localId,available,status})),quality:snapshot.rows.map(r=>({id:r.id,excerpt:r.excerpt,review:r.duplicate||r.classificationReview||r.workUnconfirmed||Object.values(r.records).some(v=>!['verified','manual','not-applicable'].includes(v.status))}))});
+     return json({...result,lyrics:env.musicAssistant.karaokeList().map(({localId,available,status})=>({localId,available,status})),quality:snapshot.rows.map(r=>({id:r.id,isrc:r.isrc,audioStatus:r.records.audio.status,excerpt:r.excerpt,review:r.duplicate||r.classificationReview||r.workUnconfirmed||Object.values(r.records).some(v=>!['verified','manual','not-applicable'].includes(v.status))}))});
     }
     if(action==='status'){
      const evening=await env.ROOMS.getByName('host:'+await digest(credential)).evening('GET',{});
@@ -828,7 +854,7 @@ async function libraryRoute(req,env,url){
      const item=typeof data.id==='string'&&data.id.length<=360?await library.musicRelationTrack(data.id):(await library.musicRelationPending()).track;
      if(!item)return data.id?json({error:'Titre introuvable.'},404):json({processed:0,remaining:0});
      const result=await env.musicAssistant.musicBrainzVersions(item);
-     await library.saveMusicRelations(item.id,item.isrc,result);
+     await library.saveMusicRelations(item.id,item.isrc,result,item);
      return json({processed:1,result,remaining:(await library.musicRelationPending()).remaining});
     }
     if(data?.action==='choose-link'&&typeof data.id==='string'&&data.id.length<=360&&typeof data.providerId==='string'&&/^\d{1,20}$/.test(data.providerId)){

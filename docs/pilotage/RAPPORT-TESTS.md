@@ -1,5 +1,9 @@
 # Rapport des tests
 
+## 31 décembre 2026 — Music Studio
+
+Base show-experience 1489533, Linux Node 24.24.0, installation des dépendances de production en dossier temporaire, npm run check 458/458, audit:local 0 vulnérabilité. Chromium 131, browser-solo-studio réussi à 1280 × 720 et 1920 × 1080, commandes sur neuf titres, MP3 silencieux et texte de test. Sur 100 cas synthétiques de référence périmée avec fournisseur simulé, 0 candidat avant, 100 après. Ce test ne mesure ni les validations automatiques ni la disponibilité des médias réels. Catalogue personnel, Windows et Batocera non testés.
+
 ## 31 décembre 2026 — Modes, préparation, jeux et scores
 
 Linux Node 24.24.0, base 890821f avec modifications. npm ci --omit=dev, npm run audit:local (0 vulnérabilité signalée), npm run check (254 fichiers, 455/455). Chromium avec stockage temporaire, parcours browser-host-modes, browser-evening-lifecycle, browser-host-preparation, browser-reprises et browser-bingo-first-line réussis. Vérification des remplacements audio simulés, du bilan individuel et de la confidentialité des corrections de Frise. Pas de mesure de gain de temps, de charge à 300 ni de test physique sur cette version.

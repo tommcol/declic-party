@@ -1,5 +1,9 @@
 # Journal des décisions
 
+## 31 décembre 2026 — Music Studio
+
+L’ISRC est vérifié indépendamment de la pochette. Une réédition ne remplace pas l’album choisi. Les résultats MusicBrainz négatifs ou ambigus des reprises expirent après 30 jours. La validation de la paire reste manuelle.
+
 | Date | Décision | Motif et conséquence |
 |---|---|---|
 | 31 décembre 2026 | Distinguer le rôle, la conduite automatique et l’espace d’essai. | Désignation explicite sur téléphone. Prélecture des références du prochain jeu sans lecture audio anticipée. Barème de soirée inchangé. |

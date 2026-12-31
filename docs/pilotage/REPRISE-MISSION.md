@@ -1,5 +1,9 @@
 # Reprise de la mission
 
+## 31 décembre 2026 — Music Studio
+
+Base show-experience 1489533. Améliorations dans music-workspace et music-desk, moteur de vérification, import et traitements persistants. Voir RAPPORT-TESTS et [le guide](../music-studio.md). Suite sur Windows et Batocera, comparer un échantillon de fiches réelles avant et après vérification, contrôler les rapprochements et l’écoute. Aucune migration ni modification du catalogue personnel.
+
 ## 31 décembre 2026 — Modes, préparation, jeux et scores
 
 Base show-experience 890821f. Quatre parcours de régie, vérification par étapes, prélecture du prochain catalogue programmé, repères des huit jeux et distinction entre score du jeu et points de soirée. 455 tests réussis, voir RAPPORT-TESTS.md. Mesurer les temps sur Batocera et vérifier les téléphones en salle.

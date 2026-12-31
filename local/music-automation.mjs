@@ -2,7 +2,7 @@ import {mkdirSync,readFileSync,writeFileSync,renameSync} from 'node:fs';
 import {join} from 'node:path';
 import {randomUUID} from 'node:crypto';
 
-export const automationGroups={studio:[],audio:['audio'],images:['artwork','poster'],metadata:['identity','album','year','genre','identifiers'],classification:['classification'],verify:['audio','mp3','artwork','poster','identity','album','year','genre','identifiers','classification'],duplicates:[],playlists:[],lyrics:[],analysis:[],'analysis-advanced':[]};
+export const automationGroups={studio:[],relations:[],audio:['audio'],images:['artwork','poster'],metadata:['identity','album','year','genre','identifiers'],classification:['classification'],verify:['audio','mp3','artwork','poster','identity','album','year','genre','identifiers','classification'],duplicates:[],playlists:[],lyrics:[],analysis:[],'analysis-advanced':[]};
 const defaults={mode:'manual',interval:24,high:90,probable:65,playlists:[],analyzeNew:false};
 const terminal=new Set(['done','cancelled','error']);
 export function createMusicAutomation(directory,{run,eveningActive,clock=Date.now,delay=1500,enabled=true}){
@@ -50,7 +50,7 @@ export function createMusicAutomation(directory,{run,eveningActive,clock=Date.no
    const ids=scope==='selection'?data.ids:null;
    if(scope==='selection'&&(!Array.isArray(ids)||!ids.length||ids.length>10000||ids.some(id=>typeof id!=='string'||id.length>180)))throw Error('Sélection invalide.');
    const fields=data.fields||[];
-   if(!Array.isArray(fields)||fields.some(f=>!automationGroups.verify.includes(f))||(!fields.length&&!data.analysis&&!data.duplicates&&!data.lyrics))throw Error('Traitement invalide.');
+   if(!Array.isArray(fields)||fields.some(f=>!automationGroups.verify.includes(f))||(!fields.length&&!data.analysis&&!data.duplicates&&!data.lyrics&&!(data.relations===true&&scope==='selection')))throw Error('Traitement invalide.');
    if(data.analysis&&!['basic','advanced','auto'].includes(data.analysis))throw Error('Analyse inconnue.');
    if(data.lyrics&&data.lyricsAuthorized!==true)throw Error('Confirmez votre droit d’utiliser les paroles.');
    const label=typeof data.label==='string'?data.label.slice(0,160):'Bibliothèque';
@@ -60,7 +60,7 @@ export function createMusicAutomation(directory,{run,eveningActive,clock=Date.no
    enqueueResult={added:0,covered:0};
    const add=(kind,priority)=>{
     const requested=kind==='verify'?batch.fields:['work'];
-    const existing=p.tasks.filter(t=>!terminal.has(t.status)&&!t.parked&&t.kind===kind&&t.libraryBatch&&(kind!=='analysis'||t.libraryBatch.analysis===batch.analysis));
+    const existing=p.tasks.filter(t=>!terminal.has(t.status)&&!t.parked&&t.kind===kind&&t.libraryBatch&&(kind!=='verify'||(t.mode==='retry')===(data.retry===true))&&(kind!=='analysis'||t.libraryBatch.analysis===batch.analysis));
     const coverage=t=>kind==='verify'?t.libraryBatch.fields:['work'];
     const allCovered=new Set(existing.filter(t=>t.scope==='all').flatMap(coverage));
     const byId=new Map();
@@ -73,20 +73,21 @@ export function createMusicAutomation(directory,{run,eveningActive,clock=Date.no
      if(id!==null)groups.get(key).ids.push(id);
     }
     for(const {fields:remaining,ids:pending} of groups.values()){
-     enqueue(p,kind,kind==='verify'&&immediate?'individual':'missing',priority,scope,unique?pending:null,{...batch,...(kind==='verify'?{fields:remaining}:{})});
+     enqueue(p,kind,kind==='verify'&&data.retry===true?'retry':kind==='verify'&&immediate?'individual':'missing',priority,scope,unique?pending:null,{...batch,...(kind==='verify'?{fields:remaining}:{})});
      enqueueResult.added++;
     }
     if(immediate)for(const t of existing)if(t.scopeIds?.length===1&&t.scopeIds[0]===unique[0]&&coverage(t).some(f=>requested.includes(f))){
-     t.libraryBatch.immediate=true;t.created=clock();if(kind==='verify'&&!t.jobId)t.mode='individual';
+     t.libraryBatch.immediate=true;t.created=clock();if(kind==='verify'&&!t.jobId&&t.mode!=='retry')t.mode='individual';
     }
    };
    if(fields.length)add('verify',80);
    if(data.analysis)add(data.analysis==='advanced'?'analysis-advanced':'analysis',60);
+   if(data.relations===true&&scope==='selection')add('relations',55);
    if(data.duplicates)add('duplicates',50);
    if(data.lyrics)add('lyrics',40);
   }else if(action==='enqueue'){
    const kinds=data.kind==='all'?['verify','duplicates','playlists']:[data.kind];
-   if(kinds.some(k=>!Object.hasOwn(automationGroups,k)||(k==='lyrics'||k==='studio')))throw Error('Tâche inconnue.');
+   if(kinds.some(k=>!Object.hasOwn(automationGroups,k)||(k==='lyrics'||k==='studio'||k==='relations')))throw Error('Tâche inconnue.');
    const scope=['analysis','analysis-advanced'].includes(data.kind)?data.scope||'priorities':null;
    if(scope&&!['priorities','all','selection'].includes(scope))throw Error('Périmètre MP3 invalide.');
    const scopeIds=scope==='selection'?data.ids:null;

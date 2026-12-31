@@ -135,7 +135,7 @@ export async function musicBrainzVerification(track){
  return {...full,year:full.year||result.year,...(!full.releaseMbid&&result.releaseMbid?Object.fromEntries(['album','releaseMbid','albumArtist','releaseYear','releaseDate','releaseType'].map(k=>[k,result[k]])):{}),...(!full.genres.length&&result.genres.length?{genres:result.genres,genresConfirmed:result.genresConfirmed}:{})};
 }
 export async function musicBrainzVersions(track){
- const exact=(r)=>relationKey(r.title)===relationKey(track.title)&&relationKey(relationArtist(r))===relationKey(track.artist);
+ const exact=(r)=>relationKey(r.title)===relationKey(track.title)&&musicBrainzCredits(r,track.artist);
  const quoted=v=>String(v||'').replace(/["\\]/g,' ').slice(0,180);
  const isrc=/^[A-Z]{2}[A-Z0-9]{3}\d{7}$/i.test(track.isrc||'')?track.isrc.toUpperCase():null;
  const query=isrc?'isrc:'+isrc:'recording:"'+quoted(track.title)+'" AND artist:"'+quoted(track.artist)+'"';

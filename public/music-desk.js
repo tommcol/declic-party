@@ -9,6 +9,7 @@ export function readiness(t,audio,lyrics,review){
  if(!t.artwork)missing.push('Pochette');
  if(t.playlists?.some(p=>['films','series','ads','tv','cartoons','shows','disney'].includes(p))){if(!t.work&&!t.primaryWork&&!t.works?.length)missing.push('Œuvre');else if(!t.workPoster&&!t.gameWorkPoster)missing.push('Affiche');}
  if(missing.length)return [3,missing.join(', ')+' à compléter'];
+ if(!t.localFile&&t.excerpt&&t.audioStatus&&t.audioStatus!=='verified')return [2,'Extrait à contrôler'];
  if(!t.localFile)return [2,'MP3 manquant'];
  if(lyrics!=='available')return [2,lyrics==='missing'?'Paroles manquantes':'Paroles à vérifier'];
  if(review!==false)return [2,'Fiche à vérifier'];
@@ -63,7 +64,7 @@ async function openProviderSettings(box,request){
  };
 }
 export function createDesk({root,escape:e,button,request,preview,selection,complete,refresh,advanced,category,playlists,changed,remove,modern=false,onCatalogMode}){
- let field='title',query='',filter=0,page=0,letter='',order='title',list='',active=[],tracks=[],favorites=new Set(),catalogMode='full',catalogCounts={full:null,custom:null};
+ let gap='',field='title',query='',filter=0,page=0,letter='',order='title',list='',active=[],tracks=[],favorites=new Set(),catalogMode='full',catalogCounts={full:null,custom:null};
  try{favorites=new Set(JSON.parse(localStorage.getItem('declic.stars')||'[]'));}catch{}
  const $=s=>root.querySelector(s);
  const action=(name,key,value='',extra='')=>'<button type="button" data-do="'+key+'" value="'+e(String(value))+'" '+extra+'>'+name+'</button>';
@@ -83,6 +84,7 @@ export function createDesk({root,escape:e,button,request,preview,selection,compl
  <div class="msearch"><input type="text" aria-label="Recherche musicale" placeholder="Rechercher un titre, un artiste, un groupe…" maxlength="160">
  ${action('Titre','field','title')}${action('Artiste','field','artist')}
  <select title="Trier par" aria-label="Trier par" data-order><option value="title">Titre (A–Z)</option><option value="desc">Titre (Z–A)</option><option value="artist">Artiste</option><option value="year">Année</option></select>
+ <select aria-label="Information à contrôler" data-gap><option value="">Tous les champs</option><option value="isrc">Sans ISRC</option><option value="album">Sans album</option><option value="artwork">Sans pochette</option><option value="year">Sans année</option><option value="audio">Sans source audio</option><option value="unchecked">Extrait à contrôler</option><option value="localFile">Sans MP3</option><option value="lyrics">MP3 sans paroles</option></select>
  <select aria-label="Catégorie" data-list><option value="">Toutes les catégories</option>${category()}</select></div>
  <div class="malpha">${letters.map(l=>action(l==='#'?'0–9':l||'Tout','alpha',l)).join('')}</div>
  <div class="mfilters"></div><div role="status" data-library-message></div>
@@ -91,6 +93,7 @@ export function createDesk({root,escape:e,button,request,preview,selection,compl
  <div data-library-queue aria-live="polite">Suivi des traitements · chargement…</div>${extra}</section>`;
  const box=$('.mdesk'),input=$('.msearch input');
  input.value=query; $('[data-order]').value=order;$('[data-list]').value=list;
+ $('[data-gap]').onchange=ev=>{gap=ev.target.value;page=0;draw()};
  input.oninput=()=>{query=input.value;page=0;draw()};
  $('[data-order]').onchange=ev=>{order=ev.target.value;page=0;draw()};
  $('[data-list]').onchange=ev=>{list=ev.target.value;page=0;draw()};
@@ -114,7 +117,7 @@ export function createDesk({root,escape:e,button,request,preview,selection,compl
   if(key==='providers')return openProviderSettings(box,request);
   if(key==='advanced'){$('audio').pause();return advanced()}
   if(key==='mp3'){$('audio').pause();return openMp3Import(box,request,e,refresh)}
-  if(key==='complete')return complete(selection.size?'selection':query||filter||letter||list?'filtered':'all',list);
+  if(key==='complete')return complete(selection.size?'selection':query||filter||letter||list||gap?'filtered':'all',list);
   if(key==='remove'){b.disabled=true;try{await remove([...selection]);}catch(error){$('[data-library-message]').textContent=error.message;}finally{b.disabled=false;}return;}
   if(key==='playlist'){
    const dialog=document.createElement('dialog'),ids=[...selection];
@@ -169,7 +172,9 @@ export function createDesk({root,escape:e,button,request,preview,selection,compl
  }
  function draw(){
  const words=fold(query).split(/\s+/).filter(Boolean);
- const rows=tracks.filter(r=>(!letter||r[field+'Initial']===letter)&&(!list||list==='mix'||r.t.playlists?.includes(list)||r.t.customLists?.includes(list))&&words.every(w=>r.text.includes(w)));
+ const matchesGap=t=>!gap|| (gap==='audio'?!t.localFile&&!t.excerpt&&!preview(t)?.url:
+  gap==='unchecked'?t.excerpt&&t.audioStatus!=='verified':gap==='lyrics'?t.localFile&&!t.hasLyrics:!t[gap]);
+ const rows=tracks.filter(r=>matchesGap(r.t)&&(!letter||r[field+'Initial']===letter)&&(!list||list==='mix'||r.t.playlists?.includes(list)||r.t.customLists?.includes(list))&&words.every(w=>r.text.includes(w)));
  const counts=[rows.length,0,0,0,0];
  for(const r of rows){counts[r.state]++;if(favorites.has(r.t.id))counts[4]++}
  const result=rows.filter(r=>!filter||(filter===4?favorites.has(r.t.id):r.state===filter));

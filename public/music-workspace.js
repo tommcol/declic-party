@@ -7,6 +7,7 @@ const endpoints={queue:'/api/library/automation',deezer:'/api/library/deezer-imp
 const screenTags=['films','series','ads','tv','shows','disney','cartoons'];
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 const enc=encodeURIComponent;
+const pairKey=v=>[v.artist,v.title].map(s=>s.normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim()).join('|');
 const readBase64=file=>new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result.split(',')[1]);reader.onerror=()=>reject(Error('Lecture du fichier impossible.'));reader.readAsDataURL(file);});
 
 export async function openMusicWorkspace(root,request,e,options={}){
@@ -21,7 +22,7 @@ export async function openMusicWorkspace(root,request,e,options={}){
  const category=()=>summary.categories.map(g=>'<optgroup label="'+e(g.name)+'">'+g.playlists.map(p=>'<option value="'+e(p.id)+'">'+e(p.name)+'</option>').join('')+'</optgroup>').join('');
  const playlistList=()=>summary.categories.find(g=>g.id==='custom')?.playlists.filter(p=>p.kind==='classic'&&!p.imported)||[];
  const status=t=>readiness(t,Boolean(t.localFile||(quality.get(t.id)?.excerpt??Boolean(preview(t)))),lyrics.get(localId(t))?.available?'available':'missing',quality.get(t.id)?.review??!t.manualCorrection);
- function draw(){desk.update(tracks,status,t=>[...(t.genreLabels||[]),...(t.playlists||[]).filter(p=>screenTags.includes(p)).map(p=>summary.categories.flatMap(g=>g.playlists).find(x=>x.id===p)?.name||p)].slice(0,3));}
+ function draw(){desk.update(tracks.map(t=>({...t,...quality.get(t.id),hasLyrics:lyrics.get(localId(t))?.available})),status,t=>[...(t.genreLabels||[]),...(t.playlists||[]).filter(p=>screenTags.includes(p)).map(p=>summary.categories.flatMap(g=>g.playlists).find(x=>x.id===p)?.name||p)].slice(0,3));}
  async function getAll(excluded=false){
   const base='/api/library/tracks?catalog=1&q=&sort=title&playlist=mix&excluded='+Number(excluded)+'&offset=';
   let page=await request(base+0),rows=[...page.tracks];
@@ -59,9 +60,9 @@ export async function openMusicWorkspace(root,request,e,options={}){
  }
  async function enqueue(ids,label,kind='verify',authorized=false){
   ids=[...new Set(ids)];if(!ids.length)throw Error('Aucun titre dans la sélection.');
-  const fields=kind==='analysis'||kind==='lyrics'?[]:verifyFields;
+  const fields=['analysis','lyrics','relations'].includes(kind)?[]:kind==='retry'?verifyFields.filter(f=>f!=='mp3'):verifyFields;
   const before=new Set(queueState?.tasks?.map(t=>t.id)||[]);
-  const result=await post(endpoints.queue,{action:'enqueue-library',scope:'selection',ids,fields,analysis:kind==='analysis'||kind==='complete'?'auto':null,duplicates:kind==='complete',lyrics:kind==='lyrics',lyricsAuthorized:authorized,immediate:ids.length===1,label});
+  const result=await post(endpoints.queue,{action:'enqueue-library',scope:'selection',ids,fields,retry:kind==='retry',relations:kind==='relations'||kind==='complete',analysis:kind==='analysis'||kind==='complete'?'auto':null,duplicates:kind==='complete',lyrics:kind==='lyrics',lyricsAuthorized:authorized,immediate:ids.length===1,label});
   const fresh=result.tasks.filter(t=>!before.has(t.id)&&t.libraryBatch);
   if(fresh.length)focused=new Set(fresh.map(t=>t.id));queueState=result;
   notify(result.enqueueResult?.added===0?'Ces titres sont déjà planifiés.':ids.length+' titre(s) envoyé(s) à la vérification.');
@@ -70,15 +71,18 @@ export async function openMusicWorkspace(root,request,e,options={}){
  function complete(scope,list,id){
   const chosen=scope==='selection'?tracks.filter(t=>selection.has(t.id)):scope==='single'?tracks.filter(t=>t.id===id):desk.filtered();
   const ids=chosen.map(t=>t.id),label=scope==='single'?chosen[0]?.title:'Sélection · '+ids.length+' titres';
-  const d=modal('Vérifier et compléter','<p><strong>'+ids.length+' titre(s)</strong> dans le périmètre.</p><p>MusicBrainz en priorité. Les informations validées restent protégées.</p><label>Traitement <select data-kind><option value="verify">Vérifications</option><option value="complete">Vérifications + analyse MP3</option><option value="analysis">Analyse MP3</option><option value="lyrics">Paroles</option></select></label><label><input type="checkbox" data-rights> Je suis autorisé à rechercher les paroles.</label>'+btn('Lancer','launch','class="gold"'));
+  const local=chosen.filter(t=>t.localFile).length,linked=chosen.filter(t=>t.excerpt).length;
+  const checked=chosen.filter(t=>!t.localFile&&t.excerpt&&t.audioStatus==='verified').length;
+  const stats='<p>'+local+' MP3 locaux · '+linked+' extraits référencés · '+checked+' extraits contrôlés hors MP3 · '+chosen.filter(t=>!t.isrc).length+' sans ISRC</p>';
+  const d=modal('Vérifier et compléter',stats+'<p><strong>'+ids.length+' titre(s)</strong> dans le périmètre.</p><p>MusicBrainz en priorité. Les informations validées restent protégées.</p><label>Traitement <select data-kind><option value="verify">Vérifications</option><option value="retry">Relancer les échecs et les cas à vérifier</option><option value="relations">Originales et reprises · MusicBrainz</option><option value="complete">Vérifications + reprises + analyse MP3</option><option value="analysis">Analyse MP3</option><option value="lyrics">Paroles</option></select></label><label><input type="checkbox" data-rights> Je suis autorisé à rechercher les paroles.</label>'+btn('Lancer','launch','class="gold"'));
   bind(d,'launch',async()=>{const kind=q('[data-kind]',d).value,rights=q('[data-rights]',d).checked;if(kind==='lyrics'&&!rights)throw Error('Confirme les droits sur les paroles.');await enqueue(ids,label,kind,rights);d.close();});
  }
  function renderQueue(data){
   if(!root.isConnected)return;const node=q('[data-library-queue]');if(!node)return;
   const active=data.tasks.filter(t=>['queued','running','paused','error'].includes(t.status));
   const recent=data.tasks.filter(t=>['done','cancelled'].includes(t.status)).slice(0,15);
-  const current=data.tasks.find(t=>focused.has(t.id)&&t.kind==='verify')||active.find(t=>t.kind==='verify'&&!t.parked)||recent.find(t=>t.kind==='verify'&&!t.parked);
-  const progress=t=>t.job?(t.job.scopeCount&&t.job.scopeCount!==t.job.queueLength?t.job.scopeCount+' demandés · ':'')+(t.job.cursor??0)+'/'+(t.job.queueLength??0)+' titres · '+t.job.processed+'/'+t.job.total+' contrôles':t.scopeCount?t.scopeCount+' titres':'Préparation';
+  const current=data.tasks.find(t=>focused.has(t.id)&&['verify','relations'].includes(t.kind)&&!['done','cancelled'].includes(t.status))||active.find(t=>t.kind==='verify'&&!t.parked)||recent.find(t=>t.kind==='verify'&&!t.parked);
+  const progress=t=>t.kind==='relations'?(t.cursor||0)+' / '+t.scopeCount+' titres · '+(t.found||0)+' avec propositions':t.job?(t.job.scopeCount&&t.job.scopeCount!==t.job.queueLength?t.job.scopeCount+' demandés · ':'')+(t.job.cursor??0)+'/'+(t.job.queueLength??0)+' titres · '+t.job.processed+'/'+t.job.total+' contrôles':t.scopeCount?t.scopeCount+' titres':'Préparation';
   const state={queued:'En attente',running:'En cours',paused:'En pause',done:'Terminé',cancelled:'Arrêté',error:'Erreur'};
   const fieldLabels={audio:'Extrait',mp3:'MP3',artwork:'Pochette',poster:'Affiche',identity:'Crédits',album:'Album',year:'Année',genre:'Genre',identifiers:'Identifiants',classification:'Classification'};
   const rowLabels={verified:'Importé',review:'À vérifier',missing:'Manquant','temporary-error':'Erreur temp.',skipped:'Ignoré'};
@@ -86,6 +90,7 @@ export async function openMusicWorkspace(root,request,e,options={}){
   const openDetails=new Set(all('details[data-queue-detail][open]',node).map(d=>d.dataset.queueDetail));
   const activeFilters=new Map(all('details[data-queue-detail]',node).map(d=>[d.dataset.queueDetail,d.dataset.queueFilter||'all']));
   const renderResults=t=>{
+   if(t.kind==='relations')return (t.matches||[]).map(row=>'<p>'+button(e(row.title+' — '+row.artist),'edit-music',row.id)+'</p>').join('');
    if(t.kind!=='verify'||!t.job)return '';
    const rows=Array.isArray(t.job.results)?t.job.results.slice().reverse():[];
    if(!rows.length)return t.job.cursor>0?'<small>Détail titre par titre disponible sur les nouvelles vérifications.</small>':'';
@@ -105,7 +110,7 @@ export async function openMusicWorkspace(root,request,e,options={}){
      +' '+button('Ouvrir la fiche','edit-music',r.id)+'</p>').join('')||'<p><small>Aucun titre pour ce filtre.</small></p>')
     +'</div></details>';
   };
-  node.innerHTML='<details class="music-queue-panel" '+(open?'open':'')+'><summary>Traitements · '+active.filter(t=>t.status==='running').length+' en cours · '+active.filter(t=>t.status==='queued').length+' en attente'+(current?' · '+e(current.libraryBatch?.label||'Vérifications')+' : '+e(progress(current)):'')+'</summary><div class="music-queue-content">'+(data.evening?'<p>Pause pendant la soirée.</p>':'')+(data.paused?button('Reprendre les traitements','queue-resume-all'):'')+button('Effacer l’historique terminé','queue-clear-history')+(active.length?button('Annuler les traitements en attente','queue-cancel-pending'):'')+[...active,...recent].map(t=>'<article><div><strong>'+e(t.libraryBatch?.label||'Ancien traitement')+' · '+e(({verify:'Vérifications',analysis:'Analyse MP3',duplicates:'Doublons',lyrics:'Paroles'})[t.kind]||t.kind)+'</strong><span>'+e(state[t.status]||t.status)+'</span></div><small>'+e(progress(t))+'</small>'+(t.job?'<small>'+t.job.recovered+' confirmés · '+t.job.review+' à vérifier · '+t.job.failed+' échecs</small>':'')+(t.pauseReason||t.error?'<p>'+e(t.pauseReason||t.error)+(t.autoResumeAt?' · reprise '+e(new Date(t.autoResumeAt).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})):'')+'</p>':'')+(t.parked?'<small>Ancienne demande suspendue, aucun traitement automatique.</small>':'')+renderResults(t)+(['running','queued'].includes(t.status)?button('Pause','queue-pause',t.id):'')+(['paused','error'].includes(t.status)?button('Reprendre','queue-resume',t.id):'')+(!['done','cancelled'].includes(t.status)?button('Arrêter','queue-cancel',t.id):'')+button('Supprimer','queue-delete',t.id)+'</article>').join('')+'</div></details>';
+  node.innerHTML='<details class="music-queue-panel" '+(open?'open':'')+'><summary>Traitements · '+active.filter(t=>t.status==='running').length+' en cours · '+active.filter(t=>t.status==='queued').length+' en attente'+(current?' · '+e(current.libraryBatch?.label||'Vérifications')+' : '+e(progress(current)):'')+'</summary><div class="music-queue-content">'+(data.evening?'<p>Pause pendant la soirée.</p>':'')+(data.paused?button('Reprendre les traitements','queue-resume-all'):'')+button('Effacer l’historique terminé','queue-clear-history')+(active.length?button('Annuler les traitements en attente','queue-cancel-pending'):'')+[...active,...recent].map(t=>'<article><div><strong>'+e(t.libraryBatch?.label||'Ancien traitement')+' · '+e(({verify:'Vérifications',relations:'Originales et reprises',analysis:'Analyse MP3',duplicates:'Doublons',lyrics:'Paroles'})[t.kind]||t.kind)+'</strong><span>'+e(state[t.status]||t.status)+'</span></div><small>'+e(progress(t))+'</small>'+(t.job?'<small>'+t.job.recovered+' confirmés · '+t.job.review+' à vérifier · '+t.job.failed+' échecs</small>':'')+(t.pauseReason||t.error?'<p>'+e(t.pauseReason||t.error)+(t.autoResumeAt?' · reprise '+e(new Date(t.autoResumeAt).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})):'')+'</p>':'')+(t.parked?'<small>Ancienne demande suspendue, aucun traitement automatique.</small>':'')+renderResults(t)+(['running','queued'].includes(t.status)?button('Pause','queue-pause',t.id):'')+(['paused','error'].includes(t.status)?button('Reprendre','queue-resume',t.id):'')+(!['done','cancelled'].includes(t.status)?button('Arrêter','queue-cancel',t.id):'')+button('Supprimer','queue-delete',t.id)+'</article>').join('')+'</div></details>';
  }
  async function pollQueue(){
   if(queueBusy||!root.isConnected)return;queueBusy=true;
@@ -119,7 +124,7 @@ export async function openMusicWorkspace(root,request,e,options={}){
   bind(d,'import',async()=>{
    let job=saved?.stage==='enrich'?saved:await post(endpoints.deezer,{action:'prepare',id:q('[data-link]',d).value.trim()});
    if(job.stage==='preview'){
-    const excluded=job.report.rows.filter(r=>['conflict','excluded'].includes(r.status)).map(r=>r.providerId);
+    const excluded=job.report.rows.filter(r=>['conflict','excluded'].includes(r.status)&&!r.resolveByIsrc).map(r=>r.providerId);
     if(!job.report.rows.some(r=>!excluded.includes(r.providerId))){message(d,'Aucun nouveau titre admissible.');return;}
     job=await post(endpoints.deezer,{action:job.report.rows.some(r=>r.needsDetails&&!excluded.includes(r.providerId))?'start':'commit-simple',jobId:job.id,skipped:[...new Set([...excluded,...(job.report.previouslySkipped||[])])]});
    }
@@ -132,7 +137,7 @@ export async function openMusicWorkspace(root,request,e,options={}){
    if(job.stage==='done'){
     await refresh();const added=(job.report.rows||[]).filter(r=>(r.status==='new'||r.repaired)&&r.id).map(r=>r.id);
     if(added.length)await enqueue(added,'Import Deezer · '+added.length+' titres');
-    message(d,'Import terminé. '+(job.report.repaired||0)+' fiches réparées · '+(job.report.recoveredAudio||0)+' extraits retrouvés · '+(job.report.recoveredIsrc||0)+' ISRC récupérés.');saved=null;q('[data-link]',d).disabled=false;
+    message(d,'Import terminé. '+(job.report.repaired||0)+' fiches réparées · '+(job.report.recoveredAudio||0)+' extraits référencés (lecture à contrôler) · '+(job.report.recoveredIsrc||0)+' ISRC récupérés.');saved=null;q('[data-link]',d).disabled=false;
    }
   });
  }
@@ -187,9 +192,10 @@ export async function openMusicWorkspace(root,request,e,options={}){
      const versions=(result?.versions||[]).filter(v=>v.kind===(result.sourceIsCover?'related':'cover'));
      const label=result?.sourceIsCover?'Original possible':'Reprise possible';
      panel.innerHTML='<h3>Original et reprises</h3>'+btn('Relancer la recherche','retry-covers')+
-      (versions.map((v,i)=>'<div class="ms-result">'+e(label+' · '+v.title+' — '+v.artist)+btn('Valider la paire','pair-'+i)+'</div>').join('')||
+      (versions.map((v,i)=>'<div class="ms-result">'+e(label+' · '+v.title+' — '+v.artist)+(tracks.some(x=>x.id!==id&&x.id===pairKey(v))?btn('Valider la paire','pair-'+i):btn('Chercher dans Deezer','find-'+i))+'</div>').join('')||
       '<p>'+(result?.status==='ambiguous'?'Plusieurs correspondances possibles.':'Aucune paire identifiable dans MusicBrainz.')+'</p>');
      bind(d,'retry-covers',async()=>show((await post('/api/library/assistant',{action:'relations',id})).result));
+     versions.forEach((v,i)=>bind(d,'find-'+i,()=>{discover();const input=q('[data-query]',all('dialog').at(-1));if(input){input.value=(v.title+' '+v.artist).slice(0,180);input.focus();}}));
      versions.forEach((v,i)=>bind(d,'pair-'+i,async()=>{
       const other=v.title+' — '+v.artist,here=t.title+' — '+t.artist;
       if(!confirm('Original : '+(result.sourceIsCover?other:here)+'\nReprise : '+(result.sourceIsCover?here:other)+'\nConfirmer cette paire ?'))return;
@@ -299,7 +305,11 @@ export async function openMusicWorkspace(root,request,e,options={}){
  }
  function pickTracks(kind){
   const karaoke=kind==='karaoke',d=modal(karaoke?'Karaoké':'Visuels de la bibliothèque','<input data-find placeholder="Rechercher un titre ou un artiste"><div data-list></div>',{wide:true});
-  const render=()=>{const term=q('[data-find]',d).value.toLowerCase();const found=tracks.filter(t=>(!karaoke||t.localFile)&&[t.title,t.artist].join(' ').toLowerCase().includes(term));q('[data-list]',d).innerHTML=found.slice(0,100).map(t=>'<div class="ms-result">'+(karaoke?'':img(t.artwork))+'<span>'+e(t.title+' — '+t.artist)+'</span><button type="button" data-pick="'+e(t.id)+'">'+(karaoke?'Paroles':'Ouvrir la fiche')+'</button></div>').join('')||'<p>Aucun titre correspondant.</p>';};render();q('[data-find]',d).oninput=render;
+  if(karaoke){
+   q('[data-find]',d).insertAdjacentHTML('afterend','<select data-preparation aria-label="Préparation karaoké"><option value="">Tous les MP3</option><option value="missing">À préparer</option><option value="ready">Paroles disponibles</option></select>');
+   q('[data-preparation]',d).onchange=()=>render();
+  }
+  const render=()=>{const stage=q('[data-preparation]',d)?.value;const term=q('[data-find]',d).value.toLowerCase();const found=tracks.filter(t=>(!karaoke||t.localFile&&(!stage||Boolean(lyrics.get(localId(t))?.available)===(stage==='ready')))&&[t.title,t.artist].join(' ').toLowerCase().includes(term));q('[data-list]',d).innerHTML=found.slice(0,100).map(t=>'<div class="ms-result">'+(karaoke?'':img(t.artwork))+'<span>'+e(t.title+' — '+t.artist)+'</span><button type="button" data-pick="'+e(t.id)+'">'+(karaoke?e(lyrics.get(localId(t))?.status||'Préparer les paroles'):'Ouvrir la fiche')+'</button></div>').join('')||'<p>Aucun titre correspondant.</p>';};render();q('[data-find]',d).oninput=render;
   q('[data-list]',d).onclick=async ev=>{const id=ev.target.closest('[data-pick]')?.dataset.pick;if(!id)return;try{if(karaoke){const c=await request('/api/library/track-card?id='+enc(id));await karaokeEditor(c.localId,c.track.title,refresh,d);}else{d.close();await openCard(id);}}catch(err){message(d,err.message);}};
  }
  async function excluded(){

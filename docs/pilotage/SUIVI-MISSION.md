@@ -1,5 +1,9 @@
 # Suivi de la mission Déclic Party
 
+## 31 décembre 2026 — Music Studio
+
+Recherche de secours, rééditions, relance des échecs et recherche des reprises sur sélection intégrées à la bibliothèque active. Filtres de qualité et préparation karaoké disponibles. Mesure sur catalogue personnel à faire après mise à jour. Voir [le guide](../music-studio.md).
+
 État du 30 novembre 2026. Le statut « Test réussi » désigne ici la recette automatisée indiquée. Les essais matériels et les validations utilisateur restent à consigner. Critères complets dans le [cahier des charges](CAHIER-DES-CHARGES-CONSOLIDE.md).
 
 | ID | Fonction ou écart | Priorité | État initial | Travaux nécessaires | Travaux réalisés | Fichiers modifiés | Tests et résultats | Commit GitHub | Anomalies restantes | Statut |
