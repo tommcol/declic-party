@@ -148,6 +148,12 @@ try{
  await open('browse-mode');await close();await open('karaoke');await close();
  await desk.locator('[data-do="mp3"]').click();await page.getByRole('heading',{name:'Importer des MP3'}).waitFor();await page.getByRole('button',{name:'Fermer'}).click();
  await desk.locator('[aria-label="Recherche musicale"]').fill('A Star Is Born Shallow');
+ const noMp3=desk.getByRole('button',{name:/^Sans MP3 /});
+ const beforeMp3=await desk.locator('tbody tr').count();
+ assert.ok(beforeMp3>0);
+ await noMp3.click();
+ assert.equal(await noMp3.getAttribute('aria-pressed'),'true');
+ assert.equal(await noMp3.innerText(),'Sans MP3 ('+beforeMp3+')');
  await desk.locator('tbody [data-library="edit-music"]').first().click();d=page.locator('dialog.ms-wide[open]');
  await d.locator('[data-field=album]').waitFor();await d.locator('summary').filter({hasText:'Autres informations'}).click();await d.locator('[data-field=releaseYear]').fill('2018');await d.locator('[data-command=save]').click();await d.getByText('Fiche enregistrée.').waitFor();
  const png=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=24;c.height=24;c.getContext('2d').fillRect(0,0,24,24);return c.toDataURL('image/png').split(',')[1];});
@@ -170,6 +176,10 @@ try{
  const karaoke=page.locator('dialog[data-window^="Karaoké ·"]');await karaoke.locator('[data-text]').fill('[00:00.20]Une ligne de recette\n[00:02.00]Deuxième ligne originale');
  await karaoke.locator('[data-command=parse]').click();await karaoke.locator('[data-rights]').check();await karaoke.locator('[data-duration]').fill('5');await karaoke.locator('[data-command=save]').click();
  await karaoke.getByText('Paroles enregistrées.').waitFor();await karaoke.getByRole('button',{name:'Fermer'}).click();await close();
+ await page.waitForFunction(n=>document.querySelectorAll('.mdesk tbody tr').length===n,beforeMp3-1);
+ assert.equal(await noMp3.innerText(),'Sans MP3 ('+(beforeMp3-1)+')');
+ await desk.locator('[data-do="filter"][value="0"]').click();
+ assert.equal(await desk.locator('tbody tr').count(),beforeMp3);
  assert.equal(await page.locator('#official-music-hub, .music-editor, #official-music-studio').count(),0);
  await page.reload();await page.locator('[data-action="music-hub"]').click();await desk.locator('[data-do="advanced"]').click();await page.getByText(share,{exact:false}).waitFor();
  await page.goto(origin);

@@ -12,8 +12,12 @@ test('Studio : une ressource de jeu manquante prime sur le karaoké',()=>{
  assert.equal(readiness({...song,year:0,localFile:false},true,'missing',true)[0],3);
  assert.equal(readiness(song,false,'available',false)[0],3);
  assert.equal(readiness({...song,playlists:['films']},true,'missing',false)[0],3);
- assert.equal(readiness({...song,localFile:false},true,'na',false)[0],2);
- assert.equal(readiness(song,true,'missing',false)[0],2);
+ assert.equal(readiness({...song,localFile:false},true,'na',false)[0],1);
+ assert.equal(readiness(song,true,'missing',false)[0],1);
+ const remote={...song,localFile:false,excerpt:true,audioStatus:'verified'};
+ assert.equal(readiness(remote,true,'missing',false)[0],1);
+ assert.equal(readiness({...remote,audioStatus:'unverified'},true,'missing',false)[0],2);
+ assert.equal(readiness({...remote,excerpt:false},false,'missing',false)[0],3);
  assert.equal(readiness(song,true,'available',true)[0],2);
  assert.equal(readiness(song,true,'available',false)[0],1);
 });

@@ -704,7 +704,7 @@ async function libraryRoute(req,env,url){
     const result=await env.musicAssistant.studio(action,{offset:url.searchParams.get('offset')||0,localId:url.searchParams.get('localId')||''});
     if(action==='library-status'){
      const snapshot=await library.qualitySnapshot();
-     return json({...result,lyrics:env.musicAssistant.karaokeList().map(({localId,available,status})=>({localId,available,status})),quality:snapshot.rows.map(r=>({id:r.id,isrc:r.isrc,audioStatus:r.records.audio.status,excerpt:r.excerpt,review:r.duplicate||r.classificationReview||r.workUnconfirmed||Object.values(r.records).some(v=>!['verified','manual','not-applicable'].includes(v.status))}))});
+     return json({...result,lyrics:env.musicAssistant.karaokeList().map(({localId,available,status})=>({localId,available,status})),quality:snapshot.rows.map(r=>({id:r.id,isrc:r.isrc,audioStatus:r.records.audio.status,excerpt:r.excerpt,review:r.duplicate||r.classificationReview||r.workUnconfirmed||Object.entries(r.records).some(([field,v])=>field!=='mp3'&&!['verified','manual','not-applicable'].includes(v.status))}))});
     }
     if(action==='status'){
      const evening=await env.ROOMS.getByName('host:'+await digest(credential)).evening('GET',{});

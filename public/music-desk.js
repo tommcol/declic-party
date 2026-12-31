@@ -10,8 +10,6 @@ export function readiness(t,audio,lyrics,review){
  if(t.playlists?.some(p=>['films','series','ads','tv','cartoons','shows','disney'].includes(p))){if(!t.work&&!t.primaryWork&&!t.works?.length)missing.push('Œuvre');else if(!t.workPoster&&!t.gameWorkPoster)missing.push('Affiche');}
  if(missing.length)return [3,missing.join(', ')+' à compléter'];
  if(!t.localFile&&t.excerpt&&t.audioStatus&&t.audioStatus!=='verified')return [2,'Extrait à contrôler'];
- if(!t.localFile)return [2,'MP3 manquant'];
- if(lyrics!=='available')return [2,lyrics==='missing'?'Paroles manquantes':'Paroles à vérifier'];
  if(review!==false)return [2,'Fiche à vérifier'];
  return [1,'Vérifié'];
 }
@@ -68,7 +66,7 @@ export function createDesk({root,escape:e,button,request,preview,selection,compl
  try{favorites=new Set(JSON.parse(localStorage.getItem('declic.stars')||'[]'));}catch{}
  const $=s=>root.querySelector(s);
  const action=(name,key,value='',extra='')=>'<button type="button" data-do="'+key+'" value="'+e(String(value))+'" '+extra+'>'+name+'</button>';
- const filters=['Tous','✓ Vérifiés','! À compléter','× Infos manquantes'];
+ const filters=['Tous','✓ Vérifiés','! À compléter','× Infos manquantes','★','Sans MP3'];
  const letters=['','#',...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'];
  const catalogOption=(mode,label,count)=>label+(typeof count==='number'?' ('+count.toLocaleString('fr')+')':'');
  function syncCatalogSelect(){
@@ -84,7 +82,7 @@ export function createDesk({root,escape:e,button,request,preview,selection,compl
  <div class="msearch"><input type="text" aria-label="Recherche musicale" placeholder="Rechercher un titre, un artiste, un groupe…" maxlength="160">
  ${action('Titre','field','title')}${action('Artiste','field','artist')}
  <select title="Trier par" aria-label="Trier par" data-order><option value="title">Titre (A–Z)</option><option value="desc">Titre (Z–A)</option><option value="artist">Artiste</option><option value="year">Année</option></select>
- <select aria-label="Information à contrôler" data-gap><option value="">Tous les champs</option><option value="isrc">Sans ISRC</option><option value="album">Sans album</option><option value="artwork">Sans pochette</option><option value="year">Sans année</option><option value="audio">Sans source audio</option><option value="unchecked">Extrait à contrôler</option><option value="localFile">Sans MP3</option><option value="lyrics">MP3 sans paroles</option></select>
+ <select aria-label="Information à contrôler" data-gap><option value="">Tous les champs</option><option value="isrc">Sans ISRC</option><option value="album">Sans album</option><option value="artwork">Sans pochette</option><option value="year">Sans année</option><option value="audio">Sans source audio</option><option value="unchecked">Extrait à contrôler</option><option value="lyrics">MP3 sans paroles</option></select>
  <select aria-label="Catégorie" data-list><option value="">Toutes les catégories</option>${category()}</select></div>
  <div class="malpha">${letters.map(l=>action(l==='#'?'0–9':l||'Tout','alpha',l)).join('')}</div>
  <div class="mfilters"></div><div role="status" data-library-message></div>
@@ -175,16 +173,16 @@ export function createDesk({root,escape:e,button,request,preview,selection,compl
  const matchesGap=t=>!gap|| (gap==='audio'?!t.localFile&&!t.excerpt&&!preview(t)?.url:
   gap==='unchecked'?t.excerpt&&t.audioStatus!=='verified':gap==='lyrics'?t.localFile&&!t.hasLyrics:!t[gap]);
  const rows=tracks.filter(r=>matchesGap(r.t)&&(!letter||r[field+'Initial']===letter)&&(!list||list==='mix'||r.t.playlists?.includes(list)||r.t.customLists?.includes(list))&&words.every(w=>r.text.includes(w)));
- const counts=[rows.length,0,0,0,0];
- for(const r of rows){counts[r.state]++;if(favorites.has(r.t.id))counts[4]++}
- const result=rows.filter(r=>!filter||(filter===4?favorites.has(r.t.id):r.state===filter));
+ const counts=filters.map(()=>0);counts[0]=rows.length;
+ for(const r of rows){counts[r.state]++;if(favorites.has(r.t.id))counts[4]++;if(!r.t.localFile)counts[5]++}
+ const result=rows.filter(r=>!filter||(filter===4?favorites.has(r.t.id):filter===5?!r.t.localFile:r.state===filter));
  const col=order==='desc'?'title':order;
  result.sort((a,b)=>order==='year'?Number(a.t.year)-Number(b.t.year):sortFR.compare(a.t[col],b.t[col])*(order==='desc'?-1:1));
  active=result.map(r=>r.t);
  const last=Math.max(0,Math.ceil(active.length/50)-1);page=Math.max(0,Math.min(last,page));
  $('[data-total]').textContent=active.length.toLocaleString('fr')+(active.length===1?' titre':' titres');
  for(const b of root.querySelectorAll('[data-do="field"],[data-do="alpha"]'))b.setAttribute('aria-pressed',String(b.value===(b.dataset.do==='field'?field:letter)));
- $('.mfilters').innerHTML=[...filters,'★'].map((f,i)=>action(f+' ('+counts[i]+')','filter',i,'class="s'+i+'" aria-pressed="'+(filter===i)+'"')).join('')+(selection.size?action('＋ Playlist','playlist')+action('Effacer · '+selection.size,'clear')+action('Supprimer · '+selection.size,'remove'):'')+action('Compléter · '+(selection.size||active.length),'complete','','class="gold"');
+ $('.mfilters').innerHTML=filters.map((f,i)=>action(f+' ('+counts[i]+')','filter',i,'class="s'+i+'" aria-pressed="'+(filter===i)+'"'+(i===5?' title="Aucun MP3 local, même si un extrait est disponible"':''))).join('')+(selection.size?action('＋ Playlist','playlist')+action('Effacer · '+selection.size,'clear')+action('Supprimer · '+selection.size,'remove'):'')+action('Compléter · '+(selection.size||active.length),'complete','','class="gold"');
  const pane=$('[data-browse-content]'),scroll=pane.firstChild?.scrollTop||0;
  pane.innerHTML='<div class="mrows"><table><thead><tr><th><input type="checkbox" aria-label="Sélectionner tous les résultats" data-do="all" '+(active.length&&active.every(t=>selection.has(t.id))?'checked':'')+'></th><th>Pochette</th><th>Écoute</th><th>Titre</th><th>Artiste / Groupe</th><th>Année</th><th>Catégories</th><th>Statut</th><th>Favori</th></tr></thead><tbody>'+result.slice(page*50,page*50+50).map(({t,state,reason,tags})=>{
  const id=e(t.id);

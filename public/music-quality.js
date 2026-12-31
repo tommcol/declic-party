@@ -21,7 +21,7 @@ export function qualityRow(t,posters={}){
  const audio=Boolean(t.localFile||t.excerpt&&!unavailable&&!['review','missing'].includes(status('audio')));
  const identity=Boolean(t.title&&t.artist), playable=audio&&identity;
  const present={audio:audio,mp3:t.localFile,artwork:!!t.artwork,poster,identity,album:!!t.album,year:Number(t.year)>=1900,genre:t.genre,identifiers:t.identifiers,classification:!t.classificationReview};
- const applicable=Object.keys(present).filter(f=>status(f)!=='not-applicable'&&(f!=='poster'||needsPoster));
+ const applicable=Object.keys(present).filter(f=>f!=='mp3'&&status(f)!=='not-applicable'&&(f!=='poster'||needsPoster));
  const verified=applicable.every(f=>present[f]&&terminal.has(status(f)));
  const issue=[];
  if(!t.excerpt&&!unavailable)issue.push('excerpt');

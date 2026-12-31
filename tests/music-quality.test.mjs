@@ -24,6 +24,9 @@ test('Une source en erreur temporaire ne suffit pas ; une correction retire imm�
  const r=track('e',{records:{audio:{status:'temporary-error'}}});
  const failed=qualityRow(r);assert.equal(failed.playable,false);assert.ok(failed.issue.includes('temporary'));assert.ok(failed.issue.includes('unavailable'));
  const corrected=qualityRow({...r,localFile:true,records:{audio:{status:'manual'}}});assert.equal(corrected.playable,true);assert.ok(!corrected.issue.includes('temporary'));assert.ok(!corrected.issue.includes('unavailable'));
+ const remote=track('remote');remote.records.mp3.status='missing';
+ assert.equal(qualityRow(remote).verified,true);
+ assert.equal(qualityMatches(qualityRow(remote),'mp3'),true);
  const complete=qualityRow(track('f',{localFile:true}));assert.equal(complete.verified,true);
 });
 test('6000 références : compteurs et pagination filtrable sans recherche externe',()=>{

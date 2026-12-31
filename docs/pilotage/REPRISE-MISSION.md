@@ -1,5 +1,9 @@
 # Reprise de la mission
 
+## 31 décembre 2026 — Onglet Sans MP3
+
+Base show-experience 349fe09. Le compteur suit les filtres et distingue le fichier local de l’extrait. Le MP3 et les paroles restent facultatifs pour le statut de la bibliothèque. Aucun changement de données. Six tests ciblés réussis, parcours Chromium solo-studio validé avec import de silence, filtre sur playlist et extrait simulé vérifié séparément. Reste à contrôler la bibliothèque personnalisée sur la machine de soirée.
+
 ## 31 décembre 2026 — Karaoké autonome
 
 show-experience, base 2d17798, code testé c45aba9. Karaoké autonome accessible depuis le sélecteur avec TV dédiée, essai privé et file participative. Voir RAPPORT-TESTS pour le délai dépassé puis validé isolément. Prochaine recette sur Wi-Fi réel avec MP3 et paroles validés, son en régie. Aucune migration.
