@@ -138,9 +138,23 @@ try{
  await host.locator('[data-action="desk-tab"][data-value="scores"]').click();
  await host.locator('.desk-command-rail [data-action="play"]:enabled').click();
  const first=await state(s=>s.musicGame==='blind'&&s.phase==='playing'&&s.index===0,'Blind test première manche');
+ const brief=host.locator('.desk-brief');
+ await brief.filter({hasText:'Titre de test'}).waitFor();
+ for(const [width,height] of [[1280,720],[1920,1080]]){
+  await layout(width,height);
+  const box=await brief.boundingBox();
+  const rail=await host.locator('.desk-command-rail').boundingBox();
+  assert.ok(box.y+box.height<=rail.y+1&&box.x>=0&&box.x+box.width<=width);
+ }
+ await host.locator('[data-action="desk-tab"][data-value="assistant"]').click();
+ assert.match(await brief.innerText(),/Au micro/);
  await sleep(Math.max(0,first.startAt-Date.now())+100);
+ await request('/api/rehearsal/players',{type:'answer',questionId:first.questions[0].id,scenario:'tie'});
+ await brief.filter({hasText:'2 justes'}).waitFor({timeout:4500});
+ assert.match(await brief.innerText(),/2 bonnes réponses/);
  await host.locator('.desk-command-rail [data-action="reveal"]:enabled').click();
  await state(s=>s.musicGame==='blind'&&s.phase==='reveal','verdict');
+ await brief.waitFor({state:'detached'});
  await host.locator('.desk-command-rail [data-action="next"]:enabled').click();
  await state(s=>s.musicGame==='blind'&&s.phase==='playing'&&s.index===1,'démarrage automatique');
  assert.equal(await host.locator('.karaoke-regie').count(),0);

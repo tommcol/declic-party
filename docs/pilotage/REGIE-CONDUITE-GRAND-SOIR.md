@@ -1,5 +1,7 @@
 # Grand Soir — régie de conduite
 
+En mode animateur, le bandeau reste au-dessus des commandes pendant la question, quel que soit l’onglet. Il rassemble le morceau et la réponse attendue, les résultats provisoires, le meilleur temps de réponse complète et une suggestion à dire au micro. Les enjeux varient selon le jeu (attaque, chute, duel, ligne de Bingo ou écart en tête). Les commandes et le suivi latéral restent disponibles. Les suggestions sont calculées localement. Le bandeau disparaît à la révélation et reste absent en conduite automatique ou quand l’animateur joue.
+
 La régie en jeu utilise une surface 16:9 de 1440 × 810. Elle se met à l’échelle dans la fenêtre, sans réorganiser la conduite. Retour, Salon, Écran TV et Cartoucheur restent dans l’en-tête. Les six emplacements de conduite gardent leur position pendant la manche. Les commandes indisponibles sont grisées et « Pause » devient « Reprendre » au même endroit.
 
 Le titre de jeu et le détail musical sont visibles en conduite manuelle. Le suivi latéral garde l’état de la manche, le chrono, les inscriptions, les connexions et le compteur de réponses à portée de vue. Les onglets gardent l’accès aux participants, aux détails du jeu, aux scores, aux suggestions micro, aux statistiques, à la TV et au son. Les panneaux détaillés peuvent défiler à l’intérieur de la console, la barre de conduite reste fixe.

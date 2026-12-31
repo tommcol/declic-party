@@ -1,5 +1,9 @@
 # Reprise de la mission
 
+## 31 décembre 2026 — Régie en direct
+
+Base show-experience 8e0e203. Bandeau de régie privé et commentaires locaux pendant les extraits. Voir F30 et RAPPORT-TESTS.md. À vérifier en salle avec plusieurs téléphones et le son TV.
+
 ## Mode individuel en régie — 30 décembre 2026
 
 Base show-experience 530e48c. Mode actif explicite, anciennes équipes masquées en individuel et textes du Tyrolien adaptés. Aucun changement de calcul des scores. Contrôles réussis sur la correction principale (451 tests, audit local et parcours Chromium de préparation avec rechargement). Mention complémentaire du téléphone partagé contrôlée en syntaxe. À confirmer sur les appareils de salle.

@@ -388,3 +388,19 @@
 [data-team-admin] [data-gs-group]:hover{border-color:#ffcf79}
 .gs-poster img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:77% center}
 .gs-poster:has(img)::before{z-index:1;pointer-events:none}
+
+.desk-brief-slot:empty{display:none}
+.desk-shell[data-live-desk] .desk-main:has(.desk-brief){grid-template-rows:auto auto minmax(0,1fr)}
+.desk-brief{display:flex;align-items:center;gap:12px;padding:10px 12px;margin-bottom:10px;background:linear-gradient(110deg,#142c44,#0b1d30);border:1px solid #876d42;border-radius:12px;color:#fff;font-size:clamp(13px,1vw,17px);line-height:1.28;overflow-wrap:anywhere}
+.desk-brief img{object-fit:cover;border-radius:6px}
+.desk-brief>div{flex:1;min-width:0;display:grid;gap:3px}
+.desk-brief>div+div{padding-left:12px;border-left:1px solid #ffffff36}
+.desk-brief>div:last-child{flex:1.2}
+.desk-brief small{color:#ffdc94;font-size:.95em;font-weight:700}
+.desk-brief span{color:#d7e4f2}
+@media(min-width:851px){.desk-brief{max-height:21vh;overflow:auto;align-items:flex-start}}
+@media(max-width:850px){
+ .desk-brief{display:grid;gap:6px}
+ .desk-brief img{display:none}
+ .desk-brief>div+div{padding:5px 0 0;border:0;border-top:1px solid #ffffff36}
+}

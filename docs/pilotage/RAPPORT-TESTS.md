@@ -1,5 +1,9 @@
 # Rapport des tests
 
+## 31 décembre 2026 — Régie en direct
+
+Base 8e0e203 avec le bandeau, Linux Node 24.24.0. npm ci --omit=dev réussi, npm run check (454/454), npm run audit:local (0 vulnérabilité signalée). tests/host-live.test.mjs couvre confidentialité, temps, résultats et enjeux. tests/browser-host-preparation.mjs réussi sous Chromium avec données temporaires, deux bonnes réponses simulées, changement d’onglet, retrait au verdict et commandes en 1280 × 720 et 1920 × 1080. Pas de test physique ni de charge sur cette version.
+
 ## 30 novembre 2026 — Lot 1
 
 - Linux x64, Node 22.23.5, SQLite temporaire. La suite `node --test tests/*.test.mjs` a donné 141 réussites après l’intégration de la recette de répétition des neuf jeux. La suite inclut la compilation du serveur local, les transitions WebSocket, le redémarrage SQLite, l’archivage et la reconnexion.

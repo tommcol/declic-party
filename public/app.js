@@ -2082,7 +2082,7 @@ function mountDeskCommands(content){
 function renderDesk(root,markup){
  if(!root.querySelector('.desk-shell')){
   root.innerHTML=`<div class="desk-shell shell">${header()}<div class="desk-layout">
-   <div class="desk-main"><div class="desk-tv-actions"><div class="desk-quick-actions"><button class="btn ghost" data-action="gs-program">Programme</button><button class="btn ghost" data-action="gs-layout" data-value="tv">A · Retour TV</button><button class="btn ghost" data-action="gs-layout" data-value="scores">C · Compétition</button><button class="btn ghost" data-action="app-back">← Retour</button><button class="btn ghost" data-desk-salon data-action="evening-salon">Salon</button><button class="btn ghost" data-action="screen">Écran TV</button><button class="btn ghost" data-action="tv-invitation" hidden>Afficher le QR code</button><button class="btn ghost" data-action="cartoucheur-open">Cartoucheur</button>${rehearsal.active&&soloMode&&room?`<a class="btn ghost" href="/join?code=${esc(room)}" target="_blank" rel="noopener">Mon écran joueur</a>`:''}</div><span>${rehearsal.active&&soloMode?'Solo / essais · résultats séparés des soirées.':'Répète l’action TV pour ouvrir plusieurs écrans.'}</span></div><div class="desk-under"><div class="desk-content"></div>${deskSpectacle()}</div></div>
+   <div class="desk-main"><div class="desk-tv-actions"><div class="desk-quick-actions"><button class="btn ghost" data-action="gs-program">Programme</button><button class="btn ghost" data-action="gs-layout" data-value="tv">A · Retour TV</button><button class="btn ghost" data-action="gs-layout" data-value="scores">C · Compétition</button><button class="btn ghost" data-action="app-back">← Retour</button><button class="btn ghost" data-desk-salon data-action="evening-salon">Salon</button><button class="btn ghost" data-action="screen">Écran TV</button><button class="btn ghost" data-action="tv-invitation" hidden>Afficher le QR code</button><button class="btn ghost" data-action="cartoucheur-open">Cartoucheur</button>${rehearsal.active&&soloMode&&room?`<a class="btn ghost" href="/join?code=${esc(room)}" target="_blank" rel="noopener">Mon écran joueur</a>`:''}</div><span>${rehearsal.active&&soloMode?'Solo / essais · résultats séparés des soirées.':'Répète l’action TV pour ouvrir plusieurs écrans.'}</span></div><div class="desk-brief-slot"></div><div class="desk-under"><div class="desk-content"></div>${deskSpectacle()}</div></div>
    <aside class="desk-side" aria-label="Console de suivi">
     <div class="desk-live"></div>
     <div class="desk-tabs" aria-label="Panneaux de régie">${[
@@ -2255,6 +2255,7 @@ function assistantCards(){
  return cards;
 }
 function deskAssistant(){
+ if($('.desk-brief'))return '<h2>Au micro</h2><p>Le commentaire en direct figure dans le bandeau. Les suggestions à partager sur la TV arrivent au verdict.</p>';
  const cards=assistantCards();
  return `<h2>Assistant local</h2>${cards.length?cards.map(([id,card])=>`<section class="desk-stat"><h3>${esc(card.title)}</h3><p>${esc(card.detail)}</p>
  ${card.private?'':`<button class="btn ghost" data-action="assistant-preview" data-value="${id}">Aperçu TV</button>`}</section>`).join(''):'<p>Les suggestions apparaissent à la révélation et au bilan.</p>'}`;
@@ -2274,6 +2275,14 @@ function renderDeskSide(){
  if(deskTab==='teams'&&!deskTeamMode())deskTab='participants';
  const live=$('.desk-live');
  const liveDesk=Boolean($('.desk-shell[data-live-desk]'));
+ const slot=$('.desk-brief-slot');
+ const q=currentQ();
+ const strip=liveDesk&&game&&q&&!game.hostPlayer&&!game.settings?.autoHost?hostViews.liveStrip({
+  game,q,esc,targets,roundOutcome,responseElapsed,bingoProgress,seconds,
+  players:deskPlayers().filter(p=>!isOutOfCompetition(game,p.id)),
+  audio:q.kind==='audio'||q.trackId?(audioError?'Audio indisponible':tvAudioOwner?'Son sur la TV':vinylAudioStatus(q)):''
+ }):'';
+ if(slot.deskMarkup!==strip){slot.innerHTML=strip;slot.deskMarkup=strip;}
  const privateMode=liveDesk&&Boolean(game?.hostPlayer||game?.settings?.autoHost);
  $('.desk-tabs').hidden=privateMode;
   if(privateMode){

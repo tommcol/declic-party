@@ -428,3 +428,73 @@ export function gameRules(context,...args){
  const {config,survivalLives}=context;
  return (function gameRules(flexible,fixedMusic){return `${config.musicGame==='survival'?'<label class="field-label">Vies au départ<input type="number" min="1" max="5" data-setting="survivalLives" value="'+config.settings.survivalLives+'"></label>':''}${fixedMusic||['bingo','progressive','chain'].includes(config.musicGame)?'':`<label class="field-label">Écoute<select aria-label="Écoute" data-setting="listening"><option value="continuous" ${config.settings.listening!=='progressive'?'selected':''}>Extrait continu</option><option value="progressive" ${config.settings.listening==='progressive'?'selected':''}>Progressive · 1, 2, 5 puis 10 s</option></select></label><p class="mini">En progressif : 100 %, 80 %, 60 %, 40 % des points de réponse. Pas de bonus de rapidité. Seuls les défis audio utilisent ces paliers.</p>`}${['timeline','bingo'].includes(config.musicGame)?'':`<div class="two-fields"><label>Durée<select data-config="duration">${[10,15,20,30].map(n=>`<option value="${n}" ${config.duration===n?'selected':''}>${n} s</option>`).join('')}</select></label></div>`}<label class="field-label" for="difficulty">Sélection des titres</label><select id="difficulty" data-config="difficulty"><option value="easy" ${config.difficulty==='easy'?'selected':''}>Les plus populaires</option><option value="balanced" ${config.difficulty==='balanced'?'selected':''}>Un mélange équilibré</option><option value="hard" ${config.difficulty==='hard'?'selected':''}>Des titres moins connus</option></select><label class="field-label">Difficulté des extraits MP3 analysés<select data-config="excerptDifficulty">${[['auto','Suivre la difficulté des titres'],['easy','Facile (estimée)'],['balanced','Variée'],['hard','Difficile (estimée)']].map(([id,name])=>`<option value="${id}" ${(config.excerptDifficulty||'auto')===id?'selected':''}>${name}</option>`).join('')}</select></label><details class="settings-details"><summary>⚙ Points et déroulement</summary><label class="checkboxline"><input type="checkbox" data-setting="jokers" ${config.settings.jokers?'checked':''}> Activer les jokers de ce jeu</label><div class="two-fields"><label>Points titre<input type="number" min="1" max="1000" data-setting="titlePoints" value="${config.settings.titlePoints}"></label><label>Points artiste<input type="number" min="1" max="1000" data-setting="artistPoints" value="${config.settings.artistPoints}"></label></div><label class="checkboxline"><input type="checkbox" data-setting="speed" ${config.settings.speed?'checked':''}> Bonus de rapidité · jusqu’à 50 pts</label><label class="checkboxline"><input type="checkbox" data-setting="streak" ${config.settings.streak?'checked':''}> Bonus de série · jusqu’à 50 pts</label>${config.mode==='usb'||config.input==='buzzer'?`<label class="field-label">Après une mauvaise réponse<select data-setting="rebuzz">${[['round','Bloqué pour cette question'],['none','Rebuzz immédiat'],['3','Rebuzz après 3 secondes'],['5','Rebuzz après 5 secondes'],['10','Rebuzz après 10 secondes']].map(([id,name])=>`<option value="${id}" ${config.settings.rebuzz===id?'selected':''}>${name}</option>`).join('')}</select></label><label class="field-label">Reprise de la musique<select data-setting="resume"><option value="auto" ${config.settings.resume==='auto'?'selected':''}>Automatique après validation</option><option value="manual" ${config.settings.resume==='manual'?'selected':''}>Manuelle · je garde la main</option></select></label>`:''}<label class="checkboxline"><input type="checkbox" data-setting="autoNext" ${config.settings.autoNext?'checked':''}> Passer automatiquement à la question suivante</label>${config.settings.autoNext?`<label class="field-label">Délai avant la question suivante (secondes)<input type="number" min="3" max="60" data-setting="autoNextSeconds" value="${config.settings.autoNextSeconds}"></label>`:''}</details>`;})(...args);
 }
+
+// Les indications restent dans la régie. Aucun envoi vers le plateau.
+export function liveBrief({game,q,players,roundOutcome,responseElapsed,bingoProgress,seconds}){
+ const active=players.filter(p=>!p.eliminated);
+ const results=active.map(p=>game.answers?.[p.id]).filter(r=>r?.attempts||r?.responded);
+ const counts={complete:0,partial:0,wrong:0,absent:0};
+ let best=Infinity,quick=0;
+ for(const r of results){
+  const outcome=roundOutcome(q,r);
+  counts[outcome]++;
+  if(outcome!=='complete')continue;
+  const time=responseElapsed(r);
+  if(Number.isFinite(time)&&time>=0){best=Math.min(best,time);if(time<3000)quick++;}
+ }
+ const lines=[];
+ const mountain=game.mountain;
+ if(mountain){
+  const teams=mountain.teams.filter(t=>!t.eliminated);
+  const danger=teams.filter(t=>t.position===mountain.levels);
+  const attack=mountain.bonuses&&teams.find(t=>t.streak===3);
+  if(attack)lines.push(attack.name+' peut débloquer une attaque sur cette question !');
+  if(danger.length)lines.push('À une montée de la chute · '+danger.map(t=>t.name).join(', '));
+ }else if(game.settings?.survival){
+  lines.push(active.length===2?'Duel final, il ne reste que deux joueurs !':active.length+' en lice');
+ }else if(game.settings?.bingo){
+  const near=active.filter(p=>{
+   if(!p.bingo)return false;
+   const {total,remaining}=bingoProgress(p.bingo);
+   return total<3&&remaining===1;
+  }).length;
+  if(near)lines.push(near===1?'Un joueur est à une case de compléter une ligne ou une colonne !':near+' joueurs sont à une case de compléter une ligne ou une colonne !');
+ }else if(!game.tyrolien&&!game.settings?.chain){
+  const [a,b]=[...(game.randomTeams?.length?game.randomTeams:active)].sort((a,b)=>b.score-a.score);
+  if(a?.score>0&&Number.isFinite(b?.score)){
+   const gap=a.score-b.score;
+   lines.push(gap?a.name+' en tête · '+gap+' pt'+(gap>1?'s':'')+' d’avance':a.name+' et '+b.name+' à égalité en tête');
+  }
+ }
+ const oral=game.input==='buzzer'||game.mode==='usb';
+ const stats=oral?'Réponse orale':[
+  counts.complete+' juste'+(counts.complete>1?'s':''),
+  counts.partial&&counts.partial+' partielle'+(counts.partial>1?'s':''),
+  counts.wrong+' erreur'+(counts.wrong>1?'s':''),
+  best<Infinity&&'Meilleur temps '+seconds(best)
+ ].filter(Boolean).join(' · ');
+ const cue=game.phase==='paused'?'Petite pause, je vous annonce la reprise.':
+  game.phase==='buzzed'?'On écoute la réponse !':
+  game.phase==='ready'?'Préparez-vous pour le prochain extrait !':
+  oral?'Qui va buzzer en premier ?':
+  quick>1?quick+' bonnes réponses en moins de trois secondes !':
+  q.target==='both'&&counts.partial&&!counts.complete?'Une partie de la réponse a été trouvée. Qui aura les deux ?':
+  counts.complete===1?'Une seule bonne réponse pour le moment !':
+  counts.complete>1?counts.complete+' bonnes réponses déjà !':
+  results.length?'Personne n’a encore trouvé la réponse complète !':
+  'Qui va ouvrir le bal ?';
+ return {stats,cue,lines};
+}
+
+export function liveStrip(ctx){
+ const {game,q,esc,targets,audio}=ctx;
+ if(!q||game.hostPlayer||game.settings?.autoHost||!['ready','playing','paused','buzzed'].includes(game.phase))return '';
+ const {stats,cue,lines}=liveBrief(ctx);
+ const answer=q.target==='timeline'?q.year:game.input==='qcm'&&q.answer?q.answer:targets(q).map(k=>q[k]).filter(Boolean).join(' et ')||q.answer;
+ const track=[q.title,q.artist,q.year].filter(Boolean).join(' · ');
+ const cover=q.artwork?'<img alt="" width="50" height="50" src="'+esc(q.artwork)+'">':'';
+ const cell=(label,value,detail)=>'<div><small>'+esc(label)+'</small><strong>'+esc(value||'—')+'</strong><span>'+esc(detail||'')+'</span></div>';
+ return '<section class="desk-brief" aria-label="Suivi en direct">'+cover+
+  cell(track||'Question',q.prompt,'Réponse · '+(answer||'—'))+
+  cell('En direct',stats,audio)+cell('Au micro',cue,lines.join(' · '))+'</section>';
+}
