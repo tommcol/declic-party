@@ -1,5 +1,9 @@
 # Journal des décisions
 
+## 31 décembre 2026 — Karaoké autonome
+
+Accès hors score dans le sélecteur. Lecture intégrale sur la régie avec voix originale, QR temporaire distinct du salon et validation par l’animateur. La file reste en mémoire pendant la séance.
+
 ## 31 décembre 2026 — Music Studio
 
 L’ISRC est vérifié indépendamment de la pochette. Une réédition ne remplace pas l’album choisi. Les résultats MusicBrainz négatifs ou ambigus des reprises expirent après 30 jours. La validation de la paire reste manuelle.

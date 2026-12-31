@@ -1,5 +1,9 @@
 # Rapport des tests
 
+## 31 décembre 2026 — Karaoké autonome
+
+c45aba9, Node 24, données temporaires. npm ci --omit=dev réussi. npm run check a validé syntaxe, compilation et 459/460 tests. Le test local-server a dépassé 34 s puis réussi seul en 29,2 s. Audit local sans vulnérabilité. 12 tests ciblés et intégration PartyRoom réussis. Chromium, régie 1280 × 720, téléphone simulé 360 × 740 et fenêtre TV avec MP3 silencieux de 10 s. Parcours par lien de participation, acceptation, essai privé, lecture, pause, déplacement, redémarrage, arrêt et retour. Catalogue vide et accès Music Studio vérifiés. Aucun scan physique, essai de charge ou écoute en salle.
+
 ## 31 décembre 2026 — Music Studio
 
 Base show-experience 1489533, Linux Node 24.24.0, installation des dépendances de production en dossier temporaire, npm run check 458/458, audit:local 0 vulnérabilité. Chromium 131, browser-solo-studio réussi à 1280 × 720 et 1920 × 1080, commandes sur neuf titres, MP3 silencieux et texte de test. Sur 100 cas synthétiques de référence périmée avec fournisseur simulé, 0 candidat avant, 100 après. Ce test ne mesure ni les validations automatiques ni la disponibilité des médias réels. Catalogue personnel, Windows et Batocera non testés.

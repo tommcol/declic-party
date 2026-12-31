@@ -1,5 +1,9 @@
 # Reprise de la mission
 
+## 31 décembre 2026 — Karaoké autonome
+
+show-experience, base 2d17798, code testé c45aba9. Karaoké autonome accessible depuis le sélecteur avec TV dédiée, essai privé et file participative. Voir RAPPORT-TESTS pour le délai dépassé puis validé isolément. Prochaine recette sur Wi-Fi réel avec MP3 et paroles validés, son en régie. Aucune migration.
+
 ## 31 décembre 2026 — Music Studio
 
 Base show-experience 1489533. Améliorations dans music-workspace et music-desk, moteur de vérification, import et traitements persistants. Voir RAPPORT-TESTS et [le guide](../music-studio.md). Suite sur Windows et Batocera, comparer un échantillon de fiches réelles avant et après vérification, contrôler les rapprochements et l’écoute. Aucune migration ni modification du catalogue personnel.

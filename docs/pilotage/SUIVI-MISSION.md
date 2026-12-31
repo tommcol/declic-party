@@ -1,5 +1,9 @@
 # Suivi de la mission Déclic Party
 
+## 31 décembre 2026 — Karaoké autonome
+
+Accès libre et participatif intégré sur show-experience. Guide dans docs/music-studio-karaoke.md. Reste à vérifier le QR sur le Wi-Fi de la salle et le calage sur le matériel réel.
+
 ## 31 décembre 2026 — Music Studio
 
 Recherche de secours, rééditions, relance des échecs et recherche des reprises sur sélection intégrées à la bibliothèque active. Filtres de qualité et préparation karaoké disponibles. Mesure sur catalogue personnel à faire après mise à jour. Voir [le guide](../music-studio.md).
