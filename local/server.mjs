@@ -1,3 +1,4 @@
+import {createSinging} from './singing.mjs';
 import {createServer} from 'node:http';
 import {createStaticResponder} from './static.mjs';
 import {asRequest,requestURL,byteRange,isLocalRecoveryPeer} from './http.mjs';
@@ -48,6 +49,7 @@ export function createLocalServer({worker, PartyRoom, MusicLibrary}, directory, 
   console.log('Music Studio'+(rehearsal.active?' (solo / répétition)':'')+' — code de configuration distante : '+folderCode);
   const folderAuthorized=code=>typeof code==='string'&&Buffer.byteLength(code)===Buffer.byteLength(folderCode)&&timingSafeEqual(Buffer.from(code),Buffer.from(folderCode));
   const env={
+    singing:createSinging(musicAssistant),
     musicAssistant,workPosters,musicResources,musicProviderSettings,
     recordDiagnostic:code=>diagnostics.record(code),
     DECLIC_LOCAL:'true',
@@ -313,7 +315,7 @@ export function createLocalServer({worker, PartyRoom, MusicLibrary}, directory, 
       }
       const request=asRequest(req);
       const loopback=['127.0.0.1','::1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress)&&['localhost','127.0.0.1','[::1]'].includes(new URL(request.url).hostname);
-      const dispatch=()=>worker.fetch(request,{...env,musicFolderAuthorized:code=>loopback||folderAuthorized(code),musicProviderAuthorized:code=>loopback||isLocalRecoveryPeer(req.socket.remoteAddress)&&folderAuthorized(code),eveningRecoveryAuthorized:code=>loopback||isLocalRecoveryPeer(req.socket.remoteAddress)&&folderAuthorized(code)});
+      const dispatch=()=>worker.fetch(request,{...env,singingPeer:req.socket.remoteAddress,musicFolderAuthorized:code=>loopback||folderAuthorized(code),musicProviderAuthorized:code=>loopback||isLocalRecoveryPeer(req.socket.remoteAddress)&&folderAuthorized(code),eveningRecoveryAuthorized:code=>loopback||isLocalRecoveryPeer(req.socket.remoteAddress)&&folderAuthorized(code)});
       // Serialize lifecycle operations across host profiles, not just within one room.
       const response=await (new URL(request.url).pathname==='/api/evening'?(eveningTail=eveningTail.catch(()=>{}).then(dispatch)):dispatch());
       res.writeHead(response.status,Object.fromEntries(response.headers));

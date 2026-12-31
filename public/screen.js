@@ -60,7 +60,7 @@ if (television && !scene) {
     app.append(button);
   }
 
-  if(!url.searchParams.has('monitor')){
+  if(!url.searchParams.has('monitor')&&!url.searchParams.has('chant')){
     const sound=document.createElement('button');
     sound.type='button';
     sound.setAttribute('data-waiting-control','');
@@ -120,7 +120,10 @@ if (television && !scene) {
     }).observe(app);
   }
   try{
-    if(url.pathname==='/join'){const {startPlayerEntry}=await import('./player-entry.js');await startPlayerEntry(app);}
+    if((scene||url.pathname==='/join')&&url.searchParams.has('chant')){
+      const {startSinging}=await import('./singing.js');
+      await startSinging(app,url.searchParams.get('chant'),scene);
+    }else if(url.pathname==='/join'){const {startPlayerEntry}=await import('./player-entry.js');await startPlayerEntry(app);}
     else await import('./app.js');
   }
   catch(error){

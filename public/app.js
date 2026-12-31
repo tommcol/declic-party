@@ -981,7 +981,7 @@ function render(){
  renderedWindow=roundWindow();
  if(role==='host'){
   trackArrivalSound();
-  desk.setLobbyAmbience(!tvAudioOwner&&lobbyAmbience&&!ceremony&&!desk.source&&(
+  desk.setLobbyAmbience(!document.querySelector(".singing-host")&&!tvAudioOwner&&lobbyAmbience&&!ceremony&&!desk.source&&(
    view==='setup'&&gameStatus(game)==='active'&&game.phase==='lobby'||
    view==='studio'&&(game?.phase==='lobby'||game?.phase==='paused'&&!game.mountain&&!game.tyrolien)
   ));
@@ -4103,6 +4103,13 @@ addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(
   return;
  }
  if(role==='host'&&act.startsWith('gs-')){grandSoirAction(act,v);return;}
+ if(act==='singing-open'&&role==='host'){
+  if(document.querySelector('.singing-host'))return;
+  desk.setLobbyAmbience(false);$('[data-preview-audio]')?.pause();
+  try{const {openSinging}=await import('./singing-host.js');openSinging(hostRequest,render);}
+  catch(error){toast(error.message);}
+  return;
+ }
  if(act==='karaoke-studio'&&role==='host'){viewBeforeLibrary=view==='music-library'?viewBeforeLibrary:view;libraryLaunch={desk:true,initialSection:'karaoke',localId:v||null};view='music-library';if($('#official-music-library'))$('#app').innerHTML='';render();return;}
  if(act==='reload-interface'){location.reload();return;}
  if(act==='karaoke-back'&&role==='host'){if(musicToolReturn==='desk'){musicToolReturn='';view='music-library';render();return;}if(musicToolReturn==='music-hub'){musicToolReturn='';view='music-hub';render();return;}libraryLaunch={desk:true,initialSection:'library',playlist:'mix'};view='music-library';render();return;}
@@ -4660,6 +4667,7 @@ document.addEventListener('submit',async e=>{const f=e.target;if(f.method==='dia
  }
 });
 document.addEventListener('keydown',e=>{
+ if(document.querySelector('.singing-host'))return;
  if(role==='host'&&localWheel?.stopAt===null&&!localWheel.preview&&!e.repeat&&!e.target.closest('input,textarea,select')){
   const person=config.teams.find(team=>team.id===localWheel.player?.id);
   if(localWheel.mode==='vote'){

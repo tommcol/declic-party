@@ -1,5 +1,17 @@
 # Chantier 15 — Karaoké spontané et participatif
-## Conception
+## Karaoké autonome · Grand Soir
+
+Depuis la régie, ouvrir **Choisir un jeu → Karaoké**. Le catalogue affiche uniquement les MP3 locaux disponibles avec synchronisation validée dans Music Studio. Les titres de répétition et ceux de la soirée restent dans leurs bibliothèques respectives.
+
+- **Essai** lance un aperçu privé sur la régie. Il interrompt le morceau en cours et laisse la TV en attente.
+- **Chanter** lance le décompte puis le fichier complet avec la voix originale. Le son sort sur l’appareil de la régie. **Écran TV** ouvre la fenêtre dédiée aux paroles. La laisser ouverte et garder la régie active.
+- **+** ajoute à la file. **Suivant** démarre la file, puis les titres s’enchaînent automatiquement. Le lecteur permet la pause et le déplacement dans le morceau.
+- Appuyer sur **Mode libre** pour passer en participatif. Les invités scannent le QR dédié sur le même Wi-Fi. Accepter ajoute la chanson à la file. Revenir au mode libre ferme les demandes et invalide le QR. Si le QR est inaccessible, ouvrir la régie via l’adresse du PC sur le réseau de la salle.
+- **← Jeux** ferme la scène et vide la file temporaire. Une interruption de la régie supérieure à 30 secondes peut imposer une réouverture. Aucun score ni modification de la bibliothèque.
+
+La régie pilote le lecteur. Le serveur local distribue le temps de lecture et les paroles à la fenêtre TV, avec un accès séparé pour les propositions. La précision dépend du réseau et des repères enregistrés. Pour revenir au fonctionnement antérieur, fermer la scène et restaurer la version précédente du logiciel. Aucune migration.
+
+## Chant pendant une manche
 Le karaoké est une surcouche de la révélation classique, pas un jeu supplémentaire. Le serveur réutilise la clôture existante de manche, verrouille l'historique et suspend le passage automatique suivant. L'état actif interdit les nouvelles réponses et commandes compétitives. L'arrêt normal ou l'arrêt animateur restaure le verdict et son délai. Aucun micro, aucune captation de voix, aucune notation vocale.
 
 ### Préparer une chanson

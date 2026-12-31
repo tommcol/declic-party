@@ -1111,6 +1111,18 @@ export default {
  async fetch(req,env){
   try{
    const url=new URL(req.url);
+   if(env.singing&&['/api/singing','/api/singing/host'].includes(url.pathname)){
+    if(req.method!=='POST'||req.headers.get('Origin')!==url.origin)return json({error:'Origine refusée.'},403);
+    const host=url.pathname.endsWith('/host');
+    const credential=req.headers.get('Authorization')?.match(/^Bearer ([0-9a-f]{64})$/)?.[1];
+    if(host&&!credential)return json({error:'Accès animateur requis.'},403);
+    try{
+     const data=JSON.parse(await boundedText(req,1024));
+     const owner=host?await digest(credential):null;
+     if(owner&&data.action==='open'&&!env.eveningAuthorized(env.eveningOwner(owner),owner))return json({error:'Soirée réservée à une autre régie.'},403);
+     return json(env.singing(data,owner,url,env.singingPeer));
+    }catch(error){return json({error:error.message},400);}
+   }
    if(url.pathname.startsWith('/api/cartoucheur/'))return await cartoucheurRoute(req,env,url);
    if(url.pathname==='/api/library'||url.pathname.startsWith('/api/library/'))return await libraryRoute(req,env,url);
    if(url.pathname==='/api/evening')return await eveningRoute(req,env,url);

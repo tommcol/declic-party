@@ -409,3 +409,7 @@ body[data-practice=solo] .host-home [aria-label="Répétition avec figurants"],
 body[data-practice=manual] .host-home [aria-label="Jouer en solo"]{display:none}
 .gs-preparing{display:grid;gap:6px;padding:10px 12px;border:1px solid #d5aa62;border-radius:10px;margin-bottom:8px;font-size:.94rem}
 .gs-preparing progress{width:100%;accent-color:#e4ba70}
+
+.desk-shell .game-picker-grid .game-picker-card.singing-card[data-action=singing-open]{
+ grid-column:1/-1;background:radial-gradient(ellipse at 50% 170%,#ab7537,transparent 68%),linear-gradient(115deg,#102743,#21517b,#102743);border-color:#d7ac60;color:#ffe3a2
+}
