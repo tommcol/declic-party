@@ -1,5 +1,9 @@
 # Reprise de la mission
 
+## 31 décembre 2026 — Modes, préparation, jeux et scores
+
+Base show-experience 890821f. Quatre parcours de régie, vérification par étapes, prélecture du prochain catalogue programmé, repères des huit jeux et distinction entre score du jeu et points de soirée. 455 tests réussis, voir RAPPORT-TESTS.md. Mesurer les temps sur Batocera et vérifier les téléphones en salle.
+
 ## 31 décembre 2026 — Régie en direct
 
 Base show-experience 8e0e203. Bandeau de régie privé et commentaires locaux pendant les extraits. Voir F30 et RAPPORT-TESTS.md. À vérifier en salle avec plusieurs téléphones et le son TV.

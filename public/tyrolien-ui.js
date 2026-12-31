@@ -227,10 +227,10 @@ export function mountainPanel(game, role, esc, animate, now=Date.now()) {
   const actor=teamName(moment.actor);
   const attacker=teamName(moment.attacker);
   const message={
-    fall:attacker?`${attacker} attaque · ${actor} tombe`:`${actor} tombe et quitte la course`,
+    fall:attacker?`Attaque de ${attacker} · Chute de ${actor}`:`Chute de ${actor} · Fin de la course`,
     attack:`${attacker} fait monter ${actor}`,
     vote:`${actor} choisit qui faire monter`,
-    climb:`${actor} monte d’un palier`,
+    climb:g.individual?`${actor} monte d’un palier`:`L’équipe « ${actor} » monte d’un palier`,
     podium:g.winner?`${actor} remporte la partie !`:g.individual?'Classement individuel':'Classement des équipes',
     pause:'La manche reprend au signal de la régie.'
   }[moment.kind];

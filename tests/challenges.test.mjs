@@ -249,8 +249,12 @@ for(const timelineMode of ['collective','individual']){
   now=game.startAt+20;
   act('answer',{team:'a',answer:'0'});
   assert.deepEqual(game.timelinePlacements,{index:1,counts:{0:1}});
+  assert.equal(publicGame(game,'a').misplacement,undefined);
   now=game.endAt;
   act('timeout');
+  assert.deepEqual(publicGame(game,'a').misplacement,{slot:0,boundary:1980});
+  assert.equal(publicGame(game,'b').misplacement,undefined);
+  assert.equal(publicGame(game).misplacement,undefined);
   assert.equal(publicGame(game,'a').timelineCards.length,timelineMode==='collective'?3:2);
   while(game.phase!=='finished'){
    act('next');

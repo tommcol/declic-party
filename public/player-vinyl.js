@@ -12,7 +12,7 @@ export function view(context,...args){
  <span class="eyebrow">Vinyl Factory</span><h1>${reveal?esc(q.title||q.answer):phase==='paused'?'En pause':phase==='ready'?'Prochain extrait':esc(q.prompt)}</h1>
  ${reveal?`<p class="reveal-artist">${esc(q.artist||'')}</p>`:timerMarkup()}
  ${reveal||phase==='playing'&&roundWindow()==='open'?vinylGrid(q,phase,{selected:r.selectedCover,canAnswer}):''}
- ${feedback?`<p role="status">${feedback}</p>`:''}${reveal?`<div class="round-points">+${r.total||0} points</div>${scoreBreakdown(r)}`:''}
+ ${feedback?`<p role="status">${feedback}${reveal?' · Pochette '+esc(q.answer):''}</p>`:''}${reveal?`<div class="round-points">+${r.total||0} points</div>${scoreBreakdown(r)}`:''}
  </div></section>${jokerPanel()}${eveningRanking()}
  <details class="control"><summary>Classement</summary>${leaderboard()}${game.history?.length?'<button class="textbtn" data-action="v2-history">Le détail des manches →</button>':''}</details></main>`;
 })(...args);

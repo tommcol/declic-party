@@ -1,5 +1,9 @@
 # Rapport des tests
 
+## 31 décembre 2026 — Modes, préparation, jeux et scores
+
+Linux Node 24.24.0, base 890821f avec modifications. npm ci --omit=dev, npm run audit:local (0 vulnérabilité signalée), npm run check (254 fichiers, 455/455). Chromium avec stockage temporaire, parcours browser-host-modes, browser-evening-lifecycle, browser-host-preparation, browser-reprises et browser-bingo-first-line réussis. Vérification des remplacements audio simulés, du bilan individuel et de la confidentialité des corrections de Frise. Pas de mesure de gain de temps, de charge à 300 ni de test physique sur cette version.
+
 ## 31 décembre 2026 — Régie en direct
 
 Base 8e0e203 avec le bandeau, Linux Node 24.24.0. npm ci --omit=dev réussi, npm run check (454/454), npm run audit:local (0 vulnérabilité signalée). tests/host-live.test.mjs couvre confidentialité, temps, résultats et enjeux. tests/browser-host-preparation.mjs réussi sous Chromium avec données temporaires, deux bonnes réponses simulées, changement d’onglet, retrait au verdict et commandes en 1280 × 720 et 1920 × 1080. Pas de test physique ni de charge sur cette version.

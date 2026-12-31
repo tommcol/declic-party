@@ -17,7 +17,7 @@ export function view(context,...args){
  const personal=game.bingoFinal?.find(row=>row.id===teamId);
  const fastest=game.bingoFastest?.includes(teamId);
  const combo=game.teams.find(player=>player.id===teamId)?.streak>=3&&game.me?.correct;
- return `<main class="phone-shell bingo-phone ${phase==='playing'?'phone-question':''}"><div class="row">${brand()}<span class="phone-game-label">Bingo musical</span>${phoneScore()}</div>
+ return `<main class="phone-shell bingo-phone ${phase==='playing'?'phone-question':''}"><div class="row">${brand()}<span class="phone-game-label">Bingo musical${card&&['playing','paused','reveal'].includes(phase)?' · Tirage '+(game.index+1)+' / '+game.total:''}</span>${phoneScore()}</div>
  <section class="stage"><div class="stage-content">${phase==='finished'?`<h1>Mon bilan Bingo</h1><p>${personal?.correct||0} bonnes réponses · ${progress?.total||0} combinaisons</p>
   <p>${game.teams.find(player=>player.id===teamId)?.score||0} points</p>
   ${bingoGrandWinner()}`:!card?'<h1>En attente du tirage</h1>':`
@@ -25,7 +25,7 @@ export function view(context,...args){
  <p class="help" role="status">${phase==='reveal'?esc(q.artist):game.me?.attempts?'Réponse enregistrée.':sending?'Envoi en cours…':closed?'Tirage clos. Attendez la révélation.':modern?'Répondez au QCM, même si le morceau ne figure pas sur votre carton.':'Si le morceau ne figure pas sur votre grille, attendez le tirage suivant.'}</p>
  ${phase==='playing'?timerMarkup():''}
  ${canAnswer?`<div class="options bingo-qcm">${(q.options||[]).map((option,i)=>`<button class="option" data-action="answer" data-value="${esc(option)}"><span class="letter">${'ABCD'[i]}</span>${esc(option)}</button>`).join('')}</div>`:''}${modern&&game.me?.selectedChoice?`<p role="status">Votre réponse · ${esc(game.me.selectedChoice)}</p>`:''}${modern&&phase==='reveal'?`<p class="timeline-verdict ${game.me?.correct?'is-correct':'is-wrong'}">${game.me?.correct?'✓ Bonne réponse':game.me?.attempts?'✗ Mauvaise réponse':'Sans réponse'}</p>`:''}
- <p>${card.marked.length===card.card.length?'Grille complète':`${card.marked.length} / ${card.card.length} cases`} · ${progress.rows} ligne(s) · ${progress.columns} colonne(s)</p>
+ <p>${card.marked.length===card.card.length?'Grille complète':`Carton · ${card.marked.length} / ${card.card.length} cases`} · ${progress.rows} ligne(s) · ${progress.columns} colonne(s)</p>
  <div class="bingo-card ${card.card.length===9?'bingo-card-legacy':''}">${card.card.map(song=>{
   const active=selected===song.id;
   const marked=card.marked.includes(song.id);

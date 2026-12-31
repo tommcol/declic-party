@@ -69,19 +69,21 @@ export function home(context,...args){
    </section>
    <div class="host-actions">
     ${active?homeCard('resume-evening','play','Reprendre la soirée','Participants et scores conservés',{prominent:true,disabled:!ready}):''}
-    ${homeCard('create-evening','plus','Créer une nouvelle soirée',active?'Abandon de la soirée actuelle après confirmation':'Accueillir les participants',{prominent:true,disabled:!ready})}
+    ${homeCard('create-evening','plus',rehearsal.active?'Répétition libre':'J’organise une soirée','Régie complète · je ne participe pas',{prominent:true,disabled:!ready})}
+    ${!rehearsal.active?homeCard('create-playing','play','J’anime et je participe','Je choisis mon pseudo · réponses masquées',{disabled:!ready}):''}
    </div>
    ${rehearsal.active?
    `<a class="btn ghost" href="${esc(rehearsalUrl(rehearsal.livePort))}">Retour à la vraie soirée</a>
-    <section class="control" aria-label="Jouer en solo"><h2>Jouer en solo / tester les jeux</h2><p>Ouvrez votre écran joueur depuis la régie. Les résultats restent dans l’espace d’essai, séparé des soirées.</p><div class="row"><button class="btn primary" data-action="solo-start" data-value="bots" ${ready?'':'disabled'}>Jouer avec 3 adversaires virtuels · 8 jeux</button><button class="btn ghost" data-action="solo-start" data-value="alone" ${ready?'':'disabled'}>Jouer seul · 5 jeux</button><button class="btn primary" data-action="solo-start" data-value="humans" ${ready?'':'disabled'}>Répéter avec vos téléphones</button></div><p class="mini">Les figurants répondent et votent automatiquement. La régie reste disponible pour tester les commandes.</p></section>
+    <section class="control" aria-label="Jouer en solo"><h2>Je joue seul</h2><p>Ouvrez votre écran joueur depuis la régie. Les résultats restent dans l’espace d’essai, séparé des soirées.</p><div class="row"><button class="btn primary" data-action="solo-start" data-value="bots" ${ready?'':'disabled'}>Jouer avec 3 adversaires virtuels · 8 jeux</button><button class="btn ghost" data-action="solo-start" data-value="alone" ${ready?'':'disabled'}>Jouer seul · 5 jeux</button><button class="btn primary" data-action="solo-start" data-value="humans" ${ready?'':'disabled'}>Essai automatique avec téléphones</button></div><p class="mini">Les figurants répondent et votent automatiquement. La régie reste disponible pour tester les commandes.</p></section>
     <section class="control" aria-label="Répétition avec figurants">
-     <label for="rehearsal-players">Nombre de joueurs fictifs</label>
+     <h2>Je répète mon animation</h2><p>Scores et participants séparés de la soirée. Vous pouvez aussi connecter des téléphones.</p><label for="rehearsal-players">Nombre de joueurs fictifs</label>
      <select id="rehearsal-players" ${ready?'':'disabled'}>${rehearsalSizes.map(count=>`<option value="${count}" ${count===rehearsalSize?'selected':''}>${count} joueurs</option>`).join('')}</select>
      <button class="btn primary" data-action="rehearsal-start" ${ready?'':'disabled'}>Répéter le Blind test</button>
      <button class="btn ghost" data-action="rehearsal-start" data-value="choose" ${ready?'':'disabled'}>Choisir un autre jeu à répéter</button>
      ${changingEvening?`<p role="status" data-rehearsal-progress>Connexion de ${rehearsalSize} figurants…</p>`:''}
     </section>`:
-   rehearsal.port?`<div class="host-actions">${homeCard('solo-open','play','Jouer en solo / tester','Huit jeux avec adversaires virtuels · espace séparé')}</div>`:''}
+   rehearsal.port?`<div class="host-actions">${homeCard('solo-open','play','Je joue seul','Avec ou sans adversaires virtuels')}
+    ${homeCard('practice-open','plus','Je répète mon animation','Régie complète · figurants et téléphones')}</div>`:''}
    <div class="host-secondary">
     ${homeCard('music-hub','music','Déclic Music Studio','Bibliothèque, imports et analyses',{disabled:changingEvening})}
     <a class="host-card alpine-lab" href="/laboratoire.html"><span class="host-card-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 20 9 6l4 8 3-6 6 12ZM6 12l3 2 3-2M9 6V2h6l-2 2 2 2Z"/></svg></span><span><strong>Laboratoire</strong><small>Les huit plateaux · Démos</small></span><span class="host-card-arrow">${homeIcon('arrow')}</span></a>
@@ -165,7 +167,7 @@ export function setupScreen(context,...args){
  ${answerSetup()}
  ${config.musicGame==='blind'&&config.mode==='phone'&&config.input==='qcm'?'<p>Pour chercher le titre et l’artiste ensemble, choisissez les réponses écrites ou le buzzer.</p>':''}
  <details class="settings-details auto-choice"><summary>Conduite automatique de la partie</summary>
- ${automaticChoicesAvailable()?`<label><input type="checkbox" data-setting="autoHost" ${config.settings.autoHost?'checked':''}> Mode automatique · je joue aussi</label><p class="help">Après le lancement, les manches s’enchaînent. Les réponses restent masquées sur l’écran animateur. Rejoins la soirée avec ton téléphone.</p>`:'<p class="help">Ce mode nécessite un jeu compatible sur téléphone, avec réponses écrites ou QCM.</p>'}
+ ${automaticChoicesAvailable()?`<label><input type="checkbox" data-setting="autoHost" ${config.settings.autoHost?'checked':''}> Enchaînement automatique · réponses masquées</label><p class="help">Après le lancement, les manches s’enchaînent. Les réponses restent masquées sur l’écran animateur. Rejoins la soirée avec ton téléphone.</p>`:'<p class="help">Ce mode nécessite un jeu compatible sur téléphone, avec réponses écrites ou QCM.</p>'}
  </details>
  ${config.musicGame==='tyrolien'?`<div class="two-fields"><label>Paliers<select data-config="mountainLevels">${[5,6,7,8,9].map(n=>`<option value="${n}" ${n===Math.max(5,Math.min(9,Number(config.mountainLevels)||6))?'selected':''}>${n} paliers</option>`).join('')}</select></label><label>Attaques<select data-config="mountainAttacks"><option value="on">Activées</option><option value="off" ${config.mountainAttacks==='off'?'selected':''}>Désactivées</option></select></label></div>`:''}
  <details class="settings-details" id="advanced-setup" ${advancedOpen?'open':''}><summary>Réglages avancés</summary>${setupAdvanced(fixedMusic)}</details>
@@ -308,13 +310,15 @@ export function playlistTile(context,...args){
  return (function playlistTile(item){
  const pressed=selectedPlaylists.includes(item.id), favorite=favoritePlaylists.includes(item.id);
  const minimum=requiredPlaylistSize(config);
+ const artworkCount=config.musicGame==='covers'?verifiedPlaylists[item.id]?.tracks.filter(t=>t.artwork&&t.preview).length:0;
  const short=item.references<minimum;
  return `<div class="playlist-choice" data-cover-theme="${playlistShowTheme([item.id])}"><button class="theme-card playlist-tile ${pressed?'active':''}" data-action="playlist-toggle" data-value="${esc(item.id)}" aria-pressed="${pressed}">
  <span class="gs-sleeve gs-art-${Array.from(item.id).reduce((n,c)=>(n+c.charCodeAt(0))%8,0)}" aria-hidden="true">${esc(item.name.match(/(?:19|20)\d{2}/)?.[0]||item.icon)}</span><strong>${esc(item.name)}</strong>
  <small>${item.references} titres au catalogue${short?` · ${minimum} requis pour le tirage`:''}</small></button>
  <button class="btn ghost playlist-add" data-action="playlist-open" data-value="${esc(item.id)}" aria-label="Consulter ${esc(item.name)}">Consulter</button>
  ${verifiedPlaylists[item.id]?.tracks.length?`<small>${verifiedPlaylists[item.id].tracks.length} extraits vérifiés précédemment</small>`:''}
- <button class="iconbtn playlist-star" data-action="playlist-favorite" data-value="${esc(item.id)}" aria-label="Favori · ${esc(item.name)}" aria-pressed="${favorite}">${favorite?'★':'☆'}</button></div>`;
+ ${artworkCount?`<small>${artworkCount} avec pochette en mémoire · contrôle au départ</small>`:''}
+ <button class="iconbtn playlist-star"  data-action="playlist-favorite" data-value="${esc(item.id)}" aria-label="Favori · ${esc(item.name)}" aria-pressed="${favorite}">${favorite?'★':'☆'}</button></div>`;
 })(...args);
 }
 
@@ -347,6 +351,7 @@ export function playlistResults(context,...args){
 export function questionSetup(context,...args){
  const {SPECIAL_TRACKS,config,custom,customQuestionCount,quickQuestionCounts}=context;
  return (function questionSetup(){
+ if(config.musicGame==='survival')return '<p>La partie se joue par élimination. Les extraits sont une réserve. Réglez les vies de départ dans les réglages avancés.</p>';
  if(['bingo','tyrolien'].includes(config.musicGame))return config.musicGame==='bingo'?'<p>40 extraits · grille personnelle 4 × 4</p>':'';
  const timeline=config.musicGame==='timeline', key=timeline?'timelineCount':'count';
  const count=Number(config[key])||5;
@@ -459,7 +464,10 @@ export function liveBrief({game,q,players,roundOutcome,responseElapsed,bingoProg
    return total<3&&remaining===1;
   }).length;
   if(near)lines.push(near===1?'Un joueur est à une case de compléter une ligne ou une colonne !':near+' joueurs sont à une case de compléter une ligne ou une colonne !');
- }else if(!game.tyrolien&&!game.settings?.chain){
+ }else if(game.settings?.chain){
+  const risk=active.reduce((sum,p)=>sum+(p.unbanked||0),0);
+  if(risk)lines.push(risk+' points à risque avant le prochain verdict !');
+ }else if(!game.tyrolien){
   const [a,b]=[...(game.randomTeams?.length?game.randomTeams:active)].sort((a,b)=>b.score-a.score);
   if(a?.score>0&&Number.isFinite(b?.score)){
    const gap=a.score-b.score;
@@ -492,9 +500,10 @@ export function liveStrip(ctx){
  const {stats,cue,lines}=liveBrief(ctx);
  const answer=q.target==='timeline'?q.year:game.input==='qcm'&&q.answer?q.answer:targets(q).map(k=>q[k]).filter(Boolean).join(' et ')||q.answer;
  const track=[q.title,q.artist,q.year].filter(Boolean).join(' · ');
+ const expected=q.target==='coversQuiz'&&Number.isInteger(q.otherYear)?answer+' · '+q.otherYear:answer;
  const cover=q.artwork?'<img alt="" width="50" height="50" src="'+esc(q.artwork)+'">':'';
  const cell=(label,value,detail)=>'<div><small>'+esc(label)+'</small><strong>'+esc(value||'—')+'</strong><span>'+esc(detail||'')+'</span></div>';
  return '<section class="desk-brief" aria-label="Suivi en direct">'+cover+
-  cell(track||'Question',q.prompt,'Réponse · '+(answer||'—'))+
+  cell(track||'Question',q.prompt,'Réponse · '+(expected||'—'))+
   cell('En direct',stats,audio)+cell('Au micro',cue,lines.join(' · '))+'</section>';
 }

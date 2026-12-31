@@ -13,7 +13,7 @@ export function view(context,...args){
   !reveal&&r.attempts?`Réponse enregistrée${r.selectedChoice?' · '+esc(r.selectedChoice):''}.`:'';
  return `<main class="phone-shell arena-phone"><div class="row">${brand()}${phoneScore()}</div>
  <section class="stage"><div class="stage-content arena-stage"><span class="eyebrow">Dernier survivant</span><h1>${esc(headline)}</h1>
- <div class="arena-personal">${me?survivalLives(me):''}<span>${active.length} en lice</span></div>
+ <div class="arena-personal">${me?survivalLives(me):''}<span>${playing||reveal?'Manche '+(game.index+1)+' · ':''}${active.length} en lice · ${game.teams.length-active.length} éliminé(s)</span></div>
  ${game.joker?.shield&&!me?.eliminated?'<p>Bouclier actif</p>':''}
  ${me?.eliminated&&playing?'<p>Vous pouvez répondre hors classement.</p>':''}
  ${playing?timerMarkup():''}

@@ -42,3 +42,17 @@ test('Enjeux du Tyrolien, duel et Bingo',()=>{
  ctx.players[0].bingo={card:Array.from({length:16},(_,id)=>({id})),marked:[0,1,2]};
  assert.match(liveBrief(ctx).lines[0],/une case/);
 });
+
+test('Préparation : progression sur les extraits contrôlés et remplacement',async()=>{
+ const {verifyGameAudio}=await import('../public/host-commands.js');
+ const reports=[];
+ const ctx={reportPreparation:r=>reports.push(r),questionPreview:q=>q.title,desk:{
+  checkExcerpt:async title=>{if(title==='absent')throw Error('Absent');return {duration:10};}
+ }};
+ const result=await verifyGameAudio(ctx,[{title:'absent'},{title:'valide'}],[{title:'réserve'}]);
+ assert.deepEqual(result.questions.map(q=>q.title),['réserve','valide']);
+ assert.equal(reports[0].ready,0);
+ assert.equal(reports.at(-1).ready,2);
+ assert.equal(reports.at(-1).replaced,1);
+ assert.equal(reports.at(-1).failed,1);
+});

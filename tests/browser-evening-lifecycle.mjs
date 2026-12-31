@@ -21,7 +21,8 @@ try{
  await page.goto(origin);
  await page.locator('[data-action="create-evening"]:enabled').waitFor();
  const centered=await page.locator('[data-action="create-evening"]').evaluate(el=>{
-  const card=el.getBoundingClientRect(),main=el.closest('.host-main').getBoundingClientRect();
+  const first=el.getBoundingClientRect(),last=el.parentElement.querySelector('[data-action="create-playing"]').getBoundingClientRect();
+  const card={x:first.x,width:last.right-first.left},main=el.closest('.host-main').getBoundingClientRect();
   return Math.abs(card.x+card.width/2-main.x-main.width/2)<2;
  });
  assert.equal(centered,true);

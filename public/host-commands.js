@@ -142,7 +142,7 @@ export async function prepareBattle(ctx){
  const key=(0,ctx.battleKey)();
  if(ctx.battlePreparation?.key===key)return ctx.battlePreparation.questions;
  ctx.config.explicit=!ctx.explicitPreference;
- const {tracks}=await (0,ctx.hostRequest)('/api/library/candidates?playlist=mix');
+ const {tracks}=await (ctx.candidates||ctx.hostRequest)('/api/library/candidates?playlist=mix');
  const byId=new Map(tracks.map(t=>[t.id,t]));
  const keyFor=(title,artist)=>[title,artist].map(ctx.workKey).join('|');
  const recordings=new Map();
@@ -170,6 +170,8 @@ export async function prepareBattle(ctx){
    return row;
   }));
   verified.push(...checks.filter(x=>x.status==='fulfilled').map(x=>x.value));
+  const checked=i+checks.length;
+  ctx.reportPreparation?.({phase:'Duos jouables',target:ctx.config.count,ready:Math.min(verified.length,ctx.config.count),checked,available:ordered.length,failed:checked-verified.length});
  }
  const questions=(0,ctx.specialQuestions)('coversQuiz',(0,ctx.orientCoverEntries)(verified.slice(0,ctx.config.count),ctx.config.coversDirection),ctx.config);
  if(key!==(0,ctx.battleKey)())throw Error('La sélection a changé. Relancez la vérification.');
@@ -180,6 +182,9 @@ export async function prepareBattle(ctx){
 export async function verifyGameAudio(ctx,questions,reserves=[]){
  const chosen=[],unavailable=[],substitutions=[];
  const names=question=>question.title||question.prompt;
+ const progress=phase=>ctx.reportPreparation?.({phase,target:questions.length,ready:chosen.length,
+  checked:chosen.length+unavailable.length,available:questions.length,failed:unavailable.length+substitutions.length,replaced:substitutions.length});
+ progress('Contrôle audio');
  async function available(q){
   const preview=(0,ctx.questionPreview)(q);
   if(preview){
@@ -196,6 +201,7 @@ export async function verifyGameAudio(ctx,questions,reserves=[]){
   for(const [index,q] of batch.entries()){
    if(checks[index].status==='fulfilled'){chosen.push(q);continue;}
    let replacement;
+   if(reserves.length)progress("Recherche de remplacement");
    while(reserves.length&&!replacement){
     const candidate=reserves.shift();
     try{await available(candidate);replacement=candidate;}catch{}
@@ -203,6 +209,7 @@ export async function verifyGameAudio(ctx,questions,reserves=[]){
    if(replacement){chosen.push(replacement);substitutions.push(names(q)+' → '+names(replacement));}
    else unavailable.push(names(q)+' ('+checks[index].reason.message+')');
   }
+  progress('Contrôle audio');
  }
  if(unavailable.length)throw Error('Extraits indisponibles : '+unavailable.slice(0,5).join(' · ')+
   (unavailable.length>5?` · + ${unavailable.length-5} autres`:'')+'. Ajustez la sélection ou réessayez.');
@@ -320,7 +327,7 @@ export async function resolvePlaylistSelection(ctx,selection,{allowPartial=false
  const settings={...ctx.config,count:required,...(ctx.config.musicGame==='covers'?{challenge:'coverChoice',artworkPool:ctx.vinylArtworkPool}:{})};
  const params=new URLSearchParams(selection.map(([id])=>['playlist',id]));
  if(ctx.config.combine==='mix')params.set('combine','mix');
- const {tracks:references}=await (0,ctx.hostRequest)('/api/library/candidates?'+params);
+ const {tracks:references}=await (ctx.candidates||ctx.hostRequest)('/api/library/candidates?'+params);
  const screenSelected=(0,ctx.isScreenSelection)(selection.map(([id])=>id));
  const screenMode=screenSelected&&!['covers','timeline','coversQuiz'].includes(settings.musicGame);
  const screenPlaylists=selection.map(([id])=>id);
@@ -345,6 +352,9 @@ export async function resolvePlaylistSelection(ctx,selection,{allowPartial=false
   Number(alreadyHeard(a,known.get(a.id)))-Number(alreadyHeard(b,known.get(b.id)))||
   Number(known.has(b.id))-Number(known.has(a.id)));
  const limit=Math.min(ordered.length,Math.max(48,desired*3));
+ const report=checked=>ctx.reportPreparation?.({phase:desired>required?'Extraits avec réserve':'Sélection des extraits',
+  target:desired,ready:Math.min(desired,fresh.length),checked,available:candidates.length,failed:checked-fresh.length-heard.length});
+ report(0);
  const sufficientlyPrepared=tracks=>enough(tracks)&&(desired===required||(0,ctx.musicQuestions)(tracks,{...settings,count:desired}).length>=desired);
  for(let offset=0;offset<limit&&!sufficientlyPrepared(fresh);offset+=8){
   const batch=ordered.slice(offset,offset+8);
@@ -376,6 +386,7 @@ export async function resolvePlaylistSelection(ctx,selection,{allowPartial=false
    const track=result.status==='fulfilled'&&result.value;
    if(track)(ctx.wheelPrefs.avoidSongs&&alreadyHeard(track,track)?heard:fresh).push(track);
   }
+  report(offset+batch.length);
  }
  const tracks=enough(fresh)?fresh:[...fresh,...heard];
  if(tracks!==fresh&&heard.length)(0,ctx.toast)('La sélection contient trop peu de titres inédits. Certains titres déjà joués pourront revenir.');
