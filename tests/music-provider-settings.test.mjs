@@ -9,7 +9,7 @@ test('Clés API locales : stockage persistant, statut sans secret, désactivatio
  try{
   const defaults={acoustid:'env-acoustid',tmdb:'env-tmdb'};
   let s=createMusicProviderSettings(dir,defaults);
-  assert.deepEqual(s.status(),{acoustid:{configured:true,source:'serveur'},tmdb:{configured:true,source:'serveur'}});
+  assert.deepEqual(s.status(),{acoustid:{configured:true,source:'serveur'},tmdb:{configured:true,source:'serveur'},omdb:{configured:false,source:null}});
   const result=s.save({acoustid:'fake-acoustid',tmdb:'fake.token'});
   assert.equal(JSON.stringify(result).includes('fake'),false);
   assert.equal(s.key('tmdb'),'fake.token');
@@ -42,11 +42,12 @@ test('API locale : autorisation, origine de la requête et persistance des clés
   assert.equal((await fetch(url)).status,403);
   assert.equal((await post({acoustid:'fake-acoustid'},{origin:'https://example.test'})).status,403);
   assert.equal((await post({tmdb:'bad key'})).status,400);
-  const response=await post({acoustid:'fake-acoustid',tmdb:'fake.token'});
+  const response=await post({acoustid:'fake-acoustid',tmdb:'fake.token',omdb:'fake-omdb'});
   assert.equal(response.status,200);assert.equal((await response.text()).includes('fake'),false);
   const status=await (await fetch(url,{headers:{authorization}})).json();
-  assert.deepEqual(status,{acoustid:{configured:true,source:'studio'},tmdb:{configured:true,source:'studio'}});
+  assert.deepEqual(status,{acoustid:{configured:true,source:'studio'},tmdb:{configured:true,source:'studio'},omdb:{configured:true,source:'studio'}});
   assert.equal(createMusicProviderSettings(dir).key('tmdb'),'fake.token');
+  assert.equal(createMusicProviderSettings(dir).key('omdb'),'fake-omdb');
   assert.equal((await post({tmdb:''})).status,200);
   assert.equal(createMusicProviderSettings(dir).key('tmdb'),'');
  }finally{await app.close();rmSync(dir,{recursive:true,force:true});}

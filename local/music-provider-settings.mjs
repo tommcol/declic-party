@@ -2,9 +2,9 @@ import {mkdirSync,readFileSync,writeFileSync,renameSync,unlinkSync} from 'node:f
 import {join} from 'node:path';
 import {randomUUID} from 'node:crypto';
 
-const providers=['acoustid','tmdb'];
-const valid=(provider,value)=>typeof value==='string'&&value.length<= (provider==='acoustid'?128:1024)&&/^[A-Za-z0-9._~-]+$/.test(value);
-export function createMusicProviderSettings(directory,defaults={acoustid:process.env.DECLIC_ACOUSTID_CLIENT||'',tmdb:process.env.DECLIC_TMDB_TOKEN||''}){
+const providers=['acoustid','tmdb','omdb'];
+const valid=(provider,value)=>typeof value==='string'&&value.length<= (provider==='tmdb'?1024:128)&&/^[A-Za-z0-9._~-]+$/.test(value);
+export function createMusicProviderSettings(directory,defaults={acoustid:process.env.DECLIC_ACOUSTID_CLIENT||'',tmdb:process.env.DECLIC_TMDB_TOKEN||'',omdb:process.env.DECLIC_OMDB_KEY||''}){
  const path=join(directory,'music-provider-settings.json');
  let stored={};
  try{

@@ -124,9 +124,10 @@ export function selectTMDBPoster(work,rows){
  const show=unique(exact.filter(s=>sameTVYear(work,s.first_air_date||s.release_date)));
  return formatTMDVCandidate(show);
 }
-export function createWorkPosterService(directory,{fetcher=fetch,seed={},tmdbToken=process.env.DECLIC_TMDB_TOKEN||'',getTMDBToken}={}){
+export function createWorkPosterService(directory,{fetcher=fetch,seed={},tmdbToken=process.env.DECLIC_TMDB_TOKEN||'',getTMDBToken,getOMDbKey,omdbKey=process.env.DECLIC_OMDB_KEY||''}={}){
  const file=join(directory,'work-posters.json');let cached=null,busy=false;const cooldown=new Map();
  const currentToken=override=>override||(getTMDBToken?.()??tmdbToken)||'';
+ const currentOMDb=()=>getOMDbKey?.()??omdbKey;
  const fetchJSON=async(url,headers={})=>{
   const host=new URL(url).hostname;
   if((cooldown.get(host)||0)>Date.now())throw Error('HTTP 429 : nouvelle tentative ultérieure');
@@ -202,6 +203,36 @@ export function createWorkPosterService(directory,{fetcher=fetch,seed={},tmdbTok
   const closePool=exactPool.length?exactPool:rows.filter(s=>s.poster_path&&matchesClose(work,s.title,s.original_title,s.name,s.original_name));
   return {poster:null,candidates:dedupeCandidates(closePool.map(formatTMDVCandidate))};
  }
+ async function omdb(work){
+  const key=currentOMDb();
+  if(!key||(!isMovie(work)&&!isTV(work))||withheldTV.has(work.key))return {poster:null,candidates:[]};
+  const type=isMovie(work)?'movie':'series',year=isMovie(work)?expectedYear(work):work.year||tvYears[posterKey(work.title)];
+  const get=async params=>{
+   let r;
+   try{r=await fetchJSON('https://www.omdbapi.com/?'+new URLSearchParams({apikey:key,type,...params}));}
+   catch{throw Error('Service OMDb temporairement indisponible');}
+   if(r.Response==='False'&&!/not found|too many results/i.test(r.Error||'')){
+    cooldown.set('www.omdbapi.com',Date.now()+3600000);throw Error('OMDb indisponible ou clé/quota à vérifier');
+   }
+   return r;
+  };
+  const format=r=>r?.Type===type&&/^tt\d{7,10}$/.test(r.imdbID||'')?normalizePoster({url:r.Poster,source:('OMDb · '+clean(r.Title)).slice(0,150),reference:'https://www.imdb.com/title/'+r.imdbID+'/',year:Number(String(r.Year||'').slice(0,4))}):null;
+  const id=imdb(work);
+  if(id){
+   const row=await get({i:id});
+   const poster=row.imdbID===id&&(!year||Number(String(row.Year).slice(0,4))===year)?format(row):null;
+   if(poster)return {poster,candidates:[]};
+  }
+  const found=new Map();let incomplete=false;
+  for(const title of searchTitlesFor(work).slice(0,3)){
+   const r=await get({s:title,...(year?{y:String(year)}:{})});
+   if(Number(r.totalResults)>10||/too many results/i.test(r.Error||''))incomplete=true;
+   for(const row of r.Search||[])if(matches(work,row.Title)&&(!year||Number(String(row.Year).slice(0,4))===year)&&format(row))found.set(row.imdbID,row);
+  }
+  const candidates=dedupeCandidates([...found.values()].map(format));
+  // No automatic choice for homonyms or an unconfirmed release year.
+  return year&&!id&&!incomplete&&found.size===1?{poster:candidates[0],candidates:[]}:{poster:null,candidates};
+ }
  async function commons(work){
   if(!isMovie(work)&&!isTV(work))return {poster:null,candidates:[]};
   let hits=[];
@@ -241,20 +272,21 @@ export function createWorkPosterService(directory,{fetcher=fetch,seed={},tmdbTok
   if(!Number.isSafeInteger(offset)||offset<0||offset>works.length||typeof token!=='string'||token.length>512||/[\r\n]/.test(token))throw Error('Paramètres invalides.');
   busy=true;
   try{
-   const s=await state(),batch=works.slice(offset,offset+3),hasTMDB=Boolean(currentToken(token));restoreEquivalents(s,works);
+   const s=await state(),batch=works.slice(offset,offset+3),hasTMDB=Boolean(currentToken(token)),hasOMDb=Boolean(currentOMDb());restoreEquivalents(s,works);
    for(const work of batch){
     const prev=s.attempts[work.key];
     const retryForTMDB=hasTMDB&&prev&&!prev.withTMDB&&(prev.status==='missing'||prev.status==='review');
-    if(s.posters[work.key]||(!force&&!retryForTMDB&&(prev?.status==='missing'||prev?.retryAt>Date.now())))continue;
+    const retryForOMDb=hasOMDb&&prev&&!prev.withOMDb&&['missing','review','temporary'].includes(prev.status);
+    if(s.posters[work.key]||(!force&&!retryForTMDB&&!retryForOMDb&&(prev?.status==='missing'||prev?.retryAt>Date.now())))continue;
     const errors=[],proposals=[];let poster=null;
-    for(const [name,fn] of [['TMDB',()=>tmdb(work,token)],['TVmaze',()=>tv(work)],['Wikimedia',()=>commons(work)]]){
+    for(const [name,fn] of [['TMDB',()=>tmdb(work,token)],['TVmaze',()=>tv(work)],['Wikimedia',()=>commons(work)],['OMDb',()=>omdb(work)]]){
      try{const res=await fn();if(res?.poster){poster=res.poster;break;}if(res?.candidates?.length)proposals.push(...res.candidates);}catch(e){errors.push(name+' : '+e.message);}
     }
     if(poster){s.posters[work.key]=poster;delete s.attempts[work.key];restoreEquivalents(s,works);}
     else{
      const list=dedupeCandidates(proposals);
-     if(list.length)s.attempts[work.key]={status:'review',withTMDB:hasTMDB,retryAt:0,candidates:list,message:list.length>1?list.length+' affiches possibles : choix manuel requis.':'Affiche proche trouvée : validation manuelle requise.'};
-     else s.attempts[work.key]={status:errors.length?'temporary':'missing',withTMDB:hasTMDB,retryAt:errors.length?Date.now()+3600000:0,message:errors.length?errors.join(' · ').slice(0,250):(hasTMDB?'Aucune correspondance unique avec affiche vérifiée.':'Aucune affiche libre trouvée (ajoutez une clé TMDB pour les films et séries).')};
+     if(list.length)s.attempts[work.key]={status:'review',withTMDB:hasTMDB,withOMDb:hasOMDb,retryAt:0,candidates:list,message:list.length>1?list.length+' affiches possibles : choix manuel requis.':'Affiche proche trouvée : validation manuelle requise.'};
+     else s.attempts[work.key]={status:errors.length?'temporary':'missing',withTMDB:hasTMDB,withOMDb:hasOMDb,retryAt:errors.length?Date.now()+3600000:0,message:errors.length?errors.join(' · ').slice(0,250):(hasTMDB||hasOMDb?'Aucune correspondance unique avec affiche vérifiée.':'Aucune affiche libre trouvée (configurez TMDB ou OMDb pour les films et séries).')};
     }
    }
    await save(s);return {...await status(works),next:offset+batch.length,busy:false};

@@ -120,3 +120,28 @@ test('un échec sans clé TMDB est automatiquement retenté après ajout de la c
  assert.equal(second.posters.filmtest.reference,'https://www.themoviedb.org/movie/99');
 });
 
+
+test('OMDb facultatif : repli après échec des autres sources, cache et validation des homonymes',async t=>{
+ const dir=await mkdtemp(join(tmpdir(),'declic-affiches-omdb-'));t.after(()=>rm(dir,{recursive:true,force:true}));
+ const works=[{key:'testfiction',title:'Test Fiction',year:2001,tags:['films']},{key:'testambiguous',title:'Test Ambiguous',tags:['films']}];
+ const image='https://m.media-amazon.com/images/M/MV5Babc@@._V1_SX300.jpg';
+ let key='',calls=0;
+ const fetcher=async url=>{
+  if(url.includes('themoviedb.org'))return {ok:false,status:503};
+  if(!url.includes('omdbapi.com'))return {ok:true,json:async()=>({search:[]})};
+  calls++;
+  const u=new URL(url);assert.equal(u.searchParams.get('apikey'),'testkey');
+  const Title=u.searchParams.get('s');
+  return {ok:true,json:async()=>({Response:'True',totalResults:'1',Search:[{Title,Year:'2001',Type:'movie',imdbID:Title==='Test Fiction'?'tt1234567':'tt1234568',Poster:image}]})};
+ };
+ const service=createWorkPosterService(dir,{fetcher,tmdbToken:'token',getOMDbKey:()=>key});
+ await service.refresh(works,0);assert.equal(calls,0);
+ key='testkey';
+ const result=await service.refresh(works,0);
+ assert.equal(result.posters.testfiction.url,image);assert.equal(result.posters.testambiguous,undefined);
+ assert.equal(result.attempts.testambiguous.status,'review');
+ assert.equal(result.attempts.testambiguous.candidates[0].url,image);
+ assert.equal(validPosterURL('https://m.media-amazon.com.evil.example/images/M/a.jpg'),false);
+ const before=calls;await service.refresh([works[0]],0);assert.equal(calls,before);
+ assert.equal(JSON.stringify(result).includes('testkey'),false);
+});

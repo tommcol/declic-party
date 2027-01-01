@@ -163,3 +163,15 @@ test('Remaster et radio edit sont équivalents au studio avec ISRC concordant ; 
  assert.ok(liveProposal.warnings.length>0);
 });
 
+
+test('MusicBrainz limité : Deezer propose la date de l’édition sans la valider comme date originale',async()=>{
+ const error=Object.assign(new Error('MusicBrainz limité'),{retryAt:Date.now()+60000});
+ let metadataCalls=0,yearCalls=0;
+ const r=await inspectVerification({track:{...track,deezerId:'123'},fields:['year','identifiers']},{
+  studioPipeline:true,policy:{high:90,probable:65},
+  recording:async()=>{throw error;},year:async()=>{yearCalls++;throw error;},
+  metadata:async()=>{metadataCalls++;return {providerId:'123',isrc:track.isrc,proposedYear:2005};}
+ });
+ assert.equal(r.year.status,'review');assert.equal(r.year.source,'Deezer');assert.equal(r.year.value,2005);assert.equal(r.year.fill,undefined);
+ assert.equal(r.identifiers.status,'verified');assert.equal(metadataCalls,1);assert.equal(yearCalls,1);
+});

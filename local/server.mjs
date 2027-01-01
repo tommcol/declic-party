@@ -43,7 +43,7 @@ export function createLocalServer({worker, PartyRoom, MusicLibrary}, directory, 
   const musicAssistant=createMusicAssistant(directory,{eveningActive:()=>storage.eveningActive(),getAcoustidClient:()=>musicProviderSettings.key('acoustid')});
   const musicResources=createMusicResources(directory);
   let posterSeed={};try{posterSeed=JSON.parse(readFileSync(new URL('../public/work-posters-seed.json',import.meta.url),'utf8'));}catch{}
-  const workPosters=createWorkPosterService(directory,{seed:posterSeed,getTMDBToken:()=>musicProviderSettings.key('tmdb')});
+  const workPosters=createWorkPosterService(directory,{seed:posterSeed,getTMDBToken:()=>musicProviderSettings.key('tmdb'),getOMDbKey:()=>musicProviderSettings.key('omdb')});
   const folderCode=process.env.DECLIC_FOLDER_CODE||randomBytes(8).toString('hex');
   console.log('Music Studio'+(rehearsal.active?' (solo / répétition)':'')+' — code de configuration distante : '+folderCode);
   const folderAuthorized=code=>typeof code==='string'&&Buffer.byteLength(code)===Buffer.byteLength(folderCode)&&timingSafeEqual(Buffer.from(code),Buffer.from(folderCode));

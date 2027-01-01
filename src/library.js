@@ -516,7 +516,7 @@ export class MusicLibrary extends DurableObject {
    if(f==='identifiers'&&!track.isrc&&record.status==='verified'&&(record.providerSet||0)<4&&!track.protectedFields?.includes('isrc'))return [f,{...record,status:'unverified'}];
    // One fresh pass for old provider failures, without resetting manual decisions.
    if(['identity','album','year','genre','identifiers','artwork','poster','audio'].includes(f)&&
-      ['missing','review'].includes(record.status)&&record.attempts&&(!record.providerSet||record.providerSet<4&&['identity','album','year','genre','identifiers','artwork','audio'].includes(f))&&
+      ['missing','review'].includes(record.status)&&record.attempts&&(!record.providerSet||f==='poster'&&record.providerSet<5||record.providerSet<4&&['identity','album','year','genre','identifiers','artwork','audio'].includes(f))&&
       /^(Deezer|MusicBrainz|Affiches cinéma)/.test(record.source||'')&&record.detail!=='État renseigné par l’utilisateur')
     return [f,{...record,status:'unverified',previousFailure:true}];
    return [f,record];
@@ -714,7 +714,7 @@ export class MusicLibrary extends DurableObject {
   const shared={};
   if(['missing','new'].includes(mode))for(const {track,records} of items)for(const f of ['artwork','poster']){
    const record=records[f],key=f==='artwork'?track.albumResourceId:track.primaryWork;
-   if(key&&record.share&&['verified','missing'].includes(record.status))shared[f+':'+key]=Object.fromEntries(Object.entries(record).filter(([k])=>!['signature','at','attempts','nextAt'].includes(k)));
+   if(key&&record.share&&(record.status==='verified'||f==='artwork'&&record.status==='missing'))shared[f+':'+key]=Object.fromEntries(Object.entries(record).filter(([k])=>!['signature','at','attempts','nextAt'].includes(k)));
   }
   const job={id:crypto.randomUUID(),mode,scope:id||null,qualityScoped:Boolean(selected),scopeCount:tracks.length,queueLength:plan.queue.length,total:plan.total,ignored:plan.ignored,cursor:0,processed:0,recovered:0,failed:0,review:0,skipped:0,status:plan.total?'running':'done',created:new Date().toISOString(),...(automation?{automation}:{})};
   this.db.exec('BEGIN IMMEDIATE');
@@ -834,9 +834,9 @@ export class MusicLibrary extends DurableObject {
   if(!job||job.id!==jobId||job.cursor!==cursor)return {error:'Recherche modifiée.'};
   if(job.automation&&job.status!=='running')return {job:this.verificationView(job)};
   // One deferred retry per title when a provider explicitly asks us to wait.
-  // Leave the cursor and counters untouched until the retry has completed.
+  // Defer only if MusicBrainz is the sole blocked source; otherwise commit independent results.
   const resumeAt=Math.max(0,...Object.values(outcomes).filter(r=>r.status==='temporary-error'&&r.source?.startsWith('MusicBrainz')).map(r=>r.retryAt||0));
-  if(job.automation&&resumeAt>Date.now()&&job.deferredCursor!==cursor){
+  if(job.automation&&resumeAt>Date.now()&&job.deferredCursor!==cursor&&Object.values(outcomes).every(r=>r.status==='temporary-error'&&r.source?.startsWith('MusicBrainz'))){
    job.deferredCursor=cursor;job.status='paused';job.retryAt=resumeAt;
    job.pauseReason='MusicBrainz temporairement limité. Reprise automatique sur ce titre.';
    this.verificationSaveJob(job);return {job:this.verificationView(job)};
@@ -862,7 +862,7 @@ export class MusicLibrary extends DurableObject {
      }
      if(f==='audio'&&result.status==='verified'&&result.providerId&&!card.track.manualAudio&&(!job.automation||!card.track.localFile&&(!card.track.preview||card.track.preview.id===result.providerId)))this.savePreview(entry.id,result.providerId,Boolean(result.explicit),'verified');
      else if(f==='audio'&&['missing','review'].includes(result.status))this.clearPreviewFailure(entry.id);
-     next.records[f]=recordResult(prior,{...result,providerSet:4},prior.signature);
+     next.records[f]=recordResult(prior,{...result,providerSet:5},prior.signature);
      if(job.automation){const counts=job.counts||={};const bucket=counts[f]||={verified:0,review:0,missing:0,'temporary-error':0};bucket[result.status]=(bucket[result.status]||0)+1;}
      if(result.status==='verified'){job.recovered++;imported.push(f);}
      else if(result.status==='review'){job.review++;reviewFields.push(f);}

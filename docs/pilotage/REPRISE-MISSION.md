@@ -1,5 +1,11 @@
 # Reprise de la mission
 
+## 1er janvier 2027 — Music Studio, sources de secours
+
+Base show-experience a5a8537. Résultats indépendants conservés malgré la temporisation MusicBrainz, date d’édition Deezer proposée sans écraser l’année originale, OMDb facultatif pour les affiches (clé locale non commerciale, liens disponibles dans les métadonnées). Aucune requête de catalogue réel, aucun appel IA. Voir docs/music-studio.md.
+
+Node 24, données temporaires. npm ci --omit=dev et audit:local réussis (0 vulnérabilité). Check général : 260 fichiers, compilation OK, 472/473 tests ; le gestionnaire Windows échouait car le dossier de test reconstruit sans .git ne pouvait lire la révision. Après création d’une révision de test locale et le dernier ajustement de date Deezer, 40/40 tests ciblés (dont le gestionnaire Windows) réussis. Pas de test réseau OMDb réel ni de recette sur Windows physique. Prochaine action : configurer une clé volontairement et vérifier quelques affiches sur la machine utilisateur ; la récupération audio externe supplémentaire reste à étudier.
+
 ## 1er janvier 2027 — Retrait des buzzers USB
 
 Base show-experience 758ea47. Les buzzers USB ont été retirés. QCM et buzzer tactile du Blind Test conservés. 471 tests réussis, contrôle en navigateur réussi. Prochaine vérification sur téléphones physiques après mise à jour.

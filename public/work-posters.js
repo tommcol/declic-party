@@ -28,6 +28,7 @@ export function validPosterURL(value){
   return (['www.originalfilmart.com','printedoriginals.com'].includes(u.hostname)&&u.pathname.startsWith('/cdn/shop/'))||
    (u.hostname==='static.tvmaze.com'&&/^\/uploads\/images\/(?:original_untouched|medium_portrait)\/\d+\/\d+\.jpg$/i.test(u.pathname))||
    (u.hostname==='image.tmdb.org'&&/^\/t\/p\/w(?:342|500)\/[A-Za-z0-9_-]+\.(?:jpg|png|webp)$/i.test(u.pathname))||
+   (u.hostname==='m.media-amazon.com'&&/^\/images\/M\/[A-Za-z0-9._%@=+-]+\.jpg$/i.test(u.pathname))||
    (u.hostname==='upload.wikimedia.org'&&u.pathname.startsWith('/wikipedia/commons/'));
  }catch{return false;}
 }

@@ -16,6 +16,10 @@ Montée sur erreur et temps moyen appliquée aux deux moteurs, en individuel et 
 
 Accès libre et participatif intégré sur show-experience. Guide dans docs/music-studio-karaoke.md. Reste à vérifier le QR sur le Wi-Fi de la salle et le calage sur le matériel réel.
 
+## 1er janvier 2027 — Music Studio, sources de secours
+
+MusicBrainz ne suspend plus les résultats des autres fournisseurs. Date d’édition Deezer proposée sans certification de l’année originale. OMDb facultatif via Clés API pour les affiches manquantes : usage non commercial, clé nécessaire, ambiguïtés soumises à validation. Aucun enrichissement de production, aucun appel IA. Recette réseau réelle à effectuer sur l’installation locale après configuration.
+
 ## 31 décembre 2026 — Music Studio
 
 Recherche de secours, rééditions, relance des échecs et recherche des reprises sur sélection intégrées à la bibliothèque active. Filtres de qualité et préparation karaoké disponibles. Mesure sur catalogue personnel à faire après mise à jour. Voir [le guide](../music-studio.md).

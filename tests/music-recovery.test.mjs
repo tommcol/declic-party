@@ -111,6 +111,15 @@ test('Import répété : même identifiant complété, affiche associée, repris
  call('verificationControl','resume');
  const done=call('verificationFinish',job.id,0,expected,{year:{status:'verified',source:'MusicBrainz',detail:'test'}}).job;
  assert.equal(done.status,'done');assert.equal(done.counts.year.verified,1);
+ const nextJob=call('verificationStart','force',null,['year','artwork'],[id],{taskId:'fallback',settings:{}}).job;
+ const step=call('verificationNext');
+ const signatures=Object.fromEntries(Object.entries(step.records).map(([field,row])=>[field,row.signature]));
+ const finished=call('verificationFinish',nextJob.id,0,signatures,{
+  year:{status:'temporary-error',retryAt,source:'MusicBrainz'},
+  artwork:{status:'verified',source:'Deezer',detail:'Pochette confirmée'}
+ }).job;
+ assert.equal(finished.status,'done');assert.equal(finished.cursor,1);
+ assert.equal(finished.counts.artwork.verified,1);assert.equal(finished.counts.year['temporary-error'],1);
 });
 test('Sources locales WAV et FLAC : conversion de silence sans fichier musical externe',async t=>{
  try{execFileSync('ffmpeg',['-version']);execFileSync('ffprobe',['-version']);}catch{return t.skip('FFmpeg absent');}

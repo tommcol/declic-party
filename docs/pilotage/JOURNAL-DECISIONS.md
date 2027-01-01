@@ -16,6 +16,10 @@ Une erreur individuelle suffit pour exposer son équipe. Parmi les équipes en f
 
 Accès hors score dans le sélecteur. Lecture intégrale sur la régie avec voix originale, QR temporaire distinct du salon et validation par l’animateur. La file reste en mémoire pendant la séance.
 
+## 1er janvier 2027 — Music Studio, sources de secours
+
+Ne pas bloquer les fournisseurs indépendants lorsque MusicBrainz est limité ; distinguer la date d’édition proposée de l’année originale. Ajouter OMDb en dernier recours, seulement avec clé locale volontaire, sans API Poster payante ni recherche IA. Conserver les visuels validés et ne pas traiter le catalogue de production pendant le développement.
+
 ## 31 décembre 2026 — Music Studio
 
 L’ISRC est vérifié indépendamment de la pochette. Une réédition ne remplace pas l’album choisi. Les résultats MusicBrainz négatifs ou ambigus des reprises expirent après 30 jours. La validation de la paire reste manuelle.

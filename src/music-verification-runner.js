@@ -108,6 +108,7 @@ export async function inspectVerification({track:t,fields,shared={}},services){
  if(directYear&&!["verified","review"].includes(out.year?.status)){
   if(t.versionType&&!['studio','remaster','radio'].includes(t.versionType))put('year',verificationOutcome('review','MusicBrainz','Version distincte : année originale à confirmer'));
   else try{const year=await services.year(t.isrc,t);put('year',{...verificationCompareValue(t.year,year,'MusicBrainz · ISRC'),fill:{year}});}catch(e){put('year',verificationTemporary('MusicBrainz',e));}
+  if(['temporary-error','missing'].includes(out.year?.status)&&!need.includes('year'))need.push('year');
  }
  if(has('artwork')&&shared.artwork)out.artwork=shared.artwork;
  if(has('poster')&&shared.poster)out.poster=shared.poster;
@@ -147,10 +148,15 @@ export async function inspectVerification({track:t,fields,shared={}},services){
     else if(need.includes('genre'))putMetadata('genre',m.metadataRetry?verificationTemporary('Deezer','Informations album temporairement indisponibles'):{...verificationCompareValue(t.genreLabels,m.genreLabels),fill:{genreLabels:m.genreLabels}});
     if(need.includes('year')){
      if((t.versionType&&!['studio','remaster','radio'].includes(t.versionType))||(m.versionType&&!['studio','remaster','radio'].includes(m.versionType)))putMetadata('year',verificationOutcome('review','MusicBrainz','Version distincte : année originale à confirmer, date d’enregistrement séparée'));
-     else if(m.isrc){
-      try{const year=await services.year(m.isrc,t);putMetadata('year',{...verificationCompareValue(t.year,year,'MusicBrainz · ISRC'),fill:{year}});}
-      catch(e){putMetadata('year',verificationTemporary('MusicBrainz',e));}
-     }else putMetadata('year',verificationOutcome('review','Deezer','Année de l’édition seulement ; année originale non confirmée'));
+     else {
+      const reportedYear=m.releaseYear||m.proposedYear;
+      const editionYear=Number.isInteger(reportedYear)&&reportedYear>=1900&&reportedYear<=new Date().getFullYear()&&(!t.isrc||t.isrc.toUpperCase()===m.isrc?.toUpperCase())&&!m.staleReference&&!m.editionAmbiguous?reportedYear:null;
+      const proposal=()=>verificationOutcome('review','Deezer','Année de l’édition seulement ; année originale non confirmée',editionYear?{value:editionYear}:{});
+      if(m.isrc&&!['temporary-error','missing'].includes(out.year?.status)){
+       try{const year=await services.year(m.isrc,t);putMetadata('year',!year&&editionYear?proposal():{...verificationCompareValue(t.year,year,'MusicBrainz · ISRC'),fill:{year}});}
+       catch(e){putMetadata('year',editionYear?proposal():verificationTemporary('MusicBrainz',e));}
+      }else if(editionYear||!['temporary-error','missing'].includes(out.year?.status))putMetadata('year',proposal());
+     }
     }
     if(need.includes('artwork')){
      const key=t.albumResourceId;

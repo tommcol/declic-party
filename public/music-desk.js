@@ -32,6 +32,12 @@ async function openProviderSettings(box,request){
     <a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noopener noreferrer">Obtenir une clé TMDB</a>
     <label><input type="checkbox" name="remove-tmdb"> Désactiver TMDB</label>
    </div>
+   <div class="provider-field"><h3>OMDb <span data-key-status="omdb"></span></h3>
+    <p>Source facultative de secours pour les affiches de films et séries (usage non commercial).</p>
+    <label>Clé API <input type="password" maxlength="128" autocomplete="off" name="omdb"></label>
+    <a href="https://www.omdbapi.com/apikey.aspx" target="_blank" rel="noopener noreferrer">Obtenir une clé OMDb gratuite</a>
+    <label><input type="checkbox" name="remove-omdb"> Désactiver OMDb</label>
+   </div>
    <label data-remote-code hidden>Code de configuration distante <input type="password" maxlength="128" autocomplete="off" name="code"></label>
    <p class="mini">Les champs vides conservent les clés existantes. Les clés sont enregistrées uniquement sur le serveur. Utilise de préférence son navigateur local.</p>
    <p role="status">Chargement…</p>
@@ -39,14 +45,14 @@ async function openProviderSettings(box,request){
   </form>`;
  box.append(dialog);dialog.showModal();
  const form=dialog.querySelector('form'),status=dialog.querySelector('[role=status]'),save=dialog.querySelector('[type=submit]'),close=dialog.querySelector('[data-close]');
- const show=data=>{for(const name of ['acoustid','tmdb'])dialog.querySelector('[data-key-status="'+name+'"]').textContent=data[name]?.configured?'· Clé enregistrée':'· À configurer'};
+ const show=data=>{for(const name of ['acoustid','tmdb','omdb'])dialog.querySelector('[data-key-status="'+name+'"]').textContent=data[name]?.configured?'· Clé enregistrée':'· À configurer'};
  dialog.querySelector('[data-remote-code]').hidden=['localhost','127.0.0.1','[::1]'].includes(location.hostname);
  dialog.onclose=()=>dialog.remove();close.onclick=()=>dialog.close();
  try{show(await request('/api/library/music-providers'));status.textContent='Prêt.';save.disabled=false;}
  catch(error){status.textContent=error.message}
  form.onsubmit=async ev=>{
   ev.preventDefault();const data=new FormData(form),keys={};
-  for(const name of ['acoustid','tmdb']){
+  for(const name of ['acoustid','tmdb','omdb']){
    const value=String(data.get(name)||'').trim();
    if(data.has('remove-'+name))keys[name]='';
    else if(value)keys[name]=value;

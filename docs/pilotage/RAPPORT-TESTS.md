@@ -1,5 +1,9 @@
 # Rapport des tests
 
+## 1er janvier 2027 — Music Studio, sources de secours
+
+Base a5a8537, Node 24, données isolées. Check général : compilation/syntaxe OK, 472/473 ; gestionnaire Windows en échec sans métadonnées Git dans le dossier reconstruit. Révision locale de test créée, puis 40/40 tests ciblés (Windows inclus) réussis sur les derniers changements. Audit npm : zéro vulnérabilité. OMDb et Deezer simulés ; aucun enrichissement réel déclenché. Voir REPRISE-MISSION.md pour les limites.
+
 ## 1er janvier 2027 — Retrait des buzzers USB
 
 Base 758ea47 modifiée. npm ci --omit=dev, npm run check (260 fichiers, compilation et 471/471 tests), npm run audit:local sans vulnérabilité. Chromium 131, browser-host-preparation avec une ancienne configuration USB, régie et TV, vérification des équipes et du QR. Tests de récupération des anciens états en stockage temporaire. Pas de test physique.
