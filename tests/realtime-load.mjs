@@ -115,9 +115,9 @@ try{
  await host.wait(()=>host.state.phase==='playing'&&host.state.questions?.[0]?.id===written.id,'written active');
  await sleep(Math.max(0,host.state.startAt-Date.now())+50);
  const replayId=crypto.randomUUID();
- const replay={type:'answer',questionId:written.id,answer:'Incorrect',requestId:replayId};
+ const replay={type:'answer',questionId:written.id,answer:'Guitare',requestId:replayId};
  resumed[0].send(replay);
- await host.wait(()=>host.state.answers?.[playerId]?.attempts===1,'first text attempt');
+ await host.wait(()=>host.state.answers?.[playerId]?.attempts===1,'first QCM attempt');
  const closed=once(resumed[0].ws,'close');resumed[0].ws.terminate();await closed;
  const restored=await connect({type:'join',token:saved[0].token,compactAnswer:true,deltaState:true});
  assert.equal(restored.state.me.attempts,1);
@@ -125,7 +125,9 @@ try{
  await sleep(100);
  assert.equal(restored.state.me.attempts,1);
  restored.send({...replay,requestId:crypto.randomUUID(),answer:'Piano'});
- await host.wait(()=>host.state.answers?.[playerId]?.attempts===2,'second intentional text attempt');
- assert.equal(host.state.answers[playerId].correct,true);
- console.log('Replay texte après reconnexion : 1 tentative conservée ; nouvelle réponse correcte : 2 tentatives.');
+ await sleep(250);
+ assert.equal(host.state.input,'qcm');
+ assert.equal(host.state.answers[playerId].attempts,1);
+ assert.equal(host.state.answers[playerId].correct,false);
+ console.log('Ancienne configuration écrite : un seul clic validé malgré la reconnexion.');
 }finally{await app.close();await rm(dir,{recursive:true,force:true});}

@@ -372,6 +372,10 @@ try{
   send('stop');
   const finished=await state(s=>inGame(s)&&s.phase==='finished',musicGame+' fin');
   console.log(musicGame+' : inscription conservée, confirmation et verdict après rechargement');
+  if(musicGame==='coversQuiz'){
+   assert.deepEqual(finished.playlist||[],[],'Les reprises se jouent sans playlist');
+   continue;
+  }
   // Simule une sélection importée lors du jeu précédent, y compris sa copie persistante.
   await host.goto(origin);
   await host.evaluate(()=>{
@@ -418,32 +422,24 @@ try{
   assert.equal(replay.history.length,0);
   console.log(musicGame+' : rejeu, nouvelle sélection persistante et résultats de soirée conservés');
  }
- // Une saisie écrite double ne doit pas consommer deux essais.
+ // Un ancien réglage écrit doit produire des boutons, même après reconnexion.
  const textQuestion={id:'written',kind:'audio',universe:'music',title:'Mélodie',artist:'Studio',target:'both',
   answer:'Mélodie',prompt:'Quel titre et artiste ?',options:['Mélodie','Autre titre'],points:100,duration:25};
  await post('/api/rooms',{room:code,token,musicGame:'blind',questions:[textQuestion],settings:{},input:'text'});
  await state(s=>s.phase==='lobby'&&s.questions?.[0]?.id==='written','Blind test écrit');
  send('play',{questionId:'written'});
- const form=mobile.locator('#answer-form');
- await form.locator('input[name="title"]').fill('Mélodie');
- const artist=form.locator('input[name="artist"]');
- await artist.fill('Autre');
- await artist.evaluate(node=>{node.focus();node.setSelectionRange(1,3);});
- await form.evaluate(node=>{node.requestSubmit();node.requestSubmit();});
- await mobile.getByText(/Réponse partielle validée/).waitFor();
- assert.deepEqual(await artist.evaluate(node=>[node===document.activeElement,node.selectionStart,node.selectionEnd]),
-  [true,1,3],'Une mise à jour de la réponse partielle conserve la saisie active');
- const partial=await state(s=>s.questions?.[0]?.id==='written'&&s.answers?.[playerId]?.attempts===1,'une seule tentative écrite');
- assert.deepEqual(partial.answers[playerId].parts,['title']);
- await form.locator('input[name="artist"]').fill('Studio');
- await form.locator('button[type="submit"]').click();
- const complete=await state(s=>s.answers?.[playerId]?.attempts===2,'correction de la réponse écrite');
- assert.ok(complete.answers[playerId].parts.includes('artist'));
+ const choice=mobile.locator('[data-action="answer"][data-value="Mélodie"]');
+ await choice.waitFor();
+ assert.equal(await mobile.locator('#answer-form, .music-reply input, .textreply input').count(),0);
+ await choice.evaluate(button=>{button.click();button.click();});
+ const clicked=await state(s=>s.questions?.[0]?.id==='written'&&s.answers?.[playerId]?.attempts===1,'un seul clic accepté');
+ assert.equal(clicked.input,'qcm');
+ assert.deepEqual(clicked.answers[playerId].parts,['title']);
  send('reveal',{questionId:'written'});
- await state(s=>s.phase==='reveal','verdict écrit');
+ await state(s=>s.phase==='reveal','verdict QCM');
  send('stop');
- await state(s=>s.phase==='finished','fin écrite');
- console.log('Blind test écrit : double envoi bloqué, réponse partielle puis complétée.');
+ await state(s=>s.phase==='finished','fin QCM');
+ console.log('Ancien réglage écrit converti en QCM, double clic bloqué.');
  assert.deepEqual(errors,[]);
 }finally{
  control?.close();

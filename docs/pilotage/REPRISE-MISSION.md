@@ -1,5 +1,9 @@
 # Reprise de la mission
 
+## 1er janvier 2027 — Réponses au clic
+
+Base show-experience e483869. Blind Test et Tyrolien passent au QCM pour les anciens réglages écrits. Sélecteur et aide actualisés. 470 tests réussis. À vérifier sur téléphones physiques après mise à jour.
+
 ## 1er janvier 2027 — Music Studio
 
 Base show-experience 691791b. Réimport et synchronisation des fiches incomplètes, affiches du cache, détail par champ, reprise MusicBrainz, import JSON par lots automatiques et conversion locale WAV/FLAC sur fiche. Voir docs/music-studio.md. Aucun fournisseur audio externe supplémentaire.

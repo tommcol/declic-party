@@ -1,5 +1,9 @@
 # Suivi de la mission Déclic Party
 
+## 1er janvier 2027 — Réponses au clic
+
+Réponses au clic sur téléphone. Suppression du formulaire de réponse, reprise des anciennes préférences et contrôle du double clic. Les buzzers restent disponibles.
+
 ## 1er janvier 2027 — Tyrolien
 
 Montée sur erreur et temps moyen appliquée aux deux moteurs, en individuel et en équipes. Voir les décisions du jour et les tests Tyrolien.

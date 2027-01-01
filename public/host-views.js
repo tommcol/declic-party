@@ -165,9 +165,8 @@ export function setupScreen(context,...args){
  ${questionSetup()}
  ${participationSetup()}
  ${answerSetup()}
- ${config.musicGame==='blind'&&config.mode==='phone'&&config.input==='qcm'?'<p>Pour chercher le titre et l’artiste ensemble, choisissez les réponses écrites ou le buzzer.</p>':''}
  <details class="settings-details auto-choice"><summary>Conduite automatique de la partie</summary>
- ${automaticChoicesAvailable()?`<label><input type="checkbox" data-setting="autoHost" ${config.settings.autoHost?'checked':''}> Enchaînement automatique · réponses masquées</label><p class="help">Après le lancement, les manches s’enchaînent. Les réponses restent masquées sur l’écran animateur. Rejoins la soirée avec ton téléphone.</p>`:'<p class="help">Ce mode nécessite un jeu compatible sur téléphone, avec réponses écrites ou QCM.</p>'}
+ ${automaticChoicesAvailable()?`<label><input type="checkbox" data-setting="autoHost" ${config.settings.autoHost?'checked':''}> Enchaînement automatique · réponses masquées</label><p class="help">Après le lancement, les manches s’enchaînent. Les réponses restent masquées sur l’écran animateur. Rejoins la soirée avec ton téléphone.</p>`:'<p class="help">Ce mode nécessite un jeu compatible sur téléphone, avec QCM.</p>'}
  </details>
  ${config.musicGame==='tyrolien'?`<div class="two-fields"><label>Paliers<select data-config="mountainLevels">${[5,6,7,8,9].map(n=>`<option value="${n}" ${n===Math.max(5,Math.min(9,Number(config.mountainLevels)||6))?'selected':''}>${n} paliers</option>`).join('')}</select></label><label>Attaques<select data-config="mountainAttacks"><option value="on">Activées</option><option value="off" ${config.mountainAttacks==='off'?'selected':''}>Désactivées</option></select></label></div>`:''}
  <details class="settings-details" id="advanced-setup" ${advancedOpen?'open':''}><summary>Réglages avancés</summary>${setupAdvanced(fixedMusic)}</details>
@@ -404,7 +403,7 @@ export function answerSetup(context,...args){
  if(config.musicGame==='tyrolien'&&config.source==='demo')return '';
  const blind=!config.musicGame||['blind','tyrolien'].includes(config.musicGame);
  if(!blind&&!['bingo','survival'].includes(config.musicGame))return '';
- const options=[['title','Le titre'],['artist','L’artiste'],...(blind&&(config.musicGame!=='blind'||config.mode==='usb'||config.input!=='qcm')?[['both','Les deux']]:[])];
+ const options=[['title','Le titre'],['artist','L’artiste'],...(blind?[['both',config.mode==='usb'||config.input==='buzzer'?'Les deux':'Titre et artiste en alternance']]:[])];
  return choiceButtons('Que faut-il retrouver ?','challenge',options,config.challenge);
 })(...args);
 }
@@ -426,7 +425,7 @@ export function eveningSettings(context,...args){
 
 export function inputSettings(context,...args){
  const {config}=context;
- return (function inputSettings(){return `<label class="field-label" for="inputmode">Réponse sur téléphone</label><select id="inputmode">${config.musicGame==='tyrolien'?'':`<option value="buzzer" ${config.input==='buzzer'?'selected':''}>Buzzer · réponse orale</option>`}<option value="qcm" ${config.input==='qcm'?'selected':''}>QCM · 4 choix</option><option value="text" ${config.input==='text'?'selected':''}>Écrit · titre et artiste séparés</option></select>`;})(...args);
+ return (function inputSettings(){return `<label class="field-label" for="inputmode">Réponse sur téléphone</label><select id="inputmode">${config.musicGame==='tyrolien'?'':`<option value="buzzer" ${config.input==='buzzer'?'selected':''}>Buzzer · réponse orale</option>`}<option value="qcm" ${config.input==='qcm'?'selected':''}>QCM · 4 choix</option></select>`;})(...args);
 }
 
 export function gameRules(context,...args){

@@ -13,7 +13,7 @@ export const RULE_DEMOS={
 export function ruleDemoSteps(id){return RULE_DEMOS[id]||[];}
 
 const GAME_RULES={
- blind:'Écoutez un extrait et retrouvez le titre, l’artiste ou les deux selon le mode choisi. Répondez en QCM, à l’écrit ou au buzzer selon la configuration.',
+ blind:'Écoutez un extrait et retrouvez le titre, l’artiste ou les deux selon le mode choisi. Touchez une proposition ou utilisez le buzzer selon le mode choisi.',
  bingo:'Chaque carton contient 16 titres parmi 40. Répondez au QCM à chaque extrait : 50 points et jusqu’à 50 de rapidité si le titre est sur votre carton, 20 points si vous le reconnaissez hors carton, zéro point de réponse en cas d’erreur ou d’absence. Le titre tiré est coché sur chaque carton qui le contient, même en cas d’erreur ou d’absence de réponse. Bonus : 100, 150, 200 et 300 points pour les trois premiers paliers et le carton plein.',
  timeline:'Placez un titre entre les chansons déjà datées. En collectif, la frise commune avance à chaque révélation ; en individuel, chaque joueur construit sa frise.',
  coversQuiz:'En mode normal, écoutez la reprise et retrouvez son interprète original. En mode inverse, écoutez l’original et retrouvez l’interprète de la reprise. En mode mélangé, les deux types de question alternent lorsque les enregistrements sont disponibles.',
@@ -47,11 +47,11 @@ export function ruleGuide(game){
  const id=game.musicGame,q=game.question||game.questions?.[game.index],opts=game.settings||{};
  const target={artist:'l’artiste',both:'le titre et l’artiste',artistTitle:'le titre'}[q?.target]||'le titre';
  const buzz=game.mode==='usb'||game.input==='buzzer';
- const choice=buzz?'Buzzez, puis donnez votre réponse à voix haute.':game.input==='text'?'Écrivez votre réponse et validez.':'Touchez la bonne réponse avant la fin du chrono.';
+ const choice=buzz?'Buzzez, puis donnez votre réponse à voix haute.':'Touchez la bonne réponse avant la fin du chrono.';
  const year=game.timelineCards?.[0]?.year||opts.timelineAnchor?.year;
  const lives=opts.survivalLives;
  const guides={
-  blind:[['♫','Écoutez','Un extrait va démarrer.'],[buzz?'●':game.input==='text'?'Aa':'A B C D','Trouvez '+target,choice],['★','Marquez des points','Découvrez la solution et votre score à la révélation.']],
+  blind:[['♫','Écoutez','Un extrait va démarrer.'],[buzz?'●':'A B C D','Trouvez '+target,choice],['★','Marquez des points','Découvrez la solution et votre score à la révélation.']],
   bingo:[['♫','À chaque extrait','Répondez même si le titre manque sur votre carton.'],['▦','La case se coche','Si le titre est sur votre carton, même en cas d’erreur.'],['★','Visez le carton plein','Une bonne réponse rapporte des points en plus des lignes.']],
   timeline:[['♫','Écoutez','Repérez le style et l’époque du morceau.'],['↔','Placez le titre',year?'Avant ou après '+year+' ? Touchez le bon emplacement.':'Touchez le bon emplacement entre les années.'],['✓','Vérifiez la date',(game.timelineMode||opts.timelineMode)==='individual'?'Construisez votre propre frise.':'La frise commune avance à la révélation.']],
   covers:[['♫','Écoutez','Reconnaissez le morceau.'],['▣','Observez','Comparez les quatre pochettes.'],['✓','Faites votre choix','Touchez la bonne image avant la fin du chrono.']],
@@ -83,7 +83,7 @@ export function ruleBoard(game,name,esc,phone=false){
  const steps=ruleGuide(game);
  const blindTarget={artist:'Artiste',both:'Titre et artiste',artistTitle:'Titre'}[(game.question||game.questions?.[game.index])?.target]||'Titre';
  const labels={
-  blind:['Extrait musical',game.mode==='usb'||game.input==='buzzer'?'Buzzer':game.input==='text'?'Réponse écrite':blindTarget,'Points'],
+  blind:['Extrait musical',game.mode==='usb'||game.input==='buzzer'?'Buzzer':blindTarget,'Points'],
   bingo:['Extrait musical','Case automatique','Carton plein'],
   timeline:['Extrait musical','Ordre chronologique','Année de sortie'],
   covers:['Extrait musical','Quatre pochettes','Une seule réponse'],

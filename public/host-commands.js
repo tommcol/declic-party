@@ -221,6 +221,7 @@ export async function launch(ctx,verifiedDuos){if(ctx.busy)return;
  try{
  try{const visuals=await (0,ctx.hostRequest)('/api/library/work-posters');(await import('./work-posters.js')).setWorkPosters(visuals.posters);}catch{/* Missing artwork must never stop playback. */}
  const blind=ctx.config.musicGame==='blind';
+ if(ctx.config.input==='text')ctx.config.input='qcm';
  const mountain=ctx.config.musicGame==='tyrolien';
  const demoMountain=mountain&&ctx.config.source==='demo'&&!ctx.selectedPlaylists.length;
  ctx.config.effect='normal';
@@ -233,7 +234,7 @@ export async function launch(ctx,verifiedDuos){if(ctx.busy)return;
  const bingo=ctx.config.musicGame==='bingo'&&ctx.config.source==='catalog'&&ctx.config.universe==='music';
  const survival=ctx.config.musicGame==='survival'&&ctx.config.source==='catalog'&&ctx.config.universe==='music';
  const covers=ctx.config.musicGame==='covers'&&ctx.config.source==='catalog'&&ctx.config.universe==='music';
- if(ctx.game?.hostPlayer&&(ctx.config.mode!=='phone'||ctx.config.input==='buzzer'))throw Error('Pour jouer aussi, choisissez QCM ou réponses écrites sur téléphone, ou retirez votre rôle de joueur dans le salon.');
+ if(ctx.game?.hostPlayer&&(ctx.config.mode!=='phone'||ctx.config.input==='buzzer'))throw Error('Pour jouer aussi, choisissez le QCM sur téléphone, ou retirez votre rôle de joueur dans le salon.');
  if((chain||special||bingo||survival||covers)&&(ctx.config.mode!=='phone'||ctx.config.input!=='qcm'))throw Error('Ce jeu se joue en QCM sur téléphone.');
  if(covers)ctx.config.challenge='coverChoice';
  if(!blind&&!covers&&!['coversQuiz','soundtrack'].includes(special)&&!demoMountain&&ctx.selectedPlaylists.length){

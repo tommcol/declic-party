@@ -1160,12 +1160,12 @@ export default {
     let data;try{data=JSON.parse(await boundedText(req,150000));}catch{return json({error:'Demande de jeu invalide ou trop volumineuse.'},400);}
     if(!validCode(data?.room)||!hostToken(data.token))return json({error:'Accès animateur refusé.'},403);
     const retired=retiredGameMessage(data.musicGame);if(retired)return json({error:retired},400);
+    data=clickAnswers(data,true);
     const mountain=data.musicGame==='tyrolien';
     if(mountain){
      if(!Array.isArray(data.questions)||data.questions.some(q=>q?.kind!=='audio'||
-        q.target!==undefined&&!['title','artist','both','screenWork'].includes(q.target))||!['qcm','text'].includes(data.input)||
-        data.input==='qcm'&&data.questions.some(q=>q.target==='both')){
-      return json({error:'Choisissez des extraits musicaux et des réponses en QCM ou à l’écrit.'},400);
+        q.target!==undefined&&!['title','artist','both','screenWork'].includes(q.target))||data.input!=='qcm'){
+      return json({error:'Choisissez des extraits musicaux et des réponses en QCM.'},400);
      }
      const {duration,titlePoints,artistPoints,speed,streak,jokers,listening,autoHost,autoNext,autoNextSeconds}=data.settings||{};
      data.settings={duration,titlePoints,artistPoints,speed,streak,jokers,listening,autoHost,autoNext,autoNextSeconds};
@@ -1204,7 +1204,7 @@ export default {
     const randomTeamCount=Number.isInteger(data.randomTeamCount)&&data.randomTeamCount>=2&&data.randomTeamCount<=MAX_PARTICIPANTS&&
      !data.settings?.bingo&&!data.settings?.survival&&!data.settings?.timelineMode&&!data.settings?.chain&&data.input!=='buzzer'?data.randomTeamCount:0;
     const musicGame=MUSIC_GAME_IDS.includes(data.musicGame)?data.musicGame:undefined;
-    const setup={playlist:Array.isArray(data.playlist)?data.playlist.filter(value=>typeof value==='string').slice(0,30).map(value=>value.slice(0,160)):[],mountain:mountain?mountainSettings(data.mountain):undefined,teamPlay:mountain?!data.mountain?.individual:data.teamPlay===true&&Boolean(randomTeamCount),musicGame,showTheme:typeof data.showTheme==='string'&&/^[a-z-]{1,20}$/.test(data.showTheme)?data.showTheme:undefined,showAnimations:data.showAnimations!==false,randomTeamCount,questions:data.questions,input:['text','buzzer'].includes(data.input)?data.input:'qcm',settings:data.settings&&typeof data.settings==='object'?data.settings:{},effect:['normal','fast','slow','chipmunk','reverse','image'].includes(data.effect)?data.effect:'normal'};
+    const setup={playlist:Array.isArray(data.playlist)?data.playlist.filter(value=>typeof value==='string').slice(0,30).map(value=>value.slice(0,160)):[],mountain:mountain?mountainSettings(data.mountain):undefined,teamPlay:mountain?!data.mountain?.individual:data.teamPlay===true&&Boolean(randomTeamCount),musicGame,showTheme:typeof data.showTheme==='string'&&/^[a-z-]{1,20}$/.test(data.showTheme)?data.showTheme:undefined,showAnimations:data.showAnimations!==false,randomTeamCount,questions:data.questions,input:data.input==='buzzer'?'buzzer':'qcm',settings:data.settings&&typeof data.settings==='object'?data.settings:{},effect:['normal','fast','slow','chipmunk','reverse','image'].includes(data.effect)?data.effect:'normal'};
     const status=await env.ROOMS.getByName(data.room).prepare(setup,await digest(data.token));
     return status===200?json({code:data.room,token:data.token}):json({error:status===404?'Cette soirée a expiré. Créez une nouvelle soirée.':status===403?'Accès animateur refusé.':'Terminez le jeu en cours avant de changer de jeu.'},status);
    }
@@ -1228,6 +1228,14 @@ export default {
   }catch(e){if(!env.recordDiagnostic)console.error(JSON.stringify({event:'request_error'}));return json({error:'Impossible de traiter cette demande.'},500);}
  }
 };
+// Old written rounds stored title choices for a combined title/artist question.
+function clickAnswers(room,preparing=false){
+ if(room.input==='buzzer'||!Array.isArray(room.questions))return room;
+ if(room.input!=='text'&&(!preparing||!room.questions.some(q=>q?.target==='both')))return room;
+ return {...room,input:'qcm',questions:room.questions.map(q=>q?.target==='both'
+  ?{...q,target:'title',prompt:'Quel est le titre de cet extrait ?'}:q)};
+}
+
 export class PartyRoom extends DurableObject {
  constructor(ctx,env){super(ctx,env);this.ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping','pong'));}
  // A host object stores one active room and a recoverable lifecycle operation.
@@ -1454,6 +1462,7 @@ export class PartyRoom extends DurableObject {
   return this.historyIndex.map(({round,byPlayer})=>({...round,results:byPlayer.get(player)||[]}));
  }
  sendState(ws,s,a,eveningRanking,teamPlan,awards,preparedDashboard,karaokeContext,forceFull=false){
+  s=clickAnswers(s);
   const state=s.tyrolien?tyrolienView(s,a.role,a.team):a.role==='host'
    ?{...s,hostHash:undefined}:publicGame(s,a.role==='player'?a.team:undefined);
   const kc=karaokeContext||this.karaokeContext(s);
@@ -2031,6 +2040,7 @@ export class PartyRoom extends DurableObject {
     }
     if(!s||s.expires<=now||s.tyrolien)throw Error('Cette partie est indisponible.');
     if(karaokeActive(s))throw Error('Les réponses sont définitivement fermées.');
+    s=clickAnswers(s);
     const previous=s;
     const requestId=playerAnswer&&typeof m.requestId==='string'&&/^[a-zA-Z0-9-]{1,64}$/.test(m.requestId)?m.requestId:null;
     const receiptQuestion=playerAnswer?(s.settings?.bingoQcm?bingoQuestionId(s):s.questions[s.index]?.id):null;

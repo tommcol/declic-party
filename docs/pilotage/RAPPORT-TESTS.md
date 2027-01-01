@@ -1,5 +1,9 @@
 # Rapport des tests
 
+## 1er janvier 2027 — Réponses au clic
+
+Base e483869 modifiée, Node 24. Installation de production, compilation, 470/470 tests et audit sans vulnérabilité. Simulation réseau avec 300 réponses et 300 reconnexions. Parcours Chromium mobile vérifiés par étapes, dont Blind Test, Tyrolien, conversion de la saisie et double clic. Le test de rejeu des Reprises cherchait une playlist absente par conception, scénario adapté. Pas de test physique.
+
 ## 1er janvier 2027 — Tyrolien
 
 Base 691791b modifiée, Node 24.24.0, données temporaires. npm ci --omit=dev, npm run check (259 fichiers, compilation et 464/464 tests), npm run audit:local sans vulnérabilité. 5 456 combinaisons supplémentaires de deux à six concurrents. Animations désactivées dans deux scénarios réseau qui enchaînent immédiatement, protection de la montée testée séparément. Pas de test physique.

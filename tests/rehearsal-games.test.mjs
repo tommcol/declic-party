@@ -74,7 +74,7 @@ test('Les figurants répondent dans les jeux actifs via les mêmes actions que l
     year:1970+index,target:'title',answer:title,prompt:'Quel titre ?',
     options:[title,'Autre titre','Troisième titre','Quatrième titre'],points:100,duration:10,...details};
   });
-  await post('/api/rooms',{room:code,token,musicGame,questions,settings,showAnimations:musicGame!=='tyrolien',input:musicGame==='blind'?'text':'qcm'});
+  await post('/api/rooms',{room:code,token,musicGame,questions,settings,showAnimations:musicGame!=='tyrolien',input:'qcm'});
   const inGame=message=>message.state?.musicGame===musicGame;
   await wait(message=>inGame(message)&&message.state.phase==='lobby',musicGame+' salon');
   if(musicGame==='tyrolien'){
@@ -93,6 +93,8 @@ test('Les figurants répondent dans les jeux actifs via les mêmes actions que l
    musicGame+' deux réponses');
   assert.deepEqual(Object.values(answered.answers).map(answer=>answer.correct).sort(),[false,true],musicGame);
   if(musicGame==='blind'){
+   // Fix the QCM joker draw to double so this scenario always tests its score.
+   const draw=t.mock.method(Math,'random',()=>0.25);
    send({type:'pause'});
    await wait(message=>message.state?.phase==='paused','Blind test en pause');
    await app.close();
@@ -141,6 +143,7 @@ test('Les figurants répondent dans les jeux actifs via les mêmes actions que l
      assert.ok(verdict.history.at(-1).results.find(row=>row.id===initialWinner).result.breakdown.joker>0);
     }
    }
+   draw.mock.restore();
   }
   if(musicGame==='bingo'){
    assert.equal(live.questions.length,40);

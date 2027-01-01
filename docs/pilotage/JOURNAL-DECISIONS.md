@@ -1,5 +1,9 @@
 # Journal des décisions
 
+## 1er janvier 2027 — Réponses au clic
+
+Sur téléphone, le choix combiné du Blind Test et du Tyrolien alterne les questions titre et artiste en QCM. Une ancienne question écrite combinée conserve ses choix de titres. La connexion et les buzzers restent inchangés.
+
 ## 1er janvier 2027 — Tyrolien
 
 Une erreur individuelle suffit pour exposer son équipe. Parmi les équipes en faute, seule celle dont le temps moyen de tous les membres est le plus long monte. Une réponse manquante compte pour la durée maximale, un silence général laisse les positions intactes. Tirage au sort entre les plus lents à égalité. Les séries d’attaque et le départage final gardent leur classement distinct.
