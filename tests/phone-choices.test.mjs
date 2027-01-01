@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {createGame,isBuzzer} from '../public/engine.js';
 import {musicQuestions} from '../public/catalog.js';
 import {inputSettings,answerSetup} from '../public/host-views.js';
 
@@ -20,3 +21,12 @@ for(const musicGame of ['blind','tyrolien']){
   }
  });
 }
+
+test('Le moteur démarre sur téléphone et garde le buzzer tactile',()=>{
+ const game=createGame([]);
+ assert.equal(game.mode,'phone');
+ assert.equal(game.input,'qcm');
+ assert.equal(isBuzzer(game),false);
+ assert.equal(isBuzzer(createGame([],[],'phone','buzzer')),true);
+ assert.throws(()=>createGame([],[],'usb','buzzer'),/téléphone/);
+});

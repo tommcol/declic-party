@@ -221,6 +221,7 @@ export async function launch(ctx,verifiedDuos){if(ctx.busy)return;
  try{
  try{const visuals=await (0,ctx.hostRequest)('/api/library/work-posters');(await import('./work-posters.js')).setWorkPosters(visuals.posters);}catch{/* Missing artwork must never stop playback. */}
  const blind=ctx.config.musicGame==='blind';
+ ctx.config.mode='phone';
  if(ctx.config.input==='text')ctx.config.input='qcm';
  const mountain=ctx.config.musicGame==='tyrolien';
  const demoMountain=mountain&&ctx.config.source==='demo'&&!ctx.selectedPlaylists.length;
@@ -260,7 +261,6 @@ export async function launch(ctx,verifiedDuos){if(ctx.busy)return;
  qs=checked.questions;
  if(checked.substitutions.length)(0,ctx.toast)('Extraits remplacés : '+checked.substitutions.slice(0,3).join(' · '));
  if(!(0,ctx.availableGame)(ctx.config.musicGame||'blind'))throw Error('Ce jeu nécessite des téléphones.');
- if(ctx.config.mode==='usb'){const keys=ctx.config.teams.map(t=>t.key.toLowerCase());if(keys.some(k=>!k.trim())||new Set(keys).size!==keys.length)throw Error('Attribuez une touche différente à chaque équipe.');if(ctx.config.teams.some(t=>!t.name.trim()))throw Error('Donnez un nom à chaque équipe.');}
  await ctx.desk.unlock();
  const questions=qs.map(q=>({...q,id:(0,ctx.randomUUID)(),duration:bingo||special==='timeline'?30:Math.min(q.audioUrl?30:90,Math.max(ctx.config.duration,q.kind==='lyrics'?q.cutAt+5:0)),target:q.target,artwork:q.artwork}));
  if(!ctx.activeEvening)throw Error('Créez une soirée depuis l’accueil.');
@@ -268,7 +268,7 @@ export async function launch(ctx,verifiedDuos){if(ctx.busy)return;
  if(localQuestions.length){
   try{
    const difficulty=['easy','medium','balanced','hard'].includes(ctx.config.excerptDifficulty)?ctx.config.excerptDifficulty:ctx.config.difficulty||'balanced';
-   const {choices}=await (0,ctx.hostRequest)('/api/library/music-studio','POST',{action:'select',questions:localQuestions,difficulty,input:ctx.config.mode==='phone'?ctx.config.input:'buzzer'});
+   const {choices}=await (0,ctx.hostRequest)('/api/library/music-studio','POST',{action:'select',questions:localQuestions,difficulty,input:ctx.config.input});
    const starts=new Map(choices.map(c=>[c.id,c.start]));
    for(const q of questions)if(starts.has(q.id)){
     q.clipStart=starts.get(q.id);
@@ -277,18 +277,6 @@ export async function launch(ctx,verifiedDuos){if(ctx.busy)return;
   }catch(error){(0,ctx.toast)('Sélection variable indisponible : extraits habituels conservés. '+error.message);}
  }
  const showTheme=(0,ctx.playlistShowTheme)(ctx.config.source==='catalog'?(ctx.catalogPool.playlistIds||[]):[]);
- if(ctx.config.mode==='usb'){
-  const state=(0,ctx.createGame)(questions,ctx.config.teams,'usb','text',ctx.config.settings);
-  state.effect=ctx.config.effect;
-  state.musicGame=ctx.config.musicGame;
-  state.showAnimations=ctx.showAnimations;
-  state.showTheme=showTheme;
-  state.eveningTotals=ctx.game?.mode==='usb'?(0,ctx.eveningTotals)(ctx.game):{};
-  state.completedGames=ctx.game?.mode==='usb'?(0,ctx.saveGameSnapshot)(ctx.game):[];
-  state.playlist=ctx.selectedPlaylists.map(id=>(0,ctx.playlistIndex)().get(id)?.name||id);
-  (0,ctx.queueUSB)(state);(0,ctx.openUSB)(state);(0,ctx.recordLaunch)();return;
- }
- if(ctx.usbQueue.length)throw Error('Attendez la sauvegarde USB avant de changer de mode.');
  let timelineAnchor, timelineOpening;
  if(special==='timeline'){
   if(questions.length<6)throw Error('Il faut au moins six chansons datées et jouables, dont une pour commencer.');
@@ -300,10 +288,6 @@ export async function launch(ctx,verifiedDuos){if(ctx.busy)return;
  const existing={room:ctx.activeEvening.code,token:ctx.activeEvening.token};
  const effect=bingo||special?'normal':ctx.config.effect;
  const data=await (0,ctx.requestRoom)({...existing,questions:clean,playlist:ctx.selectedPlaylists.map(id=>(0,ctx.playlistIndex)().get(id)?.name||id),mountain:mountain?{levels:Math.max(5,Math.min(9,Number(ctx.config.mountainLevels)||6)),bonuses:ctx.config.mountainAttacks!=='off',individual:ctx.config.participation==='individual'}:undefined,input:ctx.config.input,musicGame:ctx.config.musicGame,showAnimations:ctx.showAnimations,showTheme,teamPlay:(0,ctx.sharedTeamsSelected)(),randomTeamCount:(0,ctx.sharedTeamsSelected)()?ctx.game?.teamPlan?.groups.length||2:0,settings:{...ctx.config.settings,autoHost:ctx.config.settings.autoHost&&(0,ctx.automaticChoicesAvailable)(),survival,survivalSuddenDeath:survival,bingo,bingoQcm:bingo,chain,chainCycle:chain?6:undefined,timelineMode:timelineAnchor?(ctx.config.timelineMode||'collective'):undefined,timelineAnchor,listening:bingo||chain?'continuous':ctx.config.settings.listening},effect});
- if(ctx.activeEvening.usb?.state){
-  const {revision}=await (0,ctx.eveningRequest)('PUT',{code:ctx.activeEvening.code,revision:ctx.usbRevision,id:(0,ctx.randomUUID)(),state:null});
-  ctx.usbRevision=revision;ctx.activeEvening.usb={state:null,revision};
- }
  // Local display only: one phone represents one side, with no shared roster.
  if(ctx.config.participation==='shared-device'&&['blind','covers','coversQuiz'].includes(ctx.config.musicGame)){
   for(const question of questions)question.sharedDevice=true;

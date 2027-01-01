@@ -51,7 +51,7 @@ test('Les huit présentations suivent les réglages sans montrer de réponse',()
   assert.equal(ruleBoard(game,'Test',String).match(/data-cue=/g).length,3);
   if(musicGame==='tyrolien')assert.doesNotMatch(ruleBoard(game,'Test',String,true),/attaque/);
  }
- assert.match(ruleGuide({musicGame:'blind',mode:'usb'}).flat().join(' '),/Buzzez/);
+ assert.match(ruleGuide({musicGame:'blind',mode:'phone',input:'buzzer'}).flat().join(' '),/Buzzez/);
 });
 
 test('TV concise, règles détaillées à la demande sur téléphone',()=>{

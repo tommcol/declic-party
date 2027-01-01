@@ -16,7 +16,7 @@ test('Le tirage écarte les jeux compétitifs sans assez de joueurs',()=>{
  assert.equal(rouletteGameEligible('chain',{players:3}),true);
  assert.equal(rouletteGameEligible('chain',{players:1,allowPracticeFill:true}),true);
  for(const id of ['survival','tyrolien'])assert.equal(rouletteGameEligible(id,{players:1}),false);
- assert.equal(rouletteGameEligible('blind',{mode:'usb'}),true);
+ assert.equal(rouletteGameEligible('blind',{mode:'usb'}),false);
  assert.equal(rouletteGameEligible('bingo',{mode:'usb'}),false);
  assert.equal(rouletteGameEligible('soundtrack',{players:5}),false);
 });

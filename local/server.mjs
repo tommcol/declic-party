@@ -4,7 +4,6 @@ import {createStaticResponder} from './static.mjs';
 import {asRequest,requestURL,byteRange,isLocalRecoveryPeer} from './http.mjs';
 import {createDiagnostics} from './diagnostics.mjs';
 export {isLocalRecoveryPeer} from './http.mjs';
-import {publicGame,competitionRanking,eveningTotals} from '../public/engine.js';
 import {randomBytes,timingSafeEqual} from 'node:crypto';
 import {Readable} from 'node:stream';
 import {pipeline} from 'node:stream/promises';
@@ -217,14 +216,7 @@ export function createLocalServer({worker, PartyRoom, MusicLibrary}, directory, 
         const session=storage.tvSession(preferred);
         let result={status:session.status};
         if(session.status==='active'){
-          const usb=session.usb;
-          if(usb?.state){
-            const state=publicGame(usb.state);
-            state.gameId=usb.state.gameId;
-            state.eveningRanking=competitionRanking(Object.values(eveningTotals(usb.state)),row=>row.points);
-            state.tvCeremony=usb.state.tvCeremony&&['lobby','finished'].includes(state.phase)?{...usb.state.tvCeremony,ranking:state.eveningRanking}:null;
-            result={...result,code:session.code,mode:'usb',revision:usb.revision,state};
-          }else result={...result,code:session.code,mode:'phone'};
+          result={...result,code:session.code,mode:'phone'};
         }
         // Never send the host credential, room token or private USB questions.
         res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});

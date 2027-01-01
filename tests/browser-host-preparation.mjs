@@ -32,6 +32,7 @@ try{
  let probes=0,candidateRequests=0;
  await host.route('**/api/music/preview/*',route=>{probes++;return route.fulfill({contentType:'audio/wav',body:sound});});
  host.on('request',request=>{if(request.url().includes('/api/library/candidates?'))candidateRequests++;});
+ await host.addInitScript(()=>localStorage.setItem('declic.config',JSON.stringify({mode:'usb',input:'text',teams:[{key:'a'}]})));
  await host.goto(origin);
  await host.locator('[data-action="create-evening"]:enabled').click();
  await host.locator('.evening-salon').waitFor();
@@ -78,6 +79,9 @@ try{
  await host.locator('.desk-spectacle[open] [data-action="show-auto"]').waitFor();
  await host.locator('.desk-spectacle summary').click();
  await host.locator('#setup-invitations summary').click();
+ assert.equal(await host.locator('[data-action="mode"], .customkey, [data-action="add-team"]').count(),0);
+ assert.doesNotMatch(await host.locator('#setup-invitations').innerText(),/buzzers? USB/i);
+ assert.equal(await host.evaluate(()=>JSON.parse(localStorage.getItem('declic.config')).mode),'phone');
  assert.equal(await host.locator('#setup-invitations svg,.desk-content .room-qr').count(),0);
  await host.locator('#setup-invitations summary').click();
  await host.locator('[data-action="music-game"][data-value="tyrolien"]').click();

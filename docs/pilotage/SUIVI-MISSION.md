@@ -1,5 +1,9 @@
 # Suivi de la mission Déclic Party
 
+## 1er janvier 2027 — Retrait des buzzers USB
+
+Retrait du choix USB, des touches par équipe, du vote au clavier, du lancement local et de la sauvegarde USB. Les préférences précédentes basculent sur téléphone. Le serveur refuse la création d’une partie USB.
+
 ## 1er janvier 2027 — Réponses au clic
 
 Réponses au clic sur téléphone. Suppression du formulaire de réponse, reprise des anciennes préférences et contrôle du double clic. Les buzzers restent disponibles.

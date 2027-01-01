@@ -39,9 +39,9 @@ export function homeCard(context,...args){
 }
 
 export function home(context,...args){
- const {GRAND_SOIR_LOGO,LOGO_ALT,activeEvening,changingEvening,esc,eveningStatus,homeCard,homeIcon,rehearsal,rehearsalSize,rehearsalSizes,rehearsalUrl,savedMusicGame}=context;
+ const {GRAND_SOIR_LOGO,LOGO_ALT,activeEvening,changingEvening,esc,eveningStatus,homeCard,homeIcon,rehearsal,rehearsalSize,rehearsalSizes,rehearsalUrl}=context;
  return (function home(){
- const active=activeEvening||savedMusicGame('declic.localGame');
+ const active=activeEvening;
  const ready=eveningStatus==='ready'&&!changingEvening;
  const status=changingEvening?'updating':ready&&active?'active':eveningStatus;
  const statusText={
@@ -142,7 +142,7 @@ export function setupGameRules(context,...args){
 }
 
 export function setupScreen(context,...args){
- const {MUSIC_GAMES,advancedOpen,answerSetup,auth,automaticChoicesAvailable,avatarBadge,battlePreparationStatus,blindModeLabel,blindPreparationStatus,busy,catalogMessage,ceremony,choiceButtons,cinemaPreparationStatus,config,esc,eveningSettings,fixedGameMusic,game,generalSelectionSettings,inputSettings,invitationMarkup,invitationsOpen,launchError,musicGameSettings,musicGames,participationSetup,playlistIndex,playlistSetup,previousTeamGames,questionSetup,room,rouletteMarkup,selectedPlaylists,setupAdvanced,setupGameRules,setupStartConditions,setupStep,sharedTeamsSelected,showAnimations,teamAdmin,verifiedPlaylists,vinylPreparationStatus,wheel}=context;
+ const {MUSIC_GAMES,advancedOpen,answerSetup,auth,automaticChoicesAvailable,avatarBadge,battlePreparationStatus,blindModeLabel,blindPreparationStatus,busy,catalogMessage,ceremony,choiceButtons,cinemaPreparationStatus,config,esc,fixedGameMusic,game,generalSelectionSettings,inputSettings,invitationMarkup,invitationsOpen,launchError,musicGameSettings,musicGames,participationSetup,playlistIndex,playlistSetup,previousTeamGames,questionSetup,room,rouletteMarkup,selectedPlaylists,setupAdvanced,setupGameRules,setupStartConditions,setupStep,sharedTeamsSelected,showAnimations,teamAdmin,verifiedPlaylists,vinylPreparationStatus,wheel}=context;
  return (function setupScreen(){
  const invite=room&&auth?.type==='host'&&config.mode==='phone';
  const fixedMusic=fixedGameMusic();
@@ -155,7 +155,7 @@ export function setupScreen(context,...args){
  </ol>
  <details class="qcard" id="setup-invitations" ${invitationsOpen?'open':''}><summary>Paramètres de la soirée${invite?' et invitations':''}</summary>
  <button class="btn ghost" data-action="toggle-show" aria-pressed="${showAnimations}">${showAnimations?'Animations actives':'Animations coupées'}</button>
- ${eveningSettings()}${generalSelectionSettings()}${invite?`<div class="divider"></div>${invitationMarkup()}<div class="row"><button class="btn ghost" data-action="copy-link">Copier le lien</button><button class="btn ghost" data-action="screen">Écran public</button></div><p class="mini">${game?.teams?.length||game?.tyrolien?.participants?.length||0} participant(s)</p>`:''}
+ ${generalSelectionSettings()}${invite?`<div class="divider"></div>${invitationMarkup()}<div class="row"><button class="btn ghost" data-action="copy-link">Copier le lien</button><button class="btn ghost" data-action="screen">Écran public</button></div><p class="mini">${game?.teams?.length||game?.tyrolien?.participants?.length||0} participant(s)</p>`:''}
  </details>
  ${setupStep==='game'?musicGames():''}
  ${setupStep==='rules'?`<section class="qcard show-rules"><h2 data-setup-heading tabindex="-1">Mode et règles · ${esc(MUSIC_GAMES.find(([id])=>id===config.musicGame)?.[1]||'Blind test')}</h2>
@@ -180,10 +180,10 @@ export function setupScreen(context,...args){
  ${setupStep==='cast'?`<section class="qcard setup-launch">
  <h2 data-setup-heading tabindex="-1">Prêt à jouer ?</h2>
  <div class="gs-review">
- <button class="btn ghost" data-action="setup-step" data-value="rules"><small>Jeu et format · modifier</small>${esc(MUSIC_GAMES.find(([id])=>id===config.musicGame)?.[1]||'Jeu')} · ${sharedTeamsSelected()?'En équipes':config.mode==='usb'?'Buzzers USB':config.participation==='shared-device'?'Un téléphone par équipe':'Individuel'}</button>
+ <button class="btn ghost" data-action="setup-step" data-value="rules"><small>Jeu et format · modifier</small>${esc(MUSIC_GAMES.find(([id])=>id===config.musicGame)?.[1]||'Jeu')} · ${sharedTeamsSelected()?'En équipes':config.participation==='shared-device'?'Un téléphone par équipe':'Individuel'}</button>
  ${battle?'<p>Duos original et reprise · sélection automatique</p>':`<button class="btn ghost" data-action="setup-step" data-value="music"><small>Musique · modifier</small>${esc(selectedPlaylists.map(id=>playlistIndex().get(id)?.name||verifiedPlaylists[id]?.name||id).join(' + ')||(config.source==='demo'?'Découverte musicale':fixedMusic?'Sélection du jeu':'Ambiances par défaut'))}</button>`}
  </div><h3>Participants</h3>
- <div class="row show-cast">${(config.mode==='phone'?game?.teams||[]:config.teams).map(team=>`<span>${avatarBadge(team)} ${esc(team.name)}</span>`).join('')||'<p>En attente des joueurs.</p>'}</div>
+ <div class="row show-cast">${(game?.teams||[]).map(team=>`<span>${avatarBadge(team)} ${esc(team.name)}</span>`).join('')||'<p>En attente des joueurs.</p>'}</div>
  ${config.mode==='phone'&&sharedTeamsSelected()?teamAdmin()+previousTeamGames():''}
  ${game?.phase==='finished'?`<button class="textbtn" data-action="ceremony">${ceremony?'Fermer le podium de la soirée':'Afficher le podium de la soirée'}</button>`:''}
  ${battlePreparationStatus()}${cinemaPreparationStatus()}${blindPreparationStatus()}${config.musicGame==='covers'?vinylPreparationStatus():catalogMessage?`<p role="status">${esc(catalogMessage)}</p>`:''}
@@ -209,7 +209,7 @@ export function generalSelectionSettings(context,...args){
 export function selectionControls(context,...args){
  const {MUSIC_GAMES,availableGame,config,esc,game,preferredModes,selectionModes,wheelGameSelection,wheelSettings}=context;
  return (function selectionControls(kind){
- const players=config.mode==='usb'?config.teams:game?.roulettePlayers||[];
+ const players=game?.roulettePlayers||[];
  return `<div class="selection-controls qcard">
  <div class="row">${selectionModes.map(([id,name])=>`<button class="btn ghost" data-action="selection-mode" data-kind="${kind}" data-value="${id}" aria-pressed="${preferredModes[kind]===id}">${name}</button>`).join('')}
  ${preferredModes[kind]!=='manual'?`<button class="btn primary" data-action="roulette-${kind}" data-value="${preferredModes[kind]}">Lancer le choix du jeu</button>`:''}</div>
@@ -387,7 +387,6 @@ export function participationSetup(context,...args){
  if(config.musicGame==='chain')return '<p>QCM sur téléphone · trois joueurs et quatre extraits minimum.</p>';
  if(config.musicGame==='bingo')return '<p>En individuel · une grille par téléphone</p>';
  if(config.musicGame==='timeline')return '<p>Un téléphone par joueur · frise collective ou individuelle selon le mode choisi.</p>';
- if(config.mode==='usb')return '<p>En équipes · buzzers USB</p>';
  const supported=supportsRandomTeams();
  const choices=[['individual','Individuel'],['team','En équipes']];
  if(supported)choices.push(['shared-device','Un téléphone par équipe']);
@@ -403,7 +402,7 @@ export function answerSetup(context,...args){
  if(config.musicGame==='tyrolien'&&config.source==='demo')return '';
  const blind=!config.musicGame||['blind','tyrolien'].includes(config.musicGame);
  if(!blind&&!['bingo','survival'].includes(config.musicGame))return '';
- const options=[['title','Le titre'],['artist','L’artiste'],...(blind?[['both',config.mode==='usb'||config.input==='buzzer'?'Les deux':'Titre et artiste en alternance']]:[])];
+ const options=[['title','Le titre'],['artist','L’artiste'],...(blind?[['both',config.input==='buzzer'?'Les deux':'Titre et artiste en alternance']]:[])];
  return choiceButtons('Que faut-il retrouver ?','challenge',options,config.challenge);
 })(...args);
 }
@@ -418,11 +417,6 @@ export function musicGameSettings(context,...args){
 })(...args);
 }
 
-export function eveningSettings(context,...args){
- const {colors,config,esc,icons}=context;
- return (function eveningSettings(){return `<div class="segmented"><button data-action="mode" data-value="usb" class="${config.mode==='usb'?'active':''}">◉ Buzzers USB</button><button data-action="mode" data-value="phone" class="${config.mode==='phone'?'active':''}">▯ Téléphones</button></div><p class="help">${config.mode==='usb'?'Les équipes buzzent. Vous validez leurs réponses.':'Les participants rejoignent la soirée avec un code.'}</p>${config.mode==='phone'?'':`<span class="field-label">Les équipes · touches personnalisables</span>${config.teams.map((t,i)=>`<div class="teamrow"><span class="avatar" style="--team:${colors[i]}">${icons[i]}</span><input aria-label="Nom de l’équipe ${i+1}" data-team="${i}" value="${esc(t.name)}" maxlength="24"><input class="customkey" aria-label="Touche de l’équipe ${i+1}" data-key="${i}" value="${esc(t.key)}" maxlength="1"><button class="iconbtn" aria-label="Retirer l’équipe ${i+1}" data-action="remove-team" data-value="${i}" ${config.teams.length<=2?'disabled':''}>×</button></div>`).join('')}<button class="textbtn" data-action="add-team" ${config.teams.length>=10?'disabled':''}>＋ Ajouter une équipe</button>`}`;})(...args);
-}
-
 export function inputSettings(context,...args){
  const {config}=context;
  return (function inputSettings(){return `<label class="field-label" for="inputmode">Réponse sur téléphone</label><select id="inputmode">${config.musicGame==='tyrolien'?'':`<option value="buzzer" ${config.input==='buzzer'?'selected':''}>Buzzer · réponse orale</option>`}<option value="qcm" ${config.input==='qcm'?'selected':''}>QCM · 4 choix</option></select>`;})(...args);
@@ -430,7 +424,7 @@ export function inputSettings(context,...args){
 
 export function gameRules(context,...args){
  const {config,survivalLives}=context;
- return (function gameRules(flexible,fixedMusic){return `${config.musicGame==='survival'?'<label class="field-label">Vies au départ<input type="number" min="1" max="5" data-setting="survivalLives" value="'+config.settings.survivalLives+'"></label>':''}${fixedMusic||['bingo','progressive','chain'].includes(config.musicGame)?'':`<label class="field-label">Écoute<select aria-label="Écoute" data-setting="listening"><option value="continuous" ${config.settings.listening!=='progressive'?'selected':''}>Extrait continu</option><option value="progressive" ${config.settings.listening==='progressive'?'selected':''}>Progressive · 1, 2, 5 puis 10 s</option></select></label><p class="mini">En progressif : 100 %, 80 %, 60 %, 40 % des points de réponse. Pas de bonus de rapidité. Seuls les défis audio utilisent ces paliers.</p>`}${['timeline','bingo'].includes(config.musicGame)?'':`<div class="two-fields"><label>Durée<select data-config="duration">${[10,15,20,30].map(n=>`<option value="${n}" ${config.duration===n?'selected':''}>${n} s</option>`).join('')}</select></label></div>`}<label class="field-label" for="difficulty">Sélection des titres</label><select id="difficulty" data-config="difficulty"><option value="easy" ${config.difficulty==='easy'?'selected':''}>Les plus populaires</option><option value="balanced" ${config.difficulty==='balanced'?'selected':''}>Un mélange équilibré</option><option value="hard" ${config.difficulty==='hard'?'selected':''}>Des titres moins connus</option></select><label class="field-label">Difficulté des extraits MP3 analysés<select data-config="excerptDifficulty">${[['auto','Suivre la difficulté des titres'],['easy','Facile (estimée)'],['balanced','Variée'],['hard','Difficile (estimée)']].map(([id,name])=>`<option value="${id}" ${(config.excerptDifficulty||'auto')===id?'selected':''}>${name}</option>`).join('')}</select></label><details class="settings-details"><summary>⚙ Points et déroulement</summary><label class="checkboxline"><input type="checkbox" data-setting="jokers" ${config.settings.jokers?'checked':''}> Activer les jokers de ce jeu</label><div class="two-fields"><label>Points titre<input type="number" min="1" max="1000" data-setting="titlePoints" value="${config.settings.titlePoints}"></label><label>Points artiste<input type="number" min="1" max="1000" data-setting="artistPoints" value="${config.settings.artistPoints}"></label></div><label class="checkboxline"><input type="checkbox" data-setting="speed" ${config.settings.speed?'checked':''}> Bonus de rapidité · jusqu’à 50 pts</label><label class="checkboxline"><input type="checkbox" data-setting="streak" ${config.settings.streak?'checked':''}> Bonus de série · jusqu’à 50 pts</label>${config.mode==='usb'||config.input==='buzzer'?`<label class="field-label">Après une mauvaise réponse<select data-setting="rebuzz">${[['round','Bloqué pour cette question'],['none','Rebuzz immédiat'],['3','Rebuzz après 3 secondes'],['5','Rebuzz après 5 secondes'],['10','Rebuzz après 10 secondes']].map(([id,name])=>`<option value="${id}" ${config.settings.rebuzz===id?'selected':''}>${name}</option>`).join('')}</select></label><label class="field-label">Reprise de la musique<select data-setting="resume"><option value="auto" ${config.settings.resume==='auto'?'selected':''}>Automatique après validation</option><option value="manual" ${config.settings.resume==='manual'?'selected':''}>Manuelle · je garde la main</option></select></label>`:''}<label class="checkboxline"><input type="checkbox" data-setting="autoNext" ${config.settings.autoNext?'checked':''}> Passer automatiquement à la question suivante</label>${config.settings.autoNext?`<label class="field-label">Délai avant la question suivante (secondes)<input type="number" min="3" max="60" data-setting="autoNextSeconds" value="${config.settings.autoNextSeconds}"></label>`:''}</details>`;})(...args);
+ return (function gameRules(flexible,fixedMusic){return `${config.musicGame==='survival'?'<label class="field-label">Vies au départ<input type="number" min="1" max="5" data-setting="survivalLives" value="'+config.settings.survivalLives+'"></label>':''}${fixedMusic||['bingo','progressive','chain'].includes(config.musicGame)?'':`<label class="field-label">Écoute<select aria-label="Écoute" data-setting="listening"><option value="continuous" ${config.settings.listening!=='progressive'?'selected':''}>Extrait continu</option><option value="progressive" ${config.settings.listening==='progressive'?'selected':''}>Progressive · 1, 2, 5 puis 10 s</option></select></label><p class="mini">En progressif : 100 %, 80 %, 60 %, 40 % des points de réponse. Pas de bonus de rapidité. Seuls les défis audio utilisent ces paliers.</p>`}${['timeline','bingo'].includes(config.musicGame)?'':`<div class="two-fields"><label>Durée<select data-config="duration">${[10,15,20,30].map(n=>`<option value="${n}" ${config.duration===n?'selected':''}>${n} s</option>`).join('')}</select></label></div>`}<label class="field-label" for="difficulty">Sélection des titres</label><select id="difficulty" data-config="difficulty"><option value="easy" ${config.difficulty==='easy'?'selected':''}>Les plus populaires</option><option value="balanced" ${config.difficulty==='balanced'?'selected':''}>Un mélange équilibré</option><option value="hard" ${config.difficulty==='hard'?'selected':''}>Des titres moins connus</option></select><label class="field-label">Difficulté des extraits MP3 analysés<select data-config="excerptDifficulty">${[['auto','Suivre la difficulté des titres'],['easy','Facile (estimée)'],['balanced','Variée'],['hard','Difficile (estimée)']].map(([id,name])=>`<option value="${id}" ${(config.excerptDifficulty||'auto')===id?'selected':''}>${name}</option>`).join('')}</select></label><details class="settings-details"><summary>⚙ Points et déroulement</summary><label class="checkboxline"><input type="checkbox" data-setting="jokers" ${config.settings.jokers?'checked':''}> Activer les jokers de ce jeu</label><div class="two-fields"><label>Points titre<input type="number" min="1" max="1000" data-setting="titlePoints" value="${config.settings.titlePoints}"></label><label>Points artiste<input type="number" min="1" max="1000" data-setting="artistPoints" value="${config.settings.artistPoints}"></label></div><label class="checkboxline"><input type="checkbox" data-setting="speed" ${config.settings.speed?'checked':''}> Bonus de rapidité · jusqu’à 50 pts</label><label class="checkboxline"><input type="checkbox" data-setting="streak" ${config.settings.streak?'checked':''}> Bonus de série · jusqu’à 50 pts</label>${config.input==='buzzer'?`<label class="field-label">Après une mauvaise réponse<select data-setting="rebuzz">${[['round','Bloqué pour cette question'],['none','Rebuzz immédiat'],['3','Rebuzz après 3 secondes'],['5','Rebuzz après 5 secondes'],['10','Rebuzz après 10 secondes']].map(([id,name])=>`<option value="${id}" ${config.settings.rebuzz===id?'selected':''}>${name}</option>`).join('')}</select></label><label class="field-label">Reprise de la musique<select data-setting="resume"><option value="auto" ${config.settings.resume==='auto'?'selected':''}>Automatique après validation</option><option value="manual" ${config.settings.resume==='manual'?'selected':''}>Manuelle · je garde la main</option></select></label>`:''}<label class="checkboxline"><input type="checkbox" data-setting="autoNext" ${config.settings.autoNext?'checked':''}> Passer automatiquement à la question suivante</label>${config.settings.autoNext?`<label class="field-label">Délai avant la question suivante (secondes)<input type="number" min="3" max="60" data-setting="autoNextSeconds" value="${config.settings.autoNextSeconds}"></label>`:''}</details>`;})(...args);
 }
 
 // Les indications restent dans la régie. Aucun envoi vers le plateau.
@@ -473,7 +467,7 @@ export function liveBrief({game,q,players,roundOutcome,responseElapsed,bingoProg
    lines.push(gap?a.name+' en tête · '+gap+' pt'+(gap>1?'s':'')+' d’avance':a.name+' et '+b.name+' à égalité en tête');
   }
  }
- const oral=game.input==='buzzer'||game.mode==='usb';
+ const oral=game.input==='buzzer';
  const stats=oral?'Réponse orale':[
   counts.complete+' juste'+(counts.complete>1?'s':''),
   counts.partial&&counts.partial+' partielle'+(counts.partial>1?'s':''),

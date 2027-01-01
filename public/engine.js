@@ -21,7 +21,7 @@ export function normalizeQuizCredit(credit){
  return {publisher,author:credit.author.slice(0,100),source,license,licenseUrl};
 }
 export const LISTEN_STEPS=[1,2,5,10];
-export const isBuzzer=s=>s.mode==='usb'||s.input==='buzzer';
+export const isBuzzer=s=>s.input==='buzzer';
 export const isProgressive=(s,q=s.question||s.questions?.[s.index])=>s.settings?.listening==='progressive'&&q?.kind==='audio';
 export const listeningLimit=(s,q=s.question||s.questions?.[s.index])=>q?.kind==='lyrics'?Number(q.cutAt)||5:isProgressive(s,q)?LISTEN_STEPS[s.listenStep||0]:Infinity;
 export function audioRemaining(s,now=Date.now()){if(s.phase!=='playing'||now<s.startAt)return 0;return Math.max(0,listeningLimit(s)-((s.audioElapsed||0)+now-s.startAt)/1000);}
@@ -498,7 +498,8 @@ export function uniqueMusicQuestions(questions){
   return true;
  });
 }
-export function createGame(questions, teams=[], mode='usb', input='qcm', settings={}) {
+export function createGame(questions, teams=[], mode='phone', input='qcm', settings={}) {
+ if(mode!=='phone')throw Error('Les parties se jouent sur téléphone.');
  return {version:2,gameId:randomUUID(),questions:structuredClone(questions),teams:teams.map((t,i)=>({id:t.id||String(i),name:t.name||t,score:0,key:t.key||String(i+1),streak:0})),mode,input,settings:gameSettings(settings),index:0,phase:'lobby',buzz:null,blocked:[],cooldowns:{},claimed:{},answers:{},pending:{},startAt:0,endAt:0,remaining:0,event:null,revision:0,history:[],listenStep:0,audioElapsed:0};
 }
 export function isOutOfCompetition(room,id){

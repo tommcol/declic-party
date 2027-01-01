@@ -257,7 +257,7 @@ export function musicQuestions(tracks,config){
  const usage=new Map(),artworkUsage=new Map();let recent=[],recentArtwork=[];
  for(const [index,t] of chosen.entries()){
   if(out.length>=count)break;
-  let target=config.challenge||'title';if(target==='mix'){const variants=['title','artist','cover'];if(config.mode==='usb')variants.push('both');target=variants[index%variants.length];}
+  let target=config.challenge||'title';if(target==='mix'){const variants=['title','artist','cover'];target=variants[index%variants.length];}
   if(target==='both'&&config.mode==='phone'&&config.input!=='buzzer')target=out.length%2?'artist':'title';
    if(screenMode){
     const answer=frenchScreenTitle(t.work),title=cleanTitle(t.title),artist=t.artist;

@@ -46,7 +46,7 @@ export function ruleFrame(cue,now){
 export function ruleGuide(game){
  const id=game.musicGame,q=game.question||game.questions?.[game.index],opts=game.settings||{};
  const target={artist:'l’artiste',both:'le titre et l’artiste',artistTitle:'le titre'}[q?.target]||'le titre';
- const buzz=game.mode==='usb'||game.input==='buzzer';
+ const buzz=game.input==='buzzer';
  const choice=buzz?'Buzzez, puis donnez votre réponse à voix haute.':'Touchez la bonne réponse avant la fin du chrono.';
  const year=game.timelineCards?.[0]?.year||opts.timelineAnchor?.year;
  const lives=opts.survivalLives;
@@ -83,7 +83,7 @@ export function ruleBoard(game,name,esc,phone=false){
  const steps=ruleGuide(game);
  const blindTarget={artist:'Artiste',both:'Titre et artiste',artistTitle:'Titre'}[(game.question||game.questions?.[game.index])?.target]||'Titre';
  const labels={
-  blind:['Extrait musical',game.mode==='usb'||game.input==='buzzer'?'Buzzer':blindTarget,'Points'],
+  blind:['Extrait musical',game.input==='buzzer'?'Buzzer':blindTarget,'Points'],
   bingo:['Extrait musical','Case automatique','Carton plein'],
   timeline:['Extrait musical','Ordre chronologique','Année de sortie'],
   covers:['Extrait musical','Quatre pochettes','Une seule réponse'],

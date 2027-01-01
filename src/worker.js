@@ -50,7 +50,7 @@ const validCode=code=>typeof code==='string'&&/^[A-Z2-9]{8}$/.test(code);
 const hostToken=token=>typeof token==='string'&&/^[0-9a-f-]{36}$/.test(token);
 async function eveningRoute(req,env,url){
  const method=req.method;
- if(!['GET','POST','PUT','DELETE'].includes(method))return json({error:'Méthode non autorisée.'},405);
+ if(!['GET','POST','DELETE'].includes(method))return json({error:'Méthode non autorisée.'},405);
  if(method!=='GET'&&req.headers.get('Origin')!==url.origin)return json({error:'Origine refusée.'},403);
  const credential=req.headers.get('Authorization')?.match(/^Bearer ([0-9a-f]{64})$/)?.[1];
  if(!credential)return json({error:'Accès animateur refusé.'},403);
@@ -58,7 +58,7 @@ async function eveningRoute(req,env,url){
  if(method==='GET'&&url.searchParams.has('presence')&&env.eveningActive)return json({live:Boolean(env.eveningActive())});
  let data={};
  if(method!=='GET'){
-  try{data=JSON.parse(await boundedText(req,method==='PUT'?1000000:2048));}
+  try{data=JSON.parse(await boundedText(req,2048));}
   catch{return json({error:'Demande invalide ou trop volumineuse.'},400);}
   if(!data||typeof data!=='object')return json({error:'Demande invalide.'},400);
  }
@@ -1259,22 +1259,7 @@ export class PartyRoom extends DurableObject {
    return reply({active});
   }
   if(method==='DELETE'&&Object.hasOwn(data,'archive'))return reply({error:'Les anciennes soirées ne sont plus conservées.'},404);
-  if(method==='PUT'){
-   if(!active||data.code!==active.code)return conflict();
-   if(!Number.isSafeInteger(data.revision)||data.revision<0||(data.state!==null&&(data.state?.mode!=='usb'||!Array.isArray(data.state.questions)||!Array.isArray(data.state.teams)))){
-    return reply({error:'Sauvegarde USB invalide.'},400);
-   }
-   const previous=active.usb;
-   if(previous?.id===data.id)return reply({revision:previous.revision});
-   if(!hostToken(data.id)||data.revision!==(previous?.revision||0))return conflict();
-   if(data.state===null&&previous?.state){
-    const saved=saveGameSnapshot(previous.state);
-    active.usbGames=[...new Map([...(active.usbGames||[]),...saved].map(game=>[game.id,game])).values()];
-   }
-   active.usb={id:data.id,revision:data.revision+1,state:data.state};
-   await storage.put('active',active);
-   return reply({revision:active.usb.revision});
-  }
+
   if(method==='POST'&&data.adopt){
    if(active)return reply({active});
    const {code,token}=data.adopt;

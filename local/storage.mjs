@@ -135,7 +135,7 @@ export function openStorage(directory, deliverAlarm) {
       if(!item){
         return {status:db.prepare("SELECT 1 FROM records WHERE actor LIKE 'host:%' AND key='pending' LIMIT 1").get()?'pending':'none'};
       }
-      return {status:'active',code:item.code,usb:item.usb};
+      return {status:'active',code:item.code};
     },
     hasOpenEvening(){
       return Boolean(db.prepare("SELECT 1 FROM records WHERE actor LIKE 'host:%' AND key IN ('active','pending') LIMIT 1").get());
@@ -147,7 +147,7 @@ export function openStorage(directory, deliverAlarm) {
       // A lost browser lease does not end a running game.
       for(const row of activeRows()){
         const active=deserialize(row.value);
-        const checkpoint=active?.usb?.state||this.room(active.code).get('room');
+        const checkpoint=this.room(active.code).get('room');
         if(checkpoint&&['ready','playing','paused','buzzed','reveal','listen','answer','vote','result'].includes(checkpoint.tyrolien?.phase||checkpoint.phase))return true;
       }
       return false;

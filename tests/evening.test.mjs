@@ -40,6 +40,7 @@ function setup(){
   return objects.get(name);
  }}};
  return {
+  legacyHost:()=>[...objects.entries()].find(([id])=>id.startsWith('host:'))[1].ctx.storage,
   failRemoval:()=>{rejectRemoval=true;},
   room:code=>env.ROOMS.getByName(code).ctx.storage.get('room'),
   request:(method='GET',body,key='a'.repeat(64),requestOrigin=origin)=>runtime.worker.fetch(new Request(origin+'/api/evening',{
@@ -65,11 +66,12 @@ test('Seule la clé animateur permet de gérer sa soirée et les créations conc
 });
 
 test('Une interruption de remplacement est récupérée, les anciens accès et l’état USB sont supprimés',async()=>{
- const {request,room,failRemoval}=setup();
+ const {request,room,failRemoval,legacyHost}=setup();
  const {active}=await (await request('POST',{expected:null,id:crypto.randomUUID()})).json();
  const snapshot={code:active.code,revision:0,id:crypto.randomUUID(),state:{mode:'usb',questions:[],teams:[{score:42}]}};
- assert.equal((await request('PUT',snapshot)).status,200);
- assert.equal((await request('PUT',{...snapshot,id:crypto.randomUUID()})).status,409);
+ assert.equal((await request('PUT',snapshot)).status,405);
+ await legacyHost().put('active',{...active,usb:{...snapshot,revision:1}});
+ assert.equal((await request('PUT',{...snapshot,id:crypto.randomUUID()})).status,405);
  assert.equal((await (await request()).json()).active.usb.state.teams[0].score,42);
  failRemoval();
  const replacement={expected:active.code,id:crypto.randomUUID()};
@@ -80,7 +82,7 @@ test('Une interruption de remplacement est récupérée, les anciens accès et l
  assert.equal(fresh.usb,undefined);
  assert.equal(await room(active.code),undefined);
  assert.deepEqual((await room(fresh.code)).teams,[]);
- assert.equal((await request('PUT',snapshot)).status,409);
+ assert.equal((await request('PUT',snapshot)).status,405);
  assert.equal((await request('DELETE',{expected:fresh.code})).status,200);
  assert.equal(await room(fresh.code),undefined);
  assert.equal((await (await request()).json()).active,null);

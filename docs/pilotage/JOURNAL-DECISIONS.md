@@ -1,5 +1,9 @@
 # Journal des décisions
 
+## 1er janvier 2027 — Retrait des buzzers USB
+
+Les parties se jouent sur téléphone. Le buzzer tactile du Blind Test reste disponible, ainsi que les sorties audio USB. Les anciens états de buzzers USB ne sont plus jouables et ne pilotent plus la TV. Les données existantes restent lisibles pour l’historique.
+
 ## 1er janvier 2027 — Réponses au clic
 
 Sur téléphone, le choix combiné du Blind Test et du Tyrolien alterne les questions titre et artiste en QCM. Une ancienne question écrite combinée conserve ses choix de titres. La connexion et les buzzers restent inchangés.

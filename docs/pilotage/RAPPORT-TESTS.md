@@ -1,5 +1,9 @@
 # Rapport des tests
 
+## 1er janvier 2027 — Retrait des buzzers USB
+
+Base 758ea47 modifiée. npm ci --omit=dev, npm run check (260 fichiers, compilation et 471/471 tests), npm run audit:local sans vulnérabilité. Chromium 131, browser-host-preparation avec une ancienne configuration USB, régie et TV, vérification des équipes et du QR. Tests de récupération des anciens états en stockage temporaire. Pas de test physique.
+
 ## 1er janvier 2027 — Réponses au clic
 
 Base e483869 modifiée, Node 24. Installation de production, compilation, 470/470 tests et audit sans vulnérabilité. Simulation réseau avec 300 réponses et 300 reconnexions. Parcours Chromium mobile vérifiés par étapes, dont Blind Test, Tyrolien, conversion de la saisie et double clic. Le test de rejeu des Reprises cherchait une playlist absente par conception, scénario adapté. Pas de test physique.

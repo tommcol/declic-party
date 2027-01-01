@@ -6,7 +6,7 @@ import {showAvatars,avatarBadge,joinScreen,readPlayerSession} from './player-ent
 import {reconnectDelay,heartbeatDelay,clockSample,receiveStateFrame} from './realtime.js';
 import {GRAND_SOIR_LOGO,LOGO_ALT,shouldShowWaiting,waitingMarkup,tvInvitationMode} from './grand-soir-waiting.js';
 import {karaokeHostMarkup,karaokePlayerMarkup,karaokeTVMarkup,updateKaraokeTV} from './karaoke-ui.js';
-import {uniqueMusicQuestions,returnToLobby,canCancelRound,canRestartRound,canSkipRound,bingoQuestionId,inChronologicalOrder,isOutOfCompetition,rehearsalAnswerKey} from './engine.js';
+import {uniqueMusicQuestions,canCancelRound,canRestartRound,canSkipRound,bingoQuestionId,inChronologicalOrder,isOutOfCompetition,rehearsalAnswerKey} from './engine.js';
 import {qcmVerdictForGame} from './qcm-verdict.js';
 import {ruleBoard,ruleGuide,ruleFrame,ruleDemoSteps,gameRuleSummary,gameExample,recordingCredit} from './rule-demo.js';
 import {musicPreflight} from './preflight-music.js';
@@ -14,7 +14,7 @@ import {emptyMusicPool,compatiblePlaylistGroups as filterPlaylistGroups,required
 import {gameStatus,hostBack,liveGameWarning,afterGameState,roundStartKey,hostAutoStartAllowed,nextRoundStartKey,isEveningRegieView} from './host-navigation.js';
 import {updateShowIdentity,normalizeLobbyPreview,playlistShowTheme,showRoundSummary,roundHighlights,vinylVoteCounts,showScene,showVenue,stageReaction,reactAvatars,regieLiveInstruction} from './show-shared.js';
 import {teamCards,teamGather,teamHost} from './team-ui.js';
-import {changeRoulette,rouletteView,rouletteAdvanceAt,wheelChoices,wheelSector,wheelTurn,roulettePresentation,wheelReel} from './roulette.js';
+import {wheelChoices,wheelSector,wheelTurn,roulettePresentation,wheelReel} from './roulette.js';
 import {createDeferredModule} from './deferred-module.js';
 const tyrolienUI=createDeferredModule(()=>import('./tyrolien-ui.js'));
 import {createPlayerGames,playerViewKey,previewViewKey} from './player-games.js';
@@ -109,10 +109,8 @@ const hostCommandContext=hostEntry?{
  set config(value){config=value;},
  get coverEntry(){return coverEntry;},
  get coverPair(){return coverPair;},
- get createGame(){return createGame;},
  get desk(){return desk;},
  get eveningRequest(){return eveningRequest;},
- get eveningTotals(){return eveningTotals;},
  get eveningUsage(){return eveningUsage;},
  set eveningUsage(value){eveningUsage=value;},
  get exactVinylArtwork(){return exactVinylArtwork;},
@@ -136,7 +134,6 @@ const hostCommandContext=hostEntry?{
  get musicQuestions(){return musicQuestions;},
  get musicalPreparationCount(){return musicalPreparationCount;},
  get openHostRoom(){return openHostRoom;},
- get openUSB(){return openUSB;},
  get orientCoverEntries(){return orientCoverEntries;},
  get persistPool(){return persistPool;},
  get playlistGroups(){return playlistGroups;},
@@ -150,7 +147,6 @@ const hostCommandContext=hostEntry?{
  get prepareCinema(){return prepareCinema;},
  get prepareVinyl(){return prepareVinyl;},
  get questionPreview(){return questionPreview;},
- get queueUSB(){return queueUSB;},
  get randomUUID(){return randomUUID;},
  get recordLaunch(){return recordLaunch;},
  get rehearsal(){return rehearsal;},
@@ -162,7 +158,6 @@ const hostCommandContext=hostEntry?{
  get requestRoom(){return requestRoom;},
  get resolvePlaylistSelection(){return resolvePlaylistSelection;},
  get saveConfig(){return saveConfig;},
- get saveGameSnapshot(){return saveGameSnapshot;},
  get savePlaylistSelection(){return savePlaylistSelection;},
  get screenChoiceWorks(){return screenChoiceWorks;},
  get selectedPlaylists(){return selectedPlaylists;},
@@ -179,10 +174,6 @@ const hostCommandContext=hostEntry?{
  get timelineEntry(){return timelineEntry;},
  get toast(){return toast;},
  get uniqueMusicQuestions(){return uniqueMusicQuestions;},
- get usbQueue(){return usbQueue;},
- set usbQueue(value){usbQueue=value;},
- get usbRevision(){return usbRevision;},
- set usbRevision(value){usbRevision=value;},
  get verifiedPlaylists(){return verifiedPlaylists;},
  set verifiedPlaylists(value){verifiedPlaylists=value;},
  get verifyGameAudio(){return verifyGameAudio;},
@@ -307,7 +298,6 @@ const hostViewContext=hostEntry?{
  get customQuestionCount(){return customQuestionCount;},
  get desk(){return desk;},
  get esc(){return esc;},
- get eveningSettings(){return eveningSettings;},
  get eveningStatus(){return eveningStatus;},
  get explicitPreference(){return explicitPreference;},
  get favoritePlaylists(){return favoritePlaylists;},
@@ -350,7 +340,6 @@ const hostViewContext=hostEntry?{
  get requiredPlaylistSize(){return requiredPlaylistSize;},
  get room(){return room;},
  get rouletteMarkup(){return rouletteMarkup;},
- get savedMusicGame(){return savedMusicGame;},
  get seconds(){return seconds;},
  get selectedPlaylists(){return selectedPlaylists;},
  get selectionControls(){return selectionControls;},
@@ -378,7 +367,7 @@ const hostViewContext=hostEntry?{
  get wheelSettings(){return wheelSettings;}
 }:null;
 const {musicQuestions,shuffle,SPECIAL_TRACKS,matchSpecialTrack,specialQuestions,frenchScreenTitle,isScreenSelection,screenChoiceWorks,timelineEntry,coverPair,coverEntry,orientCoverEntries,vinylArtistProfile}=hostCatalog;
-import {randomUUID,createGame,applyAction,publicGame,DEMO,targets,gameSettings,isBuzzer,isProgressive,LISTEN_STEPS,audioRemaining,listeningLimit,roundOutcome,responseElapsed,roundStatistics,roundSuccessRates,bingoProgress,bingoGrandWinners,BINGO_CARD_SIZE,BINGO_DRAW_SIZE,competitionRanking,compareTimeline,eveningGameResult,eveningTotals,roundProgress,playedTrackIds,musicPerformance,eveningDistinctions,saveGameSnapshot} from './engine.js';
+import {randomUUID,publicGame,DEMO,targets,gameSettings,isBuzzer,isProgressive,LISTEN_STEPS,audioRemaining,listeningLimit,roundOutcome,responseElapsed,roundStatistics,roundSuccessRates,bingoProgress,bingoGrandWinners,BINGO_CARD_SIZE,BINGO_DRAW_SIZE,competitionRanking,compareTimeline,roundProgress,playedTrackIds,musicPerformance,eveningDistinctions,saveGameSnapshot} from './engine.js';
 // Only the régie and TV generate invitations; phones never need the QR encoder.
 const qrcode=qrModule?.default||null;
 import {storeBlob,getBlob} from './media-store.js';
@@ -432,8 +421,8 @@ const publicMonitor=location.pathname==='/tv'&&new URLSearchParams(location.sear
 if(publicMonitor)document.documentElement.classList.add('public-monitor');
 const read=(k,f)=>{try{return JSON.parse(localStorage.getItem(k))??f;}catch{return f;}};
 const write=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
-const defaultTeams=()=>['Les Disco','Les Rockstars','Les Paillettes','Les Incollables'].map((name,index)=>({id:String(index),name,key:String(index+1)}));
-let config=read('declic.config',{universe:'music',musicGame:'blind',mode:'phone',input:'qcm',effect:'normal',source:'demo',teams:defaultTeams()});
+let config=read('declic.config',{universe:'music',musicGame:'blind',mode:'phone',input:'qcm',effect:'normal',source:'demo'});
+config.mode='phone';delete config.teams;
 if(config.input==='text')config.input='qcm';
 let gamePreferences=read('declic.gamePreferences',{});
 let advancedOpen=false;
@@ -477,7 +466,6 @@ function deskTeamMode(){
  return Boolean(game?.teamPlay||game?.tyrolien||game?.randomTeamAssignments||game?.mountain&&!game.mountain.individual);
 }
 function deskModeLabel(){
- if(game?.mode==='usb')return 'Buzzers USB';
  if(currentQ()?.sharedDevice)return 'Un téléphone par équipe';
  return deskTeamMode()?'Mode équipes':'Mode individuel';
 }
@@ -588,7 +576,7 @@ function lobbyAmbienceButton(){
 }
 if(desk)desk.muted=read('declic.muted',false);
 let activeEvening=null, eveningStatus='loading', changingEvening=false;
-let wheel=null,localWheel=null,wheelTimer=null,wheelCelebration=null;
+let wheel=null,wheelCelebration=null;
 const wheelPrefs={avoidSongs:true,...read('declic.wheelFilters',{})};
 let verifiedPlaylists=read('declic.verifiedPlaylists',{});
 let eveningUsage={games:[],playlists:[],songs:[],spinners:[]};
@@ -600,7 +588,7 @@ let playlistGroups=null, playlistRequest=null, playlistSearch='', playlistCatego
 let favoritePlaylists=read('declic.playlistFavorites',[]).map(compatiblePlaylistId);
 let recentPlaylists=read('declic.playlistRecent',[]).map(compatiblePlaylistId);
 let surprisePending=false, ceremony=null;
-let selectionPanel='', usbVoteChoice='', appliedWheel=null, playlistShortlist=null;
+let selectionPanel='', appliedWheel=null, playlistShortlist=null;
 const selectionModes=[['manual','Manuel'],['automatic','Roulette automatique'],['participatory','Arrêt par un joueur'],['vote','Vote des participants']];
 const preferredModes={game:'participatory',playlist:'manual',...read('declic.selectionModes',{})};
 let explicitPreference=read('declic.excludeExplicit',config.explicit!==true);
@@ -644,7 +632,6 @@ function rememberUsage(key,values){
  eveningUsage[key]=key==='spinners'?combined:[...new Set(combined)];
  write('declic.usage.'+activeEvening.code,eveningUsage);
 }
-let usbRevision=0, usbSave=null, usbRetry=null, usbQueue=[];
 const colors=['#e9ddff','#ffdfc9','#e4f1bc','#ffd9e9','#d5ecff','#ffeaa9','#d1f3e7','#e7ddf6','#ffdbd3','#d9e7f8'];
 const icons=['🪩','🎸','✨','⚡','🎬','🎤','🚀','🍿','🦄','🏆'];
 let channel=new BroadcastChannel('declic-screen');
@@ -744,11 +731,11 @@ channel.onmessage=e=>{
  if(data.type==='ceremony'&&role==='tv'&&!room){showCeremony(data);return;}
  if(data.type==='request'&&ceremony&&role==='host')channel.postMessage({type:'ceremony',ranking:ceremony,animation:showAnimations});
  if(data.type==='roulette'&&role==='tv'&&!room){showWheel(data.wheel);return;}
- if(data.type==='request'&&role==='host'&&localWheel)channel.postMessage({type:'roulette',wheel:rouletteView(localWheel)});
  if(data.type==='ended'&&role==='tv'){leaveTVSession();void discoverTVSession();return;}
  if(data.type==='request'&&game&&role==='host'){broadcastTV();return;}
  if(data.type==='state'&&role==='tv'){
   const publicState=data.state;
+  if(publicState?.mode!=='phone')return;
   // A connected TV follows the authoritative server state. Local messages only enrich audio.
   if(room&&publicState.mode==='phone'&&publicState.roomCode===room){
    if(publicState.question?.id){
@@ -765,7 +752,6 @@ channel.onmessage=e=>{
    return;
   }
   if(publicState.mode==='phone'&&publicState.roomCode){
-   if(tvSessionMode==='usb')return;
    if(room&&room!==publicState.roomCode)return;
    if(!room){tvSessionCode=publicState.roomCode;room=publicState.roomCode;auth={type:'tv',monitor:publicMonitor};connect();return;}
   }else if(room)return;
@@ -1221,7 +1207,7 @@ function render(){
  if(view==='studio')void prepareImage();
 }
 function library(){return `<main class="library"><div class="row"><div><span class="eyebrow">LA BOÎTE À IDÉES</span><h1>Vos questions. Votre ambiance.</h1><p class="help">Préparez vos extraits et vos indices. Les fichiers restent dans ce navigateur.</p></div><button class="btn primary right" data-action="new-question">＋ Nouvelle question</button></div><div class="row"><button class="btn ghost" data-action="export">Exporter les questions JSON</button><label class="btn ghost">Importer un JSON<input type="file" id="import-json" accept="application/json" hidden></label></div><div class="cards">${custom.filter(q=>q.universe==='music').map(q=>`<article class="qcard"><span class="badge">MUSIQUE · ${q.kind==='lyrics'?'PAROLES':q.kind==='audio'?'EXTRAIT':q.kind==='image'?'IMAGE':'QUESTION'}</span><div class="emoji" style="margin-top:16px">${q.kind==='audio'?'🎧':q.kind==='image'?'🖼️':'💡'}</div><h3>${esc(q.prompt)}</h3><p>Réponse : <strong>${esc(q.answer)}</strong><br>${q.duration} secondes · ${q.points} points</p><div class="row" style="margin-top:16px"><button class="textbtn" data-action="edit-question" data-value="${esc(q.id)}">Modifier</button><button class="textbtn right" data-action="delete-question" data-value="${esc(q.id)}">Retirer</button></div></article>`).join('')||'<div class="empty wide">La piste est à vous !<br>Ajoutez une première question pour créer votre blind test.</div>'}</div><div class="callout">L’export JSON contient les questions, pas les fichiers audio ou images.</div></main>`;}
-function help(){return `<main class="help-page"><span class="eyebrow">LA RECETTE D’UNE BONNE SOIRÉE</span><h1>Moins de réglages. Plus de jeu.</h1><div class="cards"><article class="qcard"><div class="emoji">🎛️</div><h3>1. Préparez</h3><p>Choisissez un jeu musical, un effet et votre sélection. Testez les questions de découverte ou importez vos extraits.</p></article><article class="qcard"><div class="emoji">⚡</div><h3>2. Faites buzzer</h3><p>En USB, l’animateur lance l’extrait. La première touche coupe le son. Bonne réponse : des points ! Mauvaise réponse : l’équipe est bloquée pour cette question et le son reprend.</p></article><article class="qcard"><div class="emoji">🏆</div><h3>3. Célébrez</h3><p>Révélez la réponse, affichez le classement et passez à la suite. La partie se termine par le podium.</p></article></div><div class="qcard" style="margin-top:20px"><h3>Le PC + la TV</h3><p>Cliquez sur « Écran public ». Déplacez cette fenêtre sur la TV et mettez-la en plein écran. Gardez les commandes sur le PC. Le son sort uniquement du PC animateur.</p><h3 style="margin-top:25px">Les buzzers USB</h3><p>Cette ébauche accepte les buzzers qui envoient une touche de clavier. Configurez une touche différente par équipe dans le studio. Les modèles qui se présentent uniquement comme des manettes nécessiteront une prise en charge supplémentaire. Le navigateur doit avoir le focus.</p><h3 style="margin-top:25px">Les téléphones</h3><p>Créez une partie en mode téléphones et partagez le lien ou le code. Choisissez « Buzzer · réponse orale » pour laisser l’animateur valider, ou QCM pour choisir la réponse sur le téléphone. La rapidité et les séries peuvent ajouter chacune jusqu’à 50 points. Touchez une seule réponse par question. Les points sont affichés à la révélation. Internet est nécessaire pour ce premier mode connecté.</p><h3 style="margin-top:25px">Vos fichiers et les effets</h3><p>Importez un MP3, WAV ou autre audio compatible avec votre navigateur, ou une image. Les effets accéléré, ralenti, écureuil et envers agissent sur l’audio. L’effet écureuil augmente la vitesse et la hauteur ensemble. L’image mystère révèle progressivement les détails. Pour compléter des paroles, choisissez le défi Paroles dans Mes questions, ajoutez votre extrait chanté et indiquez la coupure en secondes. La lecture originale s’arrête automatiquement au point choisi. Saisissez une phrase avec ___ et les mots attendus. Une démonstration instrumentale est disponible dans Découverte. Les paroles ne sont pas récupérées automatiquement.</p><h3 style="margin-top:25px">Écoute progressive</h3><p>Dans le studio, choisissez Écoute progressive. L’animateur propose 1, 2, 5 puis 10 secondes du même extrait. Les points de réponse passent à 100 %, 80 %, 60 %, puis 40 %. Le bonus de rapidité est désactivé pour ces questions. Chaque palier permet de retenter une réponse ; les points déjà gagnés restent acquis. Les autres types de questions conservent leurs règles normales.</p><h3 style="margin-top:25px">Ce qui arrive plus tard</h3><p>Le catalogue Deezer est connecté : recherche de titres et de playlists, thèmes à mélanger et extraits de 30 secondes maximum. Le QR code, les bandes-annonces vidéo, le réseau local sans Internet et les buzzers de type manette restent à venir.</p><p style="margin-top:20px">Utilisez des contenus que vous êtes autorisé à diffuser. Les parties connectées expirent après 24 heures. Les questions personnelles et les médias restent sur le PC ; seul le texte utile au jeu est partagé dans la partie.</p></div></main>`;}
+function help(){return `<main class="help-page"><span class="eyebrow">LA RECETTE D’UNE BONNE SOIRÉE</span><h1>Moins de réglages. Plus de jeu.</h1><div class="cards"><article class="qcard"><div class="emoji">🎛️</div><h3>1. Préparez</h3><p>Choisissez un jeu musical, un effet et votre sélection. Testez les questions de découverte ou importez vos extraits.</p></article><article class="qcard"><div class="emoji">⚡</div><h3>2. Jouez sur téléphone</h3><p>Scannez le QR code et choisissez votre réponse. En mode buzzer, touchez le bouton pour répondre à voix haute.</p></article><article class="qcard"><div class="emoji">🏆</div><h3>3. Célébrez</h3><p>Révélez la réponse, affichez le classement et passez à la suite. La partie se termine par le podium.</p></article></div><div class="qcard" style="margin-top:20px"><h3>Le PC + la TV</h3><p>Cliquez sur « Écran public ». Déplacez cette fenêtre sur la TV et mettez-la en plein écran. Gardez les commandes sur le PC. Le son sort uniquement du PC animateur.</p><h3 style="margin-top:25px">Les téléphones</h3><p>Créez une partie en mode téléphones et partagez le lien ou le code. Choisissez « Buzzer · réponse orale » pour laisser l’animateur valider, ou QCM pour choisir la réponse sur le téléphone. La rapidité et les séries peuvent ajouter chacune jusqu’à 50 points. Touchez une seule réponse par question. Les points sont affichés à la révélation. Internet est nécessaire pour ce premier mode connecté.</p><h3 style="margin-top:25px">Vos fichiers et les effets</h3><p>Importez un MP3, WAV ou autre audio compatible avec votre navigateur, ou une image. Les effets accéléré, ralenti, écureuil et envers agissent sur l’audio. L’effet écureuil augmente la vitesse et la hauteur ensemble. L’image mystère révèle progressivement les détails. Pour compléter des paroles, choisissez le défi Paroles dans Mes questions, ajoutez votre extrait chanté et indiquez la coupure en secondes. La lecture originale s’arrête automatiquement au point choisi. Saisissez une phrase avec ___ et les mots attendus. Une démonstration instrumentale est disponible dans Découverte. Les paroles ne sont pas récupérées automatiquement.</p><h3 style="margin-top:25px">Écoute progressive</h3><p>Dans le studio, choisissez Écoute progressive. L’animateur propose 1, 2, 5 puis 10 secondes du même extrait. Les points de réponse passent à 100 %, 80 %, 60 %, puis 40 %. Le bonus de rapidité est désactivé pour ces questions. Chaque palier permet de retenter une réponse ; les points déjà gagnés restent acquis. Les autres types de questions conservent leurs règles normales.</p><p style="margin-top:20px">Utilisez des contenus que vous êtes autorisé à diffuser. Les parties connectées expirent après 24 heures. Les questions personnelles et les médias restent sur le PC ; seul le texte utile au jeu est partagé dans la partie.</p></div></main>`;}
 function questionNumber(){
  if(game?.settings?.survival)return String(game.index+1);
  return game?.mountain?String(game.mountain.round||1):`${game.index+1} / ${game.total||game.questions?.length||0}`;
@@ -1418,7 +1404,7 @@ function survivalStage(q,phase,total){
 }
 function survivalPhone(...args){return playerGames.survival.value.view(playerGameContext,...args);}
 function blindModeLabel(mode,input){
- return mode==='usb'?'Buzzers USB':input==='buzzer'?'Buzzer sur téléphone':'QCM sur téléphone';
+ return input==='buzzer'?'Buzzer sur téléphone':'QCM sur téléphone';
 }
 function blindReveal(q){
  if(q.target==='screenWork')return cinemaReveal(q);
@@ -1519,12 +1505,6 @@ function vinylStage(q,phase,total){
 function vinylPhone(...args){return playerGames.vinyl.value.view(playerGameContext,...args);}
 let ceremonyDisplay;
 function publishCeremony(open,display='podium'){
- if(game?.mode==='usb'){
-  const ranking=open?competitionRanking(Object.values(eveningTotals(game)),row=>row.points):null;
-  const message={type:'ceremony',ranking,display,animation:showAnimations};
-  game={...game,tvCeremony:open?{display,animation:showAnimations}:null};queueUSB(game);
-  channel.postMessage(message);showCeremony(message);return;
- }
  if(ws?.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type:'ceremony',open,display,animation:showAnimations}));
 }
 function publishSetupPreview(){
@@ -1546,7 +1526,7 @@ function publishLobbyPreview(stage){
   if(!tvAudioOwner)void desk.prepareStageAccents();
   lastWorldIntro=preview.game;playOnAirCue(worldCue(preview.game,'intro'));
  }
- if(game?.mode!=='usb'&&ws?.readyState===WebSocket.OPEN){
+ if(ws?.readyState===WebSocket.OPEN){
   ws.send(JSON.stringify({type:'show-preview',...preview,animation:showAnimations}));
  }
  localLobbyPreview=preview;
@@ -1600,10 +1580,10 @@ function eveningRanking({expanded}={}){
   ${stats.best===null?'':`<p>Meilleur temps · ${(stats.best/1000).toFixed(2)} s</p>`}
   <p>${stats.jokersEarned??0} joker(s) obtenu(s) · ${stats.jokersUsed??0} utilisé(s)</p>${game.personalAwards?.map(award=>`<p><strong>${esc(award.title)}</strong> · ${esc(award.detail)}</p>`).join('')||''}</details>`;
  }
- const ranking=role==='host'&&game?.mode==='usb'?competitionRanking(Object.values(eveningTotals(game)),row=>row.points):game?.eveningRanking;
+ const ranking=game?.eveningRanking;
  if(!ranking)return '';
  const podium=role==='tv';
- const detail=role==='host'&&game.phase==='finished'?game.eveningGameResult||(game.mode==='usb'?eveningGameResult(game):null):null;
+ const detail=role==='host'&&game.phase==='finished'?game.eveningGameResult:null;
  const rows=ranking.slice(0,podium?10:undefined);
  return `<details class="control" ${(expanded??(podium&&['paused','finished'].includes(game.phase)))?'open':''}><summary>Classement de la soirée</summary>
  <div${role==='host'&&view==='studio'?' data-desk-score-list="evening"':''}>${rows.map((row,index)=>`<div class="leaderrow"><span>${row.rank??index+1}</span><span>${esc(row.name)}</span><span>${row.correct}/${row.played} bonnes · ${row.played?Math.round(100*row.correct/row.played):0} %</span><strong>${row.points} pts</strong></div>`).join('')}</div></details>${gameResultMarkup(detail)}`;
@@ -1751,13 +1731,11 @@ function preflightMarkup(){
  const add=(label,status,detail)=>rows.push({label,status,detail});
  if(preflightError)add('Diagnostic serveur','red',preflightError);
  else if(!preflightRows.length)add('Serveur','orange','Vérification en cours.');
- const phone=game?.mode!=='usb'&&config.mode!=='usb';
- if(phone){
+
   add('WebSocket',connected?'green':'orange',connected?'Régie synchronisée.':'Connexion en attente.');
   add('Invitation',qrcode&&(room||activeEvening?.code)?'green':'orange',qrcode&&(room||activeEvening?.code)?'QR et code générables. Testez le lien sur un téléphone.':'Code ou QR indisponible.');
   const tv=game?.network?.tv||0;
   add('Écrans TV',tv?'green':'orange',tv?tv+' écran(s) connecté(s).':'Aucun écran détecté : ouvrez Écran TV.');
- }
  const output=tvAudioOwner?'tv:'+tvAudioOwner:'host:'+(desk.outputPreference?.id||'default');
  const audioOK=preflightAudioConfirmed===output&&desk.ctx?.state==='running'&&!desk.outputError;
  add('Sortie audio',audioError||desk.outputError?'red':audioOK?'green':'orange',audioError||desk.outputError?'Vérifiez la sortie et réessayez.':audioOK?'Son confirmé par la régie.':tvAudioOwner?'Sortie TV active : vérifiez le son sur la TV.':desk.ctx?.state==='running'?'Audio activé ; confirmez à l’oreille.':'Test sonore nécessaire.');
@@ -1773,11 +1751,11 @@ function eveningSalon(){
  const status=gameStatus(game),code=room||activeEvening?.code;
  const title=game?.tyrolien?'Le Tyrolien':MUSIC_GAMES.find(([id])=>id===game?.musicGame)?.[1]||'Jeu musical';
  const count=game?.tyrolien?.participants?.length??game?.teams?.length??0;
- const connectedRoom=Boolean(game&&code&&(game.mode==='usb'||connected));
+ const connectedRoom=Boolean(game&&code&&connected);
  return `<main class="game-setup evening-salon" aria-label="Salon de la soirée">
  <section class="qcard gs-salon-stage"><span class="eyebrow">${rehearsal.active?'RÉPÉTITION':'LE GRAND SOIR'} · SOIRÉE ACTIVE</span><h1>Salon de la soirée</h1>
  <p>${count} participant(s) · ${connectedRoom?'Session conservée':'Connexion à vérifier'}</p>
- ${code&&game?.mode!=='usb'?invitationMarkup(code):''}
+ ${code?invitationMarkup(code):''}
  <div class="gs-guests">${deskPlayers().slice(-8).map(player=>`<span>${avatarBadge(player)} ${esc(player.name)}</span>`).join('')}</div>
  ${hostPlayerSelector()}
  <p class="help">Les invités peuvent continuer à rejoindre pendant la préparation.</p></section>
@@ -1973,7 +1951,7 @@ function grandSoirAction(action,value){
   const label=config.musicGame==='coversQuiz'?'Duos automatiques':selectedPlaylists.map(id=>playlistIndex().get(id)?.name||id).join(' + ')||(config.source==='demo'?'Découverte musicale':'Sélection par défaut');
   list.push({id:randomUUID(),game:config.musicGame,settings,ids:[...selectedPlaylists],label});
  }else if(action==='gs-choose'||action==='gs-load'){
-  if(game.mode!=='usb'&&!connected){toast('Reconnectez la soirée.');return;}
+  if(!connected){toast('Reconnectez la soirée.');return;}
   const x=list[i];
   if(action==='gs-load'&&(!x||!availableGame(x.game)))return;
   document.querySelector('#gs-plan')?.close();
@@ -1997,7 +1975,7 @@ function grandSoirAction(action,value){
  write('declic.programme',list);showProgramme(list);
 }
 function monitorLink(){
- const monitorCode=game?.mode==='usb'||activeEvening?.usb?.state?null:room||activeEvening?.code;
+ const monitorCode=room||activeEvening?.code;
  return monitorCode?'/tv?monitor=1&code='+encodeURIComponent(monitorCode):'/tv?monitor=1';
 }
 function deskSpectacle(){
@@ -2255,7 +2233,7 @@ function assistantCards(){
   if(remaining>=3)cards.push(['private',{title:'Relance privée',detail:'Invitez tout le groupe à tenter une réponse à la prochaine manche, ou ajustez la difficulté au prochain jeu.',private:true}]);
  }
  if(game.phase==='finished'){
-  const ranking=game.mode==='usb'?competitionRanking(Object.values(eveningTotals(game)),row=>row.points):game.eveningRanking||[];
+  const ranking=game.eveningRanking||[];
   const awards=game.eveningAwards||eveningDistinctions(saveGameSnapshot(game),ranking);
   const rounds=game.mountain?.roundsPlayed??history.length;
   const leaders=competitionRanking(sorted()).filter(row=>row.rank===1&&row.score>0);
@@ -2451,7 +2429,7 @@ function deskBroadcastCards(){
 function publishShowCue(effect,{title,detail,distribution}={}){
  const cue=normalizeShowCue({effect,title,detail,distribution});
  if(!cue)return;
- if(game?.mode==='usb'||!room){
+ if(!room){
   channel.postMessage(cue);
   receiveShowCue(cue);
  }else if(ws?.readyState===WebSocket.OPEN)ws.send(JSON.stringify(cue));
@@ -2677,7 +2655,7 @@ function studio(){if(game?.settings?.autoHost)return automaticStudio();if(!game)
  <div class="desk-group-title"><h2>${esc(MUSIC_GAMES.find(([id])=>id===game.musicGame)?.[1]||'Jeu')}</h2>${showControlStatus()}</div>${hostPlayerSelector()}
  ${audioIntroNotice()}
  <div data-desk-detail="round">${regieGameStats(q)}${rehearsalControls()}</div>
- <h3>${ph==='lobby'?'Tout le monde est là ?':ph==='finished'?'Quelle soirée !':'À vous les commandes'}</h3>${game.mode==='phone'&&ph==='lobby'?`<p class="help">Partagez le code avec les joueurs.</p>${invitationMarkup()}<button class="btn ghost full" data-action="copy-link">Copier le lien d’invitation</button>`:''}${!['lobby','finished'].includes(ph)?`<div class="answerbox desk-solution"><small>RÉPONSE · ANIMATEUR</small><strong>${esc(targets(q)[0]==='answer'&&q.target!=='coverChoice'&&q.target!=='timeline'?q.answer:q.title||q.answer)}</strong>${q.artist?`<br>${esc(q.artist)}`:''}</div>`:''}${timelineControls(ph)}${q&&['lobby','ready'].includes(ph)?`<button class="btn primary full" data-action="play" ${busy||Boolean(startConditions())?'disabled':''}>${busy?'Chargement de l’extrait…':'▶ '+(ph==='lobby'?'Démarrer la première manche':(q?.kind==='question'?'Afficher la question':'Lancer l’extrait'))}</button>`:''}${ph==='buzzed'?`${wanted.length===2?`<div class="judge-grid"><button class="btn good" data-action="v2-judge" data-value="title" ${claimed.title?'disabled':''}>✓ Titre</button><button class="btn good" data-action="v2-judge" data-value="artist" ${claimed.artist?'disabled':''}>✓ Artiste</button></div><button class="btn good full" data-action="good">✓ Les deux</button>`:'<button class="btn good full" data-action="good">✓ Bonne réponse</button>'}<button class="btn bad full" data-action="bad">✕ Mauvaise réponse</button>`:''}${isProgressive(game,q)&&['playing','paused'].includes(ph)&&(game.listenStep||0)<3?`<button class="btn lime full" data-action="listen-more">Écouter ${LISTEN_STEPS[(game.listenStep||0)+1]} secondes →</button>`:''}${pauseControl(ph)}${ph==='paused'?'<button class="btn lime full" data-action="resume">▶ Reprendre</button>':''}${!game.settings?.timelineMode&&game.mountain?.pausedReveal===undefined&&['playing','buzzed','paused'].includes(ph)?`<button class="btn ghost full" data-action="reveal" ${(game.musicGame==='blind'||game.settings?.bingo||game.settings?.survival||game.settings?.chain||game.mountain||['coverChoice','coversQuiz','soundtrack'].includes(q?.target))&&ph==='playing'&&roundNow()<game.startAt?'disabled':''}>Révéler et terminer la manche</button>`:''}${ph==='reveal'&&game.mountain?.phase!=='vote'?`<button class="btn primary full" data-action="${game.chainVote?'chain-close-vote':'next'}">${game.chainVote?'Clore le vote':game.mountain?(game.mountain.winner?'Le podium 🏆':game.mountain.beneficiary&&game.mountain.phase==='result'?'Lancer l’attaque':'Question suivante →'):game.survivalWinner||game.index+1>=(game.questions?.length||game.total)?'Le podium 🏆':game.settings?.timelineMode?'Extrait suivant →':'Question suivante →'}</button>${game.nextAt?`<p class="mini">La suite arrive automatiquement après ${Math.max(q?.target==='soundtrack'?6:0,game.settings?.autoNextSeconds||8)} secondes.</p>`:''}`:''}${ph==='lobby'?'<button class="btn lime full" data-action="new-game">'+(q?'Choisir le jeu suivant':'Choisir le premier jeu')+'</button>':''}${roundExitControls(ph,q)}${Object.keys(claimed).length?`<p class="mini">${claimed.title?'✓ Titre trouvé ':''}${claimed.artist?'✓ Artiste trouvé':''}</p>`:''}<section data-desk-detail="scores"><h2>Classement de la partie</h2><div data-desk-score-list="game">${leaderboard()}</div>${eveningRanking()}${game.teams.length?'<button class="textbtn" data-action="adjust">Ajuster un score</button>':''}${game.history?.length?'<button class="textbtn full" data-action="v2-history">Voir le détail des manches →</button>':''}</section></section><details data-desk-detail="round" class="regie-round-details" open><summary>Détail de la manche</summary>${game.settings?.bingo?bingoDesk():hostRound(q,ph)}</details>${game.mode==='usb'?`<div data-desk-detail="round" class="keytips">${game.teams.map(t=>`<strong>[${esc(t.key)}]</strong> ${esc(t.name)}${game.blocked?.includes(t.id)?' · bloqué':''}`).join(' · ')}<br>Gardez la fenêtre du PC active pour recevoir les buzzers.</div>`:''}${audioError?`<div class="catalog-message">${esc(audioError)}</div>`:''}${q?.provider?'<p data-desk-detail="round" class="media-notice">Extrait Deezer diffusé par le PC animateur. Le titre complet est accessible après la révélation.</p>':''}${ph==='finished'?nextGameActions():''}</main>`;}
+ <h3>${ph==='lobby'?'Tout le monde est là ?':ph==='finished'?'Quelle soirée !':'À vous les commandes'}</h3>${game.mode==='phone'&&ph==='lobby'?`<p class="help">Partagez le code avec les joueurs.</p>${invitationMarkup()}<button class="btn ghost full" data-action="copy-link">Copier le lien d’invitation</button>`:''}${!['lobby','finished'].includes(ph)?`<div class="answerbox desk-solution"><small>RÉPONSE · ANIMATEUR</small><strong>${esc(targets(q)[0]==='answer'&&q.target!=='coverChoice'&&q.target!=='timeline'?q.answer:q.title||q.answer)}</strong>${q.artist?`<br>${esc(q.artist)}`:''}</div>`:''}${timelineControls(ph)}${q&&['lobby','ready'].includes(ph)?`<button class="btn primary full" data-action="play" ${busy||Boolean(startConditions())?'disabled':''}>${busy?'Chargement de l’extrait…':'▶ '+(ph==='lobby'?'Démarrer la première manche':(q?.kind==='question'?'Afficher la question':'Lancer l’extrait'))}</button>`:''}${ph==='buzzed'?`${wanted.length===2?`<div class="judge-grid"><button class="btn good" data-action="v2-judge" data-value="title" ${claimed.title?'disabled':''}>✓ Titre</button><button class="btn good" data-action="v2-judge" data-value="artist" ${claimed.artist?'disabled':''}>✓ Artiste</button></div><button class="btn good full" data-action="good">✓ Les deux</button>`:'<button class="btn good full" data-action="good">✓ Bonne réponse</button>'}<button class="btn bad full" data-action="bad">✕ Mauvaise réponse</button>`:''}${isProgressive(game,q)&&['playing','paused'].includes(ph)&&(game.listenStep||0)<3?`<button class="btn lime full" data-action="listen-more">Écouter ${LISTEN_STEPS[(game.listenStep||0)+1]} secondes →</button>`:''}${pauseControl(ph)}${ph==='paused'?'<button class="btn lime full" data-action="resume">▶ Reprendre</button>':''}${!game.settings?.timelineMode&&game.mountain?.pausedReveal===undefined&&['playing','buzzed','paused'].includes(ph)?`<button class="btn ghost full" data-action="reveal" ${(game.musicGame==='blind'||game.settings?.bingo||game.settings?.survival||game.settings?.chain||game.mountain||['coverChoice','coversQuiz','soundtrack'].includes(q?.target))&&ph==='playing'&&roundNow()<game.startAt?'disabled':''}>Révéler et terminer la manche</button>`:''}${ph==='reveal'&&game.mountain?.phase!=='vote'?`<button class="btn primary full" data-action="${game.chainVote?'chain-close-vote':'next'}">${game.chainVote?'Clore le vote':game.mountain?(game.mountain.winner?'Le podium 🏆':game.mountain.beneficiary&&game.mountain.phase==='result'?'Lancer l’attaque':'Question suivante →'):game.survivalWinner||game.index+1>=(game.questions?.length||game.total)?'Le podium 🏆':game.settings?.timelineMode?'Extrait suivant →':'Question suivante →'}</button>${game.nextAt?`<p class="mini">La suite arrive automatiquement après ${Math.max(q?.target==='soundtrack'?6:0,game.settings?.autoNextSeconds||8)} secondes.</p>`:''}`:''}${ph==='lobby'?'<button class="btn lime full" data-action="new-game">'+(q?'Choisir le jeu suivant':'Choisir le premier jeu')+'</button>':''}${roundExitControls(ph,q)}${Object.keys(claimed).length?`<p class="mini">${claimed.title?'✓ Titre trouvé ':''}${claimed.artist?'✓ Artiste trouvé':''}</p>`:''}<section data-desk-detail="scores"><h2>Classement de la partie</h2><div data-desk-score-list="game">${leaderboard()}</div>${eveningRanking()}${game.teams.length?'<button class="textbtn" data-action="adjust">Ajuster un score</button>':''}${game.history?.length?'<button class="textbtn full" data-action="v2-history">Voir le détail des manches →</button>':''}</section></section><details data-desk-detail="round" class="regie-round-details" open><summary>Détail de la manche</summary>${game.settings?.bingo?bingoDesk():hostRound(q,ph)}</details>${audioError?`<div class="catalog-message">${esc(audioError)}</div>`:''}${q?.provider?'<p data-desk-detail="round" class="media-notice">Extrait Deezer diffusé par le PC animateur. Le titre complet est accessible après la révélation.</p>':''}${ph==='finished'?nextGameActions():''}</main>`;}
 function avatarMotions(reaction){
  const round=game.history?.at(-1);
  const revealed=game.phase==='reveal'&&round?.index===game.index;
@@ -3018,16 +2996,13 @@ async function prepareImage(){const q=currentQ();if(!q)return;let url=q.imageUrl
 function broadcastTV(){
  if(!game||role!=='host')return;
  const s=publicGame(game),q=currentQ();
- if(game.mode==='usb')s.eveningRanking=competitionRanking(Object.values(eveningTotals(game)),row=>row.points);
  s.effect=game.effect||config.effect;
  s.roomCode=game.mode==='phone'?room:null;
  s.gameId=game.gameId;
- if(game.mode==='usb')s.tvCeremony=game.tvCeremony?{...game.tvCeremony,ranking:s.eveningRanking}:null;
  s.tvAudioOwner=tvAudioOwner||null;
  if(q){
   const saved=read('declic.host',{});
-  const localQuestion=game.mode==='usb'?game.questions?.[game.index]:
-   saved.room===room?saved.questions?.find(item=>item.id===q.id):null;
+  const localQuestion=saved.room===room?saved.questions?.find(item=>item.id===q.id):null;
   const audioQuestion={...localQuestion,...q};
   const audioUrl=questionPreview(audioQuestion);
   if(audioUrl||audioQuestion.mediaKey||audioQuestion.notes){
@@ -3260,7 +3235,7 @@ function send(action){
   lastDeskCommand={key,at:performance.now()};
   action.expected={gameId:game.gameId,index:game.index,phase:game.phase,chainVote:Boolean(game.chainVote),mountainPhase:game.mountain?.phase||null,tyrolienPhase:game.tyrolien?.phase||null,tyrolienRound:game.tyrolien?.round,question:currentQ()?.id||null,listenStep:game.listenStep||0};
  }
- if(action.type==='answer'&&game?.mode==='phone')action.requestId=randomUUID();if(['answer','joker','buzz','listen-more','judge','bingo-mark','chain-bank','chain-vote','ty-vote','host-player-advance'].includes(action.type)||game?.mountain&&['next','skip','reveal','pause','resume'].includes(action.type))action.questionId=currentQ()?.id;if(game?.mode==='phone'){if(!ws||ws.readyState!==WebSocket.OPEN||(role==='player'||role==='host')&&!connected){toast('Connexion interrompue. Attendez la reconnexion.');return;}ws.send(JSON.stringify(action));}else{const next=action.type==='leave-game'?returnToLobby(game,game.phase==='finished'?eveningTotals(game):game.eveningTotals):applyAction(game,action);if(next!==game){game=next;if(next.mode==='usb')queueUSB(next);if(action.type==='leave-game'){desk.stop();desk.id=null;}void receive();}}}
+ if(action.type==='answer'&&game?.mode==='phone')action.requestId=randomUUID();if(['answer','joker','buzz','listen-more','judge','bingo-mark','chain-bank','chain-vote','ty-vote','host-player-advance'].includes(action.type)||game?.mountain&&['next','skip','reveal','pause','resume'].includes(action.type))action.questionId=currentQ()?.id;if(game?.mode==='phone'){if(!ws||ws.readyState!==WebSocket.OPEN||(role==='player'||role==='host')&&!connected){toast('Connexion interrompue. Attendez la reconnexion.');return;}ws.send(JSON.stringify(action));}}
 async function requestRoom(payload){
  const response=await fetch('/api/rooms',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),signal:AbortSignal.timeout(12000)});
  const data=await response.json();
@@ -3357,9 +3332,6 @@ async function loadEvening(){
   if(activeEvening?.code&&activeEvening.code!==active?.code)clearEvening();
   activeEvening=active;useEveningHistory();
   for(const key of Object.keys(localStorage))if(key.startsWith('declic.usage.')&&key!=='declic.usage.'+active?.code)localStorage.removeItem(key);
-  usbRevision=active?.usb?.revision||0;
-  usbQueue=read('declic.usbPending',[]).filter(item=>item.code===active?.code);
-  if(usbQueue.length&&!active?.locked)void flushUSB();
   eveningStatus='ready';
  }catch{eveningStatus='error';}
  if(view==='home')render();
@@ -3371,11 +3343,11 @@ function clearEvening(){
  if(activeEvening?.code)localStorage.removeItem('declic.usage.'+activeEvening.code);
  ceremony=null;
  resetLocalLobbyPreview();
- clearTimeout(wheelTimer);wheel=null;localWheel=null;surprisePending=false;
- clearTimeout(reconnect);reconnect=null;clearTimeout(usbRetry);
+ wheel=null;surprisePending=false;
+ clearTimeout(reconnect);reconnect=null;
  if(ws){ws.stopTimers?.();ws.onclose=null;ws.close();ws=null;}
- game=null;room=null;auth=null;connected=false;usbRevision=0;usbQueue=[];
- for(const key of ['declic.host','declic.localGame','declic.usbPending'])localStorage.removeItem(key);
+ game=null;room=null;auth=null;connected=false;
+ localStorage.removeItem('declic.host');
  desk.resetExcerpt();audioLoading=null;audioReady=false;warmKey=null;lastEvent=null;
  channel.postMessage({type:'ended'});
 }
@@ -3407,7 +3379,7 @@ function resetEveningSetup(reused){
  config=reused?structuredClone(reused.settings):{
   ...structuredClone(newDefaults),version:2,universe:'music',mode:'phone',input:'qcm',effect:'normal',source:'catalog'
  };
- config.teams=defaultTeams();
+ config.mode='phone';delete config.teams;
  if(!reused||config.musicGame==='soundtrack')delete config.musicGame;
  if(config.musicGame==='progressive'){
   config.musicGame='blind';config.settings=gameSettings({...config.settings,listening:'progressive'});
@@ -3432,7 +3404,7 @@ async function authorizeSavedEvening(){
    if(!recoveryCode)return false;
    result=await eveningRequest('POST',{...claim,recoveryCode:recoveryCode.trim()});
   }
-  activeEvening=result.active;usbRevision=activeEvening.usb?.revision||0;useEveningHistory();
+  activeEvening=result.active;useEveningHistory();
   return true;
  }catch(error){toast(error.message);return false;}
 }
@@ -3465,7 +3437,7 @@ async function changeEvening(end=false,reuse=false,playing=false){
  }catch(error){
   toast([403,409].includes(error.status)?error.message:'Impossible de vérifier la modification. Vérifiez votre connexion.');
   await loadEvening();
- }finally{changingEvening=false;render();void flushUSB();}
+ }finally{changingEvening=false;render();}
 }
 async function resumeEvening(){
  if(changingEvening)return;
@@ -3480,73 +3452,13 @@ async function resumeEvening(){
   rehearsalCount=players;
   rehearsalAnswered=new Set(answered);
  }
- if(!activeEvening){
-  const legacy=savedMusicGame('declic.localGame');
-  if(!legacy)return;
-  try{
-   const {active}=await eveningRequest('POST',{expected:null,id:randomUUID()});
-   activeEvening=active;useEveningHistory();
-   queueUSB(legacy);
-   await flushUSB();
-   localStorage.removeItem('declic.localGame');
-   openUSB(legacy);
-  }catch(error){toast(error.message);}
-  return;
- }
+ if(!activeEvening)return;
  if(game&&room===activeEvening.code){view=gameStatus(game)==='empty'?'salon':'studio';render();return;}
- const state=usbQueue.at(-1)?.state??activeEvening.usb?.state;
- if(state){openUSB(state);return;}
  const saved=read('declic.host',{});
  openHostRoom(activeEvening,saved.room===activeEvening.code?saved.questions:[],saved.effect,'resume');
 }
-function openUSB(state){
- resetLocalLobbyPreview();
- clearTimeout(reconnect);reconnect=null;
- if(ws){ws.stopTimers?.();ws.onclose=null;ws.close();ws=null;}
- room=activeEvening.code;auth={type:'host',token:activeEvening.token};
- game=state;desk.id=null;audioReady=false;view=gameStatus(state)==='empty'?'salon':'studio';
- if(game.phase==='playing')void ensureAudio().catch(error=>toast(error.message));
- void receive();
-}
-function queueUSB(state){
- if(!activeEvening)return;
- // Keep the in-flight write plus the newest state, including when temporarily offline.
- const first=usbQueue[0];
- const keep=first&&(usbSave||first.revision!==undefined)?[first]:[];
- usbQueue=[...keep,{code:activeEvening.code,id:randomUUID(),state}];
- write('declic.usbPending',usbQueue);
- void flushUSB();
-}
-function flushUSB(){
- if(usbSave||!usbQueue.length||changingEvening||activeEvening?.locked)return usbSave;
- clearTimeout(usbRetry);
- const item=usbQueue[0];
- item.revision??=usbRevision;
- write('declic.usbPending',usbQueue);
- usbSave=eveningRequest('PUT',item).then(({revision})=>{
-  if(activeEvening?.code!==item.code||usbQueue[0]?.id!==item.id)return;
-  usbRevision=revision;
-  activeEvening.usb={state:item.state,revision};
-  usbQueue.shift();
-  write('declic.usbPending',usbQueue);
- }).catch(error=>{
-  if(activeEvening?.code!==item.code)return;
-  if(error.status===409){
-   usbQueue=[];localStorage.removeItem('declic.usbPending');
-   toast('La sauvegarde a changé dans un autre onglet. Revenez à l’accueil pour la recharger.');
-   return;
-  }
-  toast('Sauvegarde USB en attente de connexion.');
-  usbRetry=setTimeout(()=>{usbRetry=null;void flushUSB();},4000);
- }).finally(()=>{
-  usbSave=null;
-  if(!usbRetry&&usbQueue.length)void flushUSB();
- });
- return usbSave;
-}
 window.addEventListener('online',()=>{
  if(eveningStatus==='error'&&view==='home')void loadEvening();
- void flushUSB();
 });
 let vinylPreparation;
 const vinylImages=new Map();
@@ -3638,7 +3550,7 @@ function returnToJoin(message,keepCode=false){
  $('#join-form').elements[room?'name':'code'].focus();
 }
 // Local TV discovery is read-only and independent of the host tab.
-let tvSessionCode=null,tvSessionMode=null,tvUSBRevision=null,tvDiscoveryBusy=false,tvSessionEpoch=0;
+let tvSessionCode=null,tvSessionMode=null,tvDiscoveryBusy=false,tvSessionEpoch=0;
 function restoreTVCeremony(state){
  const saved=state?.tvCeremony;
  ceremony=saved?.ranking||null;
@@ -3650,7 +3562,7 @@ function leaveTVSession(){
  clearTimeout(reconnect);reconnect=null;
  if(ws){ws.stopTimers?.();ws.onclose=null;ws.onmessage=null;ws.close();ws=null;}
  connected=false;room=null;auth=null;game=null;wheel=null;ceremony=null;
- tvSessionCode=null;tvSessionMode=null;tvUSBRevision=null;
+ tvSessionCode=null;tvSessionMode=null;
  localLobbyPreview=null;lastEvent=null;lastShowLeader=null;serverClock=null;
  tvAudioClips.clear();desk.stopCartoucheur();desk.resetExcerpt();audioLoading=null;audioReady=false;visualWarmup.clear();tvVisualKey=null;localWarmVisuals=[];cartoucheurGate.clear();
  clearTimeout(spectacleTimer);$('.tv-spectacle-cue')?.remove();$('.cartoucheur-visual-overlay')?.remove();$('#confetti')?.replaceChildren();
@@ -3677,31 +3589,10 @@ async function discoverTVSession(){
    return;
   }
   if(session.status!=='active'||! /^[A-Z2-9]{8}$/.test(session.code))return;
-  if(session.mode==='usb'&&session.state){
-   const changed=tvSessionCode!==session.code||tvSessionMode!=='usb';
-   if(changed){
-    visualWarmup.clear();tvVisualKey=null;localWarmVisuals=[];desk.resetExcerpt();audioLoading=null;audioReady=false;
-    if(ws){ws.stopTimers?.();ws.onclose=null;ws.onmessage=null;ws.close();ws=null;}
-    clearTimeout(reconnect);room=null;auth=null;serverClock=null;
-    if(game?.mode!=='usb'){game=null;wheel=null;ceremony=null;lastEvent=null;}
-    tvUSBRevision=null;
-   }
-   tvSessionCode=session.code;tvSessionMode='usb';connected=true;
-   if(tvUSBRevision!==session.revision){
-    tvUSBRevision=session.revision;
-    const incoming=session.state;
-    const existing=game?.mode==='usb'&&game.question?.id===incoming.question?.id?game.question:null;
-    // Keep same-browser media enrichments; the server provides the public state.
-    if(existing)incoming.question={...Object.fromEntries(['audioUrl','mediaKey','notes','imageUrl','mediaKind'].filter(k=>existing[k]!==undefined).map(k=>[k,existing[k]])),...incoming.question};
-    if(!game||game.gameId!==incoming.gameId||!Number.isFinite(game.revision)||game.revision<=incoming.revision){
-     if(changed||!game)tvRecovery.recover(incoming);game=incoming;restoreTVCeremony(game);void receive();
-    }
-   }
-   if(changed)channel.postMessage({type:'request'});
-  }else if(session.mode==='phone'){
-   if(room!==session.code||tvSessionMode==='usb'||!ws){
-    if(room!==session.code||tvSessionMode==='usb'){game=null;wheel=null;ceremony=null;localLobbyPreview=null;lastEvent=null;desk.resetExcerpt();audioLoading=null;audioReady=false;visualWarmup.clear();tvVisualKey=null;localWarmVisuals=[];}
-    tvSessionCode=session.code;tvSessionMode='phone';tvUSBRevision=null;
+  if(session.mode==='phone'){
+   if(room!==session.code||!ws){
+    if(room!==session.code){game=null;wheel=null;ceremony=null;localLobbyPreview=null;lastEvent=null;desk.resetExcerpt();audioLoading=null;audioReady=false;visualWarmup.clear();tvVisualKey=null;localWarmVisuals=[];}
+    tvSessionCode=session.code;tvSessionMode='phone';
     room=session.code;auth={type:'tv',monitor:publicMonitor};connect();
    }else{tvSessionCode=session.code;tvSessionMode='phone';}
   }
@@ -4054,7 +3945,6 @@ setInterval(()=>{
  const advance=$('[data-action="host-player-advance"]');if(advance)advance.disabled=now<Number(advance.dataset.notBefore||0);
  const mountainClock=$('[data-ty-clock]');
  if(mountainClock)setText(mountainClock,Math.max(0,Math.ceil((game.nextAt-now)/1000))+' s');
- if(role==='host'&&game.mode==='usb'&&ph==='reveal'&&game.nextAt&&now>=game.nextAt){pendingRoundStart=nextRoundStartKey(game,room);send({type:'next'});return;}
  if(ph==='playing'){
   if(role==='host'&&now>=game.startAt&&now<game.endAt){const heard=currentQ()?.trackId;if(heard&&!eveningUsage.songs.includes(heard))rememberUsage('songs',[heard]);if(audioReady&&desk.id===currentQ()?.id||tvAudioOwner)rememberExcerpt(currentQ());}
   if(role==='host')warmNextSequence();
@@ -4065,7 +3955,6 @@ setInterval(()=>{
    playOnAirCue(worldCue(game.musicGame,'tick')||'tick');countdown=windowNow;
   }
   if(((role==='host'&&!tvAudioOwner)||(role==='tv'&&tvAudioEnabled&&tvAudioOwner===tvInstanceId))&&audioReady&&desk.id===currentQ()?.id&&now>=game.startAt&&now<game.endAt){const segment=currentQ()?.id+':'+(game.listenStep||0);if(audioSegment!==segment){desk.stop();audioSegment=segment;}const left=Math.min(audioRemaining(game,now),Math.max(0,(game.endAt-now)/1000));if(left>0)desk.play(left,((game.audioElapsed||0)+now-game.startAt)/1000);else desk.pause();}
-  if(now>=game.endAt&&role==='host'&&game.mode==='usb'){send({type:'timeout'});return;}
  }
  document.querySelectorAll('[data-listen-status]').forEach(el=>setText(el,audioRemaining(game,now)>0?'♫ Écoutez…':'À vous de répondre !'));updateBuzzer();
  const q=currentQ(),duration=(q?.duration||30)*1000,remaining=['buzzed','paused'].includes(ph)?game.remaining:Math.max(0,game.endAt-now), pct=ph==='playing'?Math.min(100,remaining/duration*100):ph==='reveal'?0:100;
@@ -4130,7 +4019,7 @@ addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(
   }
   if(act==='salon-choose'){
    if(gameStatus(game)==='active'){toast('Terminez ou reprenez d’abord le jeu en cours.');return;}
-   if(!game||game.mode!=='usb'&&!connected){toast('Reconnectez d’abord la soirée.');return;}
+   if(!game||!connected){toast('Reconnectez d’abord la soirée.');return;}
    desk.stop();resetMusicForNextGame();setupStep='game';view='setup';publishLobbyPreview('welcome');render();return;
   }
   if(act==='app-back'&&view==='music-library'){view=viewBeforeLibrary||'setup';render();return;}
@@ -4270,7 +4159,7 @@ addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(
   if(ceremony)publishCeremony(false);
   const alpine=game.mountain||game.tyrolien;
   const winner=alpine?.teams.find(team=>team.id===alpine.winner);
-  const detail=alpine?(winner?.name||'Jeu interrompu'):(game.eveningGameResult||(game.mode==='usb'?eveningGameResult(game):null))?.rows
+  const detail=alpine?(winner?.name||'Jeu interrompu'):(game.eveningGameResult)?.rows
    .filter(row=>row.rank!==null&&row.rank<=3).sort((a,b)=>a.rank-b.rank).map(row=>row.name).join(' · ');
   publishShowCue('podium',{title:'Podium du jeu',detail});
   return;
@@ -4305,7 +4194,7 @@ addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(
  if(act==='create-evening'||act==='create-playing'||act==='reuse-evening'){
   if(changingEvening||eveningStatus!=='ready')return;
   const reuse=act==='reuse-evening';
-  if(activeEvening||savedMusicGame('declic.localGame'))eveningConfirmation(false,reuse,act==='create-playing');
+  if(activeEvening)eveningConfirmation(false,reuse,act==='create-playing');
   else await changeEvening(false,reuse,act==='create-playing');
   return;
  }
@@ -4455,7 +4344,6 @@ addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(
   await startWheel(act.split('-')[1],v||'participatory',act==='roulette-playlist-category'?[]:selectedPlaylists,act==='roulette-playlist-category');return;
  }
  if(act==='roulette-vote'){await wheelAction({type:act,id:wheel?.id,choice:v});return;}
- if(act==='usb-vote-choice'){usbVoteChoice=v;publishLocalWheel();return;}
  if(act==='roulette-launch'||act==='roulette-stop'){b.disabled=true;try{await wheelAction({type:act,id:wheel?.id});}catch(error){b.disabled=false;throw error;}return;}
  if(act==='roulette-dismiss'){surprisePending=false;await wheelAction({type:act,id:wheel?.id});return;}
  if(act==='roulette-retry'){
@@ -4479,9 +4367,6 @@ addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(
   dialog.showModal();
   return;
  }
- if(act==='mode'){config.mode=v;if(!availableGame(config.musicGame)){config.musicGame='blind';config.challenge='title';}saveConfig();render();return;}
- if(act==='add-team'){const id=randomUUID();config.teams.push({id,name:'Équipe '+(config.teams.length+1),key:'1234567890'.split('').find(k=>!config.teams.some(t=>t.key===k))});saveConfig();render();return;}
- if(act==='remove-team'){config.teams.splice(Number(v),1);saveConfig();render();return;}
  if(act==='battle-play-verified'){
   if(busy||battlePreparation?.key!==battleKey()||!battlePreparation.questions.length)return;
   await launch(battlePreparation.questions);return;
@@ -4512,7 +4397,7 @@ addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(
   if(tvAudioEnabled&&tvAudioOwner===tvInstanceId){tvAudioEnabled=false;tvAudioOwner=null;tvAudioClaimAt=null;tvLease.release(tvInstanceId);desk.stopCartoucheur();desk.resetExcerpt();audioLoading=null;audioReady=false;channel.postMessage({type:'tv-audio-owner',owner:null,previous:tvInstanceId});render();return;}
   if(tvAudioClaimAt!==null)return;desk.configureOutput(null);await desk.unlock();void desk.prepareStageAccents();await desk.testOutput();tvAudioClaimAt=performance.now();channel.postMessage({type:'tv-audio-owner',owner:tvInstanceId});channel.postMessage({type:'request'});toast('Test sonore : vérifiez la sortie TV. Connexion à la régie…');render();return;
  }
- if(act==='screen'){const tvCode=game?.mode==='usb'||activeEvening?.usb?.state?null:room||activeEvening?.code;const win=window.open(tvCode?'/tv?code='+encodeURIComponent(tvCode):'/tv','_blank','width=1280,height=800');if(!win)toast('Autorisez les fenêtres pour ouvrir l’écran public.');return;}
+ if(act==='screen'){const tvCode=room||activeEvening?.code;const win=window.open(tvCode?'/tv?code='+encodeURIComponent(tvCode):'/tv','_blank','width=1280,height=800');if(!win)toast('Autorisez les fenêtres pour ouvrir l’écran public.');return;}
  if(act==='tv-invitation'&&role==='host'&&room&&game?.mode==='phone'){send({type:'tv-invitation',visible:!game.tvInvitation});return;}
  if(act==='copy-link'){
   const link=new URL('/join?code='+room,location.origin).href;
@@ -4612,7 +4497,6 @@ document.addEventListener('input',e=>{
   $('#bingo-rows').innerHTML=bingoRows();
  }
 });
-document.addEventListener('input',e=>{if(e.target.dataset.team!==undefined){config.teams[Number(e.target.dataset.team)].name=e.target.value;saveConfig();}if(e.target.dataset.key!==undefined){config.teams[Number(e.target.dataset.key)].key=e.target.value.toLowerCase();saveConfig();}});
 document.addEventListener('change',async e=>{
  if(role==='host'&&e.target.dataset.mix){write('declic.mixLevels',mixLevels);return;}
  if(e.target.id==='source'){config.source=e.target.value;if(config.challenge==='coverChoice')config.challenge='title';saveConfig();render();}
@@ -4646,25 +4530,7 @@ document.addEventListener('submit',async e=>{const f=e.target;if(f.method==='dia
 });
 document.addEventListener('keydown',e=>{
  if(document.querySelector('.singing-host'))return;
- if(role==='host'&&localWheel?.stopAt===null&&!localWheel.preview&&!e.repeat&&!e.target.closest('input,textarea,select')){
-  const person=config.teams.find(team=>team.id===localWheel.player?.id);
-  if(localWheel.mode==='vote'){
-   const voter=config.teams.find(team=>team.key.toLowerCase()===e.key.toLowerCase());
-   if(voter){
-    e.preventDefault();
-    void wheelAction({type:'roulette-vote',id:localWheel.id,choice:usbVoteChoice},{role:'player',team:voter.id});
-   }
-   return;
-  }
-  if(person?.key.toLowerCase()===e.key.toLowerCase()){
-   e.preventDefault();
-   void wheelAction({type:'roulette-stop',id:localWheel.id},{role:'player',team:person.id});
-   return;
-  }
- }
  if(e.key==='Escape'){closeModal();return;}
- if(role!=='host'||view!=='studio'||game?.mode!=='usb'||e.repeat||e.target.closest('input,textarea,select')||$('.dialog'))return;
- const t=game.teams.find(t=>t.key.toLowerCase()===e.key.toLowerCase());if(!t)return;e.preventDefault();if(game.phase==='lobby'){toast(t.name+' : buzzer reconnu !');void desk.unlock().then(()=>desk.jingle('buzz'));return;}send({type:'buzz',team:t.id});
 });
 function catalogScreen(...args){return hostViews.catalogScreen(hostViewContext,...args);}
 function trackRow(...args){return hostViews.trackRow(hostViewContext,...args);}
@@ -4687,7 +4553,7 @@ function roundSummary(state){
  const status=state.result?.status??state.finishReason;
  return `${completed} manche(s) terminée(s)${cancelled?` · ${cancelled} annulée(s)`:''}${restarted?` · ${restarted} relancée(s)`:''}${interrupted?` · ${interrupted} interrompue(s)`:''}${status==='interrupted'?' · Jeu interrompu':''}`;
 }
-function historyScreen(){return `<main class="library"><div class="row"><div><span class="eyebrow">CHAQUE DÉCLIC COMPTE</span><h1>Le bilan de la soirée.</h1></div><button class="btn ghost right" data-action="v2-return">Revenir au jeu</button><button class="btn primary" data-action="v2-export-results">Exporter le bilan</button></div><div class="results-leaders">${leaderboard()}</div>${game?.phase==='finished'?gameResultMarkup(game.eveningGameResult||(game.mode==='usb'?eveningGameResult(game):null)):''}${(game?.history||[]).map(h=>`<details class="round-history" open><summary><span class="step">${h.index+1}</span>${esc(h.question.title||h.question.answer)}${h.question.artist?' · '+esc(h.question.artist):''}</summary>${questionExplanation(h.question)}${h.results.map(t=>`<div class="history-team"><strong>${esc(t.name)}</strong><span>+${t.result.total||0} pts</span>${scoreBreakdown(t.result)}</div>`).join('')}</details>`).join('')||'<div class="empty">Le détail sera disponible après la première révélation.</div>'}</main>`;}
+function historyScreen(){return `<main class="library"><div class="row"><div><span class="eyebrow">CHAQUE DÉCLIC COMPTE</span><h1>Le bilan de la soirée.</h1></div><button class="btn ghost right" data-action="v2-return">Revenir au jeu</button><button class="btn primary" data-action="v2-export-results">Exporter le bilan</button></div><div class="results-leaders">${leaderboard()}</div>${game?.phase==='finished'?gameResultMarkup(game.eveningGameResult):''}${(game?.history||[]).map(h=>`<details class="round-history" open><summary><span class="step">${h.index+1}</span>${esc(h.question.title||h.question.answer)}${h.question.artist?' · '+esc(h.question.artist):''}</summary>${questionExplanation(h.question)}${h.results.map(t=>`<div class="history-team"><strong>${esc(t.name)}</strong><span>+${t.result.total||0} pts</span>${scoreBreakdown(t.result)}</div>`).join('')}</details>`).join('')||'<div class="empty">Le détail sera disponible après la première révélation.</div>'}</main>`;}
 function persistPool(){write('declic.musicPool',catalogPool);}
 async function prepareLibrarySelection(...args){return hostCommands.prepareLibrarySelection(hostCommandContext,...args);}
 async function resolvePlaylistSelection(...args){return hostCommands.resolvePlaylistSelection(hostCommandContext,...args);}
@@ -4846,7 +4712,6 @@ async function sendWheelStart(kind,mode,shortlist,categoryFirst){
  if(wheel?.result)await wheelAction({type:'roulette-dismiss',id:wheel.id});
  await desk.unlock();
  playlistShortlist=kind==='playlist'?[...shortlist]:null;
- usbVoteChoice=options[0].id;
  const asOption=({id,name})=>({id,name});
  await wheelAction({type:'roulette-start',kind,mode,options:options.map(asOption),
   categories:byCategory?groups.map(({id,playlists})=>({id,playlists:playlists.map(asOption)})):undefined,
@@ -4865,38 +4730,10 @@ async function confirmWheel(){
  surprisePending=false;
  render();
 }
-async function wheelAction(action,identity={role:'host'}){
- if(config.mode!=='usb'||role!=='host'){
+async function wheelAction(action){
   if(ws?.readyState!==WebSocket.OPEN)throw Error('Attendez la connexion à la soirée.');
   ws.send(JSON.stringify(action));return;
  }
- const now=Date.now();
- const previous=localWheel;
- localWheel=changeRoulette(localWheel,action,identity,config.teams,eveningUsage.spinners,now);
- if(localWheel===previous)return;
- clearTimeout(wheelTimer);
- if(localWheel?.id!==previous?.id)usbVoteChoice=localWheel?.choices?.[0]?.id||'';
- if(localWheel?.preview){
-  // No timeout while the host presents the choices.
- }else if(localWheel?.stopAt===null){
-  wheelTimer=setTimeout(()=>void wheelAction({type:'roulette-stop',id:localWheel?.id},{role:'server'}),Math.max(0,localWheel.deadline-now));
- }else if(localWheel){
-  if(localWheel.player&&previous?.stopAt===null)rememberUsage('spinners',[localWheel.player.id]);
-  const advanceAt=rouletteAdvanceAt(localWheel);
-  if(advanceAt!==null){
-   const id=localWheel.id;
-   setTimeout(()=>void wheelAction({type:'roulette-advance',id},{role:'server'}),Math.max(0,advanceAt-now));
-  }
-  if(localWheel.revealAt>now)wheelTimer=setTimeout(publishLocalWheel,localWheel.revealAt-now);
- }
- publishLocalWheel();
-}
-function publishLocalWheel(){
- const state=rouletteView(localWheel);
- if(state?.mode==='vote')state.promptedChoice=usbVoteChoice;
- channel.postMessage({type:'roulette',wheel:state});
- showWheel(state);
-}
 function applyWheelResult(state){
  if(role!=='host'||!state?.result||state.stage==='category'||appliedWheel===state.id)return false;
  appliedWheel=state.id;
@@ -4945,12 +4782,11 @@ function voteMarkup(){
   const winner=wheel.result?.id===item.id;
   if(role==='player'&&voting&&wheel.canVote)return `<button class="btn ghost vote-option" data-action="roulette-vote" data-value="${esc(item.id)}">${esc(item.name)}</button>`;
   if(role==='player'&&voting)return '';
-  if(role==='host'&&config.mode==='usb'&&voting)return `<button class="btn ghost" data-action="usb-vote-choice" data-value="${esc(item.id)}" aria-pressed="${usbVoteChoice===item.id}">${esc(item.name)} · ${tally}</button>`;
   const highlighted=role==='tv'&&wheel.promptedChoice===item.id;
   return `<div class="vote-result ${winner||highlighted?'vote-winner':''}"><strong>${esc(item.name)}</strong><span>${tally}</span><div class="vote-progress" style="--vote-share:${100*tally/maximum}%"></div></div>`;
  }).join('')}</div>${visibleChoices.length<wheel.choices.length?`<p>${wheel.choices.length-visibleChoices.length} autres choix</p>`:''}`}
  ${wheel.result?`<p class="roulette-result" role="status">${esc(wheelResultLabel())}</p>`:''}
- ${role==='host'? `${config.mode==='usb'&&voting?'<p>Choisis l’option ouverte, puis les équipes votent avec leur buzzer.</p>':''}
+ ${role==='host'? `
  <div class="row">${voting?'<button class="btn primary" data-action="roulette-stop">Clôturer le vote</button>':''}
  ${voting&&rehearsal.active&&rehearsalCount?'<button class="btn ghost" data-action="rehearsal-wheel">Faire voter les figurants</button>':''}
  ${wheel.result&&wheel.stage!=='category'?'<button class="btn primary" data-action="roulette-confirm">Continuer</button><button class="btn ghost" data-action="roulette-retry">Relancer</button>':''}
@@ -5056,7 +4892,7 @@ function rouletteMarkup(){
  ${role==='host'?`<div class="row">${wheel.result&&wheel.stage!=='category'?'<button class="btn primary" data-action="roulette-confirm">Continuer</button><button class="btn ghost" data-action="roulette-retry">Relancer</button>':''}<button class="btn ghost" data-action="roulette-dismiss">Fermer</button></div>`:''}</section>`;
 }
 function availableGame(id){
- return MUSIC_GAMES.some(([key])=>key===id)&&(config.mode==='phone'||id==='blind')&&!(rehearsal.active&&soloMode==='alone'&&['chain','survival','tyrolien'].includes(id));
+ return MUSIC_GAMES.some(([key])=>key===id)&&!(rehearsal.active&&soloMode==='alone'&&['chain','survival','tyrolien'].includes(id));
 }
 function musicGames(...args){return hostViews.musicGames(hostViewContext,...args);}
 function invitationMarkup(code=room,linked=false){
@@ -5237,7 +5073,6 @@ function participationSetup(...args){return hostViews.participationSetup(hostVie
 function answerSetup(...args){return hostViews.answerSetup(hostViewContext,...args);}
 function musicGameSettings(...args){return hostViews.musicGameSettings(hostViewContext,...args);}
 
-function eveningSettings(...args){return hostViews.eveningSettings(hostViewContext,...args);}
 function inputSettings(...args){return hostViews.inputSettings(hostViewContext,...args);}
 function gameRules(...args){return hostViews.gameRules(hostViewContext,...args);}
 

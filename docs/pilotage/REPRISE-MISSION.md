@@ -1,5 +1,9 @@
 # Reprise de la mission
 
+## 1er janvier 2027 — Retrait des buzzers USB
+
+Base show-experience 758ea47. Les buzzers USB ont été retirés. QCM et buzzer tactile du Blind Test conservés. 471 tests réussis, contrôle en navigateur réussi. Prochaine vérification sur téléphones physiques après mise à jour.
+
 ## 1er janvier 2027 — Réponses au clic
 
 Base show-experience e483869. Blind Test et Tyrolien passent au QCM pour les anciens réglages écrits. Sélecteur et aide actualisés. 470 tests réussis. À vérifier sur téléphones physiques après mise à jour.

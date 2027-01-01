@@ -6,7 +6,7 @@ export function rouletteGameSettings(musicGame,preferences={}){
  return {count:10,timelineCount:5,...preferences,musicGame};
 }
 export function rouletteGameEligible(id,{players=0,mode='phone',allowPracticeFill=false}={}){
- if(mode!=='phone')return id==='blind';
+ if(mode!=='phone')return false;
  if(id==='chain')return players>=3||allowPracticeFill&&players>0;
  if(id==='survival'||id==='tyrolien')return players>=2;
  return ['blind','bingo','timeline','covers','coversQuiz'].includes(id);

@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {openStorage} from '../local/storage.mjs';
 import assert from 'node:assert/strict';
 import {mkdtemp,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
@@ -40,8 +41,14 @@ test('La régie récupère la soirée après un changement de navigateur avec au
   assert.equal(created.status,200);
   const {code,token}=created.body.active;
   const snapshot={code,revision:0,id:crypto.randomUUID(),state:{mode:'usb',questions:[],teams:[{score:42}]}};
-  assert.equal((await request('a','PUT',snapshot)).status,200);
-  await app.close();app=null;await boot();
+  assert.equal((await request('a','PUT',snapshot)).status,405);
+  await app.close();app=null;
+  const legacy=openStorage(directory,async()=>{});
+  try{
+   const host=legacy.room('host:'+legacy.eveningOwner());
+   host.put('active',{...host.get('active'),usb:{...snapshot,revision:1}});
+  }finally{legacy.close();}
+  await boot();
   assert.deepEqual((await request('b')).body,{active:{code,locked:true}});
   assert.equal((await request('b','POST',{expected:null,id:crypto.randomUUID()})).status,403);
   assert.equal((await request('b','DELETE',{expected:code})).status,403);
