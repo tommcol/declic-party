@@ -1,5 +1,9 @@
 # Rapport des tests
 
+## 1er janvier 2027 — Fin du Tyrolien par élimination
+
+Base 0f3e2f3, Node 24, données temporaires. Après correction d’un nom de variable du test serveur et adaptation de son délai à la manche ajoutée, 477 tests sur 477 passent avec npm run check. Audit local sans vulnérabilité signalée. La régie et la TV passent au troisième tour avec deux extraits. Les contrôles couvrent aussi la vingtième manche, 33 manches avec trois titres, la sélection unique et l’arrêt manuel. Dix simulations complémentaires de deux à six équipes, avec et sans attaque, terminées en 46 à 75 manches après les chutes. Aucune donnée réelle consultée, sans essai physique Windows ou Batocera.
+
 ## 1er janvier 2027 — Sources musicales et Tyrolien
 
 Base 6f1abd4, Node 24, données temporaires. Après correction du scénario automatique qui attendait un départage au temps, npm run check a validé 475 tests sur 475. Les 72 contrôles ciblés passent avec les derniers ajustements du classement partagé et du cinéma sans MP3. Chromium a validé la préparation en régie, le changement de source et le comptage sur demande. Audit local sans vulnérabilité signalée. Aucun essai physique Windows ou Batocera ni contrôle du catalogue réel.

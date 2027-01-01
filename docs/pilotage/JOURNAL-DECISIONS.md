@@ -1,5 +1,9 @@
 # Journal des décisions
 
+## 1er janvier 2027 — Fin du Tyrolien par élimination
+
+Seule l’élimination détermine le résultat du Tyrolien. Suppression du départage à la vingtième manche et du raccourcissement du délai. Réutilisation des seuls extraits préparés après un tour complet. L’arrêt manuel reste possible.
+
 ## 1er janvier 2027 — Sources musicales et Tyrolien
 
 Chaque équipe active avec une erreur ou une absence monte une seule fois. La manche reste neutre si personne ne répond. Le temps limite la réponse. Quatre manches parfaites de suite en étant seul en tête déclenchent le bonus si activé. Les chutes simultanées partagent leur rang. Les filtres de la régie utilisent les métadonnées existantes.

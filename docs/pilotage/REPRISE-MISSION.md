@@ -1,5 +1,9 @@
 # Reprise de la mission
 
+## 1er janvier 2027 — Fin du Tyrolien par élimination
+
+Base show-experience 0f3e2f3. Deux causes possibles de fin prématurée corrigées, sans accès à la partie signalée. La vingtième manche n’entraîne plus de départage. Le serveur remélange la sélection préparée à son épuisement. Les dix simulations à deux à six équipes ont abouti après élimination, avec et sans attaque. Voir le rapport de tests pour les contrôles techniques. Prochaine vérification sur le matériel de soirée.
+
 ## 1er janvier 2027 — Sources musicales et Tyrolien
 
 Base show-experience 6f1abd4. Choix de la source musicale dans la régie et montée collective du Tyrolien. Les données de production sont intactes. À observer sur le matériel de soirée avec les fichiers locaux de l’animateur.

@@ -276,7 +276,7 @@ export function mountainPanel(game, role, esc, animate, now=Date.now()) {
       ${tv&&['climb','attack','fall','podium'].includes(moment.kind)?'<i class="ty-summit-flare" aria-hidden="true"></i>':''}
       ${tv?alpineCinema(game,esc,animate&&(!g.showUntil||now<g.showUntil)):''}
      </div>`:''}
-    ${finale}${g.suddenDeath&&!finished?'<p class="ty-sudden-death">DÉPARTAGE · LES PLUS BAS RESTENT EN COURSE</p>':''}${message&&!finished?`<p class="ty-live-message${stageOutcome?' ty-verdict-tv':''}" data-moment="${moment.kind}"${stageOutcome?` style="--alpine-elapsed:${elapsed}ms"`:''} role="status">${stageOutcome?`<strong>${message}</strong><span>${subject.eliminated?'Hors course':`Palier ${subject.position} / ${g.levels}`}</span>`:message}</p>`:''}
+    ${finale}${message&&!finished?`<p class="ty-live-message${stageOutcome?' ty-verdict-tv':''}" data-moment="${moment.kind}"${stageOutcome?` style="--alpine-elapsed:${elapsed}ms"`:''} role="status">${stageOutcome?`<strong>${message}</strong><span>${subject.eliminated?'Hors course':`Palier ${subject.position} / ${g.levels}`}</span>`:message}</p>`:''}
     ${host?mountainExplanation(game).map(note=>`<p class="ty-round-reason">${esc(note)}</p>`).join(''):''}
     ${g.bonuses&&g.phase==='result'&&g.beneficiary?`<p class="ty-round-reason" role="status">Attaque débloquée · ${teamName(g.beneficiary)} · 4/4 · ${targets.length===1?'Cible automatique':'Vote à venir'}</p>`:''}
     ${clock?vote:''}

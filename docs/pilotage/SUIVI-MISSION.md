@@ -1,5 +1,9 @@
 # Suivi de la mission Déclic Party
 
+## 1er janvier 2027 — Fin du Tyrolien par élimination
+
+Correction des deux fins prématurées du Tyrolien. Le serveur poursuit avec les mêmes paliers, attaques et scores. Les nouvelles manches ont des identifiants distincts. Le dernier titre du tour précédent est écarté du premier tirage quand il existe une alternative.
+
 ## 1er janvier 2027 — Sources musicales et Tyrolien
 
 Sources disponibles au lancement et dans le programme de soirée. Le bouton de comptage distingue les fiches compatibles des extraits référencés. Le jeu vérifie la lecture au lancement. Les verdicts multiples et les égalités sont gérés sur les écrans et dans le bilan.

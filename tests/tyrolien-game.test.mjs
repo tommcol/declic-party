@@ -151,17 +151,17 @@ test('Une montée ne peut pas être interrompue par une avance automatique ou ma
 
 test('Les nouvelles montagnes sont limitées à cinq à neuf paliers',()=>{assert.equal(mountainSettings({levels:4}).levels,5);assert.equal(mountainSettings({levels:15}).levels,9);assert.equal(mountainSettings({levels:7}).levels,7);});
 
-test('Après vingt manches le plus bas gagne, une égalité se départage à la manche suivante',()=>{
+test('La vingtième manche ne donne pas la victoire au plus bas et ne raccourcit pas le chrono',()=>{
  let room=fixture(2,{},{bonuses:false});room.mountain.roundsPlayed=19;
  room.mountain.teams[0].position=1;room.mountain.teams[1].position=2;
+ room.questions[1].duration=17;
  room=answer(room,'p0',true,100);room=answer(room,'p1',true,200);room=answer(room,'p2',true,100);
- room=applyMountain(room,{type:'reveal'},room.startAt+500);assert.equal(room.mountain.winner,'0');
- let tied=fixture(2,{},{bonuses:false});tied.mountain.roundsPlayed=19;
- tied=applyMountain(tied,{type:'timeout'},tied.endAt);assert.equal(tied.mountain.suddenDeath,true);assert.equal(tied.mountain.winner,null);
- tied=playReady(applyMountain(tied,{type:'next'},tied.endAt+500),tied.endAt+600);
- assert.equal(tied.questions[tied.index].duration,5);
- tied=answer(tied,'p0',true,100);tied=answer(tied,'p2',true,100);tied=answer(tied,'p1',false,300);
- tied=applyMountain(tied,{type:'reveal'},tied.startAt+500);assert.equal(tied.mountain.winner,'0');assert.equal(tied.mountain.loser,'1');
+ room=applyMountain(room,{type:'reveal'},room.startAt+500);
+ assert.equal(room.mountain.winner,null);
+ room=applyMountain(room,{type:'next'},room.endAt+500);
+ assert.equal(room.phase,'ready');
+ assert.equal(room.questions[room.index].duration,17);
+ assert.deepEqual(room.mountain.teams.map(t=>t.position),[1,2]);
 });
 
 test('Tyrolien : passer un extrait ne compte pas comme un palier ni une manche jouée',()=>{
@@ -181,11 +181,35 @@ test('Tyrolien : passer un extrait ne compte pas comme un palier ni une manche j
 });
 
 
-test('Tyrolien : épuisement sans recyclage et sans vainqueur inventé',()=>{
+test('Une sélection courte boucle sans doublon consécutif, sans perdre les manches ni les paliers',()=>{
+ let room=fixture(2);room.questions=room.questions.slice(0,3);
+ room.mountain.teams[1].position=2;
+ const ids=new Set(),titles=room.questions.map(q=>q.title).sort();
+ let previous,cycle=[];
+ for(let i=0;i<33;i++){
+  const q=room.questions[room.index];
+  assert.notEqual(q.title,previous);previous=q.title;
+  assert.ok(!ids.has(q.id));ids.add(q.id);
+  cycle.push(q.title);
+  if(cycle.length===3){assert.deepEqual(cycle.sort(),titles);cycle=[];}
+  room=applyMountain(room,{type:'timeout'},room.endAt);
+  room=playReady(applyMountain(room,{type:'next'},room.endAt+1),room.endAt+2);
+ }
+ assert.equal(room.mountain.teams[1].position,2);
+ assert.equal(room.mountain.round,34);
+ assert.equal(snapshotGame(room).rounds.length,33);
+ assert.equal(room.questions.length,3);
+ assert.equal(applyMountain(room,{type:'stop'},room.startAt+100).finishReason,'interrupted');
+});
+
+test('Avec un seul extrait, la manche suivante reste jouable et rejette les anciennes réponses',()=>{
  let room=fixture(2);room.questions=room.questions.slice(0,1);
+ const id=room.questions[0].id;
  room=applyMountain(room,{type:'timeout'},room.endAt);
- room=applyMountain(room,{type:'next'},Math.max(room.endAt+1,room.mountain.showUntil||0));
- assert.equal(room.phase,'finished');assert.equal(room.finishReason,'interrupted');assert.equal(room.history.length,1);assert.equal(room.questions.length,1);assert.ok(!room.mountain.winner);
+ room=playReady(applyMountain(room,{type:'next'},room.endAt+1),room.endAt+2);
+ assert.equal(room.questions[0].sourceId,id);
+ assert.notEqual(room.questions[0].id,id);
+ assert.equal(applyMountain(room,{type:'answer',team:'p0',questionId:id,answer:'Chanson a'},room.startAt+100),room);
 });
 
 test('Quatre sans-faute collectifs ne départagent pas les équipes au chrono',()=>{

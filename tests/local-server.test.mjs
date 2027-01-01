@@ -11,7 +11,7 @@ import {CARTOUCHEUR_SAMPLES,cartoucheurSampleUrl} from '../public/spectacle.js';
 import {buildLocal} from '../build.mjs';
 import {createLocalServer} from '../local/server.mjs';
 
-test('Le serveur Node synchronise une manche et reprend ses données et alarmes après un arrêt',{timeout:34000},async t=>{
+test('Le serveur Node synchronise une manche et reprend ses données et alarmes après un arrêt',{timeout:44000},async t=>{
  await buildLocal();
  const {default:worker,PartyRoom,MusicLibrary}=await import('../dist/local-worker.mjs');
  const directory=await mkdtemp(join(tmpdir(),'declic-test-'));
@@ -531,7 +531,16 @@ test('Le serveur Node synchronise une manche et reprend ses données et alarmes 
  extraPlayers[0].send({type:'answer',questionId:recycled.question.id,answer:'Piano'});
  await extraPlayers[0].waitFor(m=>m.type==='received'&&m.accepted===false);
  leader.send({type:'play',questionId:recycled.question.id});
- await restoredTv.waitFor(m=>m.state?.mountain?.round===2&&m.state.phase==='playing');
+ const alpineSecond=await restoredTv.waitFor(m=>m.state?.mountain?.round===2&&m.state.phase==='playing');
+ await sleep(Math.max(0,alpineSecond.state.startAt-Date.now())+30);
+ leader.send({type:'reveal',questionId:recycled.question.id});
+ await restoredTv.waitFor(m=>m.state?.mountain?.round===2&&m.state.phase==='reveal');
+ leader.send({type:'next',questionId:recycled.question.id});
+ const {state:thirdRound}=await restoredTv.waitFor(m=>m.state?.mountain?.round===3);
+ assert.equal(thirdRound.phase,'ready');
+ assert.ok(![ty.question.id,recycled.question.id].includes(thirdRound.question.id));
+ assert.equal(thirdRound.question.answer,undefined);
+ assert.deepEqual(thirdRound.mountain.teams.map(t=>t.position),reveal.mountain.teams.map(t=>t.position));
  leader.send({type:'stop'});
  const {state:finished}=await restoredTv.waitFor(m=>m.state?.mountain&&m.state.phase==='finished');
  assert.equal(finished.gameStatistics.filter(player=>player.correct===1).length,3);

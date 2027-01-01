@@ -1,8 +1,8 @@
-import {applyAction, interruptedRound, roundStatistics, targets, musicIdentityKeys} from '../public/engine.js';
-import {resolveTyrolienRound, resolveTyrolienAttack, resolveTyrolienTiebreak} from './tyrolien.js';
+import {applyAction, interruptedRound, roundStatistics, targets, musicIdentityKeys, uniqueMusicQuestions, shuffleSongs} from '../public/engine.js';
+import {resolveTyrolienRound, resolveTyrolienAttack} from './tyrolien.js';
 
 export const ALPINE_SHOW_MS=10000;
-export const ALPINE_TIEBREAK_AFTER=20;
+
 function markAlpineShow(room,now,actor){
  const mountain=room.mountain;
  delete mountain.showStartedAt;delete mountain.showUntil;
@@ -52,19 +52,23 @@ function nextMountainQuestion(room, countRound=true) {
   const mountain = room.mountain;
   const questions = room.questions;
   const current=questions[room.index];
-  const played=new Set([...(room.archivedRounds||[]),...(room.history||[])].flatMap(round=>musicIdentityKeys(round.question)));
-  for(const key of musicIdentityKeys(current))played.add(key);
-  for(const round of room.interruptedRounds||[])if(round.trackId)played.add('track:'+String(round.trackId));
+  // Only the current pass through the prepared songs limits the next draw.
+  const played=new Set(questions.slice(0,room.index+1).flatMap(musicIdentityKeys));
   let index=room.index+1;
   while(index<questions.length&&musicIdentityKeys(questions[index]).some(key=>played.has(key)))index++;
   delete mountain.showStartedAt;delete mountain.showUntil;
   if(index>=questions.length){
-    // No recycling, even when the players are still tied.
-    return {...room,phase:'finished',finishReason:'interrupted',nextAt:0,pending:{},revision:room.revision+1,event:{type:'podium',id:crypto.randomUUID()}};
+    const deck=shuffleSongs(uniqueMusicQuestions(questions));
+    const last=new Set(musicIdentityKeys(current));
+    if(deck.length>1&&(deck[0]===current||musicIdentityKeys(deck[0]).some(key=>last.has(key)))){
+      deck.push(deck.shift());
+    }
+    questions.splice(0,questions.length,...deck);
+    index=0;
   }
   const question=questions[index];
   // Retain the varied answer options prepared against the entire music library.
-  questions[index]={...question,sourceId:question.sourceId||question.id,id:crypto.randomUUID(),duration:mountain.suddenDeath?Math.min(question.duration,5):question.duration};
+  questions[index]={...question,sourceId:question.sourceId||question.id,id:crypto.randomUUID()};
   Object.assign(mountain, {phase:null, loser:null, losers:[],  target:null, beneficiary:null, results:[], votes:{}, round:(mountain.round || 1) + (countRound?1:0)});
   return {...room,index,phase:'ready',nextAt:0,startAt:0,endAt:0,remaining:0,
     answers:{},pending:{},spectatorAnswers:undefined,event:null,revision:room.revision+1};
@@ -129,10 +133,6 @@ export function applyMountain(game, action, now) {
     id, {elapsed:answer.completedElapsed ?? answer.elapsed, correct:targets(question).every(part => answer.parts.includes(part))}
   ]));
   const result=resolveTyrolienRound(mountain.teams,mountain.roster,answers,mountain);
-  if(!result.winner&&!result.draw&&mountain.roundsPlayed+1>=ALPINE_TIEBREAK_AFTER){
-   result.winner=resolveTyrolienTiebreak(result.teams);
-   result.bonus=null;mountain.suddenDeath=!result.winner;
-  }
   updateMountain(room, result);
   Object.assign(mountain, {phase:'result', results:result.ranking, loser:result.loser, losers:result.losers, draw:!!result.draw, beneficiary:result.bonus, votes:{}});
   mountain.roundsPlayed++;

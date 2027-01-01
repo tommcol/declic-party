@@ -396,7 +396,7 @@ export function roundStatistics(history,teams,previous) {
  }
  return [...rows.values()].map(row=>({...row,average:row.timed?row.elapsed/row.timed:null}));
 }
-function dealBingoCard(catalog) {
+export function shuffleSongs(catalog) {
  const songs=[...catalog];
  for(let i=songs.length-1;i>0;i--){
   const j=Math.floor(Math.random()*(i+1));
@@ -709,7 +709,7 @@ export function applyAction(game, action, now=Date.now()) {
    for(const team of s.teams){
     let card,key;
     do{
-     card=dealBingoCard(catalog).slice(0,BINGO_CARD_SIZE);
+     card=shuffleSongs(catalog).slice(0,BINGO_CARD_SIZE);
      key=JSON.stringify(catalog.length===BINGO_CARD_SIZE?card.map(song=>song.id):card.map(song=>song.id).sort());
     }while(permutations.has(key));
     permutations.add(key);

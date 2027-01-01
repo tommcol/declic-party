@@ -17,13 +17,6 @@ function compareTeams(a, b) {
   return b.correct * Math.max(1, a.players) - a.correct * Math.max(1, b.players);
 }
 
-// After twenty rounds only the altitude matters. A tie continues on the next song.
-export function resolveTyrolienTiebreak(teams){
- const active=teams.filter(t=>!t.eliminated);
- const low=Math.min(...active.map(t=>t.position));
- const contenders=active.filter(t=>t.position===low);
- return contenders.length===1?contenders[0].id:null;
-}
 export function moveTyrolien(team, levels) {
   if (team.eliminated) return team;
   const position = team.position + 1;
