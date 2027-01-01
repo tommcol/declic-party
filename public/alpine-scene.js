@@ -162,7 +162,7 @@ export function paint(c,art,story,time,reduced){
   text('Les '+names[who],291,431,72,colors[who]);
   text(attack&&age<0?'4 premières places de suite':fall?done?'Hors course':'Au bord du vide':('Palier '+level+'  →  '+(level+1)),293,489,36);
   if(attack)text('Vote des Bleus  •  '+(story.count===2?'3 voix sur 3':'2 voix sur 3')+' contre les '+names[target],82,603,34,gold);
-  else if(age<0)text(start===29?'Quelques manches plus tard…':'Erreur et chrono lent !',82,604,43,gold);
+  else if(age<0)text(start===29?'Quelques manches plus tard…':'Une erreur, un palier !',82,604,43,gold);
   else if(fall&&!done)text('Le septième pas est de trop…',82,604,41,gold);
   else if(!fall)text('Derniers de la manche',82,604,41,gold);
   for(let i=0;i<teams.length;i++){

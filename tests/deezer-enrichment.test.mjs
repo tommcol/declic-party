@@ -114,6 +114,9 @@ test('API locale : liens, cache persistant, sélection, protection, album et res
  const proposal=await inspect('123');
  await apply(proposal,['album','releaseDate','releaseYear','genreLabels','originalYear','artwork','deezerAssociation','isrc']);
  const card=call(lib=>lib.cardTrack('a'));assert.equal(card.track.album,'Album test');assert.equal(card.track.releaseDate,'2005-04-03');
+ const localOnly=call(lib=>lib.candidates({playlists:['mix'],filters:{},scope:'mp3'}));
+ assert.deepEqual(localOnly.map(t=>[t.id,t.preview.provider]),[['a','MP3 local']]);
+ assert.equal(call(lib=>lib.candidates({playlists:['1980'],filters:{},scope:'mp3'})).length,0);
  assert.equal(card.track.year,1998);assert.equal(card.track.preview.provider,'MP3 local');
  assert.deepEqual(card.track.genreLabels,['Rock']);assert.equal(card.deezerVerification.link,'https://www.deezer.com/track/123');
  assert.equal(call(lib=>lib.cardTrack('b')).track.artwork,cover);

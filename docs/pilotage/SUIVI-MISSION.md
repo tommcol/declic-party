@@ -1,5 +1,9 @@
 # Suivi de la mission Déclic Party
 
+## 1er janvier 2027 — Sources musicales et Tyrolien
+
+Sources disponibles au lancement et dans le programme de soirée. Le bouton de comptage distingue les fiches compatibles des extraits référencés. Le jeu vérifie la lecture au lancement. Les verdicts multiples et les égalités sont gérés sur les écrans et dans le bilan.
+
 ## 1er janvier 2027 — Retrait des buzzers USB
 
 Retrait du choix USB, des touches par équipe, du vote au clavier, du lancement local et de la sauvegarde USB. Les préférences précédentes basculent sur téléphone. Le serveur refuse la création d’une partie USB.

@@ -37,7 +37,7 @@ for(const [musicGame,settings,count] of games)test('Cycle automatique sur horlog
   assert.equal(g.phase,'playing');
   const active=g.teams.filter(t=>!t.eliminated);
   for(const [i,t] of active.entries()){
-   const answer=musicGame==='timeline'?String(g.history.length+1):mountain&&t.id==='c'?'Autre':q.answer;
+   const answer=musicGame==='timeline'?String(g.history.length+1):mountain&&(t.id==='c'||t.id==='b'&&played===0)?'Autre':q.answer;
    act({type:'answer',team:t.id,answer,questionId:q.id},g.startAt+100+i*100);
   }
   act({type:'timeout'},g.endAt);

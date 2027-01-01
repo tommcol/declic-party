@@ -202,3 +202,12 @@ test('Les commandes de régie libèrent le verrou même après une erreur et con
  const replacement={title:'B',preview:'good'};
  assert.deepEqual(await verifyGameAudio(ctx,[{title:'A',preview:'bad'}],[replacement]),{questions:[replacement],substitutions:['A → B']});
 });
+
+test('Cinéma sans playlist et sans MP3 conserve la source vide au lancement',async()=>{
+ const {prepareCinema,catalogParams}=await import('../public/host-commands.js');
+ const config={catalogScope:'mp3'};
+ const ctx={config,selectedPlaylists:[],verifiedPlaylists:{},playlistIndex:()=>new Map(),cinemaKey:()=>'mp3',
+  resolvePlaylistSelection:async choices=>assert.equal(String(catalogParams(config,choices.map(([id])=>id))),'playlist=mix&scope=mp3'),
+  loadSpecialQuestions:async(mode,fromLibrary)=>{assert.equal(fromLibrary,true);return [];}};
+ assert.deepEqual(await prepareCinema(ctx),[]);
+});

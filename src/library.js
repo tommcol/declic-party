@@ -396,12 +396,14 @@ export function parseLibraryFilters(input) {
 
 export function libraryRouteParams(url) {
  const p=url.searchParams, offset=Number(p.get('offset')||0);
+ const scope=p.get('scope');
+ if(scope!==null&&!['all','imports','mp3'].includes(scope))return null;
  const filters=parseLibraryFilters(Object.fromEntries(Object.keys(filterFamilies).map(key=>[key,p.getAll(key)])));
  const playlists=p.getAll('playlist').map(legacyYear);
  const sort=p.get('sort')||'title',review=p.get('review')||'',work=p.get('work')||'';
  if(!filters||playlists.some(id=>!isPlaylist(id))||!Number.isSafeInteger(offset)||offset<0||offset>100000||
     !['title','artist','year','year-desc','source'].includes(sort)||!['','genre','year','artwork','audio','corrected','duplicates','metadata'].includes(review)||work.length>200)return null;
- return {...(p.get('combine')==='mix'?{combine:'mix'}:{}),playlists,filters,offset,sort,query:normalizeLibraryText((p.get('q')||'').slice(0,100)),
+ return {...(scope?{scope}:{}),...(p.get('combine')==='mix'?{combine:'mix'}:{}),playlists,filters,offset,sort,query:normalizeLibraryText((p.get('q')||'').slice(0,100)),
   excluded:p.get('excluded')==='1',review,work};
 }
 
@@ -2152,8 +2154,13 @@ export class MusicLibrary extends DurableObject {
   return all.filter(t=>!tracksById.has(t.id)||imported.has(t.id)||Boolean(t.localId));
  }
 
- catalogView(all=this.allTracks(),review=''){
-  all=this.filterActiveCatalog(all);
+ catalogView(all=this.allTracks(),review='',scope){
+  if(scope==='imports'){
+   const ids=this.customCatalogIds();
+   all=all.filter(t=>ids.has(t.id)||!!t.localId);
+  }else if(scope==='mp3'){
+   all=all.filter(t=>t.localId&&this.musicAssistant?.hasAudio(t.localId));
+  }else if(scope!=='all')all=this.filterActiveCatalog(all);
   const excluded=this.exclusions(),previews=this.previews();
   const byId=new Map(all.map(t=>[t.id,t]));
   const suppressed=new Set();
@@ -2214,11 +2221,11 @@ export class MusicLibrary extends DurableObject {
   return raw.filter(t=>!hidden.has(t.id)).map(t=>replacement.get(t.id)||t);
  }
 
- matches({playlists,filters,review='',combine='cross'}) {
+ matches({playlists,filters,review='',combine='cross',scope}) {
   const needsSaved=[...playlists,...(filters.base||[])].some(customId);
   const saved=needsSaved?new Map(this.savedPlaylists().map(item=>[item.id,item])):new Map();
   if([...playlists,...(filters.base||[])].some(id=>customId(id)&&!saved.has(id)))return null;
-  const pool=this.catalogView(this.allTracks(),review);
+  const pool=this.catalogView(this.allTracks(),review,scope);
   const byId=this.playlistMatcher(saved,pool);
   const byFilters=selection=>{
    const families=Object.values(selection).map(ids=>ids.map(byId));
@@ -2245,6 +2252,7 @@ export class MusicLibrary extends DurableObject {
    if(matchers.has(id))return matchers.get(id);
    if(id==='mix')return ()=>true;
    const playlist=saved.get(id);
+   if(validFilters.period.has(id))return track=>track.year>0&&(id==='year-'+track.year||id===decadeId(track.year-track.year%10));
    if(!playlist||playlist.imported)return track=>track.playlists.includes(id);
    if(resolving.has(id))return ()=>false;
    resolving.add(id);

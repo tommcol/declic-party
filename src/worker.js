@@ -1168,7 +1168,7 @@ export default {
       return json({error:'Choisissez des extraits musicaux et des réponses en QCM.'},400);
      }
      const {duration,titlePoints,artistPoints,speed,streak,jokers,listening,autoHost,autoNext,autoNextSeconds}=data.settings||{};
-     data.settings={duration,titlePoints,artistPoints,speed,streak,jokers,listening,autoHost,autoNext,autoNextSeconds};
+     data.settings={duration,titlePoints,artistPoints,speed:false,streak,jokers,listening,autoHost,autoNext,autoNextSeconds};
     }
     if(!Array.isArray(data.questions)||data.questions.length<1||data.questions.length>100)return json({error:'Choisissez entre 1 et 100 questions.'},400);
     if(data.questions.some(q=>q?.universe!=='music'&&!(q?.universe==='film'&&q.target==='soundtrack')))return json({error:'Choisissez un jeu musical.'},400);

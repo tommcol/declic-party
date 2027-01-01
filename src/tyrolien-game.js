@@ -1,5 +1,5 @@
 import {applyAction, interruptedRound, roundStatistics, targets, musicIdentityKeys} from '../public/engine.js';
-import {resolveTyrolienRound, resolveTyrolienAttack, rankTyrolienTeams, resolveTyrolienTiebreak} from './tyrolien.js';
+import {resolveTyrolienRound, resolveTyrolienAttack, resolveTyrolienTiebreak} from './tyrolien.js';
 
 export const ALPINE_SHOW_MS=10000;
 export const ALPINE_TIEBREAK_AFTER=20;
@@ -65,7 +65,7 @@ function nextMountainQuestion(room, countRound=true) {
   const question=questions[index];
   // Retain the varied answer options prepared against the entire music library.
   questions[index]={...question,sourceId:question.sourceId||question.id,id:crypto.randomUUID(),duration:mountain.suddenDeath?Math.min(question.duration,5):question.duration};
-  Object.assign(mountain, {phase:null, loser:null, target:null, beneficiary:null, results:[], votes:{}, round:(mountain.round || 1) + (countRound?1:0)});
+  Object.assign(mountain, {phase:null, loser:null, losers:[],  target:null, beneficiary:null, results:[], votes:{}, round:(mountain.round || 1) + (countRound?1:0)});
   return {...room,index,phase:'ready',nextAt:0,startAt:0,endAt:0,remaining:0,
     answers:{},pending:{},spectatorAnswers:undefined,event:null,revision:room.revision+1};
 }
@@ -103,8 +103,8 @@ export function applyMountain(game, action, now) {
       const interrupted = interruptedRound(room,now);
       if (interrupted) (room.interruptedRounds ??= []).push(interrupted);
     }
-    if (type === 'stop' || mountain.winner) {
-      return {...room, phase:'finished', finishReason:mountain.winner?'completed':'interrupted', nextAt:0, pending:{}, revision:room.revision + 1, event:{type:'podium',id:crypto.randomUUID()}};
+    if (type === 'stop' || mountain.winner || mountain.draw) {
+      return {...room, phase:'finished', finishReason:mountain.winner||mountain.draw?'completed':'interrupted', nextAt:0, pending:{}, revision:room.revision + 1, event:{type:'podium',id:crypto.randomUUID()}};
     }
     if (type === 'skip') return nextMountainQuestion(room,false);
     if (mountain.phase === 'vote' && type !== 'ty-tick') return game;
@@ -128,14 +128,13 @@ export function applyMountain(game, action, now) {
   const answers = Object.fromEntries(Object.entries(room.answers).map(([id, answer]) => [
     id, {elapsed:answer.completedElapsed ?? answer.elapsed, correct:targets(question).every(part => answer.parts.includes(part))}
   ]));
-  const decisive=mountain.suddenDeath===true;
-  const result=decisive?{teams:mountain.teams,ranking:rankTyrolienTeams(mountain.teams,mountain.roster,answers),loser:null,bonus:null,winner:resolveTyrolienTiebreak(mountain.teams,mountain.roster,answers,true)}:resolveTyrolienRound(mountain.teams,mountain.roster,answers,{...mountain,seconds:question.duration || room.settings.duration});
-  if(!result.winner&&mountain.roundsPlayed+1>=ALPINE_TIEBREAK_AFTER){
-   result.winner=resolveTyrolienTiebreak(result.teams,mountain.roster,answers,false);
+  const result=resolveTyrolienRound(mountain.teams,mountain.roster,answers,mountain);
+  if(!result.winner&&!result.draw&&mountain.roundsPlayed+1>=ALPINE_TIEBREAK_AFTER){
+   result.winner=resolveTyrolienTiebreak(result.teams);
    result.bonus=null;mountain.suddenDeath=!result.winner;
   }
   updateMountain(room, result);
-  Object.assign(mountain, {phase:'result', results:result.ranking, loser:result.loser, beneficiary:result.bonus, votes:{}});
+  Object.assign(mountain, {phase:'result', results:result.ranking, loser:result.loser, losers:result.losers, draw:!!result.draw, beneficiary:result.bonus, votes:{}});
   mountain.roundsPlayed++;
   const excess = room.history.length - 20;
   if (excess > 0) {
@@ -143,8 +142,8 @@ export function applyMountain(game, action, now) {
     room.archivedRounds = [...(room.archivedRounds || []), ...compacted];
     room.archivedStats = Object.fromEntries(roundStatistics(compacted, room.teams, room.archivedStats).map(row => [row.id,row]));
   }
-  if (result.winner || result.bonus) room.nextAt ||= now + 5600;
-  markAlpineShow(room,now,result.loser);
+  if (result.winner || result.draw || result.bonus) room.nextAt ||= now + 5600;
+  markAlpineShow(room,now,result.losers[0]);
   return room;
 }
 

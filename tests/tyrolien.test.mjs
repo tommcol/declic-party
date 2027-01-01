@@ -6,14 +6,14 @@ const team = (id, position = 0, streak = 0) => ({ id, position, streak, eliminat
 const player = (id, team) => ({ id, team });
 const correct = elapsed => ({ correct: true, elapsed });
 
-test('40 joueurs et quatre équipes sont comparés par pourcentage et temps moyen', () => {
+test('40 joueurs et quatre équipes sont comparés par pourcentage sans chrono', () => {
   const teams = ['a', 'b', 'c', 'd'].map(id => team(id));
   const roster = teams.flatMap(({ id }) => Array.from({ length: 10 }, (_, i) => player(id + i, id)));
   const answers = Object.fromEntries(roster.filter(p => p.team !== 'd' && !p.id.endsWith('9'))
     .map(p => [p.id, correct(p.team === 'b' ? 100 : 200)]));
   const result = resolveTyrolienRound(teams, roster, answers, { levels: 6, bonuses: true });
-  assert.deepEqual(result.ranking.map(row => row.id), ['b', 'a', 'c', 'd']);
-  assert.equal(result.teams[3].position, 1);
+  assert.deepEqual(result.ranking.map(row => row.id), ['a', 'b', 'c', 'd']);
+  assert.deepEqual(result.teams.map(t=>t.position),[1,1,1,1]);
 });
 
 test('équipes inégales à égalité parfaite et équipe éliminée', () => {
@@ -67,14 +67,13 @@ test('aucun bonus si les bonus sont désactivés ou si la manche décide de la v
   assert.equal(result.teams[0].streak, 0);
 });
 
-test('Égalité des erreurs, tirage limité aux plus lents sans bonus indu',()=>{
-  const teams = ['a','b','c'].map(id=>team(id,0,3));
-  const roster = teams.map(({id})=>player(id,id));
-  const answers = {a:{correct:false,elapsed:100},b:{correct:false,elapsed:200},c:{correct:false,elapsed:200}};
-  for (const [draw,id] of [[0,'b'],[0.99,'c']]) {
-    const result = resolveTyrolienRound(teams,roster,answers,{levels:6,bonuses:true},()=>draw);
-    assert.equal(result.loser,id);
-    assert.equal(result.bonus,null);
-    assert.equal(result.teams.filter(t=>t.position===1).length,1);
-  }
+test('Toutes les erreurs montent sans tirage, même quand les derniers chutent ensemble',()=>{
+ const teams=['a','b','c'].map(id=>team(id,6,3));
+ const roster=teams.map(({id})=>player(id,id));
+ const answers={a:{correct:false,elapsed:100},b:{correct:false,elapsed:200},c:{correct:false,elapsed:200}};
+ const result=resolveTyrolienRound(teams,roster,answers,{levels:6,bonuses:true});
+ assert.deepEqual(result.losers,['a','b','c']);
+ assert.equal(result.bonus,null);
+ assert.equal(result.winner,null);
+ assert.ok(result.draw&&result.teams.every(t=>t.eliminated));
 });

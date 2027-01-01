@@ -1,8 +1,20 @@
+export function catalogParams(config,ids){
+ const params=new URLSearchParams((ids.length?ids:['mix']).map(id=>['playlist',id]));
+ if(config.combine==='mix')params.set('combine','mix');
+ if(config.catalogScope)params.set('scope',config.catalogScope);
+ return params;
+}
+
+function sourceSelection(ctx){
+ if(!ctx.selectedPlaylists.length&&ctx.config.catalogScope==='all'&&ctx.config.catalogFrom==='explorer'&&ctx.catalogPool.tracks.length&&!ctx.catalogPool.playlistIds?.length)return [];
+ return ctx.selectedPlaylists.length?ctx.selectedPlaylists:ctx.config.catalogScope?['mix']:[];
+}
+
 // Host-only preparation and launch. The app supplies live state and shared services.
 export async function loadVinylArtworkPool(ctx){
- const {tracks}=await (0,ctx.hostRequest)('/api/library/candidates?playlist=mix');
+ const {tracks}=await (0,ctx.hostRequest)('/api/library/candidates?'+catalogParams(ctx.config,[]));
  const available=tracks.filter(t=>(t.artwork||t.preview?.artwork)&&(ctx.config.explicit||!t.explicit));
- if(new Set(available.map(t=>t.artwork||t.preview?.artwork)).size<4){
+ if(!ctx.config.catalogScope&&new Set(available.map(t=>t.artwork||t.preview?.artwork)).size<4){
   try{const fallback=await (0,ctx.apiJSON)('/api/music/selection?themes=fr,pop,dance');available.push(...(fallback.tracks||[]).filter(t=>ctx.config.explicit||!t.explicit));}catch{}
  }
  // Mix the profiles instead of randomly filling the entire reserve with
@@ -33,7 +45,7 @@ export async function loadVinylArtworkPool(ctx){
 
 export function vinylSelectionKey(ctx){
  const imported=!ctx.selectedPlaylists.length&&ctx.config.catalogFrom==='explorer'?ctx.catalogPool.tracks.map(track=>track.id):[];
- return JSON.stringify([ctx.config.combine,ctx.selectedPlaylists,imported,ctx.config.count,ctx.config.duration,ctx.config.difficulty,ctx.config.themes,ctx.explicitPreference,ctx.wheelPrefs.avoidSongs]);
+ return JSON.stringify([ctx.config.catalogScope,ctx.config.combine,ctx.selectedPlaylists,imported,ctx.config.count,ctx.config.duration,ctx.config.difficulty,ctx.config.themes,ctx.explicitPreference,ctx.wheelPrefs.avoidSongs]);
 }
 
 export async function exactVinylArtwork(ctx,track){
@@ -57,9 +69,9 @@ export async function prepareVinyl(ctx){
  try{ctx.vinylArtworkPool=await (0,ctx.loadVinylArtworkPool)();}catch{ctx.vinylArtworkPool=[];}
  const settings={...ctx.config,challenge:'coverChoice',count,artworkPool:ctx.vinylArtworkPool};
  let tracks;
- if(ctx.selectedPlaylists.length){
+ if(sourceSelection(ctx).length){
   const index=(0,ctx.playlistIndex)();
-  await (0,ctx.resolvePlaylistSelection)(ctx.selectedPlaylists.map(id=>[id,index.get(id)?.name||ctx.verifiedPlaylists[id]?.name||id]));
+  await (0,ctx.resolvePlaylistSelection)(sourceSelection(ctx).map(id=>[id,index.get(id)?.name||ctx.verifiedPlaylists[id]?.name||id]));
   tracks=ctx.catalogPool.tracks;
  }else{
   if(!ctx.catalogPool.tracks.length||ctx.config.catalogFrom!=='explorer'&&ctx.catalogPool.themeKey!==ctx.config.themes.join(','))await (0,ctx.loadThemes)();
@@ -86,7 +98,7 @@ export function vinylSelectionError(ctx,playable,required){
 }
 
 export function blindKey(ctx){
- return JSON.stringify([ctx.config.combine,ctx.selectedPlaylists,ctx.config.mode,ctx.config.input,ctx.config.challenge,ctx.config.count,ctx.config.duration,ctx.config.difficulty,ctx.config.settings.listening,ctx.config.themes,ctx.explicitPreference,ctx.wheelPrefs.avoidSongs]);
+ return JSON.stringify([ctx.config.catalogScope,ctx.config.combine,ctx.selectedPlaylists,ctx.config.mode,ctx.config.input,ctx.config.challenge,ctx.config.count,ctx.config.duration,ctx.config.difficulty,ctx.config.settings.listening,ctx.config.themes,ctx.explicitPreference,ctx.wheelPrefs.avoidSongs]);
 }
 
 export async function prepareBlind(ctx){
@@ -94,9 +106,9 @@ export async function prepareBlind(ctx){
  if(ctx.blindPreparation?.key===key)return ctx.blindPreparation.questions;
  ctx.config.explicit=!ctx.explicitPreference;
  let questions;
- if(ctx.selectedPlaylists.length){
+ if(sourceSelection(ctx).length){
   const names=(0,ctx.playlistIndex)();
-  await (0,ctx.resolvePlaylistSelection)(ctx.selectedPlaylists.map(id=>[id,names.get(id)?.name||ctx.verifiedPlaylists[id]?.name||id]),{allowPartial:true});
+  await (0,ctx.resolvePlaylistSelection)(sourceSelection(ctx).map(id=>[id,names.get(id)?.name||ctx.verifiedPlaylists[id]?.name||id]),{allowPartial:true});
   questions=(0,ctx.selectedQuestions)();
  }else{
   if(!ctx.catalogPool.tracks.length||ctx.config.catalogFrom!=='explorer'&&ctx.catalogPool.themeKey!==ctx.config.themes.join(','))await (0,ctx.loadThemes)();
@@ -117,32 +129,32 @@ export async function prepareBlind(ctx){
 }
 
 export function cinemaKey(ctx){
- return JSON.stringify([ctx.config.combine,ctx.selectedPlaylists,ctx.config.catalogFrom,ctx.config.soundtrackCategory,ctx.config.soundtrackChoices,ctx.config.count,ctx.config.duration,ctx.explicitPreference,ctx.wheelPrefs.avoidSongs]);
+ return JSON.stringify([ctx.config.catalogScope,ctx.config.combine,ctx.selectedPlaylists,ctx.config.catalogFrom,ctx.config.soundtrackCategory,ctx.config.soundtrackChoices,ctx.config.count,ctx.config.duration,ctx.explicitPreference,ctx.wheelPrefs.avoidSongs]);
 }
 
 export async function prepareCinema(ctx){
  if(ctx.cinemaPreparation?.key===(0,ctx.cinemaKey)())return ctx.cinemaPreparation.questions;
  ctx.config.explicit=!ctx.explicitPreference;
- if(ctx.selectedPlaylists.length){
+ if(sourceSelection(ctx).length){
   const names=(0,ctx.playlistIndex)();
-  await (0,ctx.resolvePlaylistSelection)(ctx.selectedPlaylists.map(id=>[id,names.get(id)?.name||id]),{allowPartial:true});
+  await (0,ctx.resolvePlaylistSelection)(sourceSelection(ctx).map(id=>[id,names.get(id)?.name||id]),{allowPartial:true});
  }
  const key=(0,ctx.cinemaKey)();
- const questions=await (0,ctx.loadSpecialQuestions)(ctx.config.soundtrackCategory||'soundtrack',ctx.selectedPlaylists.length>0);
+ const questions=await (0,ctx.loadSpecialQuestions)(ctx.config.soundtrackCategory||'soundtrack',sourceSelection(ctx).length>0);
  if(key!==(0,ctx.cinemaKey)())throw Error('La sélection a changé. Relancez la vérification.');
  ctx.cinemaPreparation={key,questions};
  return questions;
 }
 
 export function battleKey(ctx){
- return JSON.stringify([ctx.config.coversDirection,ctx.config.count,ctx.config.duration,ctx.explicitPreference,ctx.wheelPrefs.avoidSongs]);
+ return JSON.stringify([ctx.config.catalogScope,ctx.config.coversDirection,ctx.config.count,ctx.config.duration,ctx.explicitPreference,ctx.wheelPrefs.avoidSongs]);
 }
 
 export async function prepareBattle(ctx){
  const key=(0,ctx.battleKey)();
  if(ctx.battlePreparation?.key===key)return ctx.battlePreparation.questions;
  ctx.config.explicit=!ctx.explicitPreference;
- const {tracks}=await (ctx.candidates||ctx.hostRequest)('/api/library/candidates?playlist=mix');
+ const {tracks}=await (ctx.candidates||ctx.hostRequest)('/api/library/candidates?'+catalogParams(ctx.config,[]));
  const byId=new Map(tracks.map(t=>[t.id,t]));
  const keyFor=(title,artist)=>[title,artist].map(ctx.workKey).join('|');
  const recordings=new Map();
@@ -238,16 +250,16 @@ export async function launch(ctx,verifiedDuos){if(ctx.busy)return;
  if(ctx.game?.hostPlayer&&(ctx.config.mode!=='phone'||ctx.config.input==='buzzer'))throw Error('Pour jouer aussi, choisissez le QCM sur téléphone, ou retirez votre rôle de joueur dans le salon.');
  if((chain||special||bingo||survival||covers)&&(ctx.config.mode!=='phone'||ctx.config.input!=='qcm'))throw Error('Ce jeu se joue en QCM sur téléphone.');
  if(covers)ctx.config.challenge='coverChoice';
- if(!blind&&!covers&&!['coversQuiz','soundtrack'].includes(special)&&!demoMountain&&ctx.selectedPlaylists.length){
+ if(!blind&&!covers&&!['coversQuiz','soundtrack'].includes(special)&&!demoMountain&&sourceSelection(ctx).length){
   ctx.playlistGroups=(await (0,ctx.hostRequest)('/api/library')).categories;ctx.playlistLoadedAt=Date.now();
   const index=(0,ctx.playlistIndex)();
-  const choices=ctx.selectedPlaylists.map(id=>index.get(id)||ctx.verifiedPlaylists[id]).filter(Boolean).map(item=>[item.id,item.name]);
-  if(choices.length!==ctx.selectedPlaylists.length)throw Error('Une playlist sélectionnée est introuvable. Retirez-la puis réessayez.');
+  const choices=sourceSelection(ctx).map(id=>id==='mix'?{id,name:'Toutes les musiques'}:index.get(id)||ctx.verifiedPlaylists[id]).filter(Boolean).map(item=>[item.id,item.name]);
+  if(choices.length!==sourceSelection(ctx).length)throw Error('Une playlist sélectionnée est introuvable. Retirez-la puis réessayez.');
   await (0,ctx.resolvePlaylistSelection)(choices);
  }
  if(!blind&&!covers&&!special&&ctx.config.source==='catalog'&&ctx.config.universe==='music'&&(!ctx.catalogPool.tracks.length||ctx.config.catalogFrom!=='explorer'&&ctx.catalogPool.themeKey!==ctx.config.themes.join(',')))await (0,ctx.loadThemes)();
  const selection=special==='soundtrack'?(ctx.config.soundtrackCategory||'soundtrack'):special;
- let qs=demoMountain?ctx.DEMO.filter(q=>q.kind==='audio').map(q=>({...q,title:q.answer,artist:q.id==='m2'?'Ludwig van Beethoven':'Traditionnel',titleAliases:q.aliases,target:'title'})):selection==='coversQuiz'?(verifiedDuos||await (0,ctx.prepareBattle)()):special==='soundtrack'?await (0,ctx.prepareCinema)():selection?await (0,ctx.loadSpecialQuestions)(selection,ctx.selectedPlaylists.length>0):covers?await (0,ctx.prepareVinyl)():blind?await (0,ctx.prepareBlind)():(0,ctx.selectedQuestions)();if(!qs.length)throw Error(selection==='coversQuiz'?'Aucun duo complet. Vérifiez les deux extraits et le lien original/reprise dans Music Studio.':covers?'Choisissez des titres issus d’au moins quatre albums différents.':ctx.config.challenge==='artistTitle'?'Il faut au moins 4 titres du même artiste pour ce défi. Recherchez un artiste dans Les musiques.':'Aucun contenu jouable dans cette sélection. Ajoutez des titres ou choisissez Découverte.');
+ let qs=demoMountain?ctx.DEMO.filter(q=>q.kind==='audio').map(q=>({...q,title:q.answer,artist:q.id==='m2'?'Ludwig van Beethoven':'Traditionnel',titleAliases:q.aliases,target:'title'})):selection==='coversQuiz'?(verifiedDuos||await (0,ctx.prepareBattle)()):special==='soundtrack'?await (0,ctx.prepareCinema)():selection?await (0,ctx.loadSpecialQuestions)(selection,sourceSelection(ctx).length>0):covers?await (0,ctx.prepareVinyl)():blind?await (0,ctx.prepareBlind)():(0,ctx.selectedQuestions)();if(!qs.length)throw Error(selection==='coversQuiz'?'Aucun duo complet. Vérifiez les deux extraits et le lien original/reprise dans Music Studio.':covers?'Choisissez des titres issus d’au moins quatre albums différents.':ctx.config.challenge==='artistTitle'?'Il faut au moins 4 titres du même artiste pour ce défi. Recherchez un artiste dans Les musiques.':'Aucun contenu jouable dans cette sélection. Ajoutez des titres ou choisissez Découverte.');
  qs=(0,ctx.uniqueMusicQuestions)(qs);
  if(bingo){
   if(qs.length<ctx.BINGO_DRAW_SIZE)throw Error('Choisissez au moins 40 chansons avec un extrait disponible.');
@@ -255,7 +267,7 @@ export async function launch(ctx,verifiedDuos){if(ctx.busy)return;
  }
  if(!special&&!bingo&&ctx.config.effect==='image'){qs=qs.filter(q=>q.kind==='image'||q.artwork);if(!qs.length)throw Error('Choisissez des questions avec une image ou des pochettes pour cet effet.');}
  const requested=special==='timeline'?Math.max(5,Number(ctx.config.timelineCount)||5)+1:bingo?ctx.BINGO_DRAW_SIZE:ctx.config.count;
- if(!verifiedDuos&&!mountain&&qs.length<requested)throw Error(`La sélection contient ${qs.length} question(s) pour ${requested} demandées. Ajoutez des titres ou réduisez le nombre de questions.`);
+ if(!verifiedDuos&&!demoMountain&&qs.length<requested)throw Error(`La sélection contient ${qs.length} question(s) pour ${requested} demandées. Ajoutez des titres ou réduisez le nombre de questions.`);
  const reserves=!special&&!bingo&&!covers&&!demoMountain?(0,ctx.uniqueMusicQuestions)([...qs,...(0,ctx.musicQuestions)(ctx.catalogPool.tracks,{...ctx.config,count:qs.length+16})]).slice(qs.length):[];
  const checked=await (0,ctx.verifyGameAudio)(qs,reserves);
  qs=checked.questions;
@@ -310,8 +322,7 @@ export async function resolvePlaylistSelection(ctx,selection,{allowPartial=false
  const required=ctx.config.musicGame==='bingo'?ctx.BINGO_DRAW_SIZE:ctx.config.musicGame==='timeline'?Math.max(5,Number(ctx.config.timelineCount)||5)+1:Number(ctx.config.count)||10;
  const desired=['tyrolien','survival'].includes(ctx.config.musicGame)?(0,ctx.musicalPreparationCount)(ctx.config):required;
  const settings={...ctx.config,count:required,...(ctx.config.musicGame==='covers'?{challenge:'coverChoice',artworkPool:ctx.vinylArtworkPool}:{})};
- const params=new URLSearchParams(selection.map(([id])=>['playlist',id]));
- if(ctx.config.combine==='mix')params.set('combine','mix');
+ const params=catalogParams(ctx.config,selection.map(([id])=>id));
  const {tracks:references}=await (ctx.candidates||ctx.hostRequest)('/api/library/candidates?'+params);
  const screenSelected=(0,ctx.isScreenSelection)(selection.map(([id])=>id));
  const screenMode=screenSelected&&!['covers','timeline','coversQuiz'].includes(settings.musicGame);
@@ -322,7 +333,7 @@ export async function resolvePlaylistSelection(ctx,selection,{allowPartial=false
  const choiceArtists=(0,ctx.shuffle)([...new Set(references.map(t=>t.artist).filter(Boolean))]).slice(0,300);
  if(screenMode&&screenOptions.length<4)throw Error('Cette sélection contient moins de quatre œuvres cinéma/TV identifiées. Choisissez une playlist plus large.');
  if(!allowPartial&&candidates.length<required)throw Error(`Cette sélection contient ${candidates.length} titre(s) compatible(s) pour ${required} nécessaires.`);
- const known=new Map(Object.values(ctx.verifiedPlaylists).flatMap(playlist=>playlist.tracks)
+ const known=new Map(Object.values(ctx.config.catalogScope?{}:ctx.verifiedPlaylists).flatMap(playlist=>playlist.tracks)
   .filter(track=>track.referenceId).map(track=>[track.referenceId,track]));
  for(const candidate of candidates)if(candidate.preview)known.set(candidate.id,candidate.preview);else if(candidate.manualAudio)known.delete(candidate.id);
  const played=new Set(ctx.eveningUsage.songs.map(String));
@@ -336,14 +347,14 @@ export async function resolvePlaylistSelection(ctx,selection,{allowPartial=false
  const ordered=(0,ctx.shuffle)(candidates).sort((a,b)=>
   Number(alreadyHeard(a,known.get(a.id)))-Number(alreadyHeard(b,known.get(b.id)))||
   Number(known.has(b.id))-Number(known.has(a.id)));
- const limit=Math.min(ordered.length,Math.max(48,desired*3));
+ const limit=settings.catalogScope==='mp3'?ordered.length:Math.min(ordered.length,Math.max(48,desired*3));
  const report=checked=>ctx.reportPreparation?.({phase:desired>required?'Extraits avec réserve':'Sélection des extraits',
   target:desired,ready:Math.min(desired,fresh.length),checked,available:candidates.length,failed:checked-fresh.length-heard.length});
  report(0);
  const sufficientlyPrepared=tracks=>enough(tracks)&&(desired===required||(0,ctx.musicQuestions)(tracks,{...settings,count:desired}).length>=desired);
  for(let offset=0;offset<limit&&!sufficientlyPrepared(fresh);offset+=8){
   const batch=ordered.slice(offset,offset+8);
-  const missing=batch.filter(candidate=>!known.has(candidate.id)&&(!candidate.versionType||candidate.versionType==='studio'));
+  const missing=settings.catalogScope==='mp3'?[]:batch.filter(candidate=>!known.has(candidate.id)&&(!candidate.versionType||candidate.versionType==='studio'));
   const queries=new URLSearchParams(missing.map(({title,artist})=>['q',((settings.musicGame==='coversQuiz'?(0,ctx.coverPair)(title,artist)?.[4]||title:title)+' '+artist).slice(0,180)]));
   const preview=missing.length?await (0,ctx.hostRequest)('/api/library/previews?'+queries):null;
   if(preview){
@@ -354,7 +365,7 @@ export async function resolvePlaylistSelection(ctx,selection,{allowPartial=false
    (0,ctx.matchSpecialTrack)(preview?.results[index]||[],candidate.title,candidate.artist,settings.musicGame==='coversQuiz'?(0,ctx.coverPair)(candidate.title,candidate.artist)?.[4]:undefined,{exactArtist:settings.musicGame==='coversQuiz'})]));
   const checked=await Promise.allSettled(batch.map(async candidate=>{
    const hit=known.get(candidate.id)||matches.get(candidate.id);
-   if(!hit||!ctx.config.explicit&&hit.explicit)return null;
+   if(!hit||!ctx.config.explicit&&hit.explicit||settings.catalogScope==='mp3'&&hit.provider!=='MP3 local')return null;
    if(settings.musicGame==='coversQuiz'&&!(0,ctx.matchSpecialTrack)([hit],candidate.title,candidate.artist,(0,ctx.coverPair)(candidate.title,candidate.artist)?.[4],{exactArtist:true}))return null;
    let artwork=(candidate.manualArtwork||candidate.sharedArtwork||candidate.artwork?.startsWith('/api/music/artwork/'))?candidate.artwork:hit.artwork||candidate.artwork;
    if(settings.musicGame==='covers'&&!candidate.manualArtwork&&!candidate.sharedArtwork&&/^\/api\/music\/preview\/\d{1,20}$/.test(hit.preview)){
@@ -425,7 +436,7 @@ export function specialEntry(ctx,candidate){
 export async function completeCoverEntries(ctx,entries){
  const completed=[];
  let originals=new Map();
- if(entries.some(row=>row.track.confirmedCover))try{const data=await (0,ctx.hostRequest)('/api/library/candidates?playlist=mix');originals=new Map(data.tracks.map(t=>[t.id,t.preview]));}catch{}
+ if(entries.some(row=>row.track.confirmedCover))try{const data=await (0,ctx.hostRequest)('/api/library/candidates?'+catalogParams(ctx.config,[]));originals=new Map(data.tracks.map(t=>[t.id,t.preview]));}catch{}
  for(let offset=0;offset<entries.length;offset+=6){
   const batch=entries.slice(offset,offset+6);
   const queries=new URLSearchParams(batch.map(({entry})=>['q',((entry[3]||entry[0])+' '+entry[2]).slice(0,180)]));

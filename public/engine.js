@@ -82,7 +82,7 @@ export function eveningGameResult(state, statistics=roundStatistics(state.histor
  const assignments=state.mountain?Object.fromEntries((alpine.roster||[]).map(row=>[row.id,row.team]))
   :state.tyrolien?alpine.assignments:state.randomTeamAssignments;
  const statsById=new Map(statistics.map(row=>[row.id,row]));
- const status=state.phase!=='finished'||state.finishReason==='interrupted'||alpine&&alpine.winner==null?'interrupted'
+ const status=state.phase!=='finished'||state.finishReason==='interrupted'||alpine&&alpine.winner==null&&!alpine.draw?'interrupted'
   :state.finishReason||'completed';
  const milestones=(state.bingoMilestones||[]).filter(goal=>!state.bingoFinishRows||goal.rows===state.bingoFinishRows);
  const bingoWinners=new Set(state.settings?.bingo?bingoGrandWinners(state.teams,milestones).map(player=>player.id):[]);
@@ -105,7 +105,7 @@ export function eveningGameResult(state, statistics=roundStatistics(state.histor
  const standing=alpine?alpine.teams.filter(t=>!t.eliminated&&!(alpine.eliminated||[]).includes(t.id)).sort((a,b)=>(a.position||0)-(b.position||0)).map(t=>t.id):[];
  const order=alpine?[...new Set([alpine.winner,...standing,...(alpine.eliminated||[]).slice().reverse()].filter(id=>id!=null))]:[];
  const alpineScores=new Map(order.map((id,index)=>[id,order.length-index]));
- const board=alpine?competitionRanking(alpine.teams,team=>alpineScores.get(team.id)||0)
+ const board=alpine?competitionRanking(alpine.teams,team=>team.sharedRank?order.length+1-team.sharedRank:alpineScores.get(team.id)||0)
   :assignments?competitionRanking([...groups].map(([id,score])=>({id,score})))
   :[...rows].sort((a,b)=>Number(b.finalist)-Number(a.finalist)||b.score-a.score||
    (state.settings?.timelineMode?a.time-b.time:0));
@@ -442,7 +442,7 @@ function compatibleJokers(state,question){
 function jokerProgress(state,question){
  const available=compatibleJokers(state,question);
  if(!available.length)return;
- const fastest=state.teams.filter(team=>state.answers[team.id]?.correct&&Number.isFinite(state.answers[team.id].elapsed))
+ const fastest=state.mountain?null:state.teams.filter(team=>state.answers[team.id]?.correct&&Number.isFinite(state.answers[team.id].elapsed))
   .sort((left,right)=>state.answers[left.id].elapsed-state.answers[right.id].elapsed)[0]?.id;
  state.jokerAwards=0;
  for(const team of state.teams){

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {createGame, publicGame, roundStatistics, snapshotGame, musicPerformance} from '../public/engine.js';
+import {eveningGameResult, createGame, publicGame, roundStatistics, snapshotGame, musicPerformance} from '../public/engine.js';
 import {teamIdentity} from '../public/teams.js';
 import {applyMountain, mountainSettings, mountainView, startMountain} from '../src/tyrolien-game.js';
 
@@ -51,7 +51,7 @@ test('Série collective, attaque votée et participation après élimination',()
  for(let i=0;i<4;i++){
   room=answer(room,'p0',true,100);
   room=answer(room,'p3',true,110);
-  room=answer(room,'p1',true,200);
+  room=answer(room,'p1',false,200);
   room=answer(room,'p2',false,200);
   room=applyMountain(room,{type:'reveal'},room.startAt+500);
   if(i<3)room=playReady(applyMountain(room,{type:'next'},room.mountain.showUntil||room.startAt+600),room.mountain.showUntil||room.startAt+600);
@@ -80,7 +80,7 @@ test('Série collective, attaque votée et participation après élimination',()
  assert.equal(publicGame(room,'p2').spectatorPoints,room.spectatorPoints.p2);
  assert.ok(!room.history.at(-1).results.some(row=>row.id==='p2'));
  assert.ok(!room.mountain.results.some(team=>team.id==='2'));
- assert.equal(room.mountain.loser,'1');
+ assert.deepEqual(room.mountain.losers.sort(),['0','1']);
 });
 
 test('Égalité parfaite, pause, titres uniques et historique borné',()=>{
@@ -124,7 +124,7 @@ test('Deux équipes, attaque directe, victoire et arrêt du moteur',()=>{
  room.mountain.teams.find(t=>t.id==='1').position=1;
  for(let i=0;i<4;i++){
   room=answer(room,'p0',true,100);
-  room=answer(room,'p3',true,100);
+  room=answer(room,'p2',true,100);
   room=applyMountain(room,{type:'reveal'},room.startAt+500);
   if(i<3)room=playReady(applyMountain(room,{type:'next'},room.mountain.showUntil||room.startAt+600),room.mountain.showUntil||room.startAt+600);
  }
@@ -160,8 +160,8 @@ test('Après vingt manches le plus bas gagne, une égalité se départage à la 
  tied=applyMountain(tied,{type:'timeout'},tied.endAt);assert.equal(tied.mountain.suddenDeath,true);assert.equal(tied.mountain.winner,null);
  tied=playReady(applyMountain(tied,{type:'next'},tied.endAt+500),tied.endAt+600);
  assert.equal(tied.questions[tied.index].duration,5);
- tied=answer(tied,'p0',true,100);tied=answer(tied,'p2',true,100);tied=answer(tied,'p1',true,300);
- tied=applyMountain(tied,{type:'reveal'},tied.startAt+500);assert.equal(tied.mountain.winner,'0');assert.equal(tied.mountain.loser,null);
+ tied=answer(tied,'p0',true,100);tied=answer(tied,'p2',true,100);tied=answer(tied,'p1',false,300);
+ tied=applyMountain(tied,{type:'reveal'},tied.startAt+500);assert.equal(tied.mountain.winner,'0');assert.equal(tied.mountain.loser,'1');
 });
 
 test('Tyrolien : passer un extrait ne compte pas comme un palier ni une manche jouée',()=>{
@@ -188,34 +188,44 @@ test('Tyrolien : épuisement sans recyclage et sans vainqueur inventé',()=>{
  assert.equal(room.phase,'finished');assert.equal(room.finishReason,'interrupted');assert.equal(room.history.length,1);assert.equal(room.questions.length,1);assert.ok(!room.mountain.winner);
 });
 
-test('Quatre sans-faute collectifs avec une équipe plus rapide déclenchent le vote sans montée préalable',()=>{
+test('Quatre sans-faute collectifs ne départagent pas les équipes au chrono',()=>{
  let room=fixture(3);
  for(let i=1;i<=4;i++){
   for(const [id,ms] of [['p0',100],['p3',120],['p1',200],['p2',300]])room=answer(room,id,true,ms);
   room=applyMountain(room,{type:'reveal'},room.startAt+400);
   assert.equal(room.mountain.loser,null);
-  assert.equal(room.mountain.teams[0].streak,i);
+  assert.equal(room.mountain.teams[0].streak,0);
   if(i<4)room=playReady(applyMountain(room,{type:'next'},room.startAt+500),room.startAt+600);
  }
- assert.equal(room.mountain.beneficiary,'0');
- room=applyMountain(room,{type:'next'},room.startAt+500);
- assert.equal(room.mountain.phase,'vote');
- room=applyMountain(room,{type:'ty-vote',player:'p0',value:'2'},room.nextAt-100);
- room=applyMountain(room,{type:'ty-tick'},room.nextAt);
- assert.deepEqual(room.mountain.teams.map(t=>t.position),[0,0,1]);
- assert.equal(room.mountain.teams[0].streak,0);
+ assert.equal(room.mountain.beneficiary,null);
+ assert.deepEqual(room.mountain.teams.map(t=>t.position),[0,0,0]);
 });
 
-test('Tous faux, seule la moyenne la plus lente monte, même après une seconde révélation',()=>{
+test('Chute simultanée des finalistes, fin de partie sans faux gagnant',()=>{
+ let room=fixture(2);
+ room.mountain.teams.forEach(t=>t.position=room.mountain.levels);
+ room=answer(room,'p0',false,120);
+ room=applyMountain(room,{type:'timeout'},room.endAt);
+ assert.equal(room.mountain.draw,true);
+ assert.deepEqual(room.mountain.teams.map(t=>t.sharedRank),[1,1]);
+ room=applyMountain(room,{type:'ty-tick'},room.nextAt);
+ assert.equal(room.phase,'finished');
+ assert.equal(room.mountain.winner,null);
+ const report=eveningGameResult(room);
+ assert.equal(report.status,'completed');
+ assert.deepEqual(report.rows.map(t=>t.rank),[1,1,1]);
+});
+
+test('Tous faux, chaque équipe monte une seule fois, même après une seconde révélation',()=>{
  let room=fixture(3);
  room=answer(room,'p0',false,100);
  room=answer(room,'p1',false,250);
  room=answer(room,'p2',false,400);
  room=answer(room,'p3',false,600);
  room=applyMountain(room,{type:'reveal'},room.startAt+800);
- assert.equal(room.mountain.loser,'2');
+ assert.equal(room.mountain.losers.length,3);
  room=applyMountain(room,{type:'reveal'},room.startAt+900);
- assert.deepEqual(room.mountain.teams.map(t=>t.position),[0,0,1]);
+ assert.deepEqual(room.mountain.teams.map(t=>t.position),[1,1,1]);
 });
 
 test('Une erreur suffit, les coéquipiers comptent et le sans-faute est protégé',()=>{
@@ -225,15 +235,14 @@ test('Une erreur suffit, les coéquipiers comptent et le sans-faute est protég�
  room=answer(room,'p3',true,700);
  room=answer(room,'p2',true,900);
  room=applyMountain(room,{type:'reveal'},room.startAt+1000);
- assert.equal(room.mountain.loser,'0');
- assert.deepEqual(room.mountain.teams.map(t=>t.position),[1,0,0]);
+ assert.deepEqual(room.mountain.losers.sort(),['0','1']);
+ assert.deepEqual(room.mountain.teams.map(t=>t.position),[1,1,0]);
 });
 
-test('Une absence dans une équipe compte pour la durée entière',()=>{
+test('Une absence compte comme une erreur',()=>{
  let room=fixture(2);
  room=answer(room,'p0',true,100);
  room=answer(room,'p1',false,200);
  room=applyMountain(room,{type:'timeout'},room.endAt);
- assert.equal(room.mountain.loser,'0');
- assert.equal(room.mountain.results.find(row=>row.id==='0').responseTime,5100);
+ assert.deepEqual(room.mountain.teams.map(t=>t.position),[1,1]);
 });

@@ -280,6 +280,7 @@ const hostViewContext=hostEntry?{
  get blindPreparationStatus(){return blindPreparationStatus;},
  get busy(){return busy;},
  get catalogMessage(){return catalogMessage;},
+ get countLabel(){return selectionCount?.key===selectionDiagnosticKey()?selectionCount.label:'';},
  get catalogPool(){return catalogPool;},
  get catalogQuery(){return catalogQuery;},
  get catalogResults(){return catalogResults;},
@@ -423,6 +424,7 @@ const read=(k,f)=>{try{return JSON.parse(localStorage.getItem(k))??f;}catch{retu
 const write=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
 let config=read('declic.config',{universe:'music',musicGame:'blind',mode:'phone',input:'qcm',effect:'normal',source:'demo'});
 config.mode='phone';delete config.teams;
+config.catalogScope??='all';
 if(config.input==='text')config.input='qcm';
 let gamePreferences=read('declic.gamePreferences',{});
 let advancedOpen=false;
@@ -1712,13 +1714,13 @@ async function refreshPreflight(){
  finally{preflightPending=false;if(['salon','setup'].includes(view))render();}
 }
 let musicPreflightKey='',musicPreflightRows=[],musicPreflightFlight=false;
-const selectionDiagnosticKey=()=>JSON.stringify([activeEvening?.code,config.musicGame,config.count,config.timelineCount,config.challenge,config.coversDirection,config.source,explicitPreference,config.combine,[...selectedPlaylists].sort()]);
+const selectionDiagnosticKey=()=>JSON.stringify([activeEvening?.code,config.catalogScope,config.musicGame,config.count,config.timelineCount,config.challenge,config.coversDirection,config.source,explicitPreference,config.combine,[...selectedPlaylists].sort()]);
 async function refreshMusicPreflight(key){
  if(view!=='setup'||selectionDiagnosticKey()!==key||busy||musicPreflightFlight)return;
  musicPreflightFlight=true;musicPreflightKey=key;musicPreflightRows=[];
  const settings={...config},ids=[...selectedPlaylists],screen=isScreenSelection(ids);
  try{
-  const {tracks}=await hostRequest('/api/library/candidates?'+new URLSearchParams(ids.map(id=>['playlist',id]))+(settings.combine==='mix'?'&combine=mix':''));
+  const {tracks}=await hostRequest('/api/library/candidates?'+hostCommands.catalogParams(settings,ids));
   if(selectionDiagnosticKey()!==key||view!=='setup')return;
   const result=musicPreflight(tracks,{required:requiredPlaylistSize(settings),covers:settings.musicGame==='covers',screen,
    eligible:t=>(!explicitPreference||!t.preview?.explicit)&&(!t.manualAudio||t.preview)&&Boolean(specialEntry(t))&&(!screen||['covers','timeline','coversQuiz'].includes(settings.musicGame)||t.work&&!t.workUnconfirmed)});
@@ -1886,6 +1888,25 @@ function preparationMarkup(){
  <progress max="${target}" value="${Math.min(target,ready)}"></progress>
  <span>${checked} vérifiés sur ${available} · ${failed} indisponibles${replaced?' · '+replaced+' remplacés':''}</span></section>`;
 }
+let selectionCount;
+async function countSelection(){
+ const key=selectionDiagnosticKey();
+ if(selectionCount?.key===key&&selectionCount.loading)return;
+ selectionCount={key,loading:true,label:'Comptage en cours…'};render();
+ try{
+  const params=hostCommands.catalogParams(config,selectedPlaylists);
+  const {tracks}=await hostRequest('/api/library/candidates?'+params);
+  if(key!==selectionDiagnosticKey())return;
+  const screen=isScreenSelection(selectedPlaylists)&&!['covers','timeline'].includes(config.musicGame);
+  const eligible=tracks.filter(t=>specialEntry(t)&&(!screen||t.work&&!t.workUnconfirmed)&&
+   (!explicitPreference||!(t.explicit||t.preview?.explicit))&&(config.musicGame!=='covers'||t.artwork||t.preview?.artwork));
+  const audio=eligible.filter(t=>t.preview?.preview).length;
+  const required=requiredPlaylistSize(config);
+  selectionCount={key,label:eligible.length+' titres compatibles · '+audio+' avec audio référencé · '+required+' requis'+
+   (eligible.length<required?' — sélection insuffisante':' · lecture vérifiée au lancement')};
+ }catch{if(key===selectionDiagnosticKey())selectionCount={key,label:'Comptage indisponible. Réessayez.'};}
+ if(view==='setup')render();
+}
 function programmeCandidates(path){
  const item=upcomingSelection;
  upcomingSelection=null;
@@ -1900,6 +1921,7 @@ function anticipateProgramme(id){
  if(!next||(!next.ids.length&&next.game!=='coversQuiz'))return;
  const params=new URLSearchParams((next.game==='coversQuiz'?['mix']:next.ids).map(key=>['playlist',key]));
  if(next.game!=='coversQuiz'&&next.settings.combine==='mix')params.set('combine','mix');
+ if(next.settings.catalogScope)params.set('scope',next.settings.catalogScope);
  const item={path:'/api/library/candidates?'+params,room,at:Date.now()};
  upcomingSelection=item;
  setTimeout(async()=>{
@@ -1936,18 +1958,23 @@ function grandSoirAction(action,value){
   deskTab=deskLayout==='scores'?'scores':'round';render();return;
  }
  if(busy)return;
- if(action==='gs-combine'){
-  config.combine=value==='mix'?'mix':'cross';
+ if(action==='gs-combine'||action==='gs-source'){
+  if(action==='gs-source'){
+   if(!['all','imports','mp3'].includes(value))return;
+   config.catalogScope=value;config.source='catalog';selectionCount=undefined;
+   vinylArtworkPool=[];upcomingSelection=null;
+  }else config.combine=value==='mix'?'mix':'cross';
   blindPreparation=vinylPreparation=battlePreparation=cinemaPreparation=undefined;
   catalogPool=emptyMusicPool();config.catalogFrom='themes';persistPool();saveConfig();savePlaylistSelection();render();return;
  }
+ if(action==='gs-count'){void countSelection();return;}
  const list=programme(),i=Number(value);
  if(action==='gs-program'){showProgramme(list);return;}
  if(gameStatus(game)==='active'||!game)return;
  if(action==='gs-add'){
   if(view!=='setup'||!config.musicGame)return;
   if(config.musicGame!=='coversQuiz'&&config.catalogFrom==='explorer'&&!selectedPlaylists.length){toast('Enregistrez la sélection comme playlist avant de l’ajouter.');return;}
-  const settings=structuredClone(Object.fromEntries([...gamePreferenceKeys,'combine'].map(k=>[k,config[k]])));
+  const settings=structuredClone(Object.fromEntries([...gamePreferenceKeys,'combine','catalogScope'].map(k=>[k,config[k]])));
   const label=config.musicGame==='coversQuiz'?'Duos automatiques':selectedPlaylists.map(id=>playlistIndex().get(id)?.name||id).join(' + ')||(config.source==='demo'?'Découverte musicale':'Sélection par défaut');
   list.push({id:randomUUID(),game:config.musicGame,settings,ids:[...selectedPlaylists],label});
  }else if(action==='gs-choose'||action==='gs-load'){
@@ -1959,6 +1986,7 @@ function grandSoirAction(action,value){
   if(action==='gs-load'){
    queuedEntry=x.id;
    gamePreferences[x.game]=Object.fromEntries(gamePreferenceKeys.filter(k=>Object.hasOwn(x.settings,k)).map(k=>[k,x.settings[k]]));
+   config.catalogScope=x.settings.catalogScope||'all';
    config.combine=x.settings.combine==='mix'?'mix':'cross';
    selectedPlaylists=[...x.ids];savePlaylistSelection();
    selectGame(x.game,false);setupStep='cast';syncSetupTeams();
@@ -3058,7 +3086,7 @@ async function receive(){
    const atSummit=moment?.kind==='climb'&&game.mountain.teams.some(team=>team.id===moment.actor&&team.position===game.mountain.levels);
    const alpine=atSummit?'alpine-summit':['climb','fall','attack'].includes(moment?.kind)?'alpine-'+moment.kind:null;
    const cue=alpine|| (game.mountain?.winner&&game.phase==='reveal'||milestone?'podium':
-    game.mountain?.phase==='result'&&game.mountain.loser?'wrong':
+    game.mountain?.phase==='result'&&(game.mountain.losers?.length||game.mountain.loser)?'wrong':
     game.phase==='reveal'&&game.settings?.survival?(game.survivalRound?.replay?'arena-replay':'arena-reveal'):
     game.phase==='reveal'&&game.musicGame==='blind'?'blind-reveal':
     game.phase==='reveal'&&game.settings?.bingo?'disco-reveal':
@@ -3380,6 +3408,7 @@ function resetEveningSetup(reused){
   ...structuredClone(newDefaults),version:2,universe:'music',mode:'phone',input:'qcm',effect:'normal',source:'catalog'
  };
  config.mode='phone';delete config.teams;
+config.catalogScope??='all';
  if(!reused||config.musicGame==='soundtrack')delete config.musicGame;
  if(config.musicGame==='progressive'){
   config.musicGame='blind';config.settings=gameSettings({...config.settings,listening:'progressive'});
@@ -4578,7 +4607,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
  if(act==='v2-theme'){if(config.challenge==='lyrics')config.challenge='title';if(config.themes.includes(v)){if(config.themes.length===1){toast('Gardez au moins une ambiance.');return;}config.themes=config.themes.filter(id=>id!==v);}else{if(config.themes.length>=3){toast('Vous pouvez mélanger jusqu’à trois ambiances.');return;}config.themes.push(v);}config.catalogFrom='themes';config.source='catalog';saveConfig();render();}
  if(act==='v2-challenge'){config.challenge=v;if(v==='lyrics')config.source='custom';if(!(['bingo','survival','blind'].includes(config.musicGame)&&['title','artist',...(config.musicGame==='blind'?['both']:[])].includes(v)))config.musicGame=null;saveConfig();render();}
  if(act==='v2-load-themes')await withBusy(loadThemes);
- if(act==='v2-use-catalog'){setupStep='music';if(!activeEvening){view='home';render();toast('Créez une soirée pour utiliser cette sélection.');return;}if(!catalogPool.tracks.length){toast('Ajoutez des titres ou importez une playlist.');return;}selectedPlaylists=[];savePlaylistSelection();config.catalogFrom='explorer';config.source='catalog';config.universe='music';saveConfig();view='setup';render();}
+ if(act==='v2-use-catalog'){setupStep='music';if(!activeEvening){view='home';render();toast('Créez une soirée pour utiliser cette sélection.');return;}if(!catalogPool.tracks.length){toast('Ajoutez des titres ou importez une playlist.');return;}selectedPlaylists=[];savePlaylistSelection();config.catalogScope='all';delete catalogPool.playlistIds;config.catalogFrom='explorer';config.source='catalog';config.universe='music';saveConfig();view='setup';render();}
  if(act==='v2-add-track'){const t=catalogResults.tracks.find(t=>t.id===v);if(t&&!catalogPool.tracks.some(x=>x.id===v)){if(catalogPool.tracks.length>=100){toast('100 titres maximum par sélection.');return;}catalogPool={name:'Ma sélection',tracks:[...catalogPool.tracks,t],themeKey:''};config.catalogFrom='explorer';config.source='catalog';persistPool();saveConfig();render();}}
  if(act==='v2-remove-track'){catalogPool.tracks=catalogPool.tracks.filter(t=>t.id!==v);persistPool();render();}
  if(act==='v2-add-all'){const all=[...new Map([...catalogPool.tracks,...catalogResults.tracks].map(t=>[t.id,t])).values()].slice(0,100);catalogPool={name:'Ma sélection',tracks:all,themeKey:''};config.catalogFrom='explorer';persistPool();saveConfig();render();}

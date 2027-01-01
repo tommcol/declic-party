@@ -1,5 +1,9 @@
 # Rapport des tests
 
+## 1er janvier 2027 — Sources musicales et Tyrolien
+
+Base 6f1abd4, Node 24, données temporaires. Après correction du scénario automatique qui attendait un départage au temps, npm run check a validé 475 tests sur 475. Les 72 contrôles ciblés passent avec les derniers ajustements du classement partagé et du cinéma sans MP3. Chromium a validé la préparation en régie, le changement de source et le comptage sur demande. Audit local sans vulnérabilité signalée. Aucun essai physique Windows ou Batocera ni contrôle du catalogue réel.
+
 ## 1er janvier 2027 — Music Studio, sources de secours
 
 Base a5a8537, Node 24, données isolées. Check général : compilation/syntaxe OK, 472/473 ; gestionnaire Windows en échec sans métadonnées Git dans le dossier reconstruit. Révision locale de test créée, puis 40/40 tests ciblés (Windows inclus) réussis sur les derniers changements. Audit npm : zéro vulnérabilité. OMDb et Deezer simulés ; aucun enrichissement réel déclenché. Voir REPRISE-MISSION.md pour les limites.

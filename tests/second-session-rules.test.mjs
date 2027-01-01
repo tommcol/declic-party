@@ -22,11 +22,11 @@ test('Maillon faible : six extraits, barème fixe, sécurisation uniquement au v
  }
  assert.equal(game.teams[0].score,630);
 });
-test('Tyrolien : tous justes, pas de montée directe, quatrième première place au temps récompensée',()=>{
+test('Tyrolien : tous justes, pas de montée directe, pas de départage au temps',()=>{
  const teams=[{id:'a',position:1,streak:3},{id:'b',position:0,streak:0}];
  const roster=[{id:'1',team:'a'},{id:'2',team:'b'}];
  const result=resolveTyrolienRound(teams,roster,{'1':{correct:true,elapsed:100},'2':{correct:true,elapsed:500}},{levels:6,bonuses:true});
- assert.equal(result.loser,null);assert.equal(result.bonus,'a');assert.equal(result.teams[0].streak,4);assert.deepEqual(result.teams.map(t=>t.position),[1,0]);
+ assert.equal(result.loser,null);assert.equal(result.bonus,null);assert.equal(result.teams[0].streak,0);assert.deepEqual(result.teams.map(t=>t.position),[1,0]);
 });
 test('Intitulé selon catégorie audiovisuelle',()=>{
  assert.match(screenQuestionPrompt(['films']),/^De quel film /);

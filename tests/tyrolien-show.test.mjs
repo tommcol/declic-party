@@ -116,3 +116,10 @@ test('En individuel, le Tyrolien présente les joueurs sans les appeler équipes
   assert.doesNotMatch(text,/équipe/i);
  }
 });
+
+test('Le verdict collectif sépare les montées des chutes',()=>{
+ const game={...base,mountain:{...base.mountain,loser:null,losers:['b','c'],teams:[...teams.slice(0,2),team('c','C',7,true)]}};
+ assert.equal(mountainMoment(game).kind,'group');
+ assert.deepEqual(mountainExplanation(game),['Montée · B — Chute · C']);
+ assert.match(mountainPanel(game,'host',escape,false),/Montée · B — Chute · C/);
+});

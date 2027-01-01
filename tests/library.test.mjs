@@ -309,6 +309,13 @@ test('Le catalogue local croise les filtres, conserve les références et retrou
   const imported=await request('/deezer-import',{id:'123',action:'apply'},'POST',200);
   assert.equal((await request('')).total,5522);
   const tracks=await request('/candidates?playlist='+imported.playlistId);
+  const own=await request('/candidates?playlist=mix&scope=imports');
+  assert.deepEqual(own.tracks.map(t=>t.id).sort(),tracks.tracks.map(t=>t.id).sort());
+  assert.equal((await request('/candidates?playlist=mix&scope=mp3')).tracks.length,0);
+  const eighties=(await request('/candidates?playlist=var&playlist=1980&scope=all')).tracks;
+  assert.ok(eighties.length>0&&eighties.every(t=>t.year>=1980&&t.year<1990&&t.playlists.includes('var')));
+  const filteredOwn=(await request('/candidates?playlist=var&playlist=1980&scope=imports')).tracks;
+  assert.deepEqual(filteredOwn.map(t=>t.id),eighties.filter(t=>own.tracks.some(i=>i.id===t.id)).map(t=>t.id));
   assert.equal(tracks.tracks.length,2);
   assert.ok(tracks.tracks.some(track=>track.deezerId==='12346'&&track.classificationReview===true&&track.classificationSource==='unknown'));
   assert.ok((await request('')).musicClassificationReview>=1);

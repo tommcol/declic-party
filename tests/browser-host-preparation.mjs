@@ -96,6 +96,18 @@ try{
  await sleep(900);
  assert.equal(candidateRequests,0,'La sélection ne doit pas interroger les titres');
  assert.equal(probes,0,'La sélection ne doit pas contrôler les extraits');
+ for(const scope of ['imports','mp3','all']){
+  const button=host.locator('[data-action="gs-source"][data-value="'+scope+'"]');
+  await button.click();
+  assert.equal(await button.getAttribute('aria-pressed'),'true');
+  if(scope==='mp3'){
+   const response=host.waitForResponse(r=>r.url().includes('/api/library/candidates?'));
+   await host.locator('[data-action="gs-count"]').click();
+   assert.equal(new URL((await response).url()).searchParams.get('scope'),'mp3');
+   await host.getByText(/sélection insuffisante/).first().waitFor({timeout:5000});
+  }
+ }
+ assert.equal(probes,0);
  await host.locator('.playlist-chip').first().click();
  await host.locator('[data-key="source"][data-value="demo"]').click();
  await host.locator('.setup-music [data-action="setup-step"][data-value="cast"]').click();

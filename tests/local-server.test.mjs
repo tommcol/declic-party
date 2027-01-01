@@ -520,7 +520,7 @@ test('Le serveur Node synchronise une manche et reprend ses données et alarmes 
  const {state:reveal}=await restoredTv.waitFor(m=>m.state?.mountain&&m.state.phase==='reveal');
  assert.equal(reveal.question.artist,'Déclic Party');
  assert.equal(reveal.history[0].results.filter(player=>player.result.correct).length,3);
- assert.equal(reveal.mountain.teams.filter(team=>team.position===1).length,1);
+ assert.equal(reveal.mountain.teams.filter(team=>team.position===1).length,3);
  leader.send({type:'next',questionId:ty.question.id});
  const {state:recycled}=await restoredTv.waitFor(m=>m.state?.mountain?.round===2);
  assert.equal(recycled.question.id!==ty.question.id,true);

@@ -18,7 +18,7 @@ export function tyrolienView(room, role, player) {
     mode:'phone', phase:g.phase, revision:room.revision, questions:host ? [{}] : [],
     tyrolien:{
       phase:g.phase, levels:g.levels, seconds:g.seconds, bonuses:g.bonuses, teams:g.teams,
-      round:g.round, nextAt:g.nextAt, winner:g.winner, loser:g.loser, target:g.target,
+      round:g.round, nextAt:g.nextAt, winner:g.winner, loser:g.loser, losers:g.losers, draw:g.draw, target:g.target,
       beneficiary:g.beneficiary, results:g.results, eliminated:g.eliminated,
       participants:host ? room.teams.map(({id,name}) => ({id,name,team:g.assignments[id]})) : undefined,
       answered:Object.keys(g.answers || {}).length, votes:Object.keys(g.votes || {}).length,
@@ -29,7 +29,7 @@ export function tyrolienView(room, role, player) {
         answer:host || reveal ? clip.answer : undefined,
         audio:host ? {...clip, id:g.questionId} : undefined} : undefined,
       scores:g.phase==='finished' ? room.teams.map(({id,name}) => ({name,...g.scores[id]}))
-        .sort((a,b)=>(b.points||0)-(a.points||0)||(a.elapsed||0)-(b.elapsed||0)) : undefined
+        .sort((a,b)=>(b.points||0)-(a.points||0)) : undefined
     }
   };
 }
@@ -47,7 +47,7 @@ function openRound(g, now) {
   g.answers = {};
   g.votes = {};
   g.results = [];
-  g.loser = g.target = g.beneficiary = null;
+  g.losers=[];g.draw=false;g.loser = g.target = g.beneficiary = null;
 }
 
 function attack(g, now) {
@@ -69,8 +69,9 @@ function advance(g, players, now) {
     g.nextAt=now+g.seconds*1000;
   } else if (g.phase==='answer') {
     const result = resolveTyrolienRound(g.teams,g.roster,g.answers,g);
-    const before = g.teams.find(team=>team.id===result.loser);
-    if (before?.position===g.levels) g.eliminated.push(before.id);
+    g.losers=result.losers;
+    g.draw=!!result.draw;
+    for(const team of result.teams)if(team.eliminated&&!g.eliminated.includes(team.id))g.eliminated.push(team.id);
     g.teams=result.teams;
     g.results=result.ranking;
     g.loser=result.loser;
@@ -92,7 +93,7 @@ function advance(g, players, now) {
     else {g.phase='vote';g.nextAt=now+10000;}
   } else if (g.phase==='vote') {
     attack(g,now);
-  } else if (g.winner) {
+  } else if (g.winner||g.draw) {
     g.phase='finished';
     g.nextAt=null;
   } else {

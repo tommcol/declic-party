@@ -1,5 +1,9 @@
 # Journal des décisions
 
+## 1er janvier 2027 — Sources musicales et Tyrolien
+
+Chaque équipe active avec une erreur ou une absence monte une seule fois. La manche reste neutre si personne ne répond. Le temps limite la réponse. Quatre manches parfaites de suite en étant seul en tête déclenchent le bonus si activé. Les chutes simultanées partagent leur rang. Les filtres de la régie utilisent les métadonnées existantes.
+
 ## 1er janvier 2027 — Retrait des buzzers USB
 
 Les parties se jouent sur téléphone. Le buzzer tactile du Blind Test reste disponible, ainsi que les sorties audio USB. Les anciens états de buzzers USB ne sont plus jouables et ne pilotent plus la TV. Les données existantes restent lisibles pour l’historique.

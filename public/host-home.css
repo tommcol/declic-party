@@ -413,3 +413,7 @@ body[data-practice=manual] .host-home [aria-label="Jouer en solo"]{display:none}
 .desk-shell .game-picker-grid .game-picker-card.singing-card[data-action=singing-open]{
  grid-column:1/-1;background:radial-gradient(ellipse at 50% 170%,#ab7537,transparent 68%),linear-gradient(115deg,#102743,#21517b,#102743);border-color:#d7ac60;color:#ffe3a2
 }
+
+.catalog-sources{display:flex;flex-wrap:wrap;gap:6px}
+.catalog-sources .btn{flex:1 1 auto;padding:8px 10px;font-size:.88rem}
+.catalog-sources .btn[aria-pressed="true"]{color:#10213b;background:#ffdd91;border-color:#ffdd91}

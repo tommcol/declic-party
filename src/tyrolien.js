@@ -14,21 +14,15 @@ export function rankTyrolienTeams(teams, roster, answers) {
 }
 
 function compareTeams(a, b) {
-  const percentage = b.correct * Math.max(1, a.players) - a.correct * Math.max(1, b.players);
-  if (percentage || !a.correct || !b.correct) return percentage;
-  return a.totalTime * b.correct - b.totalTime * a.correct;
+  return b.correct * Math.max(1, a.players) - a.correct * Math.max(1, b.players);
 }
 
-// The position is decisive; only tied lowest teams enter a speed tiebreak.
-export function resolveTyrolienTiebreak(teams,roster,answers,decisive=false){
+// After twenty rounds only the altitude matters. A tie continues on the next song.
+export function resolveTyrolienTiebreak(teams){
  const active=teams.filter(t=>!t.eliminated);
- if(!active.length)return null;
  const low=Math.min(...active.map(t=>t.position));
  const contenders=active.filter(t=>t.position===low);
- if(contenders.length===1)return contenders[0].id;
- if(!decisive)return null;
- const [first,second]=rankTyrolienTeams(contenders,roster,answers);
- return first?.correct>0&&compareTeams(first,second)!==0?first.id:null;
+ return contenders.length===1?contenders[0].id:null;
 }
 export function moveTyrolien(team, levels) {
   if (team.eliminated) return team;
@@ -36,43 +30,25 @@ export function moveTyrolien(team, levels) {
   return { ...team, position, eliminated: position > levels };
 }
 
-// Attack streaks keep their own ranking. A climb uses every member's time.
-function climbTarget(ranking, roster, answers, deadline, random) {
-  if (ranking.length < 2) return null;
-  let answered = false;
-  const candidates = ranking.filter(row => row.correct < row.players);
-  for (const row of candidates) {
-    row.responseTime = 0;
-    for (const player of roster) {
-      if (player.team !== row.id) continue;
-      const elapsed = answers[player.id]?.elapsed;
-      if (Number.isFinite(elapsed)) answered = true;
-      row.responseTime += elapsed ?? deadline;
-    }
-  }
-  if (!answered && !ranking.some(row => row.correct)) return null;
-  const compare = (a, b) => b.responseTime * a.players - a.responseTime * b.players;
-  candidates.sort(compare);
-  const tied = candidates.filter(row => compare(row, candidates[0]) === 0);
-  if (tied.length < 2) return tied[0]?.id ?? null;
-  return tied[Math.floor(random() * tied.length)].id;
-}
-
-export function resolveTyrolienRound(teams, roster, answers, { levels, bonuses, seconds = 15 }, random = Math.random) {
+export function resolveTyrolienRound(teams, roster, answers, { levels, bonuses }) {
   const ranking = rankTyrolienTeams(teams, roster, answers);
   const first = ranking[0];
-  const winner = ranking.length > 1 && compareTeams(first, ranking[1]) !== 0 ? first.id : null;
-  const loser = climbTarget(ranking, roster, answers, seconds * 1000, random);
-  const moved = teams.map(team => team.id === loser ? moveTyrolien(team, levels) : team);
+  const winner = ranking.length > 1 && first.correct===first.players && compareTeams(first, ranking[1]) !== 0 ? first.id : null;
+  const answered = roster.some(p=>answers[p.id] && ranking.some(row=>row.id===p.team));
+  const losers = answered && ranking.length>1 ? ranking.filter(row=>row.correct<row.players).map(row=>row.id) : [];
+  const loser = losers.length===1 ? losers[0] : null;
+  const moved = teams.map(team => losers.includes(team.id) ? moveTyrolien(team, levels) : team);
   const active = moved.filter(team => !team.eliminated);
+  const fallen=moved.filter(team=>team.eliminated&&losers.includes(team.id));
+  if(fallen.length>1)for(const team of fallen)team.sharedRank=active.length+1;
   if (active.length <= 1) {
-    return { teams: moved, ranking, loser, winner: active[0]?.id ?? null, bonus: null };
+    return { teams: moved, ranking, loser, losers, draw: active.length===0, winner: active[0]?.id ?? null, bonus: null };
   }
   const updated = moved.map(team => ({
     ...team,
     streak: bonuses && !team.eliminated && team.id === winner ? (team.streak || 0) + 1 : 0
   }));
-  return { teams: updated, ranking, loser, winner: null, bonus: updated.find(team => team.streak === 4)?.id ?? null };
+  return { teams: updated, ranking, loser, losers, winner: null, bonus: updated.find(team => team.streak === 4)?.id ?? null };
 }
 
 export function resolveTyrolienAttack(teams, beneficiary, roster, votes, levels, random = Math.random) {

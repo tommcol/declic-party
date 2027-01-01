@@ -1,5 +1,9 @@
 # Reprise de la mission
 
+## 1er janvier 2027 — Sources musicales et Tyrolien
+
+Base show-experience 6f1abd4. Choix de la source musicale dans la régie et montée collective du Tyrolien. Les données de production sont intactes. À observer sur le matériel de soirée avec les fichiers locaux de l’animateur.
+
 ## 1er janvier 2027 — Music Studio, sources de secours
 
 Base show-experience a5a8537. Résultats indépendants conservés malgré la temporisation MusicBrainz, date d’édition Deezer proposée sans écraser l’année originale, OMDb facultatif pour les affiches (clé locale non commerciale, liens disponibles dans les métadonnées). Aucune requête de catalogue réel, aucun appel IA. Voir docs/music-studio.md.

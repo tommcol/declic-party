@@ -23,6 +23,12 @@ Point d'entrée pour les nouveaux développeurs et assistants : [AGENTS.md](../A
 
 La régie crée/récupère une soirée temporaire, sélectionne un jeu puis les playlists compatibles. Le serveur prépare les questions, autorise les commandes de manche, distribue seulement l'état public (et l'état nominatif du joueur à sa propre connexion). Le moteur commun valide les réponses, calcule les scores et produit les classements. Les solutions restent privées jusqu'à leur révélation : `publicGame` et les projections spécialisées sont les frontières à contrôler. La TV consomme l'état et présente le spectacle, elle n'est pas l'arbitre. Les joueurs répondent sur téléphone. Les anciennes sauvegardes de buzzers USB restent dans l’historique et ne pilotent plus la TV ni la régie. La répétition utilise une instance et un dossier séparés. Les huit modes actifs sont Blind test, Bingo, Frise, Reprises, La bonne pochette, Dernier survivant, Maillon faible et Tyrolien ; les anciens modes Cinéma musical et Une seconde sont archivés/retirés de la sélection.
 
+### Source musicale et Tyrolien
+
+La régie transmet `scope` avec les filtres à `/api/library/candidates`. La valeur `all` désigne le catalogue complet, `imports` les références importées et fichiers associés, `mp3` les fichiers locaux disponibles. Sans ce paramètre, Music Studio conserve son réglage. Le serveur applique la source avant le regroupement des doublons. « Croiser » exige une correspondance dans chaque famille de filtres. Le comptage sur demande lit les fiches. Le lancement vérifie les extraits.
+
+Dans le Tyrolien, `losers` contient toutes les équipes en faute et `loser` reste renseigné pour une montée unique. Une chute simultanée donne le même rang aux équipes concernées. Le champ `draw` distingue une égalité finale d’une partie interrompue.
+
 ## Guides de référence
 
 - Règles / parcours : [cahier des charges](../CAHIER-DES-CHARGES.md), [Moteur et soirée](PLATEAUX-ET-CYCLE-SOIREE.md), [navigation](navigation-soiree.md).
