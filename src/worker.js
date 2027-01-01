@@ -182,6 +182,21 @@ async function cartoucheurRoute(req,env,url){
  }
  return json({error:'Méthode non autorisée.'},405);
 }
+// Posters are cached separately from manually selected images. Only attach
+// a cache hit to an identified work of a single type, never to a playlist name.
+function studioPoster(track,posters){
+ if(!track.work||track.workUnconfirmed||track.workPoster||track.gameWorkPoster)return null;
+ const tags=track.playlists||[];
+ const film=tags.includes('films')||tags.includes('disney'),tv=tags.includes('series')||tags.includes('tv')||tags.includes('shows');
+ if(film&&tv||!film&&!tv&&!tags.includes('cartoons'))return null;
+ const poster=posters?.[screenWorkKey(track.work)];
+ return poster?.url?poster:null;
+}
+async function studioPosters(env,library){
+ if(!env.workPosters)return {};
+ try{return (await env.workPosters.status(await library.screenPosterInventory())).posters||{};}
+ catch{return {};}
+}
 async function verificationStep(owner,env,url,allowed){
  const library=env.MUSIC_LIBRARY.getByName(owner);
    if(verificationBusy.size)return {error:"Une vérification est déjà en cours."};
@@ -266,7 +281,7 @@ async function verificationStep(owner,env,url,allowed){
     if(!allowed())return {job:next.job};
     const result=await library.verificationFinish(next.job.id,next.job.cursor,expected,results);
     // Reuse the persistent relation cache; never look up without a reliable recording code.
-    if(t&&next.fields?.some(f=>['identity','identifiers','year'].includes(f))&&env.musicAssistant&&allowed()){
+    if(result.job?.status!=='paused'&&t&&next.fields?.some(f=>['identity','identifiers','year'].includes(f))&&env.musicAssistant&&allowed()){
      try{const item=await library.musicRelationTrack(t.id);if(item?.isrc&&!item.result&&!item.confirmedCover){const relation=await env.musicAssistant.musicBrainzVersions(item);if(allowed())await library.saveMusicRelations(item.id,item.isrc,relation,item);}}catch{/* External lookup unavailable; no invented relation. */}
     }
     return result;
@@ -291,7 +306,7 @@ async function automationRun(owner,task,allowed,env){
    catch(error){
     const attempts=(task.attempts||0)+1;
     if(attempts>3)throw error;
-    return {paused:true,attempts,autoResumeAt:Date.now()+60000*attempts,pauseReason:'MusicBrainz indisponible. Reprise sur le même titre.'};
+    return {paused:true,attempts,autoResumeAt:Math.max(error.retryAt||0,Date.now()+60000*attempts),pauseReason:'MusicBrainz indisponible. Reprise sur le même titre.'};
    }
    if(!allowed())return {};
    await library.saveMusicRelations(item.id,item.isrc,result,item);
@@ -704,7 +719,14 @@ async function libraryRoute(req,env,url){
     const result=await env.musicAssistant.studio(action,{offset:url.searchParams.get('offset')||0,localId:url.searchParams.get('localId')||''});
     if(action==='library-status'){
      const snapshot=await library.qualitySnapshot();
-     return json({...result,lyrics:env.musicAssistant.karaokeList().map(({localId,available,status})=>({localId,available,status})),quality:snapshot.rows.map(r=>({id:r.id,isrc:r.isrc,audioStatus:r.records.audio.status,excerpt:r.excerpt,review:r.duplicate||r.classificationReview||r.workUnconfirmed||Object.entries(r.records).some(([field,v])=>field!=='mp3'&&!['verified','manual','not-applicable'].includes(v.status))}))});
+     const posters=await studioPosters(env,library);
+     const quality=snapshot.rows.map(r=>{
+      const poster=studioPoster(r,posters);
+      const review=r.duplicate||r.classificationReview||r.workUnconfirmed||Object.entries(r.records).some(([field,v])=>
+       field!=='mp3'&&!(field==='poster'&&poster)&&!['verified','manual','not-applicable'].includes(v.status));
+      return {id:r.id,...(poster?{workPoster:poster.url}:{}),isrc:r.isrc,audioStatus:r.records.audio.status,excerpt:r.excerpt,review};
+     });
+     return json({...result,lyrics:env.musicAssistant.karaokeList().map(({localId,available,status})=>({localId,available,status})),quality});
     }
     if(action==='status'){
      const evening=await env.ROOMS.getByName('host:'+await digest(credential)).evening('GET',{});
@@ -724,7 +746,9 @@ async function libraryRoute(req,env,url){
      target=await library.cardTrack(data.targetId);
      if(!target||target.revision!==data.revision||target.track.localFile)return json({error:'Fiche modifiée ou MP3 déjà associé.'},409);
     }
-    const track=await env.musicAssistant.uploadTrack(data.bytes);
+    const format=data.format??'mp3';
+    if(format!=='mp3'&&(!target||!['wav','flac'].includes(format)))return json({error:'Format audio invalide.'},400);
+    const track=await env.musicAssistant.uploadTrack(data.bytes,format==='mp3'?null:{format,title:target.track.title,artist:target.track.artist});
     if(target){
      if(env.eveningActive?.())return json({error:'Fichier importé, association suspendue pendant la soirée.'},409);
      const result=await library.studioAssociateLocal(data.targetId,track.localId,data.revision);
@@ -773,6 +797,8 @@ async function libraryRoute(req,env,url){
    const id=url.searchParams.get('id');if(!id||id.length>360)return json({error:'Titre invalide.'},400);
    const card=await library.cardTrack(id);if(!card)return json({error:'Titre introuvable.'},404);
    const evening=await env.ROOMS.getByName('host:'+await digest(credential)).evening('GET',{});
+   const poster=card.track.work?studioPoster(card.track,await studioPosters(env,library)):null;
+   if(poster)card.track={...card.track,workPoster:poster.url,workPosterSource:poster.source};
    let analysis=null,analysisError=null;
    if(card.localId&&env.musicAssistant){try{analysis=await env.musicAssistant.studio('card',{localId:card.localId});}catch(error){analysisError=error.message;}}
    return json({...card,karaoke:card.localId?env.musicAssistant?.karaoke?.info(card.localId):{status:'MP3 complet manquant'},analysis,analysisError,eveningActive:Boolean((env.eveningActive?.()??Boolean(evening.body?.active)))});

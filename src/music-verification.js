@@ -75,7 +75,7 @@ export function shouldVerify(record,mode,now=Date.now()){
 export function recordResult(previous,outcome,signature,now=Date.now()){
  if(!verificationStatuses.has(outcome.status))throw Error('État de vérification inconnu.');
  const attempts=(previous?.attempts||0)+1;
- return {...outcome,signature,attempts,at:new Date(now).toISOString(),nextAt:outcome.status==='temporary-error'?now+Math.min(7*86400000,300000*2**Math.min(11,attempts-1)):0};
+ return {...outcome,signature,attempts,at:new Date(now).toISOString(),nextAt:outcome.status==='temporary-error'?Math.max(outcome.retryAt||0,now+Math.min(7*86400000,300000*2**Math.min(11,attempts-1))):0};
 }
 export function verificationCompareValue(current,found,source='Deezer'){
  if(!verificationPresent(found))return {status:'missing',source,detail:'Information non trouvée'};

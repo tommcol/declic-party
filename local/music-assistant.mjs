@@ -73,15 +73,28 @@ function musicBrainzRequest(path,params){
  const key=path+'?'+new URLSearchParams(params);
  return cachedLookup(mbCache,key,()=>queuedMusicBrainzRequest(path,params));
 }
+export function musicBrainzRetryAt(value,now=Date.now()){
+ const raw=String(value??'').trim();
+ const deadline=/^\d+$/.test(raw)?now+Number(raw)*1000:Date.parse(raw);
+ return Math.max(now+60000,Number.isSafeInteger(deadline)?deadline:0);
+}
+function respectMusicBrainzLimit(){
+ if(musicBrainzCooldown>Date.now())throw Object.assign(Error('MusicBrainz temporairement limité.'),{retryAt:musicBrainzCooldown});
+}
 function queuedMusicBrainzRequest(path,params){
  const task=musicBrainzTail.then(async()=>{
+  respectMusicBrainzLimit();
   await new Promise(resolve=>setTimeout(resolve,Math.max(0,1100-(Date.now()-musicBrainzLast))));
-  if(musicBrainzCooldown>Date.now())throw Error("MusicBrainz temporairement limité.");
+  respectMusicBrainzLimit();
   musicBrainzLast=Date.now();
   const url=new URL('https://musicbrainz.org/ws/2/'+path);
   url.search=new URLSearchParams({...params,fmt:'json'});
   const response=await fetch(url,{headers:{'User-Agent':'DeclicParty/0.8 (https://github.com/tommcol/declic-party)'},signal:AbortSignal.timeout(10000),redirect:'error'});
-  if([403,429,503].includes(response.status))musicBrainzCooldown=Date.now()+Math.min(3600000,Math.max(60000,(Number(response.headers.get('Retry-After'))||60)*1000));
+  if([403,429,503].includes(response.status)){
+   musicBrainzCooldown=musicBrainzRetryAt(response.headers.get('Retry-After'));
+   await response.body?.cancel().catch(()=>{});
+   throw Object.assign(Error('MusicBrainz indisponible (HTTP '+response.status+').'),{retryAt:musicBrainzCooldown});
+  }
   if(!response.ok)throw Error('MusicBrainz indisponible (HTTP '+response.status+').');
   const reader=response.body.getReader(),chunks=[];let size=0;
   try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>2*1024*1024){await reader.cancel();throw Error('Réponse MusicBrainz trop volumineuse.');}chunks.push(value);}}finally{reader.releaseLock();}
@@ -286,15 +299,29 @@ export function createMusicAssistant(directory,options={}){
    return {configured:true,total:paths.length,added,changed,removed,unchanged,issues};
   }finally{scanBusy=false;}
  }
- async function uploadTrack(bytes){
+ async function uploadTrack(bytes,conversion=null){
   if(busy()||priorityBlocked())throw Error('Traitement en cours. Réessayer après la soirée.');
   if(typeof bytes!=='string'||!bytes||/[^A-Za-z0-9+/=]/.test(bytes))throw Error('MP3 invalide.');
-  const raw=Buffer.from(bytes,'base64');
+  let raw=Buffer.from(bytes,'base64');
   if(!raw.length||raw.length>23*1024**2)throw Error('Taille MP3 invalide.');
   folderBusy=true;
   try{
    const folder=root||join(directory,'imports-mp3');
    if(!root)await mkdir(folder,{recursive:true});
+   if(conversion){
+    const {format,title,artist}=conversion;
+    if(!['wav','flac'].includes(format)||!title||!artist)throw Error('Conversion audio invalide.');
+    const input=join(await realpath(folder),'.source-'+randomBytes(16).toString('hex')+'.tmp');
+    await writeFile(input,raw,{flag:'wx',mode:0o600});
+    try{
+     const {stdout}=await run('ffmpeg',['-nostdin','-v','error','-xerror','-protocol_whitelist','file','-f',format,'-i',input,
+      '-map','0:a:0','-map_metadata','-1','-metadata','title='+title,'-metadata','artist='+artist,
+      '-ac','2','-ar','44100','-codec:a','libmp3lame','-b:a','192k','-f','mp3','pipe:1'],
+      {timeout:45000,encoding:'buffer',maxBuffer:23*1024**2,windowsHide:true});
+     raw=stdout;
+    }catch(err){throw Error(err.code==='ENOENT'?'FFmpeg requis pour la conversion.':'Conversion impossible. Vérifie le format et la taille du fichier.');}
+    finally{await unlink(input);}
+   }
    const path=join(await realpath(folder),'studio-'+createHash('sha256').update(raw).digest('hex')+'.mp3');
    const tmp=join(dirname(path),'.studio-'+randomBytes(16).toString('hex')+'.tmp');
    await writeFile(tmp,raw,{flag:'wx',mode:0o600});

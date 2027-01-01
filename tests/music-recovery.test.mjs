@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtemp,rm} from 'node:fs/promises';
+import {mkdtemp,rm,readFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {buildLocal} from '../build.mjs';
@@ -56,4 +56,70 @@ test('SQLite : autre édition avec ISRC identique, album préservé et recherche
  assert.equal(call('musicRelationTrack',noCode).result.status,'found');
  queue.command(owner,{action:'enqueue-library',scope:'selection',ids:[id],fields:['audio'],retry:true,immediate:true});
  assert.equal(queue.view(owner).tasks[0].mode,'retry');
+});
+
+import {studioImportBatches} from '../public/music-workspace.js';
+import {musicBrainzRetryAt,createMusicAssistant} from '../local/music-assistant.mjs';
+import {execFileSync} from 'node:child_process';
+test('Un fichier ou plusieurs : lots automatiques et doublons entre lots bloqués',()=>{
+ const schema='declic-classification-patch-v2';
+ const corrections=Array.from({length:322},(_,i)=>({id:'s'+i,changes:{deezerId:String(i+1)}}));
+ const batches=studioImportBatches([{schema,corrections}]);
+ assert.equal(batches.length,13);
+ assert.deepEqual(batches.flatMap(b=>b.corrections),corrections);
+ assert.deepEqual(studioImportBatches(batches),batches);
+ assert.throws(()=>studioImportBatches([...batches,{schema,corrections:[{id:'other',changes:{deezerId:'1'}}]}]),/Doublon/);
+ assert.throws(()=>studioImportBatches([...batches,batches[0]]),/Doublon/);
+});
+test('MusicBrainz : Retry-After en secondes ou date HTTP, attente minimale',()=>{
+ const now=Date.parse('2026-01-01T10:00:00Z');
+ assert.equal(musicBrainzRetryAt('180',now),now+180000);
+ assert.equal(musicBrainzRetryAt('Thu, 01 Jan 2026 10:02:00 GMT',now),now+120000);
+ assert.equal(musicBrainzRetryAt(null,now),now+60000);
+});
+test('Import répété : même identifiant complété, affiche associée, reprise du même titre',async t=>{
+ await buildLocal();const {MusicLibrary,default:worker,importedScreenCredit}=await import('../dist/local-worker.mjs');
+ const dir=await mkdtemp(join(tmpdir(),'studio-reimport-')),storage=openStorage(dir,()=>{});
+ t.after(async()=>{storage.close();await rm(dir,{recursive:true,force:true});});
+ const call=(method,...args)=>storage.library('test',true,state=>new MusicLibrary({storage:state},{DECLIC_LOCAL:'true'})[method](...args));
+ const song={providerId:'21234',title:'Thème de test',artist:'Interprète test',isrc:'FRZZZ2600002',artwork:'https://e-cdn-images.dzcdn.net/images/cover/test/250x250.jpg',hasPreview:true};
+ const add=s=>call('importDeezer',{id:'456',name:'Films',songs:[s]});
+ const id=add(song).rows[0].id;
+ assert.equal(importedScreenCredit(song),null);
+ const full={...song,album:'Muriel (Original Motion Picture Soundtrack)',durationSeconds:123,metadataComplete:true,genreLabels:['Pop']};
+ assert.equal(add(full).repaired,1);assert.equal(add(full).repaired,0);
+ const track=call('cardTrack',id).track;
+ assert.equal(track.album,full.album);assert.equal(track.durationSeconds,123);assert.equal(track.work,'Muriel');
+ const posters={muriel:{url:'https://example.org/affiche.jpg'}};
+ const fetchCard=async changes=>{
+  const env={DECLIC_LOCAL:'true',ROOMS:{getByName:()=>({evening:async()=>({body:{}})})},
+   MUSIC_LIBRARY:{getByName:()=>({cardTrack:()=>({track:{...track,...changes}}),screenPosterInventory:()=>[]})},
+   workPosters:{status:async()=>({posters})}};
+  const response=await worker.fetch(new Request('http://localhost/api/library/track-card?id='+encodeURIComponent(id),{headers:{authorization:'Bearer '+'a'.repeat(64)}}),env);
+  assert.equal(response.status,200);return (await response.json()).track;
+ };
+ assert.equal((await fetchCard({})).workPoster,posters.muriel.url);
+ assert.equal((await fetchCard({workPoster:'manual'})).workPoster,'manual');
+ assert.ok(!(await fetchCard({workUnconfirmed:true})).workPoster);
+ assert.equal(call('allTracks').filter(r=>r.id===id).length,1);
+ const job=call('verificationStart','force',null,['year'],[id],{taskId:'test',settings:{}}).job;
+ assert.deepEqual(job.currentFields,['year']);
+ const next=call('verificationNext'),expected={year:next.records.year.signature};
+ const retryAt=Date.now()+65000;
+ const paused=call('verificationFinish',job.id,0,expected,{year:{status:'temporary-error',retryAt,source:'MusicBrainz'}}).job;
+ assert.equal(paused.retryAt,retryAt);assert.equal(paused.cursor,0);assert.equal(paused.processed,0);
+ call('verificationControl','resume');
+ const done=call('verificationFinish',job.id,0,expected,{year:{status:'verified',source:'MusicBrainz',detail:'test'}}).job;
+ assert.equal(done.status,'done');assert.equal(done.counts.year.verified,1);
+});
+test('Sources locales WAV et FLAC : conversion de silence sans fichier musical externe',async t=>{
+ try{execFileSync('ffmpeg',['-version']);execFileSync('ffprobe',['-version']);}catch{return t.skip('FFmpeg absent');}
+ const dir=await mkdtemp(join(tmpdir(),'studio-convert-'));
+ t.after(()=>rm(dir,{recursive:true,force:true}));
+ const app=createMusicAssistant(dir);
+ for(const format of ['wav','flac']){
+  const source=join(dir,'test.'+format);execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','anullsrc','-t','2','-f',format,source]);const bytes=await readFile(source);
+  const row=await app.uploadTrack(bytes.toString('base64'),{format,title:'Silence '+format,artist:'Test'});
+  assert.equal(row.title,'Silence '+format);assert.ok(app.hasAudio(row.localId));
+ }
 });

@@ -82,7 +82,7 @@ export function createDesk({root,escape:e,button,request,preview,selection,compl
  <div class="msearch"><input type="text" aria-label="Recherche musicale" placeholder="Rechercher un titre, un artiste, un groupe…" maxlength="160">
  ${action('Titre','field','title')}${action('Artiste','field','artist')}
  <select title="Trier par" aria-label="Trier par" data-order><option value="title">Titre (A–Z)</option><option value="desc">Titre (Z–A)</option><option value="artist">Artiste</option><option value="year">Année</option></select>
- <select aria-label="Information à contrôler" data-gap><option value="">Tous les champs</option><option value="isrc">Sans ISRC</option><option value="album">Sans album</option><option value="artwork">Sans pochette</option><option value="year">Sans année</option><option value="audio">Sans source audio</option><option value="unchecked">Extrait à contrôler</option><option value="lyrics">MP3 sans paroles</option></select>
+ <select aria-label="Information à contrôler" data-gap><option value="">Tous les champs</option><option value="isrc">Sans ISRC</option><option value="album">Sans album</option><option value="artwork">Sans pochette</option><option value="poster">Sans affiche</option><option value="year">Sans année</option><option value="audio">Sans source audio</option><option value="unchecked">Extrait à contrôler</option><option value="lyrics">MP3 sans paroles</option></select>
  <select aria-label="Catégorie" data-list><option value="">Toutes les catégories</option>${category()}</select></div>
  <div class="malpha">${letters.map(l=>action(l==='#'?'0–9':l||'Tout','alpha',l)).join('')}</div>
  <div class="mfilters"></div><div role="status" data-library-message></div>
@@ -171,6 +171,7 @@ export function createDesk({root,escape:e,button,request,preview,selection,compl
  function draw(){
  const words=fold(query).split(/\s+/).filter(Boolean);
  const matchesGap=t=>!gap|| (gap==='audio'?!t.localFile&&!t.excerpt&&!preview(t)?.url:
+  gap==='poster'?Boolean((t.work||t.playlists?.some(p=>['films','series','shows','disney','cartoons','tv'].includes(p)))&&!t.workPoster&&!t.gameWorkPoster):
   gap==='unchecked'?t.excerpt&&t.audioStatus!=='verified':gap==='lyrics'?t.localFile&&!t.hasLyrics:!t[gap]);
  const rows=tracks.filter(r=>matchesGap(r.t)&&(!letter||r[field+'Initial']===letter)&&(!list||list==='mix'||r.t.playlists?.includes(list)||r.t.customLists?.includes(list))&&words.every(w=>r.text.includes(w)));
  const counts=filters.map(()=>0);counts[0]=rows.length;
@@ -185,10 +186,10 @@ export function createDesk({root,escape:e,button,request,preview,selection,compl
  $('.mfilters').innerHTML=filters.map((f,i)=>action(f+' ('+counts[i]+')','filter',i,'class="s'+i+'" aria-pressed="'+(filter===i)+'"'+(i===5?' title="Aucun MP3 local, même si un extrait est disponible"':''))).join('')+(selection.size?action('＋ Playlist','playlist')+action('Effacer · '+selection.size,'clear')+action('Supprimer · '+selection.size,'remove'):'')+action('Compléter · '+(selection.size||active.length),'complete','','class="gold"');
  const pane=$('[data-browse-content]'),scroll=pane.firstChild?.scrollTop||0;
  pane.innerHTML='<div class="mrows"><table><thead><tr><th><input type="checkbox" aria-label="Sélectionner tous les résultats" data-do="all" '+(active.length&&active.every(t=>selection.has(t.id))?'checked':'')+'></th><th>Pochette</th><th>Écoute</th><th>Titre</th><th>Artiste / Groupe</th><th>Année</th><th>Catégories</th><th>Statut</th><th>Favori</th></tr></thead><tbody>'+result.slice(page*50,page*50+50).map(({t,state,reason,tags})=>{
- const id=e(t.id);
+ const id=e(t.id),poster=t.workPoster||t.gameWorkPoster;
  return `<tr><td><input aria-label="Sélectionner ${e(t.title)}" type="checkbox" data-do="pick" value="${id}" ${selection.has(t.id)?'checked':''}></td><td>${t.artwork?'<img loading="lazy" alt="" src="'+e(t.artwork)+'">':'♫'}</td>
  <td>${action('▷','play',t.id,'aria-label="Écouter '+e(t.title)+'" '+(preview(t)?.url?'':'disabled'))}</td>
- <td><button data-library="edit-music" value="${id}">${e(t.title)}</button></td><td>${e(t.artist)}</td><td>${Number(t.year)||'—'}</td><td>${tags.map(tag=>'<small>'+e(tag)+'</small>').join('')}</td>
+ <td>${poster?'<img loading="lazy" alt="" title="'+e('Affiche · '+(t.work||t.title))+'" style="display:inline-block;width:25px;height:37px;object-fit:contain;vertical-align:middle;margin-right:6px" src="'+e(poster)+'">':''}<button data-library="edit-music" value="${id}">${e(t.title)}</button></td><td>${e(t.artist)}</td><td>${Number(t.year)||'—'}</td><td>${tags.map(tag=>'<small>'+e(tag)+'</small>').join('')}</td>
  <td>${action(['','✓ ','! ','× '][state]+e(reason),'single',t.id,'class="s'+state+'" title="Compléter cette fiche"')}</td><td>${action(favorites.has(t.id)?'★':'☆','star',t.id,'aria-label="Favori"')}</td></tr>`
  }).join('')+'</tbody></table>'+(active.length?'':'<p>'+(catalogMode==='custom'&&!tracks.length?'Catalogue personnalisé vide : importez une playlist Deezer, ajoutez des titres via ＋ Deezer ou importez des MP3. Le catalogue intégré reste conservé.':'Aucun titre pour ces critères.')+'</p>')+'</div><div class="mpage">'+action('‹','page',-1,page?'':'disabled')+' '+(page+1)+' / '+(last+1)+' '+action('›','page',1,page===last?'disabled':'')+'</div>';
  if(page===Number(pane.dataset.page))pane.firstChild.scrollTop=scroll;

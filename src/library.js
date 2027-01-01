@@ -12,6 +12,19 @@ import {classifyMusicRecord,buildArtistGenreIndex,classifyGenreLabels} from './m
 import {cleanScreenWorkTitle,screenWorkKey} from '../public/screen-titles.js';
 
 const catalogueArtists=[...LIBRARY_ARTISTS,...LIBRARY_ADDED_ARTISTS];
+// Only use a soundtrack explicitly naming a unique, curated film or series.
+const soundtrackWorks=new Map();
+for(const [work,tags,source] of SCREEN_WORKS){
+ if(!tags.some(t=>['films','series','disney','cartoons'].includes(t)))continue;
+ const key=screenWorkKey(work),prior=soundtrackWorks.get(key);
+ soundtrackWorks.set(key,prior===null||prior&&prior.work!==work?null:{work,tags,source});
+}
+export function importedScreenCredit(song){
+ const direct=screenWorkByRecording.get(song.artist+'|'+song.title)||disneyAlbumCredit(song.album,song.albumLabel);
+ if(direct)return direct;
+ const match=String(song.album||'').match(/^(.+?)\s*(?:[-–—:(]|\[)\s*(?:original (?:motion picture |television |film )?soundtrack|bande originale (?:du film|de la série)|ost)\s*[)\]]?$/iu);
+ return match?soundtrackWorks.get(screenWorkKey(match[1]))||null:null;
+}
 const screenPlaylistTags=new Set(['films','series','cartoons','tv','shows','disney','ads']);
 
 const librarySources = {
@@ -223,8 +236,11 @@ function importIdentityIndex(tracks,previews){
     return {id:item.id,item,conflict:true};
    }
    const manual=previews.get(item.id)?.status==='manual'||item.deezerAssociation;
+   const extra=(!item.album&&song.album)||(!item.durationSeconds&&song.durationSeconds)||
+    (!item.releaseYear&&song.releaseYear)||(!item.genreLabels?.length&&song.genreLabels?.length)||
+    (!item.work&&importedScreenCredit(song))||(mode==='playlist'&&!item.album&&!song.album);
    const repair=mode!=="compare"&&!manual&&(!existingProvider||String(existingProvider)===String(song.providerId))&&
-    ((!item.isrc&&(mode==='playlist'||song.isrc)&&!item.protectedFields?.includes('isrc'))||(!item.hasPreview&&(mode==='playlist'||song.hasPreview)&&!previews.get(item.id)?.provider_id)||(!item.artwork&&song.artwork));
+    (extra||(!item.isrc&&(mode==='playlist'||song.isrc)&&!item.protectedFields?.includes('isrc'))||(!item.hasPreview&&(mode==='playlist'||song.hasPreview)&&!previews.get(item.id)?.provider_id)||(!item.artwork&&song.artwork));
    return {id:item.id,item,alreadyLinked:Boolean(existingProvider)&&!repair};
   }
   return {id:rawId,item:null};
@@ -534,8 +550,8 @@ export class MusicLibrary extends DurableObject {
  }
  verificationView(job=this.verificationJob()){
   if(!job)return null;
-  const current=job.automation?.settings?.studioPipeline&&job.cursor<job.queueLength?this.verificationEntry(job.cursor):null;
-  return {...job,remaining:Math.max(0,job.total-job.processed),tracksRemaining:job.queueLength-job.cursor,...(current?{currentTitle:current.title,currentId:current.id}:{})};
+  const current=job.automation&&job.cursor<job.queueLength?this.verificationEntry(job.cursor):null;
+  return {...job,remaining:Math.max(0,job.total-job.processed),tracksRemaining:job.queueLength-job.cursor,...(current?{currentTitle:current.title,currentId:current.id,currentFields:current.fields}:{})};
  }
  seriesState(){
   if(!this.db.exec("SELECT 1 FROM sqlite_master WHERE type='table' AND name='library_series'").toArray().length)return null;
@@ -706,7 +722,7 @@ export class MusicLibrary extends DurableObject {
    this.db.exec('CREATE TABLE IF NOT EXISTS library_verification_queue (position INTEGER PRIMARY KEY,data TEXT NOT NULL)');
    this.db.exec('CREATE TABLE IF NOT EXISTS library_verification_shared (key TEXT PRIMARY KEY,data TEXT NOT NULL)');
    this.db.exec('DELETE FROM library_verification_queue');this.db.exec('DELETE FROM library_verification_shared');
-   const titles=automation?.settings?.studioPipeline?new Map(items.map(({track:t})=>[t.id,t.title+' — '+t.artist])):null;
+   const titles=automation?new Map(items.map(({track:t})=>[t.id,t.title+' — '+t.artist])):null;
    for(const [index,entry] of plan.queue.entries())this.db.exec('INSERT INTO library_verification_queue VALUES (?,?)',index,JSON.stringify(titles?{...entry,title:titles.get(entry.id)}:entry));
    for(const [key,value] of Object.entries(shared))this.db.exec('INSERT INTO library_verification_shared VALUES (?,?)',key,JSON.stringify(value));
    this.verificationSaveJob(job);this.db.exec('COMMIT');
@@ -782,10 +798,11 @@ export class MusicLibrary extends DurableObject {
   if(!existing)return {error:'Playlist non importée.'};
   const known=new Set(existing.ids),additions=report.rows.filter(r=>!known.has(r.id)&&['existing','new'].includes(r.status));
   // Existing import is additive; never reinsert intentionally skipped tracks or resolve conflicts.
-  if(!additions.length||report.conflicts||report.previouslySkipped.length||report.excluded)return {added:0,review:!!(report.conflicts||report.previouslySkipped.length||report.excluded),report};
+  const repairs=report.rows.some(r=>r.status==='existing'&&!r.alreadyLinked);
+  if((!additions.length&&!repairs)||report.conflicts||report.previouslySkipped.length||report.excluded)return {added:0,review:!!(report.conflicts||report.previouslySkipped.length||report.excluded),report};
   const job=this.deezerJob();if(job&&!['done'].includes(job.stage))return {added:0,review:true,report};
   const result=this.importDeezer(source);
-  return result?{added:additions.length,review:false,report}:{added:0,review:true,report};
+  return result?{added:additions.length,review:false,report:result}:{added:0,review:true,report};
  }
  automationSnapshot(id){
   const tables=['library_verification','library_verification_values','library_preview','library_preview_status','library_preview_retry'];
@@ -816,6 +833,14 @@ export class MusicLibrary extends DurableObject {
   const job=this.verificationJob();
   if(!job||job.id!==jobId||job.cursor!==cursor)return {error:'Recherche modifiée.'};
   if(job.automation&&job.status!=='running')return {job:this.verificationView(job)};
+  // One deferred retry per title when a provider explicitly asks us to wait.
+  // Leave the cursor and counters untouched until the retry has completed.
+  const resumeAt=Math.max(0,...Object.values(outcomes).filter(r=>r.status==='temporary-error'&&r.source?.startsWith('MusicBrainz')).map(r=>r.retryAt||0));
+  if(job.automation&&resumeAt>Date.now()&&job.deferredCursor!==cursor){
+   job.deferredCursor=cursor;job.status='paused';job.retryAt=resumeAt;
+   job.pauseReason='MusicBrainz temporairement limité. Reprise automatique sur ce titre.';
+   this.verificationSaveJob(job);return {job:this.verificationView(job)};
+  }
   const entry=this.verificationEntry(cursor),card=this.exclusions().has(entry.id)?null:this.verificationCard(entry.id);
   const before=job.automation?this.automationSnapshot(entry.id):null;
   const old=this.verificationRow(entry.id)||{records:{},values:{}};
@@ -1363,7 +1388,7 @@ export class MusicLibrary extends DurableObject {
     'tags = liste complète des catégories musicales éditables après correction; conserve les tags valides existants, ajoute uniquement ceux justifiés. Plusieurs genres sont possibles. fr/intl représentent les catégories éditoriales français/francophone et international; ne déduis pas la langue ou l’origine du seul nom. Les catégories ambiance/hits demandent une justification documentée et non le seul genre.',
     'screenTags = liste complète des catégories écran après correction; fournir work (œuvre exacte) avec toute modification de screenTags ou work. Ne confonds pas reprise, usage dans un film et chanson créée pour un film. Disney/Pixar uniquement sur association confirmée.',
     'Utilise les champs éditables de reference. Pour les métadonnées descriptives (album, langue, pays, genres, thème, etc.), propose seulement des valeurs sourcées et jamais nulles. Pour la difficulté (easy, medium, hard) et la popularité (niche, known, hit), indique qu’il s’agit d’estimations éditoriales. Ne confonds pas les dates de sortie et les dates d’enregistrement.',
-    'Pour compléter un extrait ou une pochette manquants, propose changes.deezerId (identifiant numérique sous forme de chaîne) et/ou changes.artwork=true. Si une pochette est demandée sans deezerId, le studio utilisera l’identifiant déjà associé. Cite la page Deezer du titre exact. Le studio vérifiera les métadonnées officielles et construira une adresse stable d’extrait si disponible ; aucune URL audio directe ou pochette arbitraire n’est acceptée. Ne propose pas de remplacer un média déjà présent. Maximum 25 références Deezer distinctes par fichier de retour (fractionne au besoin).',
+    'Pour compléter un extrait ou une pochette manquants, propose changes.deezerId (identifiant numérique sous forme de chaîne) et/ou changes.artwork=true. Si une pochette est demandée sans deezerId, le studio utilisera l’identifiant déjà associé. Cite la page Deezer du titre exact. Le studio vérifiera les métadonnées officielles et construira une adresse stable d’extrait si disponible ; aucune URL audio directe ou pochette arbitraire n’est acceptée. Ne propose pas de remplacer un média déjà présent. Un seul fichier de retour suffit. Le studio traite les références par lots automatiques.',
     'Ne modifie pas les identifiants internes, fichiers MP3, exclusions, playlists personnalisées, catégories mix, relations original/reprise ou paramètres de jeu. Signale les doublons, autres versions et médias déjà présents mais suspects dans observations. Aucun téléchargement audio.',
     'Respecte les corrections manuelles; une contradiction documentée doit rester une observation. Ne transforme pas une valeur inconnue en supposition. Les sources doivent étayer tous les champs modifiés. Les corrections incertaines doivent être signalées et non appliquées automatiquement.'
    ],
@@ -1639,7 +1664,8 @@ export class MusicLibrary extends DurableObject {
    const status=conflict?'conflict':excluded.has(id)?'excluded':seen.has(id)?'duplicate':known?'existing':'new';
    const resolveByIsrc=Boolean(conflict&&known?.isrc&&!song.isrc&&!known.hasPreview&&!known.deezerAssociation&&!known.rejectedVersions?.includes(song.providerId)&&!excluded.has(id)&&recordingKey(song.title,song.artist)===recordingKey(known.title,known.artist));
    const existingInLibrary=active.has(aliases.get(id)||id);
-   rows.push({...song,id,alternatePreview,resolveByIsrc,sourceTitle:song.title,sourceArtist:song.artist,...(known?{title:known.title,artist:known.artist}:{}),status,existingInLibrary,existingPlaylists:existingInLibrary?memberships(id):[],needsDetails:!alreadyLinked&&(!song.isrc||!song.hasPreview),
+   rows.push({...song,id,alternatePreview,resolveByIsrc,sourceTitle:song.title,sourceArtist:song.artist,...(known?{title:known.title,artist:known.artist}:{}),status,existingInLibrary,existingPlaylists:existingInLibrary?memberships(id):[],needsDetails:!alreadyLinked&&(!song.isrc||!song.hasPreview||!song.album||!song.durationSeconds),
+    hadAlbum:!!known?.album,hadDuration:!!known?.durationSeconds,hadWork:!!known?.work,hadGenres:!!known?.genreLabels?.length,hadReleaseYear:!!known?.releaseYear,
     hadPreview:!!(known&&this.previewInfo(previewRows,known).preview),hadIsrc:!!known?.isrc,hadArtwork:!!known?.artwork,
     alreadyLinked:Boolean(alreadyLinked),mp3Present:!conflict&&Boolean(known?.localId&&this.musicAssistant?.hasAudio(known.localId))});
    if(!['conflict','excluded'].includes(status)){
@@ -1671,7 +1697,14 @@ export class MusicLibrary extends DurableObject {
     continue;
    }
    if(known.has(song.id)){
-    const item=known.get(song.id);if(!item.deezerId)item.metadataChecked=false;item.deezerId||=song.providerId;item.deezerAlbumId||=song.albumId;item.album||=song.album;item.artwork||=song.artwork;item.explicit??=song.explicit;item.hasPreview=Boolean(item.hasPreview||song.hasPreview);item.durationSeconds??=song.durationSeconds;item.isrc||=song.isrc;item.releaseYear||=song.releaseYear||song.proposedYear||null;item.releaseType||=song.releaseType||null;item.albumArtist||=song.albumArtist||null;
+    const item=known.get(song.id);
+    const credit=!item.work&&importedScreenCredit(song);
+    if(credit){
+     item.work=credit.work;item.workSource=credit.source;item.workUnconfirmed=false;
+     item.playlists=[...new Set([...item.playlists,...credit.tags])];
+     item.search=normalizeLibraryText(item.title+' '+item.artist+' '+item.work);
+    }
+    if(!item.deezerId)item.metadataChecked=false;item.deezerId||=song.providerId;item.deezerAlbumId||=song.albumId;item.album||=song.album;item.artwork||=song.artwork;item.explicit??=song.explicit;item.hasPreview=Boolean(item.hasPreview||song.hasPreview);item.durationSeconds??=song.durationSeconds;item.isrc||=song.isrc;item.releaseYear||=song.releaseYear||song.proposedYear||null;item.releaseType||=song.releaseType||null;item.albumArtist||=song.albumArtist||null;
     if(song.metadataComplete){item.metadataChecked=true;if(!item.genreLabels?.length&&song.genreLabels?.length){item.genreLabels=song.genreLabels;item.classificationVersion=0;}const v=inferVersion(song),std=!v||['studio','remaster','radio'].includes(v);if(!item.year&&!tracksById.has(item.id)&&std){item.proposedYear||=song.proposedYear||0;if(song.verifiedYear){item.year=song.verifiedYear;item.yearSource='MusicBrainz · ISRC';item.proposedYear=0;item.playlists=[...new Set([...item.playlists,decadeId(item.year-item.year%10),'year-'+item.year])];}}if(v==='live')item.playlists=[...new Set([...item.playlists,'live'])];}
     continue;
    }
@@ -1681,7 +1714,7 @@ export class MusicLibrary extends DurableObject {
    const version=inferVersion(song);
    const stdVersion=!version||['studio','remaster','radio'].includes(version);
    const origin=classifyGenreLabels(song.genreLabels||[]).includes('var')||(song.genreLabels||[]).some(label=>/french rap|rap français/i.test(label))?'fr':null;
-   const disney=disneyAlbumCredit(song.album,song.albumLabel);
+   const disney=importedScreenCredit(song);
    const item={id:song.id,title:song.title,artist:song.artist,year:stdVersion?verifiedYear:0,proposedYear:stdVersion?(verifiedYear?0:song.proposedYear||0):0,releaseYear:song.releaseYear||song.proposedYear||null,releaseType:song.releaseType||null,yearSource:verifiedYear&&stdVersion?'MusicBrainz · ISRC':null,versionType:version, durationSeconds:song.durationSeconds||null,metadataChecked:song.metadataComplete===true,
     playlists:[...new Set([...(tag?[tag]:[]),...classification.tags,...(origin?[origin]:[]),...(verifiedYear&&stdVersion?[decadeId(verifiedYear-verifiedYear%10),'year-'+verifiedYear]:[]),...(version==='live'?['live']:[]),...(disney?.tags||[])])],genreLabels:song.genreLabels||[],classificationSource:classification.source,classificationReview:classification.review,classified:true,classificationVersion:1,
     source:'Deezer',work:disney?.work||null,workSource:disney?.source||null,workUnconfirmed:false,search:normalizeLibraryText(song.title+' '+song.artist+' '+(disney?.work||'')),deezerId:song.providerId,deezerAlbumId:song.albumId,album:song.album,albumArtist:song.albumArtist||null,isrc:song.isrc||null,artwork:song.artwork,explicit:song.explicit,hasPreview:song.hasPreview};
@@ -1706,7 +1739,9 @@ export class MusicLibrary extends DurableObject {
    const audio=!row.hadPreview&&!!this.previewInfo(previews,item).preview,code=!row.hadIsrc&&!!item.isrc;
    if(audio)recoveredAudio++;
    if(code)recoveredIsrc++;
-   if(audio||code||(!row.hadArtwork&&item.artwork)){row.repaired=true;repaired++;}
+   const enriched=(!row.hadAlbum&&item.album)||(!row.hadDuration&&item.durationSeconds)||(!row.hadWork&&item.work)||
+    (!row.hadGenres&&item.genreLabels?.length)||(!row.hadReleaseYear&&item.releaseYear);
+   if(audio||code||enriched||(!row.hadArtwork&&item.artwork)){row.repaired=true;repaired++;}
   }
   return {...report,repaired,recoveredAudio,recoveredIsrc,name:playlist.name,playlistId:playlist.playlistId,previews:included.filter(r=>actual.has(r.id)&&this.previewInfo(previews,actual.get(r.id)).preview).length,artworks:included.filter(r=>actual.get(r.id)?.artwork).length,pending:included.filter(r=>r.metadataRetry||(!r.alreadyLinked&&!r.metadataComplete)).length,missingMetadata:included.filter(r=>{const t=actual.get(r.id);return t&&(!t.album||!t.isrc||!t.releaseYear||!t.versionType||!t.year||t.classificationReview);}).length};
  }
@@ -1748,7 +1783,7 @@ export class MusicLibrary extends DurableObject {
   return this.deezerJobView(job);
  }
  // The compact studio commits catalogue metadata once, then schedules the existing
- // MusicBrainz-first verification engine for the newly added references only.
+ // MusicBrainz-first verification engine for eligible new and existing references.
  commitDeezerSimple(id,skipped){
   const job=this.deezerJob();
   if(!job||job.id!==id||job.stage!=='preview'||!Array.isArray(skipped))return {error:'Prévisualisation expirée.'};
@@ -1890,7 +1925,7 @@ export class MusicLibrary extends DurableObject {
     if(row.releaseYear)item.releaseYear=row.releaseYear;
     if(row.versionType&&!item.versionType)item.versionType=row.versionType;
     if(row.albumId)item.deezerAlbumId=row.albumId;
-    const disney=disneyAlbumCredit(row.album,row.albumLabel);
+    const disney=importedScreenCredit({...item,...row});
     if(disney&&!item.work){item.work=disney.work;item.workSource=disney.source;item.workUnconfirmed=false;item.playlists=[...new Set([...item.playlists,...disney.tags])];item.search=normalizeLibraryText(item.title+' '+item.artist+' '+item.work);}
     if(row.isrc)item.isrc=row.isrc;
     if(row.genreLabels?.length){item.genreLabels=row.genreLabels;item.classificationVersion=0;}

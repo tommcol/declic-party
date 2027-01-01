@@ -1,6 +1,6 @@
 import {verificationCompareValue} from './music-verification.js';
 const verificationOutcome=(status,source,detail,extra={})=>({status,source,detail,...extra});
-const verificationTemporary=(source,error)=>verificationOutcome('temporary-error',source,String(error?.message||error).slice(0,240));
+const verificationTemporary=(source,error)=>verificationOutcome('temporary-error',source,String(error?.message||error).slice(0,240),Number.isSafeInteger(error?.retryAt)?{retryAt:error.retryAt}:{});
 // Strict candidate scoring: exact credits are required by the provider adapter.
 const presentEntries=(source,keys)=>Object.fromEntries(keys.filter(k=>source[k]!==null&&source[k]!==undefined&&source[k]!==''&&source[k]!==0).map(k=>[k,source[k]]));
 const albumFill=m=>presentEntries(m,['album','albumArtist','releaseYear','releaseDate','releaseType','releaseMbid']);

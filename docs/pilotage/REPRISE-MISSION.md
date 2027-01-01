@@ -1,5 +1,11 @@
 # Reprise de la mission
 
+## 1er janvier 2027 — Music Studio
+
+Base show-experience 691791b. Réimport et synchronisation des fiches incomplètes, affiches du cache, détail par champ, reprise MusicBrainz, import JSON par lots automatiques et conversion locale WAV/FLAC sur fiche. Voir docs/music-studio.md. Aucun fournisseur audio externe supplémentaire.
+
+Node 24, données isolées. npm ci --omit=dev, audit sans vulnérabilité, check 464/464 après correction de l’export incompatible avec les tests VM. Chromium solo-studio validé après un premier délai dépassé à l’enregistrement. Import navigateur de 466 propositions dans un fichier, 19 lots appliqués, réponses Deezer simulées (HTTP 403 en accès direct). 123 références d’affiche sur 5 475 lignes de qualité intégrées, cohérence liste/fiche vérifiée sur Amicalement vôtre, sans contrôle réseau des images. Prochaine recette sur Windows avec la playlist de 322 titres, puis Batocera. Vérifier les médias effectivement disponibles et les cas ambigus.
+
 ## 1er janvier 2027 — Tyrolien
 
 Base show-experience 691791b. La montée dépend du temps moyen des équipes en faute. Règles, régie et démo alignées. 464 tests réussis, audit sans vulnérabilité. Prochain essai sur TV et téléphones avec la version mise à jour.
