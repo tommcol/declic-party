@@ -7,7 +7,7 @@ export function simulation(count=6){
  const roster=teams.flatMap(({id})=>[0,1,2].map(n=>({id:id+'-'+n,team:id,n})));
  const scenes=[];
  function round(start,correct){
-  const answers=Object.fromEntries(roster.map(p=>[p.id,{correct:p.n<correct[p.team],elapsed:900+p.n*200}]));
+  const answers=Object.fromEntries(roster.map(p=>[p.id,{correct:p.n<correct[p.team],elapsed:900+p.n*200+(3-correct[p.team])*300}]));
   const result=resolveTyrolienRound(teams,roster,answers,{levels:6,bonuses:true});
   if(start)scenes.push({start,teams,target:Number(result.loser),correct});
   teams=result.teams;

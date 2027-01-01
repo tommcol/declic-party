@@ -66,3 +66,15 @@ test('aucun bonus si les bonus sont désactivés ou si la manche décide de la v
   assert.equal(result.bonus, null);
   assert.equal(result.teams[0].streak, 0);
 });
+
+test('Égalité des erreurs, tirage limité aux plus lents sans bonus indu',()=>{
+  const teams = ['a','b','c'].map(id=>team(id,0,3));
+  const roster = teams.map(({id})=>player(id,id));
+  const answers = {a:{correct:false,elapsed:100},b:{correct:false,elapsed:200},c:{correct:false,elapsed:200}};
+  for (const [draw,id] of [[0,'b'],[0.99,'c']]) {
+    const result = resolveTyrolienRound(teams,roster,answers,{levels:6,bonuses:true},()=>draw);
+    assert.equal(result.loser,id);
+    assert.equal(result.bonus,null);
+    assert.equal(result.teams.filter(t=>t.position===1).length,1);
+  }
+});

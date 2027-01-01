@@ -28,7 +28,7 @@ test('La régie et la TV reprennent les résultats publics sans changer les comm
   const desk=mountainPanel(base,'host',escape,true);
   assert.match(tv,/Un palier de plus/);
   assert.match(tv,/<meter min="0" max="100" value="100"/);
-  assert.match(desk,/seule dernière de la manche/);
+  assert.match(desk,/L’équipe « B » monte d’un palier/);
   assert.match(desk,/quatrième manche consécutive/);
   assert.match(desk,/Meilleure performance · <b>A &lt;Nord>/);
   const vote={...base,mountain:{...base.mountain,phase:'vote',team:'a'}};
@@ -38,7 +38,7 @@ test('La régie et la TV reprennent les résultats publics sans changer les comm
 
 test('La régie explique séparément égalité, vote, attaque et chute',()=>{
  const explain=patch=>mountainExplanation({...base,mountain:{...base.mountain,...patch}});
- assert.match(explain({loser:null,beneficiary:null,results:[{},{}]})[0],/aucune équipe ne monte/);
+ assert.match(explain({loser:null,beneficiary:null,results:[{},{}]})[0],/aucune équipe ne monte/i);
  assert.match(explain({phase:'vote'})[0],/quatre manches de suite/);
  const fell=explain({phase:'attack',target:'c',teams:[...teams.slice(0,2),team('c','C',7,true)]});
  assert.match(fell[0],/L’attaque de « A <Nord> »/);

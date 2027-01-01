@@ -1,5 +1,9 @@
 # Reprise de la mission
 
+## 1er janvier 2027 — Tyrolien
+
+Base show-experience 691791b. La montée dépend du temps moyen des équipes en faute. Règles, régie et démo alignées. 464 tests réussis, audit sans vulnérabilité. Prochain essai sur TV et téléphones avec la version mise à jour.
+
 ## 31 décembre 2026 — Onglet Sans MP3
 
 Base show-experience 349fe09. Le compteur suit les filtres et distingue le fichier local de l’extrait. Le MP3 et les paroles restent facultatifs pour le statut de la bibliothèque. Aucun changement de données. Six tests ciblés réussis, parcours Chromium solo-studio validé avec import de silence, filtre sur playlist et extrait simulé vérifié séparément. Reste à contrôler la bibliothèque personnalisée sur la machine de soirée.

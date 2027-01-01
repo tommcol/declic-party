@@ -129,7 +129,7 @@ export function applyMountain(game, action, now) {
     id, {elapsed:answer.completedElapsed ?? answer.elapsed, correct:targets(question).every(part => answer.parts.includes(part))}
   ]));
   const decisive=mountain.suddenDeath===true;
-  const result=decisive?{teams:mountain.teams,ranking:rankTyrolienTeams(mountain.teams,mountain.roster,answers),loser:null,bonus:null,winner:resolveTyrolienTiebreak(mountain.teams,mountain.roster,answers,true)}:resolveTyrolienRound(mountain.teams,mountain.roster,answers,mountain);
+  const result=decisive?{teams:mountain.teams,ranking:rankTyrolienTeams(mountain.teams,mountain.roster,answers),loser:null,bonus:null,winner:resolveTyrolienTiebreak(mountain.teams,mountain.roster,answers,true)}:resolveTyrolienRound(mountain.teams,mountain.roster,answers,{...mountain,seconds:question.duration || room.settings.duration});
   if(!result.winner&&mountain.roundsPlayed+1>=ALPINE_TIEBREAK_AFTER){
    result.winner=resolveTyrolienTiebreak(result.teams,mountain.roster,answers,false);
    result.bonus=null;mountain.suddenDeath=!result.winner;

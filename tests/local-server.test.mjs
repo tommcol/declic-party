@@ -491,7 +491,7 @@ test('Le serveur Node synchronise une manche et reprend ses données et alarmes 
  assert.ok(individual.state.eveningRanking.some(row=>row.id===sessions[0].id&&row.points>0));
 
  const clip={...question,id:'clip-piano',trackId:'77',kind:'audio',target:'title',title:'Piano',artist:'Déclic Party'};
- await request('/api/rooms','POST',{room:code,token,musicGame:'tyrolien',questions:[clip,{...clip,id:'clip-guitare',trackId:'78',title:'Guitare',answer:'Guitare'}],input:'qcm',mountain:{levels:4,bonuses:false}});
+ await request('/api/rooms','POST',{room:code,token,musicGame:'tyrolien',showAnimations:false,questions:[clip,{...clip,id:'clip-guitare',trackId:'78',title:'Guitare',answer:'Guitare'}],input:'qcm',mountain:{levels:4,bonuses:false}});
  await leader.waitFor(m=>m.state?.mountain&&m.state.phase==='lobby');
  await sleep(1050);
  leader.send({type:'teams-config',count:6});
@@ -520,6 +520,7 @@ test('Le serveur Node synchronise une manche et reprend ses données et alarmes 
  const {state:reveal}=await restoredTv.waitFor(m=>m.state?.mountain&&m.state.phase==='reveal');
  assert.equal(reveal.question.artist,'Déclic Party');
  assert.equal(reveal.history[0].results.filter(player=>player.result.correct).length,3);
+ assert.equal(reveal.mountain.teams.filter(team=>team.position===1).length,1);
  leader.send({type:'next',questionId:ty.question.id});
  const {state:recycled}=await restoredTv.waitFor(m=>m.state?.mountain?.round===2);
  assert.equal(recycled.question.id!==ty.question.id,true);

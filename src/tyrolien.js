@@ -36,13 +36,33 @@ export function moveTyrolien(team, levels) {
   return { ...team, position, eliminated: position > levels };
 }
 
-export function resolveTyrolienRound(teams, roster, answers, { levels, bonuses }) {
+// Attack streaks keep their own ranking. A climb uses every member's time.
+function climbTarget(ranking, roster, answers, deadline, random) {
+  if (ranking.length < 2) return null;
+  let answered = false;
+  const candidates = ranking.filter(row => row.correct < row.players);
+  for (const row of candidates) {
+    row.responseTime = 0;
+    for (const player of roster) {
+      if (player.team !== row.id) continue;
+      const elapsed = answers[player.id]?.elapsed;
+      if (Number.isFinite(elapsed)) answered = true;
+      row.responseTime += elapsed ?? deadline;
+    }
+  }
+  if (!answered && !ranking.some(row => row.correct)) return null;
+  const compare = (a, b) => b.responseTime * a.players - a.responseTime * b.players;
+  candidates.sort(compare);
+  const tied = candidates.filter(row => compare(row, candidates[0]) === 0);
+  if (tied.length < 2) return tied[0]?.id ?? null;
+  return tied[Math.floor(random() * tied.length)].id;
+}
+
+export function resolveTyrolienRound(teams, roster, answers, { levels, bonuses, seconds = 15 }, random = Math.random) {
   const ranking = rankTyrolienTeams(teams, roster, answers);
   const first = ranking[0];
-  const last = ranking.at(-1);
   const winner = ranking.length > 1 && compareTeams(first, ranking[1]) !== 0 ? first.id : null;
-  const allCorrect=ranking.length>1&&ranking.every(row=>row.players>0&&row.correct===row.players);
-  const loser = !allCorrect && ranking.length > 1 && compareTeams(ranking.at(-2), last) !== 0 ? last.id : null;
+  const loser = climbTarget(ranking, roster, answers, seconds * 1000, random);
   const moved = teams.map(team => team.id === loser ? moveTyrolien(team, levels) : team);
   const active = moved.filter(team => !team.eliminated);
   if (active.length <= 1) {

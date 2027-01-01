@@ -32,6 +32,7 @@ for(const count of [2,3,4,5,6]){
   const dup=answer(room,'p0',true,200);
   assert.equal(dup,room);
   for(let index=1;index<count;index++)room=answer(room,'p'+index,index!==1,200+index);
+  room=answer(room,"p"+count,true,300);
   const result=applyMountain(room,{type:'reveal'},room.startAt+500);
   assert.equal(result.mountain.loser,'1');
   assert.equal(result.mountain.teams[1].position,1);
@@ -203,4 +204,36 @@ test('Quatre sans-faute collectifs avec une équipe plus rapide déclenchent le 
  room=applyMountain(room,{type:'ty-tick'},room.nextAt);
  assert.deepEqual(room.mountain.teams.map(t=>t.position),[0,0,1]);
  assert.equal(room.mountain.teams[0].streak,0);
+});
+
+test('Tous faux, seule la moyenne la plus lente monte, même après une seconde révélation',()=>{
+ let room=fixture(3);
+ room=answer(room,'p0',false,100);
+ room=answer(room,'p1',false,250);
+ room=answer(room,'p2',false,400);
+ room=answer(room,'p3',false,600);
+ room=applyMountain(room,{type:'reveal'},room.startAt+800);
+ assert.equal(room.mountain.loser,'2');
+ room=applyMountain(room,{type:'reveal'},room.startAt+900);
+ assert.deepEqual(room.mountain.teams.map(t=>t.position),[0,0,1]);
+});
+
+test('Une erreur suffit, les coéquipiers comptent et le sans-faute est protégé',()=>{
+ let room=fixture(3);
+ room=answer(room,'p0',false,100);
+ room=answer(room,'p1',false,200);
+ room=answer(room,'p3',true,700);
+ room=answer(room,'p2',true,900);
+ room=applyMountain(room,{type:'reveal'},room.startAt+1000);
+ assert.equal(room.mountain.loser,'0');
+ assert.deepEqual(room.mountain.teams.map(t=>t.position),[1,0,0]);
+});
+
+test('Une absence dans une équipe compte pour la durée entière',()=>{
+ let room=fixture(2);
+ room=answer(room,'p0',true,100);
+ room=answer(room,'p1',false,200);
+ room=applyMountain(room,{type:'timeout'},room.endAt);
+ assert.equal(room.mountain.loser,'0');
+ assert.equal(room.mountain.results.find(row=>row.id==='0').responseTime,5100);
 });

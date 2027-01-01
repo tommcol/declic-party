@@ -1,5 +1,9 @@
 # Rapport des tests
 
+## 1er janvier 2027 — Tyrolien
+
+Base 691791b modifiée, Node 24.24.0, données temporaires. npm ci --omit=dev, npm run check (259 fichiers, compilation et 464/464 tests), npm run audit:local sans vulnérabilité. 5 456 combinaisons supplémentaires de deux à six concurrents. Animations désactivées dans deux scénarios réseau qui enchaînent immédiatement, protection de la montée testée séparément. Pas de test physique.
+
 ## 31 décembre 2026 — Karaoké autonome
 
 c45aba9, Node 24, données temporaires. npm ci --omit=dev réussi. npm run check a validé syntaxe, compilation et 459/460 tests. Le test local-server a dépassé 34 s puis réussi seul en 29,2 s. Audit local sans vulnérabilité. 12 tests ciblés et intégration PartyRoom réussis. Chromium, régie 1280 × 720, téléphone simulé 360 × 740 et fenêtre TV avec MP3 silencieux de 10 s. Parcours par lien de participation, acceptation, essai privé, lecture, pause, déplacement, redémarrage, arrêt et retour. Catalogue vide et accès Music Studio vérifiés. Aucun scan physique, essai de charge ou écoute en salle.

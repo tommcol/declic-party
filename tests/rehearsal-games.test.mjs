@@ -74,7 +74,7 @@ test('Les figurants répondent dans les jeux actifs via les mêmes actions que l
     year:1970+index,target:'title',answer:title,prompt:'Quel titre ?',
     options:[title,'Autre titre','Troisième titre','Quatrième titre'],points:100,duration:10,...details};
   });
-  await post('/api/rooms',{room:code,token,musicGame,questions,settings,input:musicGame==='blind'?'text':'qcm'});
+  await post('/api/rooms',{room:code,token,musicGame,questions,settings,showAnimations:musicGame!=='tyrolien',input:musicGame==='blind'?'text':'qcm'});
   const inGame=message=>message.state?.musicGame===musicGame;
   await wait(message=>inGame(message)&&message.state.phase==='lobby',musicGame+' salon');
   if(musicGame==='tyrolien'){

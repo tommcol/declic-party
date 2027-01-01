@@ -196,8 +196,8 @@ export function mountainExplanation(game){
   if(mountain.individual){
     if(moment.kind==='vote'&&beneficiary)notes.push(`${beneficiary} choisit qui faire monter.`);
     else if(actor&&attacker)notes.push(`L’attaque de ${attacker} fait monter ${actor} d’un palier.`);
-    else if(actor&&['climb','fall'].includes(moment.kind))notes.push(`${actor} monte d’un palier après une dernière place sans égalité.`);
-    else if(moment.kind==='result'&&mountain.results.length>=2)notes.push(mountain.results.every(r=>r.correct===r.players)?'Tous ont répondu juste. Personne ne monte.':'Égalité en dernière position. Personne ne monte.');
+    else if(actor&&['climb','fall'].includes(moment.kind))notes.push(`${actor} monte d’un palier.`);
+    else if(moment.kind==='result'&&mountain.results.length>=2)notes.push(mountain.results.every(r=>r.correct===r.players)?'Tous ont répondu juste. Personne ne monte.':'Personne ne monte sur cette manche.');
     if(moment.kind==='fall'&&actor)notes.push(`${actor} chute.`);
     if(mountain.phase==='result'&&beneficiary)notes.push(`${beneficiary} débloque une attaque après quatre premières places consécutives.`);
     return notes;
@@ -207,9 +207,9 @@ export function mountainExplanation(game){
   }else if(moment.kind==='attack'||moment.kind==='fall'&&moment.attacker!=null){
     if(actor&&attacker)notes.push(`L’attaque de « ${attacker} » fait monter « ${actor} » d’un palier.`);
   }else if(actor&&(moment.kind==='climb'||moment.kind==='fall')){
-    notes.push(`L’équipe « ${actor} » monte d’un palier car elle termine seule dernière de la manche.`);
+    notes.push(`L’équipe « ${actor} » monte d’un palier.`);
   }else if(moment.kind==='result'&&mountain.results.length>=2&&mountain.loser==null){
-    notes.push(mountain.results.every(row=>row.players>0&&row.correct===row.players)?'Toutes les équipes ont répondu juste : aucune équipe ne monte.':'Égalité en dernière position : aucune équipe ne monte sur cette manche.');
+    notes.push(mountain.results.every(row=>row.players>0&&row.correct===row.players)?'Toutes les équipes ont répondu juste : aucune équipe ne monte.':'Aucune équipe ne monte sur cette manche.');
   }
   if(moment.kind==='fall'&&actor)notes.push(`L’équipe « ${actor} » a dépassé le dernier palier et chute.`);
   if(mountain.phase==='result'&&beneficiary)notes.push(`L’équipe « ${beneficiary} » remporte sa quatrième manche consécutive et débloque une attaque.`);
@@ -275,7 +275,7 @@ export function mountainPanel(game, role, esc, animate, now=Date.now()) {
     ${host||tv&&!finished||finished&&!tv?`<div class="ty-teams">${g.teams.map(item=>{
       const row=g.results.find(result=>result.id===item.id);
       const percent=row?Math.round(row.correct/Math.max(1,row.players)*100):null;
-      const correct=percent===null?'':`<small>${row.correct}/${row.players} · ${percent} %${host&&row.correct?` · ${(row.totalTime/row.correct/1000).toFixed(2)} s en moyenne`:''}</small>
+      const correct=percent===null?'':`<small>${row.correct}/${row.players} · ${percent} %${host&&(row.responseTime!=null||row.correct)?` · ${((row.responseTime!=null?row.responseTime/row.players:row.totalTime/row.correct)/1000).toFixed(2)} s en moyenne`:''}</small>
        <meter min="0" max="100" value="${percent}" aria-label="Réussite de ${teamName(item.id)}">${percent} %</meter>`;
       const members=host&&game.phase==='playing'?g.roster?.filter(player=>player.team===item.id):null;
       const received=members?.filter(player=>game.answers?.[player.id]?.attempts).length;

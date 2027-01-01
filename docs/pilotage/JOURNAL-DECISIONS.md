@@ -1,5 +1,9 @@
 # Journal des décisions
 
+## 1er janvier 2027 — Tyrolien
+
+Une erreur individuelle suffit pour exposer son équipe. Parmi les équipes en faute, seule celle dont le temps moyen de tous les membres est le plus long monte. Une réponse manquante compte pour la durée maximale, un silence général laisse les positions intactes. Tirage au sort entre les plus lents à égalité. Les séries d’attaque et le départage final gardent leur classement distinct.
+
 ## 31 décembre 2026 — Karaoké autonome
 
 Accès hors score dans le sélecteur. Lecture intégrale sur la régie avec voix originale, QR temporaire distinct du salon et validation par l’animateur. La file reste en mémoire pendant la séance.

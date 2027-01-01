@@ -1,5 +1,9 @@
 # Suivi de la mission Déclic Party
 
+## 1er janvier 2027 — Tyrolien
+
+Montée sur erreur et temps moyen appliquée aux deux moteurs, en individuel et en équipes. Voir les décisions du jour et les tests Tyrolien.
+
 ## 31 décembre 2026 — Karaoké autonome
 
 Accès libre et participatif intégré sur show-experience. Guide dans docs/music-studio-karaoke.md. Reste à vérifier le QR sur le Wi-Fi de la salle et le calage sur le matériel réel.
