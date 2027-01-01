@@ -131,6 +131,43 @@ try{
  await layout(1280,720);await layout(1920,1080);await layout(1440,900);
  send('stop');await state(s=>s.musicGame==='tyrolien'&&s.phase==='finished','fin Tyrolien');
  await host.locator('[data-action="new-game"]').first().click();
+ // Un extrait bloqué doit pouvoir être annulé, puis ignoré si le reste est jouable.
+ const tracks=Array.from({length:5},(_,i)=>({id:'s'+i,title:'Titre '+i,artist:'Groupe '+i,year:1988,playlists:['var','1980'],
+  preview:{id:String(1000+i),title:'Titre '+i,artist:'Groupe '+i,preview:'/api/music/preview/'+(1000+i),provider:'Deezer'}}));
+ const source='**/api/library/candidates?*',audio='**/api/music/preview/*';
+ await host.route(source,r=>r.fulfill({json:{tracks}}));
+ await host.locator('[data-action="music-game"][data-value="tyrolien"]').click();
+ await host.locator('.show-rules [data-action="setup-step"][data-value="music"]').click();
+ await host.locator('[data-key="source"][data-value="catalog"]').click();
+ await host.locator('.playlist-tile').first().click();
+ await host.locator('.setup-music [data-action="setup-step"][data-value="cast"]').click();
+ const launch=host.locator('.setup-launch [data-action="launch"]');
+ await host.getByText(/5 titres compatibles/).first().waitFor();
+ let pending=true;
+ const calls=[];
+ const slow=route=>{
+  if(pending)return;
+  calls.push(route.request().url());
+  if(route.request().url().endsWith('/1000'))return;
+  return route.fulfill({contentType:'audio/wav',body:sound});
+ };
+ await host.route(audio,slow);
+ await launch.click();
+ await host.locator('[data-preparation-status]').getByText(/Extraits avec réserve/).waitFor();
+ await host.locator('[data-action="cancel-mountain-check"]').click();
+ await host.locator('.setup-launch [role="alert"]').filter({hasText:'annulée'}).waitFor({timeout:3000});
+ pending=false;
+ await launch.click();
+ const individual=await state(s=>s.musicGame==='tyrolien'&&s.phase==='lobby'&&s.mountain?.individual,'Tyrolien individuel');
+ assert.equal(individual.questions.length,4);
+ assert.equal(calls.length,5);
+ assert.equal(new Set(calls).size,5);
+ await host.unroute(audio,slow);
+ await host.unroute(source);
+ await host.locator('.desk-command-rail [data-action="play"]:enabled').click();
+ await state(s=>s.musicGame==='tyrolien'&&s.phase==='playing'&&s.mountain?.individual,'Tyrolien individuel démarré');
+ send('stop');await state(s=>s.musicGame==='tyrolien'&&s.phase==='finished'&&s.mountain?.individual,'fin Tyrolien individuel');
+ await host.locator('[data-action="new-game"]').first().click();
  await host.locator('[data-action="music-game"][data-value="blind"]').click();
  await host.locator('[data-key="participation"][data-value="individual"][aria-pressed="true"]').waitFor();
  await host.locator('.show-rules [data-action="setup-step"][data-value="music"]').click();

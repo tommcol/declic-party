@@ -7,6 +7,7 @@ test('Le tirage respecte la quantité par jeu et les sélections transversales d
  assert.equal(requiredPlaylistSize(rouletteGameSettings('bingo',{count:5})),40);
  assert.equal(requiredPlaylistSize(rouletteGameSettings('timeline',{timelineCount:15})),16);
  assert.equal(requiredPlaylistSize(rouletteGameSettings('blind')),10);
+ assert.equal(requiredPlaylistSize(rouletteGameSettings('tyrolien')),1);
  assert.deepEqual(compatiblePlaylistGroups(groups,rouletteGameSettings('timeline')).flatMap(g=>g.playlists.map(p=>p.id)),['rock','small']);
  assert.deepEqual(compatiblePlaylistGroups(groups,rouletteGameSettings('bingo'),['small']),[]);
  assert.deepEqual(compatiblePlaylistGroups(groups,rouletteGameSettings('bingo'),['rock']).flatMap(g=>g.playlists.map(p=>p.id)),['rock']);

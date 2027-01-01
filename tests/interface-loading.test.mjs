@@ -211,3 +211,18 @@ test('Cinéma sans playlist et sans MP3 conserve la source vide au lancement',as
   loadSpecialQuestions:async(mode,fromLibrary)=>{assert.equal(fromLibrary,true);return [];}};
  assert.deepEqual(await prepareCinema(ctx),[]);
 });
+
+test('Tyrolien : une seule lecture par URL et quatre choix distincts nécessaires au QCM',async()=>{
+ const {verifyGameAudio,mountainChoiceIssue}=await import('../public/host-commands.js');
+ const rows=['Nord','Sud','Est','Ouest'].map(title=>({title,artist:'Groupe'}));
+ assert.equal(mountainChoiceIssue({challenge:'title'},rows,['mix']),'');
+ assert.match(mountainChoiceIssue({challenge:'artist'},rows,['mix']),/quatre artistes/);
+ assert.match(mountainChoiceIssue({challenge:'title'},[],['mix']),/Aucun titre/);
+ const check={signal:new AbortController().signal,audio:new Map()};
+ let reads=0;
+ const ctx={questionPreview:q=>q.preview,desk:{checkExcerpt:async()=>{reads++;return {duration:20};}}};
+ const q={title:'Nord',preview:'/api/music/preview/101'};
+ await verifyGameAudio(ctx,[q],[],check);
+ await verifyGameAudio(ctx,[q],[],check);
+ assert.equal(reads,1);
+});

@@ -1,5 +1,9 @@
 # Reprise de la mission
 
+## 1er janvier 2027 — Préparation du Tyrolien
+
+Base show-experience 88b4805. La régie permet de suivre et d’annuler la préparation du Tyrolien. Les extraits bloqués sont écartés. Le contrôle de lancement accepte les listes courtes compatibles avec le QCM. Le test avec une source simulée qui ne répond pas a réussi. Le poste animateur réel reste à vérifier.
+
 ## 1er janvier 2027 — Bonus du Maillon faible
 
 Base show-experience 443c7d9. Le Maillon faible récompense les séries gardées à risque. Six bonnes réponses du premier cycle sans banque valent 945 points contre 630 si le joueur sécurise après chaque extrait. Les vérifications locales passent. Reste à apprécier ce barème en soirée sur téléphone réel.

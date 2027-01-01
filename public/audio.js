@@ -225,7 +225,7 @@ export class SoundDesk {
   catch{throw Error('Le fichier de cet extrait est illisible.');}
   return {buffer,analysis:analyseExcerpt(buffer)};
  }
- async checkExcerpt(url){return (await this.decodeExcerpt(await fetchExcerpt(url))).analysis;}
+ async checkExcerpt(url,signal){return (await this.decodeExcerpt(await fetchExcerpt(url,signal))).analysis;}
  async load(q,blob,effect){const generation=++this.generation;this.loadController?.abort();const controller=this.loadController=new AbortController();this.loadingUrl=q.audioUrl;try{await this.unlock();if(generation!==this.generation)return;this.stop();this.buffer=null;this.excerptAnalysis=null;this.id=q.id;this.offset=0;this.full=/^\/api\/music\/karaoke\//.test(q.audioUrl||'');this.fullStart=this.full?Math.max(0,Number(q.fullStart)||0):0;this.rate=effect==='fast'?1.35:effect==='slow'?.7:effect==='chipmunk'?1.8:1;
   if(q.audioUrl){
    const prepared=this.nextExcerpt;

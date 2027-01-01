@@ -1,5 +1,9 @@
 # Journal des décisions
 
+## 1er janvier 2027 — Préparation du Tyrolien
+
+Le Tyrolien accepte les petites sélections permettant de construire un QCM. Une piste audio jouable suffit si quatre réponses distinctes existent dans la sélection. Réserve facultative, contrôle de 8 secondes par URL et de 45 secondes pour la préparation avant création du salon.
+
 ## 1er janvier 2027 — Bonus du Maillon faible
 
 Maillon faible, barème retenu pour les cycles de six extraits. Le risque récompensé est le nombre de bonnes réponses gardées sans banque. Proposition appliquée de 10 % par réussite supplémentaire avec plafond de 50 %. Aucun bonus lié à la seconde du clic.

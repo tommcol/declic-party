@@ -12,6 +12,7 @@ export function rouletteGameEligible(id,{players=0,mode='phone',allowPracticeFil
  return ['blind','bingo','timeline','covers','coversQuiz'].includes(id);
 }
 export function requiredPlaylistSize(settings){
+ if(settings.musicGame==='tyrolien')return 1;
  if(settings.musicGame==='bingo')return BINGO_DRAW_SIZE;
  if(settings.musicGame==='timeline')return Math.max(5,Number(settings.timelineCount)||5)+1;
  return Number(settings.count)||10;

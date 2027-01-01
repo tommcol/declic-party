@@ -187,6 +187,7 @@ export function setupScreen(context,...args){
  <div class="row setup-launch-actions"><button class="btn primary" data-action="setup-step" data-value="cast">${sharedTeamsSelected()?'Former les équipes →':'Vérifier la partie →'}</button></div>${launchError?`<p role="alert">${esc(launchError)}</p>`:''}</section>`:''}
  ${setupStep==='cast'?`<section class="qcard setup-launch">
  <h2 data-setup-heading tabindex="-1">Prêt à jouer ?</h2>
+ ${config.musicGame==='tyrolien'&&config.source!=='demo'&&context.countLabel&&!busy?`<p role="status">${esc(context.countLabel)}</p>`:''}
  <div class="gs-review">
  <button class="btn ghost" data-action="setup-step" data-value="rules"><small>Jeu et format · modifier</small>${esc(MUSIC_GAMES.find(([id])=>id===config.musicGame)?.[1]||'Jeu')} · ${sharedTeamsSelected()?'En équipes':config.participation==='shared-device'?'Un téléphone par équipe':'Individuel'}</button>
  ${battle?`<p>Duos original et reprise · ${sourceLabel(config)}</p>`:`<button class="btn ghost" data-action="setup-step" data-value="music"><small>Musique · ${sourceLabel(config)}</small>${esc(selectedPlaylists.map(id=>playlistIndex().get(id)?.name||verifiedPlaylists[id]?.name||id).join(' + ')||(config.source==='demo'?'Découverte musicale':sourceLabel(config)))}</button>`}
@@ -198,7 +199,7 @@ export function setupScreen(context,...args){
  <p class="mini">${esc(MUSIC_GAMES.find(([id])=>id===config.musicGame)?.[1]||'Jeu à choisir')} · ${esc(selectedPlaylists.map(id=>playlistIndex().get(id)?.name||verifiedPlaylists[id]?.name).filter(Boolean).join(', ')||(sourceLabel(config)))}</p>
  ${setupStartConditions()}
  ${launchError?`<p role="alert">${esc(launchError)}</p>`:''}
- <div class="gs-start"><button class="btn ghost" data-action="gs-add">＋ Programme</button><button class="btn primary full" data-action="launch" ${busy?'disabled':''}>${busy?'Vérification des extraits…':'Préparer le jeu →'}</button></div>
+ <div class="gs-start">${context.checkingMountain?`<div data-preparation-status>${context.preparationMarkup()}</div><button class="btn ghost" data-action="cancel-mountain-check">Annuler</button>`:'<button class="btn ghost" data-action="gs-add">＋ Programme</button>'}<button class="btn primary full" data-action="launch" ${busy?'disabled':''}>${busy?'Vérification des extraits…':'Préparer le jeu →'}</button></div>
  </section>`:''}${wheel?`<div class="setup-roulette-overlay">${rouletteMarkup()}</div>`:''}</main>`;
 })(...args);
 }
@@ -342,7 +343,7 @@ export function playlistResults(context,...args){
  const items=words.length?playlistGroups.flatMap(group=>group.playlists.filter(item=>
   words.every(word=>normalize([group.name,item.name,item.id].join(' ')).includes(word)))):categoryPlaylists();
  const letters=alphabetical?[...new Set(items.map(letter))].sort():[];
- const required=config.musicGame==='tyrolien'?1:requiredPlaylistSize(config);
+ const required=requiredPlaylistSize(config);
  const browsingCatalogue=alphabetical||words.length>0;
  const matches=(alphabetical&&playlistLetter?items.filter(item=>letter(item)===playlistLetter):items)
   .filter(item=>config.musicGame!=='timeline'||!isChronologyPlaylist(item.id))

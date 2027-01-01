@@ -1,5 +1,9 @@
 # Suivi de la mission Déclic Party
 
+## 1er janvier 2027 — Préparation du Tyrolien
+
+Ajout dans la régie de la progression et de l’annulation du contrôle du Tyrolien. La lecture audio est contrôlée une seule fois par URL et les morceaux indisponibles sont écartés. Le choix de la source est conservé.
+
 ## 1er janvier 2027 — Bonus du Maillon faible
 
 Le pot du Maillon faible inclut la prime de série. Le téléphone montre le montant, le bonus en jeu et la confirmation de la banque. Les points sécurisés sont conservés après une erreur. Les règles expliquent le calcul.

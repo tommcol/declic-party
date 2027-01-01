@@ -1,5 +1,9 @@
 # Rapport des tests
 
+## 1er janvier 2027 — Préparation du Tyrolien
+
+Base 88b4805, données temporaires. 481 tests sur 481 réussis et audit local sans vulnérabilité signalée. Chromium a validé le lancement par équipe, puis l’annulation et la relance individuelle avec cinq sources simulées, quatre retenues et une bloquée. Une seule requête par source sur la relance. Le passage suivant au Blind test a dépassé son délai lors du premier essai pendant les autres tests. Le parcours complet a réussi séparément. Aucun essai sur le catalogue ni le matériel réels.
+
 ## 1er janvier 2027 — Bonus du Maillon faible
 
 Base 443c7d9, Node 24. 480 tests généraux réussis, aucune vulnérabilité signalée par l’audit local. Après ajustement des textes, 12 tests ciblés réussis et scénario Maillon faible rejoué dans Chromium en affichage mobile. Vérification du bouton à 187 points dont 17 de bonus, du score serveur et de la confirmation après rechargement. Source sonore synthétique. Pas d’essai physique.

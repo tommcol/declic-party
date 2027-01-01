@@ -31,6 +31,8 @@ Pour les cycles de six extraits, le serveur calcule le bonus sur la somme des bo
 
 La régie transmet `scope` avec les filtres à `/api/library/candidates`. La valeur `all` désigne le catalogue complet, `imports` les références importées et fichiers associés, `mp3` les fichiers locaux disponibles. Sans ce paramètre, Music Studio conserve son réglage. Le serveur applique la source avant le regroupement des doublons. « Croiser » exige une correspondance dans chaque famille de filtres. Le comptage sur demande lit les fiches. Le lancement vérifie les extraits.
 
+Au clic sur « Préparer le jeu », le Tyrolien active le son puis teste les URL disponibles en priorité. Une même URL n’est décodée qu’une fois pendant cette préparation. Le QCM demande quatre choix distincts et au moins un extrait jouable. La réserve visée de 40 morceaux reste facultative. Chaque vérification audio attend au maximum 8 secondes. Le contrôle est annulable pendant 45 secondes au plus, avant la création de partie, qui garde son propre délai de 12 secondes.
+
 Dans le Tyrolien, `losers` contient toutes les équipes en faute et `loser` reste renseigné pour une montée unique. Une chute simultanée donne le même rang aux équipes concernées. Le champ `draw` distingue une égalité finale d’une partie interrompue.
 
 ## Guides de référence

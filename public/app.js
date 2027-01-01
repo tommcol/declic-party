@@ -89,7 +89,14 @@ const hostCommandContext=hostEntry?{
  set blindPreparation(value){blindPreparation=value;},
  get busy(){return busy;},
  set busy(value){busy=value;if(!busy)preparationReport=null;},
- reportPreparation(report){preparationReport=report;if(view==='setup')renderDeskSide();},
+ set mountainCheck(value){mountainCheck=value;},
+ reportPreparation(report){
+  preparationReport=report;
+  if(view!=='setup')return;
+  renderDeskSide();
+  const status=$('[data-preparation-status]');
+  if(status)status.innerHTML=preparationMarkup();
+ },
  candidates:programmeCandidates,
  get catalogMessage(){return catalogMessage;},
  set catalogMessage(value){catalogMessage=value;},
@@ -280,6 +287,8 @@ const hostViewContext=hostEntry?{
  get blindPreparationStatus(){return blindPreparationStatus;},
  get busy(){return busy;},
  get catalogMessage(){return catalogMessage;},
+ get checkingMountain(){return Boolean(mountainCheck);},
+ get preparationMarkup(){return preparationMarkup;},
  get countLabel(){return selectionCount?.key===selectionDiagnosticKey()?selectionCount.label:'';},
  get catalogPool(){return catalogPool;},
  get catalogQuery(){return catalogQuery;},
@@ -1880,10 +1889,11 @@ function updateGrandSoir(shell,live){
  const link=monitorLink();
  if(frame.getAttribute('src')!==link)frame.src=link;
 }
-let preparationReport=null,upcomingSelection=null;
+let mountainCheck=null,preparationReport=null,upcomingSelection=null;
 function preparationMarkup(){
  if(!busy||view!=='setup'||!preparationReport)return '';
  const {phase,target,ready,checked,available,failed,replaced}=preparationReport;
+ if(!target)return `<strong role="status">${esc(phase)}</strong>`;
  return `<section class="gs-preparing" role="status"><strong>${esc(phase)} · ${ready} / ${target}</strong>
  <progress max="${target}" value="${Math.min(target,ready)}"></progress>
  <span>${checked} vérifiés sur ${available} · ${failed} indisponibles${replaced?' · '+replaced+' remplacés':''}</span></section>`;
@@ -1902,16 +1912,17 @@ async function countSelection(){
    (!explicitPreference||!(t.explicit||t.preview?.explicit))&&(config.musicGame!=='covers'||t.artwork||t.preview?.artwork));
   const audio=eligible.filter(t=>t.preview?.preview).length;
   const required=requiredPlaylistSize(config);
-  selectionCount={key,label:eligible.length+' titres compatibles · '+audio+' avec audio référencé · '+required+' requis'+
+  const issue=config.musicGame==='tyrolien'?hostCommands.mountainChoiceIssue(config,tracks,selectedPlaylists):'';
+  selectionCount={key,label:issue?'Attention, sélection insuffisante. '+issue:eligible.length+' titres compatibles · '+audio+' avec audio référencé · '+required+' requis'+
    (eligible.length<required?' — sélection insuffisante':' · lecture vérifiée au lancement')};
  }catch{if(key===selectionDiagnosticKey())selectionCount={key,label:'Comptage indisponible. Réessayez.'};}
  if(view==='setup')render();
 }
-function programmeCandidates(path){
+function programmeCandidates(path,signal){
  const item=upcomingSelection;
  upcomingSelection=null;
  if(item?.path===path&&item.room===room&&Date.now()-item.at<3600000&&item.data)return item.data;
- return hostRequest(path);
+ return hostRequest(path,'GET',undefined,signal);
 }
 // Une seule lecture du catalogue local en période creuse. Aucun son en arrière-plan.
 function anticipateProgramme(id){
@@ -3295,15 +3306,16 @@ function hostCredential(){
  }
  return credential;
 }
-async function hostRequest(path,method='GET',data){
+async function hostRequest(path,method='GET',data,signal){
  // Release this tab's live lease before Music Studio calls its API, including entry from setup.
  if(path.startsWith('/api/library')&&role==='host'&&!isEveningRegieView(view,catalogReturn)){
   eveningPresence();await presenceTail;
  }
  const credential=read('declic.hostKey',null)??(navigator.locks?await navigator.locks.request('declic.hostKey',hostCredential):hostCredential());
+ const deadline=AbortSignal.timeout(path.startsWith('/api/library/classification-transfer')||path.startsWith('/api/library/deezer-import')||path.startsWith('/api/library/assistant')||path.startsWith('/api/library/music-studio')||path.startsWith('/api/library/work-posters')||path.startsWith('/api/library/artwork')||path.startsWith('/api/library/music-resources')||path.startsWith('/api/library/verifications')||path.startsWith('/api/library/quality')||path.startsWith('/api/library/series')||path.startsWith('/api/library/deezer-enrichment')||path.startsWith('/api/library/preview-match')||path.startsWith('/api/library/version-previews')?180000:path.startsWith('/api/library/previews?')?25000:12000);
  const response=await fetch(path,{
   method,headers:{Authorization:'Bearer '+credential,'Content-Type':'application/json'},
-  body:data===undefined?undefined:JSON.stringify(data),cache:'no-store',signal:AbortSignal.timeout(path.startsWith('/api/library/classification-transfer')||path.startsWith('/api/library/deezer-import')||path.startsWith('/api/library/assistant')||path.startsWith('/api/library/music-studio')||path.startsWith('/api/library/work-posters')||path.startsWith('/api/library/artwork')||path.startsWith('/api/library/music-resources')||path.startsWith('/api/library/verifications')||path.startsWith('/api/library/quality')||path.startsWith('/api/library/series')||path.startsWith('/api/library/deezer-enrichment')||path.startsWith('/api/library/preview-match')||path.startsWith('/api/library/version-previews')?180000:path.startsWith('/api/library/previews?')?25000:12000)
+  body:data===undefined?undefined:JSON.stringify(data),cache:'no-store',signal:signal?AbortSignal.any([signal,deadline]):deadline
  });
  const result=await response.json();
  if(!response.ok)throw Object.assign(Error(result.error),{status:response.status});
@@ -4284,13 +4296,22 @@ addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(
   return;
  }
  if(act==='music-game'){queuedEntry=null;surprisePending=false;selectGame(v);return;}
+ if(act==='cancel-mountain-check'&&role==='host'){
+  mountainCheck?.abort(Error('Vérification annulée. Vous pouvez modifier la sélection ou réessayer.'));
+  return;
+ }
  if(act==='setup-step'){
+  if(mountainCheck)return;
+  launchError='';
   if(v!=='game'&&!config.musicGame||v==='music'&&config.musicGame==='coversQuiz')return;
   if(v==='music'&&Date.now()-playlistLoadedAt>60000&&!playlistRequest)playlistGroups=null;
   setupStep=v;
   publishSetupPreview();
   render();$('[data-setup-heading]')?.scrollIntoView({block:'nearest'});
-  if(v==='cast')syncSetupTeams();
+  if(v==='cast'){
+   syncSetupTeams();
+   if(config.musicGame==='tyrolien'&&config.source!=='demo'&&(selectedPlaylists.length||config.catalogFrom!=='explorer'))void countSelection();
+  }
   if(v==='music'&&surprisePending&&preferredModes.playlist!=='manual')await startWheel('playlist',preferredModes.playlist);
   return;
  }
