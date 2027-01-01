@@ -1,5 +1,9 @@
 # Reprise de la mission
 
+## 1er janvier 2027 — Bonus du Maillon faible
+
+Base show-experience 443c7d9. Le Maillon faible récompense les séries gardées à risque. Six bonnes réponses du premier cycle sans banque valent 945 points contre 630 si le joueur sécurise après chaque extrait. Les vérifications locales passent. Reste à apprécier ce barème en soirée sur téléphone réel.
+
 ## 1er janvier 2027 — Fin du Tyrolien par élimination
 
 Base show-experience 0f3e2f3. Deux causes possibles de fin prématurée corrigées, sans accès à la partie signalée. La vingtième manche n’entraîne plus de départage. Le serveur remélange la sélection préparée à son épuisement. Les dix simulations à deux à six équipes ont abouti après élimination, avec et sans attaque. Voir le rapport de tests pour les contrôles techniques. Prochaine vérification sur le matériel de soirée.

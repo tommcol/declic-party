@@ -2856,7 +2856,12 @@ function chainControls(me){
  if(!game.settings?.chain||!me)return '';
  if(me.eliminated)return '<p>Vous pouvez répondre hors classement.</p>'+chainVotePanel();
  const modern=game.settings.chainCycle===6;
- const bankPanel=modern&&game.phase==='reveal'&&game.chainUnbanked>0?`<p>Une erreur ou une absence à la prochaine écoute efface les points à risque.</p><button class="btn primary full" data-action="chain-bank">Sécuriser ${game.chainUnbanked} pts avant la prochaine écoute</button>`:'';
+ const secured=game.chainBanked||game.chainAutoBank;
+ const bonus=game.chainBonus||0;
+ const run=game.chainRun||1;
+ const bankPanel=!modern||game.phase!=='reveal'?'':secured?
+  `<p class="chain-bank-confirmation" role="status">+${secured} pts sécurisés${game.chainAutoBank?' automatiquement':''}${game.chainBankBonus?' dont '+game.chainBankBonus+' pts de bonus':''}</p>`:
+  game.chainUnbanked>0?`<p>${bonus?`${game.chainUnbanked-bonus} pts + ${bonus} pts de bonus (+${(run-1)*10} %). `:''}${run>=6?'Bonus maximum atteint.':`Prochaine réussite sans banquer · +${run*10} % sur le total de base.`} Une erreur ou une absence efface les points à risque.</p><button class="btn primary full" data-action="chain-bank">Sécuriser ${game.chainUnbanked} pts</button>`:'';
  if(game.phase==='reveal'&&game.chainVoting){
   const others=game.teams.filter(t=>!t.eliminated&&t.id!==teamId);
   const stats=new Map((game.chainCandidates||[]).map(row=>[row.id,row]));

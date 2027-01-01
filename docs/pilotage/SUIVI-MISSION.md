@@ -1,5 +1,9 @@
 # Suivi de la mission Déclic Party
 
+## 1er janvier 2027 — Bonus du Maillon faible
+
+Le pot du Maillon faible inclut la prime de série. Le téléphone montre le montant, le bonus en jeu et la confirmation de la banque. Les points sécurisés sont conservés après une erreur. Les règles expliquent le calcul.
+
 ## 1er janvier 2027 — Fin du Tyrolien par élimination
 
 Correction des deux fins prématurées du Tyrolien. Le serveur poursuit avec les mêmes paliers, attaques et scores. Les nouvelles manches ont des identifiants distincts. Le dernier titre du tour précédent est écarté du premier tirage quand il existe une alternative.

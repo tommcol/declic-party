@@ -1,5 +1,9 @@
 # Journal des décisions
 
+## 1er janvier 2027 — Bonus du Maillon faible
+
+Maillon faible, barème retenu pour les cycles de six extraits. Le risque récompensé est le nombre de bonnes réponses gardées sans banque. Proposition appliquée de 10 % par réussite supplémentaire avec plafond de 50 %. Aucun bonus lié à la seconde du clic.
+
 ## 1er janvier 2027 — Fin du Tyrolien par élimination
 
 Seule l’élimination détermine le résultat du Tyrolien. Suppression du départage à la vingtième manche et du raccourcissement du délai. Réutilisation des seuls extraits préparés après un tour complet. L’arrêt manuel reste possible.

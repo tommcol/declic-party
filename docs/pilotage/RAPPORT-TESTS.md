@@ -1,5 +1,9 @@
 # Rapport des tests
 
+## 1er janvier 2027 — Bonus du Maillon faible
+
+Base 443c7d9, Node 24. 480 tests généraux réussis, aucune vulnérabilité signalée par l’audit local. Après ajustement des textes, 12 tests ciblés réussis et scénario Maillon faible rejoué dans Chromium en affichage mobile. Vérification du bouton à 187 points dont 17 de bonus, du score serveur et de la confirmation après rechargement. Source sonore synthétique. Pas d’essai physique.
+
 ## 1er janvier 2027 — Fin du Tyrolien par élimination
 
 Base 0f3e2f3, Node 24, données temporaires. Après correction d’un nom de variable du test serveur et adaptation de son délai à la manche ajoutée, 477 tests sur 477 passent avec npm run check. Audit local sans vulnérabilité signalée. La régie et la TV passent au troisième tour avec deux extraits. Les contrôles couvrent aussi la vingtième manche, 33 manches avec trois titres, la sélection unique et l’arrêt manuel. Dix simulations complémentaires de deux à six équipes, avec et sans attaque, terminées en 46 à 75 manches après les chutes. Aucune donnée réelle consultée, sans essai physique Windows ou Batocera.

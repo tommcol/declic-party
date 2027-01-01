@@ -369,6 +369,22 @@ try{
    const suffix=musicGame==='chain'?' points à risque':' points';
    await stage.getByText('+'+row.result.total+suffix,{exact:true}).waitFor();
   }
+  if(musicGame==='chain'){
+   await mobile.getByRole('button',{name:'Sécuriser 80 pts'}).waitFor();
+   send('next',{questionId});
+   await state(s=>inGame(s)&&s.phase==='ready'&&s.index===1,'deuxième extrait');
+   send('play',{questionId:questions[1].id});
+   const secondChoice=mobile.locator('[data-action="answer"][data-value="Mélodie 1"]:enabled');
+   await secondChoice.click();
+   await stage.getByRole('status').filter({hasText:receipt}).first().waitFor();
+   send('reveal',{questionId:questions[1].id});
+   await mobile.getByText(/170 pts .*17 pts de bonus/).waitFor();
+   await mobile.getByRole('button',{name:'Sécuriser 187 pts'}).click();
+   await mobile.getByText(/187 pts sécurisés dont 17 pts de bonus/).waitFor();
+   await mobile.reload();
+   await mobile.getByText(/187 pts sécurisés dont 17 pts de bonus/).waitFor();
+   await state(s=>s.teams.find(t=>t.id===playerId)?.score===187,'banque avec bonus');
+  }
   send('stop');
   const finished=await state(s=>inGame(s)&&s.phase==='finished',musicGame+' fin');
   console.log(musicGame+' : inscription conservée, confirmation et verdict après rechargement');

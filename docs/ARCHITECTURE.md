@@ -23,6 +23,10 @@ Point d'entrée pour les nouveaux développeurs et assistants : [AGENTS.md](../A
 
 La régie crée/récupère une soirée temporaire, sélectionne un jeu puis les playlists compatibles. Le serveur prépare les questions, autorise les commandes de manche, distribue seulement l'état public (et l'état nominatif du joueur à sa propre connexion). Le moteur commun valide les réponses, calcule les scores et produit les classements. Les solutions restent privées jusqu'à leur révélation : `publicGame` et les projections spécialisées sont les frontières à contrôler. La TV consomme l'état et présente le spectacle, elle n'est pas l'arbitre. Les joueurs répondent sur téléphone. Les anciennes sauvegardes de buzzers USB restent dans l’historique et ne pilotent plus la TV ni la régie. La répétition utilise une instance et un dossier séparés. Les huit modes actifs sont Blind test, Bingo, Frise, Reprises, La bonne pochette, Dernier survivant, Maillon faible et Tyrolien ; les anciens modes Cinéma musical et Une seconde sont archivés/retirés de la sélection.
 
+### Maillon faible
+
+Pour les cycles de six extraits, le serveur calcule le bonus sur la somme des bonnes réponses depuis la dernière banque ou erreur. Il ajoute 10 % par réussite à partir de la deuxième, jusqu’à 50 %. Le montant à risque inclut le bonus. Le serveur retire donc le bonus précédent avant de recalculer la prime. Une absence ou une erreur vide le pot. Le transfert final et le bouton « Sécuriser » créditent le même montant une seule fois. Les anciens cycles de trois restent compatibles.
+
 ### Source musicale et Tyrolien
 
 La régie transmet `scope` avec les filtres à `/api/library/candidates`. La valeur `all` désigne le catalogue complet, `imports` les références importées et fichiers associés, `mp3` les fichiers locaux disponibles. Sans ce paramètre, Music Studio conserve son réglage. Le serveur applique la source avant le regroupement des doublons. « Croiser » exige une correspondance dans chaque famille de filtres. Le comptage sur demande lit les fiches. Le lancement vérifie les extraits.
