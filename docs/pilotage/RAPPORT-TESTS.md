@@ -1,5 +1,9 @@
 # Rapport des tests
 
+## 1er janvier 2027 — Invitations Windows
+
+Base 9f74c4d, Node 24, données temporaires. npm ci --omit=dev, npm run check (263 fichiers, compilation et 485/485 tests), audit local (0 vulnérabilité) et 22 tests ciblés réussis. Requête HTTP locale contrôlée : réponse sûre sans interface réseau détectable et formulaire joueur accessible. La recette navigateur a été adaptée pour vérifier le lien LAN et l’inscription par cette adresse ; Chromium et l’énumération des interfaces sont indisponibles dans cet environnement. Après intégration de 0e2e0e0 (préparation des huit jeux), 30 tests ciblés régie/interface/invitation/sélection et compilation réussis ; suite générale non rejouée sur la fusion. À valider sur Windows avec un smartphone et le pare-feu privé.
+
 ## 1er janvier 2027 — Préparation des huit jeux musicaux
 
 Base 9f74c4d. 482 tests réussis, audit local sans vulnérabilité signalée. Chromium à 1280 × 720 avec trois figurants et 48 titres fictifs a validé sur chaque jeu l’annulation pendant un chargement bloqué, la relance et la création de partie, avec une seule requête par URL pendant la relance. Les trois contrôles manuels ont aussi été annulés. Le délai de 45 secondes est testé avec une horloge simulée. Le scénario régie et TV a réussi au second passage après un délai dépassé sur le bouton Compétition. Aucun test sur le PC de l’animateur ni sur son catalogue réel.

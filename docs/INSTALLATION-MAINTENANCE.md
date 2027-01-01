@@ -7,6 +7,10 @@ La version 2 pour Windows x64 inclut le jeu, ses dépendances, Node 22, Git, FFm
 
 Logiciel : %LOCALAPPDATA%\Programs\Declic Party\app. Données : %LOCALAPPDATA%\Declic Party\donnees et donnees-repetition. Sauvegardes : %LOCALAPPDATA%\Declic Party\sauvegardes. Dossiers média créés dans Documents\Declic Party ; sélectionner leurs chemins dans Music Studio. Les MP3 ne sont pas téléchargés depuis GitHub. FFmpeg/FFprobe sont nécessaires pour les fonctions avancées d'analyse et d'extrait local ; ils sont fournis avec le jeu. Le désinstallateur enlève les raccourcis et les fichiers de lancement, conserve le dépôt cloné et les données/médias. Ne jamais supprimer manuellement les données sans sauvegarde.
 
+### Connexion des téléphones
+
+La régie et la TV peuvent rester ouvertes via localhost. Le QR et le lien copié annoncent automatiquement une adresse IPv4 privée du PC (priorité aux interfaces physiques) et le port de la partie. En l’absence d’adresse détectée, aucun QR localhost inutilisable n’est proposé. Connecter tous les appareils au même réseau local, autoriser Node.js uniquement sur le profil réseau privé du pare-feu Windows si demandé, puis actualiser la TV/régie après un changement de réseau. Si plusieurs interfaces physiques sont actives, vérifier que l’adresse annoncée appartient au réseau des joueurs. Ne pas désactiver le pare-feu ni ouvrir de port Internet.
+
 ### Console Windows
 
 - Démarrer / arrêter / redémarrer les deux espaces ensemble ; arrêt refusé si une soirée ou un traitement est actif. Les journaux de la session contiennent notamment les codes Music Studio. Les anciennes lignes restent visibles pendant la session de gestion.

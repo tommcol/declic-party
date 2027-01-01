@@ -1,5 +1,9 @@
 # Reprise de la mission
 
+## 1er janvier 2027 — Invitations Windows
+
+Base show-experience 9f74c4d. Le QR TV et le lien copié annoncent l’adresse IPv4 privée du PC et le port de la partie, sans changer l’origine de la régie. Aucun QR de boucle locale n’est généré si le réseau est indisponible. Les origines déjà accessibles (Batocera, réseau local) restent inchangées. Voir INSTALLATION-MAINTENANCE.md et RAPPORT-TESTS.md. 485 tests généraux réussis avant intégration du changement de régie 0e2e0e0 ; 30 contrôles ciblés et compilation réussis après intégration. Essai Windows et téléphone sur réseau privé à réaliser après mise à jour. Aucun changement de catalogue ni du pare-feu.
+
 ## 1er janvier 2027 — Préparation des huit jeux musicaux
 
 Base show-experience 9f74c4d. Les huit modes musicaux disposent de la vérification annulable. Chromium a validé annulation puis ouverture sur données fictives. À confirmer sur le poste animateur avec son catalogue habituel.

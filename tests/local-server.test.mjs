@@ -68,6 +68,8 @@ test('Le serveur Node synchronise une manche et reprend ses données et alarmes 
  const phase=(client,value,timeout)=>client.waitFor(m=>m.state?.phase===value,timeout).then(m=>m.state);
 
  await boot();
+ // A loopback-only listener must never advertise an unusable LAN URL.
+ assert.deepEqual(await request('/api/local/invitation-address'),{origin:null});
  for(const path of ['/','/tv','/join','/cartoucheur']){
   const response=await fetch(origin+path);
   assert.equal(response.status,200);

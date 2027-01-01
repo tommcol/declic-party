@@ -3,6 +3,7 @@ import {createServer} from 'node:http';
 import {createStaticResponder} from './static.mjs';
 import {asRequest,requestURL,byteRange,isLocalRecoveryPeer} from './http.mjs';
 import {createDiagnostics} from './diagnostics.mjs';
+import {invitationOrigin} from './invitation-address.mjs';
 export {isLocalRecoveryPeer} from './http.mjs';
 import {randomBytes,timingSafeEqual} from 'node:crypto';
 import {Readable} from 'node:stream';
@@ -180,6 +181,11 @@ export function createLocalServer({worker, PartyRoom, MusicLibrary}, directory, 
     });
     try {
       if(staticResponse(req,res))return;
+      if(req.method==='GET'&&req.url==='/api/local/invitation-address'){
+        const origin=invitationOrigin(req,server);
+        res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}).end(JSON.stringify({origin}));
+        return;
+      }
       if(req.method==='GET'&&['/api/local/preflight','/api/local/diagnostic'].includes(req.url)){
         const request=asRequest(req);
         const verification=await worker.fetch(new Request(new URL('/api/evening',request.url),{headers:{authorization:request.headers.get('authorization')||''}}),env);

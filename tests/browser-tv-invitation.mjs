@@ -14,8 +14,11 @@ const directory=await mkdtemp(join(tmpdir(),'declic-tv-qr-'));
 const app=createLocalServer({worker,PartyRoom,MusicLibrary},directory);
 let browser,control;
 try{
- app.server.listen(0,'127.0.0.1');await once(app.server,'listening');
+ app.server.listen(0,'0.0.0.0');await once(app.server,'listening');
  const origin='http://127.0.0.1:'+app.server.address().port;
+ const {origin:lanOrigin}=await (await fetch(origin+'/api/local/invitation-address')).json();
+ assert.ok(lanOrigin,'Une adresse de réseau local doit être disponible.');
+ assert.equal((await fetch(lanOrigin+'/join')).status,200);
  const key='a'.repeat(64),errors=[];
  const request=async(path,data)=>{
   const response=await fetch(origin+path,{method:'POST',headers:{origin,authorization:'Bearer '+key,'content-type':'application/json'},body:JSON.stringify(data)});
@@ -35,7 +38,7 @@ try{
   const panel=frame.locator('[data-tv-join-overlay="'+mode+'"]');
   await panel.waitFor();
   assert.equal(await panel.locator('.room-code').textContent(),code);
-  assert.equal(await panel.locator('a').getAttribute('href'),'/join?code='+code);
+  assert.equal(await panel.locator('a').getAttribute('href'),lanOrigin+'/join?code='+code);
   assert.equal(await panel.locator('svg').count(),1);
   assert.equal(await panel.evaluate(el=>{const r=el.getBoundingClientRect();return r.left>=0&&r.top>=0&&r.right<=1920&&r.bottom<=1080;}),true);
  };
@@ -55,7 +58,7 @@ try{
  await verify(scene,'waiting');
  const questions=[{id:'q',kind:'question',universe:'music',title:'Mélodie',artist:'Studio',answer:'Mélodie',target:'title',prompt:'Quel titre ?',options:['Mélodie','Autre titre'],duration:30,points:100}];
  const player=await browser.newPage({viewport:{width:390,height:844}});
- await player.goto(origin+'/join?code='+code);
+ await player.goto(lanOrigin+'/join?code='+code);
  await player.locator('#join-name').fill('Camille');
  await player.locator('#join-form button[type=submit]').click();
  await player.locator('.phone-shell').waitFor();

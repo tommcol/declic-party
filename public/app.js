@@ -1,4 +1,5 @@
 import {createInterfaceDiagnostics,diagnosticDownload} from './diagnostic-report.js';
+import {resolveInvitationOrigin,playerInvitation} from './invitation-address.js';
 const interfaceDiagnostics=createInterfaceDiagnostics(window);
 import {PresentationRecovery,VisualWarmup,questionVisuals,publicStageVisuals,CueGate,AudioLease} from './av-runtime.js';
 import {patchPlayerMetadata} from './player-render.js';
@@ -53,6 +54,7 @@ import {CHALLENGES,screenTitle,isChronologyPlaylist} from './catalog-display.js'
 const hostEntry=!['/join','/tv','/cartoucheur'].includes(location.pathname);
 const tvEntry=location.pathname==='/tv',cartoucheurEntry=location.pathname==='/cartoucheur';
 const audioEntry=hostEntry||tvEntry;
+const invitationOriginRequest=audioEntry?resolveInvitationOrigin(location.origin):null;
 // Independent role-specific modules start together, rather than one network
 // round trip at a time. A player does not request these optional modules.
 const [cartoucheurViews,tvViews,hostViews,hostCommands,hostCatalog,qrModule,audioModule,spectacleModule,tvModules,showSoundModule]=await Promise.all([
@@ -67,6 +69,7 @@ const [cartoucheurViews,tvViews,hostViews,hostCommands,hostCatalog,qrModule,audi
  tvEntry?Promise.all([import('./show-events.js'),import('./show-tv.js'),import('./show-finale.js'),import('./show-broadcast.js')]):null,
  audioEntry?import('./show-sound.js'):{}
 ]);
+let invitationOrigin=await invitationOriginRequest;
 
 // Live references preserve the single existing game/configuration state across awaits.
 const hostCommandContext=hostEntry?{
@@ -4435,7 +4438,9 @@ addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(
  if(act==='screen'){const tvCode=room||activeEvening?.code;const win=window.open(tvCode?'/tv?code='+encodeURIComponent(tvCode):'/tv','_blank','width=1280,height=800');if(!win)toast('Autorisez les fenêtres pour ouvrir l’écran public.');return;}
  if(act==='tv-invitation'&&role==='host'&&room&&game?.mode==='phone'){send({type:'tv-invitation',visible:!game.tvInvitation});return;}
  if(act==='copy-link'){
-  const link=new URL('/join?code='+room,location.origin).href;
+  invitationOrigin=await resolveInvitationOrigin(location.origin);
+  const link=playerInvitation(invitationOrigin,room||activeEvening?.code);
+  if(!link){toast('Adresse réseau indisponible. Connectez le PC au réseau local puis actualisez.');return;}
   try{
    await navigator.clipboard.writeText(link);
    toast('Lien d’invitation copié !');
@@ -4934,13 +4939,14 @@ function invitationMarkup(code=room,linked=false){
  if(!code)return '';
  if(role==='host')return `<div class="answerbox room-code">${esc(code)}</div>`;
  if(!qrcode)return '';
- const destination='/join?'+new URLSearchParams({code});
- if(invitationCode!==code){
+ const destination=playerInvitation(invitationOrigin,code);
+ if(!destination)return `<div class="answerbox room-code">${esc(code)}</div><p class="help">Adresse réseau indisponible. Connectez le PC au réseau local puis actualisez l’écran.</p>`;
+ if(invitationCode!==destination){
   const qr=qrcode(0,'M');
-  qr.addData(location.origin+destination);
+  qr.addData(destination);
   qr.make();
   invitationSvg=qr.createSvgTag(4,16,'Scannez pour rejoindre la soirée');
-  invitationCode=code;
+  invitationCode=destination;
  }
  const qrLink=linked?`<a class="room-qr" href="${esc(destination)}" target="_blank" rel="noopener" aria-label="Ouvrir le formulaire pour rejoindre la soirée">${invitationSvg}</a>`:invitationSvg;
  return `<div class="answerbox room-code">${esc(code)}</div>${qrLink}`;
