@@ -1,5 +1,9 @@
 # Journal des décisions
 
+## 1er janvier 2027 — Préparation des huit jeux musicaux
+
+Une même opération pilote la progression, les délais et l’annulation des contrôles manuels et du lancement. Un nouvel essai réinitialise le cache audio. L’annulation cesse dès que la création de partie est envoyée au serveur. Les seuils restent propres aux jeux.
+
 ## 1er janvier 2027 — Préparation du Tyrolien
 
 Le Tyrolien accepte les petites sélections permettant de construire un QCM. Une piste audio jouable suffit si quatre réponses distinctes existent dans la sélection. Réserve facultative, contrôle de 8 secondes par URL et de 45 secondes pour la préparation avant création du salon.

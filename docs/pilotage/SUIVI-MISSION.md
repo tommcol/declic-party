@@ -1,5 +1,9 @@
 # Suivi de la mission Déclic Party
 
+## 1er janvier 2027 — Préparation des huit jeux musicaux
+
+Extension du contrôle du Tyrolien aux sept autres modes musicaux. Correction du faux changement de sélection dans La bonne pochette pour « Toutes les musiques ». Ajout d’un scénario navigateur pour les huit modes et d’un test de délai avec relance.
+
 ## 1er janvier 2027 — Préparation du Tyrolien
 
 Ajout dans la régie de la progression et de l’annulation du contrôle du Tyrolien. La lecture audio est contrôlée une seule fois par URL et les morceaux indisponibles sont écartés. Le choix de la source est conservé.

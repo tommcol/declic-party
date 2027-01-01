@@ -56,3 +56,25 @@ test('Préparation : progression sur les extraits contrôlés et remplacement',a
  assert.equal(reports.at(-1).replaced,1);
  assert.equal(reports.at(-1).failed,1);
 });
+
+test('Préparation bloquée du Blind test, délai de 45 secondes et nouvel essai',async t=>{
+ const {verifySelection}=await import('../public/host-commands.js');
+ t.mock.timers.enable({apis:['setTimeout']});
+ let attempts=0;
+ const ctx={config:{musicGame:'blind'},render(){},desk:{unlock:async()=>{}},
+  prepareBlind:async({signal})=>{
+   if(++attempts===1)await new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(signal.reason),{once:true}));
+  }};
+ const pending=verifySelection(ctx);
+ await new Promise(resolve=>setImmediate(resolve));
+ await verifySelection(ctx);
+ assert.equal(attempts,1);
+ t.mock.timers.tick(45000);
+ await pending;
+ assert.match(ctx.launchError,/trop de temps/);
+ assert.equal(ctx.busy,false);
+ assert.equal(ctx.preparationController,null);
+ await verifySelection(ctx);
+ assert.equal(attempts,2);
+ assert.equal(ctx.launchError,'');
+});

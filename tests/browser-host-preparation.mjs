@@ -154,7 +154,7 @@ try{
  await host.route(audio,slow);
  await launch.click();
  await host.locator('[data-preparation-status]').getByText(/Extraits avec réserve/).waitFor();
- await host.locator('[data-action="cancel-mountain-check"]').click();
+ await host.locator('[data-action="cancel-preparation"]').click();
  await host.locator('.setup-launch [role="alert"]').filter({hasText:'annulée'}).waitFor({timeout:3000});
  pending=false;
  await launch.click();

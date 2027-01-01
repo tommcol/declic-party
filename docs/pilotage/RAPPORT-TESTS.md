@@ -1,5 +1,9 @@
 # Rapport des tests
 
+## 1er janvier 2027 — Préparation des huit jeux musicaux
+
+Base 9f74c4d. 482 tests réussis, audit local sans vulnérabilité signalée. Chromium à 1280 × 720 avec trois figurants et 48 titres fictifs a validé sur chaque jeu l’annulation pendant un chargement bloqué, la relance et la création de partie, avec une seule requête par URL pendant la relance. Les trois contrôles manuels ont aussi été annulés. Le délai de 45 secondes est testé avec une horloge simulée. Le scénario régie et TV a réussi au second passage après un délai dépassé sur le bouton Compétition. Aucun test sur le PC de l’animateur ni sur son catalogue réel.
+
 ## 1er janvier 2027 — Préparation du Tyrolien
 
 Base 88b4805, données temporaires. 481 tests sur 481 réussis et audit local sans vulnérabilité signalée. Chromium a validé le lancement par équipe, puis l’annulation et la relance individuelle avec cinq sources simulées, quatre retenues et une bloquée. Une seule requête par source sur la relance. Le passage suivant au Blind test a dépassé son délai lors du premier essai pendant les autres tests. Le parcours complet a réussi séparément. Aucun essai sur le catalogue ni le matériel réels.

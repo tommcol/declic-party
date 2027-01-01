@@ -89,7 +89,7 @@ const hostCommandContext=hostEntry?{
  set blindPreparation(value){blindPreparation=value;},
  get busy(){return busy;},
  set busy(value){busy=value;if(!busy)preparationReport=null;},
- set mountainCheck(value){mountainCheck=value;},
+ set preparationController(value){preparationController=value;},
  reportPreparation(report){
   preparationReport=report;
   if(view!=='setup')return;
@@ -287,7 +287,7 @@ const hostViewContext=hostEntry?{
  get blindPreparationStatus(){return blindPreparationStatus;},
  get busy(){return busy;},
  get catalogMessage(){return catalogMessage;},
- get checkingMountain(){return Boolean(mountainCheck);},
+ get checkingSelection(){return Boolean(preparationController);},
  get preparationMarkup(){return preparationMarkup;},
  get countLabel(){return selectionCount?.key===selectionDiagnosticKey()?selectionCount.label:'';},
  get catalogPool(){return catalogPool;},
@@ -1889,7 +1889,7 @@ function updateGrandSoir(shell,live){
  const link=monitorLink();
  if(frame.getAttribute('src')!==link)frame.src=link;
 }
-let mountainCheck=null,preparationReport=null,upcomingSelection=null;
+let preparationController=null,preparationReport=null,upcomingSelection=null;
 function preparationMarkup(){
  if(!busy||view!=='setup'||!preparationReport)return '';
  const {phase,target,ready,checked,available,failed,replaced}=preparationReport;
@@ -3511,17 +3511,21 @@ const vinylImages=new Map();
 let vinylArtworkPool=[];
 async function loadVinylArtworkPool(...args){return hostCommands.loadVinylArtworkPool(hostCommandContext,...args);}
 function vinylSelectionKey(...args){return hostCommands.vinylSelectionKey(hostCommandContext,...args);}
-function checkVinylImage(url){
+function checkVinylImage(url,signal){
+ signal?.throwIfAborted();
  if(typeof url!=='string'||!(/^https:\/\//i.test(url)||/^\/api\/music\/(?:card-artwork\/[a-f0-9]{64}\/|artwork\/)[a-f0-9]{64}\.jpg$/.test(url)))return Promise.reject(Error('Pochette indisponible.'));
  if(vinylImages.has(url))return vinylImages.get(url);
  const pending=new Promise((resolve,reject)=>{
   const image=new Image();
+  const cancel=()=>{finish(true);image.removeAttribute('src');};
   const finish=error=>{
+   signal?.removeEventListener('abort',cancel);
    clearTimeout(timer);
    image.onload=image.onerror=null;
    if(error)reject(Error('Pochette indisponible.'));else resolve();
   };
-  const timer=setTimeout(()=>finish(true),8000);
+  const timer=setTimeout(cancel,8000);
+  signal?.addEventListener('abort',cancel,{once:true});
   image.onload=()=>finish(false);
   image.onerror=()=>finish(true);
   image.src=url;
@@ -4296,12 +4300,12 @@ addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(
   return;
  }
  if(act==='music-game'){queuedEntry=null;surprisePending=false;selectGame(v);return;}
- if(act==='cancel-mountain-check'&&role==='host'){
-  mountainCheck?.abort(Error('Vérification annulée. Vous pouvez modifier la sélection ou réessayer.'));
+ if(act==='cancel-preparation'&&role==='host'){
+  preparationController?.abort(Error('Vérification annulée. Vous pouvez modifier la sélection ou réessayer.'));
   return;
  }
  if(act==='setup-step'){
-  if(mountainCheck)return;
+  if(preparationController)return;
   launchError='';
   if(v!=='game'&&!config.musicGame||v==='music'&&config.musicGame==='coversQuiz')return;
   if(v==='music'&&Date.now()-playlistLoadedAt>60000&&!playlistRequest)playlistGroups=null;
@@ -4315,32 +4319,8 @@ addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(
   if(v==='music'&&surprisePending&&preferredModes.playlist!=='manual')await startWheel('playlist',preferredModes.playlist);
   return;
  }
- if(act==='blind-check'){
-  if(busy||config.musicGame!=='blind')return;
-  busy=true;catalogMessage='';render();
-  try{blindPreparation=undefined;await prepareBlind();}catch(error){catalogMessage=error.message;}
-  finally{busy=false;render();}
-  return;
- }
- if(act==='cinema-check'){
-  if(busy||config.musicGame!=='soundtrack')return;
-  busy=true;catalogMessage='';render();
-  try{cinemaPreparation=undefined;await prepareCinema();}catch(error){catalogMessage=error.message;}
-  finally{busy=false;render();}
-  return;
- }
- if(act==='battle-check'){
-  if(busy||config.musicGame!=='coversQuiz')return;
-  busy=true;launchError='';catalogMessage='';render();
-  try{battlePreparation=undefined;await prepareBattle();}catch(error){catalogMessage=error.message;}
-  finally{busy=false;render();}
-  return;
- }
- if(act==='vinyl-check'){
-  if(busy||config.musicGame!=='covers')return;
-  busy=true;catalogMessage='';render();
-  try{await prepareVinyl();}catch(error){catalogMessage=error.message;}
-  finally{busy=false;render();}
+ if(['blind-check','vinyl-check','battle-check'].includes(act)){
+  await hostCommands.verifySelection(hostCommandContext);
   return;
  }
  if(act==='playlist-toggle'){
@@ -4616,7 +4596,7 @@ function musicCardCompatibility(...args){return hostCommands.musicCardCompatibil
 function specialEntry(...args){return hostCommands.specialEntry(hostCommandContext,...args);}
 async function completeCoverEntries(...args){return hostCommands.completeCoverEntries(hostCommandContext,...args);}
 async function loadSpecialQuestions(...args){return hostCommands.loadSpecialQuestions(hostCommandContext,...args);}
-async function apiJSON(path){const res=await fetch(path,{signal:AbortSignal.timeout(45000)});const data=await res.json();if(!res.ok)throw Error(data.error||'Le catalogue n’a pas répondu. Réessayez dans un instant.');return data;}
+async function apiJSON(path,signal){const res=await fetch(path,{signal:signal||AbortSignal.timeout(45000)});const data=await res.json();if(!res.ok)throw Error(data.error||'Le catalogue n’a pas répondu. Réessayez dans un instant.');return data;}
 async function loadThemes(...args){return hostCommands.loadThemes(hostCommandContext,...args);}
 async function loadPlaylist(...args){return hostCommands.loadPlaylist(hostCommandContext,...args);}
 async function withBusy(...args){return hostCommands.withBusy(hostCommandContext,...args);}

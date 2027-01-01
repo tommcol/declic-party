@@ -148,6 +148,10 @@ function catalogChoice(config){
   `<button class="btn ghost" data-action="gs-source" data-value="${id}" aria-pressed="${(config.catalogScope||'all')===id}">${label}</button>`).join('')}</div>`;
 }
 
+function preparationControls(context){
+ return context.checkingSelection?`<div data-preparation-status>${context.preparationMarkup()}</div><button class="btn ghost" data-action="cancel-preparation">Annuler</button>`:'';
+}
+
 export function setupScreen(context,...args){
  const {MUSIC_GAMES,advancedOpen,answerSetup,auth,automaticChoicesAvailable,avatarBadge,battlePreparationStatus,blindModeLabel,blindPreparationStatus,busy,catalogMessage,ceremony,choiceButtons,cinemaPreparationStatus,config,esc,fixedGameMusic,game,generalSelectionSettings,inputSettings,invitationMarkup,invitationsOpen,launchError,musicGameSettings,musicGames,participationSetup,playlistIndex,playlistSetup,previousTeamGames,questionSetup,room,rouletteMarkup,selectedPlaylists,setupAdvanced,setupGameRules,setupStartConditions,setupStep,sharedTeamsSelected,showAnimations,teamAdmin,verifiedPlaylists,vinylPreparationStatus,wheel}=context;
  return (function setupScreen(){
@@ -184,7 +188,7 @@ export function setupScreen(context,...args){
  <h2 data-setup-heading tabindex="-1">On écoute quoi ?</h2><button class="btn ghost gs-adjust" data-action="setup-step" data-value="rules">Modifier le jeu et ses règles</button>
  ${config.musicGame==='tyrolien'?choiceButtons('Source musicale','source',[['catalog','Playlists'],['demo','Découverte musicale']],config.source):''}
  ${config.musicGame==='tyrolien'&&config.source==='demo'?'<p>Mélodies de découverte de Déclic Party.</p>':playlistSetup()}
- <div class="row setup-launch-actions"><button class="btn primary" data-action="setup-step" data-value="cast">${sharedTeamsSelected()?'Former les équipes →':'Vérifier la partie →'}</button></div>${launchError?`<p role="alert">${esc(launchError)}</p>`:''}</section>`:''}
+ <div class="row setup-launch-actions">${preparationControls(context)}<button class="btn primary" data-action="setup-step" data-value="cast">${sharedTeamsSelected()?'Former les équipes →':'Vérifier la partie →'}</button></div>${launchError?`<p role="alert">${esc(launchError)}</p>`:''}</section>`:''}
  ${setupStep==='cast'?`<section class="qcard setup-launch">
  <h2 data-setup-heading tabindex="-1">Prêt à jouer ?</h2>
  ${config.musicGame==='tyrolien'&&config.source!=='demo'&&context.countLabel&&!busy?`<p role="status">${esc(context.countLabel)}</p>`:''}
@@ -199,7 +203,7 @@ export function setupScreen(context,...args){
  <p class="mini">${esc(MUSIC_GAMES.find(([id])=>id===config.musicGame)?.[1]||'Jeu à choisir')} · ${esc(selectedPlaylists.map(id=>playlistIndex().get(id)?.name||verifiedPlaylists[id]?.name).filter(Boolean).join(', ')||(sourceLabel(config)))}</p>
  ${setupStartConditions()}
  ${launchError?`<p role="alert">${esc(launchError)}</p>`:''}
- <div class="gs-start">${context.checkingMountain?`<div data-preparation-status>${context.preparationMarkup()}</div><button class="btn ghost" data-action="cancel-mountain-check">Annuler</button>`:'<button class="btn ghost" data-action="gs-add">＋ Programme</button>'}<button class="btn primary full" data-action="launch" ${busy?'disabled':''}>${busy?'Vérification des extraits…':'Préparer le jeu →'}</button></div>
+ <div class="gs-start">${preparationControls(context)||'<button class="btn ghost" data-action="gs-add">＋ Programme</button>'}<button class="btn primary full" data-action="launch" ${busy?'disabled':''}>${busy?context.checkingSelection?'Vérification des extraits…':'Ouverture de la partie…':'Préparer le jeu →'}</button></div>
  </section>`:''}${wheel?`<div class="setup-roulette-overlay">${rouletteMarkup()}</div>`:''}</main>`;
 })(...args);
 }

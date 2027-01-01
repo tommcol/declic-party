@@ -1,5 +1,9 @@
 # Reprise de la mission
 
+## 1er janvier 2027 — Préparation des huit jeux musicaux
+
+Base show-experience 9f74c4d. Les huit modes musicaux disposent de la vérification annulable. Chromium a validé annulation puis ouverture sur données fictives. À confirmer sur le poste animateur avec son catalogue habituel.
+
 ## 1er janvier 2027 — Préparation du Tyrolien
 
 Base show-experience 88b4805. La régie permet de suivre et d’annuler la préparation du Tyrolien. Les extraits bloqués sont écartés. Le contrôle de lancement accepte les listes courtes compatibles avec le QCM. Le test avec une source simulée qui ne répond pas a réussi. Le poste animateur réel reste à vérifier.
