@@ -144,3 +144,32 @@ test('Sources locales WAV et FLAC : conversion de silence sans fichier musical e
   assert.equal(row.title,'Silence '+format);assert.ok(app.hasAudio(row.localId));
  }
 });
+
+test('SQLite : découverte tardive de bande originale, affiche traitée dans la même demande, protection des corrections',async t=>{
+ await buildLocal();const {MusicLibrary,soundtrackSuggestion}=await import('../dist/local-worker.mjs');
+ const dir=await mkdtemp(join(tmpdir(),'studio-screen-followup-'));let storage=openStorage(dir,()=>{});
+ t.after(async()=>{storage.close();await rm(dir,{recursive:true,force:true});});
+ const call=(method,...args)=>storage.library('test',true,state=>new MusicLibrary({storage:state},{DECLIC_LOCAL:'true'})[method](...args));
+ const song={providerId:'912111',title:'Thème de recette fictif',artist:'Artiste de recette inédit',isrc:'FRZZZ2600004',hasPreview:true};
+ const id=call('importDiscoveredTracks',[song]).results[0].id;
+ const album='Un film imaginaire (Original Motion Picture Soundtrack)';
+ assert.equal(soundtrackSuggestion({...song,album:'Best of film'}),null);
+ assert.equal(soundtrackSuggestion({...song,album:'Un film imaginaire (OST)'}).tag,null);
+ assert.equal(soundtrackSuggestion({...song,album,protectedFields:['screenTags']}),null);
+ assert.equal(soundtrackSuggestion({artist:'The Police',title:'Every Breath You Take',album}),null);
+ const start=call('verificationStart','missing',null,['album','poster'],[id],{taskId:'screen',settings:{}});
+ assert.equal(start.job.queueLength,1);
+ const first=call('verificationNext');assert.deepEqual(first.fields,['album']);
+ const after=call('verificationFinish',first.job.id,first.job.cursor,{album:first.records.album.signature},{album:{status:'verified',source:'Deezer',fill:{album,releaseYear:2005}}}).job;
+ assert.equal(after.status,'running');assert.equal(after.queueLength,2);
+ const second=call('verificationNext');assert.deepEqual(second.fields,['poster']);assert.equal(second.track.screenCandidate.title,'Un film imaginaire');assert.equal(second.track.work,null);
+ const credit={title:'Film imaginaire',tag:'films',year:2005,album,source:'TMDB',poster:{url:'https://image.tmdb.org/t/p/w500/test.jpg',source:'TMDB'}};
+ const done=call('verificationFinish',second.job.id,second.job.cursor,{poster:second.records.poster.signature},{poster:{status:'verified',source:'TMDB',fill:{screenCredit:credit}}}).job;
+ assert.equal(done.status,'done');
+ storage.close();storage=openStorage(dir,()=>{});
+ const stored=call('cardTrack',id).track;assert.equal(stored.work,credit.title);assert.ok(stored.playlists.includes('films'));assert.equal(stored.workPoster,credit.poster.url);
+ assert.equal(call('verificationStart','missing',null,['poster'],[id],{taskId:'again',settings:{}}).job.status,'done');
+ // A deliberate correction must remove the automatic association and its image.
+ call('writeCardCorrection',id,{work:'',screenTags:[]},'manual');
+ const cleared=call('cardTrack',id).track;assert.equal(cleared.work,null);assert.equal(cleared.screenCandidate,null);assert.equal(cleared.workPoster,null);
+});

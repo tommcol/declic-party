@@ -36,6 +36,10 @@ Montée sur erreur et temps moyen appliquée aux deux moteurs, en individuel et 
 
 Accès libre et participatif intégré sur show-experience. Guide dans docs/music-studio-karaoke.md. Reste à vérifier le QR sur le Wi-Fi de la salle et le calage sur le matériel réel.
 
+## 2 janvier 2027 — Music Studio, cinéma
+
+Détection sur bande originale explicite, preuve titre/type/année, affiche et catégorie si concordance unique ; sinon proposition sans classement automatique. Contrôles 495/495 sous Node 22. Voir REPRISE-MISSION.md. Recette réelle des fournisseurs et films sans crédit explicite à poursuivre.
+
 ## 2 janvier 2027 — Music Studio, complément sélectif
 
 Vérification manquants unifiée, relances MusicBrainz différées, association cinéma existante et fiche distincte de version liée sur preuve d'identité : tests généraux 492/492 sous Node 22. Confirmation des véritables originaux et détection de films inconnus à poursuivre ; recette navigateur et matériel réel à confirmer. Voir REPRISE-MISSION.md.

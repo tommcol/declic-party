@@ -268,6 +268,10 @@ async function verificationStep(owner,env,url,allowed){
       try{const {value}=await reader.read();if(!value?.length)throw Error('Extrait vide');}finally{await reader.cancel();}
      },
      poster:async track=>{
+      if(!track.work&&track.screenCandidate?.tag){
+       if(!env.workPosters?.identifySoundtrack)return {status:'review',source:'Catalogue',detail:'Bande originale détectée, œuvre à confirmer'};
+       return env.workPosters.identifySoundtrack(track.screenCandidate);
+      }
       const inventory=await library.screenPosterInventory();
       const work=inventory.find(item=>item.key===screenWorkKey(track.work));
       if(!work)return {status:'review',source:'Catalogue',detail:'Œuvre ou adaptation à confirmer'};

@@ -11,7 +11,7 @@ export function verificationSignature(t,field){
   audio:[t.preview?.id,t.deezerId,t.deezerAssociation?.id,t.audioStatus,t.audioRetryAt,t.isrc],
   mp3:[t.localId,t.localFile],
   artwork:[...edition,t.artwork,t.manualArtwork],
-  poster:[t.work,t.workUnconfirmed,t.workResourceIds,t.workPoster],
+  poster:[t.work,t.workUnconfirmed,t.workResourceIds,t.workPoster,...(t.screenCandidate?[t.screenCandidate]:[])],
   identity:[],album:[...edition,t.albumArtist,t.releaseYear,t.releaseDate,t.releaseType],year:[t.year,t.yearSource],genre:[t.genreLabels],
   identifiers:[t.isrc,t.deezerId,t.recordingMbid,t.releaseMbid,t.versionType,t.durationSeconds],classification:[t.classificationSource,t.classificationReview,t.genreLabels,t.playlists?.filter(p=>['rock','disco','dance','pop','var','rapfr','rapus','reggae','world','instrumental'].includes(p)).sort()]
  };
@@ -46,7 +46,7 @@ export function evidence(t,field,ctx={}){
   const status=r.status==='unprocessed'?'unverified':r.status;
   if(verificationStatuses.has(status))return result(status,r.source||'Contrôle de fiche', 'État enregistré dans la fiche',r.at,1,status==='temporary-error'?(Date.parse(r.at)||0)+3600000:0);
  }
- if(field==='poster'&&!t.work&&!t.workResourceIds?.length)return result('not-applicable','Catalogue','Aucune œuvre associée');
+ if(field==='poster'&&!t.work&&!t.workResourceIds?.length&&!t.screenCandidate?.tag)return result('not-applicable','Catalogue','Aucune œuvre associée');
  if(field==='poster'&&t.workUnconfirmed)return result('review','Catalogue','Œuvre à confirmer');
  if(field==='classification'&&t.classificationReview)return result('review',t.classificationSource||'Catalogue','Classification à confirmer');
  if(field==='classification'&&t.classified&&t.classificationVersion===1&&['genre','artist-consensus'].includes(t.classificationSource))return result('verified',t.classificationSource,'Classification déjà calculée');

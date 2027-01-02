@@ -145,3 +145,22 @@ test('OMDb facultatif : repli après échec des autres sources, cache et validat
  const before=calls;await service.refresh([works[0]],0);assert.equal(calls,before);
  assert.equal(JSON.stringify(result).includes('testkey'),false);
 });
+
+test('Bande originale : titre exact, type et année concordants, cache sans modifier le registre partagé',async t=>{
+ const dir=await mkdtemp(join(tmpdir(),'soundtrack-proof-'));t.after(()=>rm(dir,{recursive:true,force:true}));
+ const title='A Fictional Film',album=title+' (Original Motion Picture Soundtrack)';
+ const candidate={title,album,tag:'films',year:2005};
+ let requests=0;const service=createWorkPosterService(dir,{tmdbToken:'test-token',omdbKey:'',fetcher:async url=>{
+  requests++;const u=new URL(url);assert.equal(u.pathname,'/3/search/movie');assert.equal(u.searchParams.get('year'),'2005');
+  return Response.json({total_pages:1,results:[{id:12,title:'Un film fictif',original_title:title,release_date:'2005-04-04',poster_path:'/test.jpg'},{id:13,title,release_date:'2010-01-01',poster_path:'/wrong.jpg'}]});
+ }});
+ assert.equal((await service.identifySoundtrack({...candidate,year:null})).status,'review');assert.equal(requests,0);
+ const result=await service.identifySoundtrack(candidate);assert.equal(result.status,'verified');assert.equal(result.fill.screenCredit.title,'Un film fictif');assert.equal(result.fill.screenCredit.poster.url,'https://image.tmdb.org/t/p/w500/test.jpg');
+ const second=await service.identifySoundtrack({...candidate,album:'Autre édition de la bande originale'});assert.equal(second.fill.screenCredit.album,'Autre édition de la bande originale');assert.equal(requests,1);
+ assert.equal((await service.status([])).posters[posterKey('Un film fictif')],undefined);
+});
+test('Bande originale : deux films de même titre et année ne sont jamais départagés par popularité',async t=>{
+ const dir=await mkdtemp(join(tmpdir(),'soundtrack-ambiguous-'));t.after(()=>rm(dir,{recursive:true,force:true}));
+ const service=createWorkPosterService(dir,{tmdbToken:'test-token',omdbKey:'',fetcher:async()=>Response.json({total_pages:1,results:[1,2].map(id=>({id,title:'Film fictif',release_date:'2005-01-01',poster_path:'/test'+id+'.jpg'}))})});
+ const result=await service.identifySoundtrack({title:'Film fictif',album:'Film fictif (Original Motion Picture Soundtrack)',tag:'films',year:2005});assert.equal(result.status,'review');assert.equal(result.fill,undefined);
+});

@@ -1,5 +1,11 @@
 # Reprise de la mission
 
+## 2 janvier 2027 — Détection ciblée des bandes originales et affiches
+
+Base show-experience e7a87b2. Reconnaissance des libellés de bandes originales explicites, rapprochement strict titre/type/année via TMDB, TVmaze ou OMDb, cache de session par œuvre et proposition manuelle si ambiguë. La découverte d'une œuvre issue de l'album ajoute le contrôle d'affiche à la même file ; l'association est persistée dans l'overlay de vérification, invalidée si l'album/année change et protégée par les corrections manuelles. Aucun appel de recherche musicale ou cinéma réel pendant les tests, aucune modification du catalogue ni des déploiements.
+
+Node 22.24.0 : 24/24 tests ciblés, npm ci --omit=dev réussi, 265 fichiers syntaxiques, compilation locale et 495/495 tests via npm run check ; npm run audit:local : 0 vulnérabilité. Les tests navigateur sont à exécuter sur GitHub pour ce lot. Sur le lot e7a87b2, le workflow 53275159169 a validé check et les deux recettes Music Studio Chromium, mais échoue ensuite sur l'attente du QR TV dans browser-host-preparation.mjs:72 ; pas de diagnostic confirmé à ce stade. Prochaines actions : isoler le problème QR, améliorer preuve original/reprise et vérifier le comportement des fournisseurs cinéma avec une sélection réelle réduite sur Windows/Batocera. Les chansons sans crédit cinéma explicite nécessitent encore une source indépendante ou une confirmation manuelle.
+
 ## 2 janvier 2027 — Stabilisation du moteur de Music Studio
 
 Base show-experience 2f2a186. Mode manquant commun aux fiches et aux imports, Deezer prioritaire, report persistant des champs limités par MusicBrainz et reprise automatique. Associations cinéma vérifiées réutilisées sans annuler les rejets éditoriaux ni les choix manuels. Ajout contrôlé d’une fiche liée sur preuve ISRC concordante, sans doublon ni expansion récursive. Confirmation du sens original/reprise encore manuelle. Test navigateur OMDb corrigé (trois fournisseurs). Aucune migration, aucune modification du catalogue ni des déploiements.

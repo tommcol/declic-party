@@ -7,6 +7,7 @@ export function readiness(t,audio,lyrics,review){
  if(!audio)missing.push('Extrait');
  if(!Number(t.year))missing.push('Année');
  if(!t.artwork)missing.push('Pochette');
+ if(t.screenCandidate&&!t.work)missing.push('Œuvre à confirmer');
  if(t.playlists?.some(p=>['films','series','ads','tv','cartoons','shows','disney'].includes(p))){if(!t.work&&!t.primaryWork&&!t.works?.length)missing.push('Œuvre');else if(!t.workPoster&&!t.gameWorkPoster)missing.push('Affiche');}
  if(missing.length)return [3,missing.join(', ')+' à compléter'];
  if(!t.localFile&&t.excerpt&&t.audioStatus&&t.audioStatus!=='verified')return [2,'Extrait à contrôler'];
@@ -177,7 +178,7 @@ export function createDesk({root,escape:e,button,request,preview,selection,compl
  function draw(){
  const words=fold(query).split(/\s+/).filter(Boolean);
  const matchesGap=t=>!gap|| (gap==='audio'?!t.localFile&&!t.excerpt&&!preview(t)?.url:
-  gap==='poster'?Boolean((t.work||t.playlists?.some(p=>['films','series','shows','disney','cartoons','tv'].includes(p)))&&!t.workPoster&&!t.gameWorkPoster):
+  gap==='poster'?Boolean((t.screenCandidate||t.work||t.playlists?.some(p=>['films','series','shows','disney','cartoons','tv'].includes(p)))&&!t.workPoster&&!t.gameWorkPoster):
   gap==='unchecked'?t.excerpt&&t.audioStatus!=='verified':gap==='lyrics'?t.localFile&&!t.hasLyrics:!t[gap]);
  const rows=tracks.filter(r=>matchesGap(r.t)&&(!letter||r[field+'Initial']===letter)&&(!list||list==='mix'||r.t.playlists?.includes(list)||r.t.customLists?.includes(list))&&words.every(w=>r.text.includes(w)));
  const counts=filters.map(()=>0);counts[0]=rows.length;

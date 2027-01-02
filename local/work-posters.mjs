@@ -266,6 +266,56 @@ export function createWorkPosterService(directory,{fetcher=fetch,seed={},tmdbTok
   for(const item of candidates.slice(0,3)){const c=await loadCommons(item);if(c)pool.push(c);}
   return {poster:null,candidates:dedupeCandidates(pool)};
  }
+ // Separate soundtrack discovery from the existing title-keyed poster registry.
+ // No guessed aliases, popularity ranking or writes to a shared film image.
+ const soundtrackCache=new Map();
+ async function identifySoundtrack(candidate){
+  const {title,tag,year,album}=candidate||{};
+  if(typeof title!=='string'||title.length>180||!posterKey(title)||!['films','series'].includes(tag)||!Number.isInteger(year)||year<1900||year>2100)
+   return {status:'review',source:'Catalogue',detail:'Titre, type ou année de la bande originale à confirmer'};
+  const token=currentToken(''),omdbKey=currentOMDb(),type=tag==='films'?'movie':'tv';
+  const exactKey=value=>String(value||'').normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+  const key=JSON.stringify([exactKey(title),tag,year,Boolean(token),Boolean(omdbKey)]);
+  const cachedResult=soundtrackCache.get(key);
+  const exact=(...names)=>names.some(name=>typeof name==='string'&&exactKey(name)===exactKey(title));
+  const sameDate=date=>Number(String(date||'').slice(0,4))===year;
+  const errors=[];
+  const verified=(name,poster,source)=>poster&&typeof name==='string'&&name.trim()&&name.length<=180?
+   {status:'verified',source,detail:'Bande originale explicite, titre et année de l’œuvre concordants',fill:{screenCredit:{title:name.trim(),tag,year,album,poster,source}}}:null;
+  const remember=result=>{if(soundtrackCache.size>=500)soundtrackCache.delete(soundtrackCache.keys().next().value);soundtrackCache.set(key,{result,until:Date.now()+(result.status==='temporary-error'?300000:86400000)});return result;};
+  // Keep the album as part of the proof even for several recordings sharing the same lookup.
+  const adapt=result=>result.fill?.screenCredit?{...result,fill:{screenCredit:{...result.fill.screenCredit,album}}}:result;
+  if(cachedResult?.until>Date.now())return adapt(cachedResult.result);
+  if(token)try{
+   const apiKey=/^[a-f0-9]{32}$/i.test(token),params=new URLSearchParams({language:'fr-FR',include_adult:'false',query:title,[type==='movie'?'year':'first_air_date_year']:String(year)});
+   if(apiKey)params.set('api_key',token);
+   const r=await fetchJSON('https://api.themoviedb.org/3/search/'+type+'?'+params,apiKey?{}:{Authorization:'Bearer '+token});
+   const rows=(r.results||[]).filter(row=>Number.isSafeInteger(row.id)&&exact(row.title,row.original_title,row.name,row.original_name)&&sameDate(row.release_date||row.first_air_date));
+   const one=Number(r.total_pages)===1&&unique([...new Map(rows.map(row=>[row.id,row])).values()]);
+   const result=one&&verified(one.title||one.name,formatTMDVCandidate(one),'TMDB');
+   if(result)return remember(result);
+   if(rows.length>1||Number(r.total_pages)>1)return remember({status:'review',source:'TMDB',detail:'Plusieurs adaptations possibles : confirmation requise'});
+  }catch(e){errors.push('TMDB : '+e.message);}
+  if(tag==='series')try{
+   const r=await fetchJSON('https://api.tvmaze.com/search/shows?q='+encodeURIComponent(title));
+   const rows=(Array.isArray(r)?r:[]).map(row=>row.show).filter(row=>row&&Number.isSafeInteger(row.id)&&exact(row.name)&&sameDate(row.premiered));
+   const one=unique([...new Map(rows.map(row=>[row.id,row])).values()]);
+   const result=one&&verified(one.name,formatTVCandidate(one),'TVmaze');
+   if(result)return remember(result);
+   if(rows.length>1)return remember({status:'review',source:'TVmaze',detail:'Plusieurs séries possibles : confirmation requise'});
+  }catch(e){errors.push('TVmaze : '+e.message);}
+  if(omdbKey)try{
+   const params=new URLSearchParams({apikey:omdbKey,type:tag==='films'?'movie':'series',s:title,y:String(year)});
+   const r=await fetchJSON('https://www.omdbapi.com/?'+params);
+   if(r.Response==='False'&&!/not found|too many results/i.test(r.Error||''))throw Error('Clé ou quota OMDb à vérifier');
+   const rows=(r.Search||[]).filter(row=>row.Type===(tag==='films'?'movie':'series')&&/^tt\d{7,10}$/.test(row.imdbID||'')&&exact(row.Title)&&sameDate(row.Year));
+   const one=Number(r.totalResults)<=10&&unique([...new Map(rows.map(row=>[row.imdbID,row])).values()]);
+   const poster=one&&normalizePoster({url:one.Poster,source:'OMDb · '+clean(one.Title),reference:'https://www.imdb.com/title/'+one.imdbID+'/',year});
+   const result=one&&verified(one.Title,poster,'OMDb');
+   if(result)return remember(result);
+  }catch{errors.push('OMDb : service indisponible ou clé/quota à vérifier');}
+  return remember(errors.length?{status:'temporary-error',source:'Affiches cinéma / TV',detail:errors.join(' · ').slice(0,240),retryAt:Date.now()+300000}:{status:'review',source:'Affiches cinéma / TV',detail:'Bande originale détectée ; film ou série et affiche non confirmés (TMDB / OMDb si disponibles)'});
+ }
  async function status(works){const s=await state();restoreEquivalents(s,works);return {works,posters:s.posters,attempts:s.attempts,busy};}
  async function refresh(works,offset,token='',force=false){
   if(busy)throw Error('Une recherche d’affiches est déjà en cours.');
@@ -292,5 +342,5 @@ export function createWorkPosterService(directory,{fetcher=fetch,seed={},tmdbTok
    await save(s);return {...await status(works),next:offset+batch.length,busy:false};
   }finally{busy=false;}
  }
- return {status,refresh};
+ return {status,refresh,identifySoundtrack};
 }
