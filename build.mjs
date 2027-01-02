@@ -44,8 +44,8 @@ const libraryMaster=(await readFile(new URL('src/library-master.js',import.meta.
 const libraryScreenWorks=(await readFile(new URL('src/library-screen-works.js',import.meta.url),'utf8')).replace(/^export /gm,'');
 const libraryCorrections=(await readFile(new URL('src/library-corrections.js',import.meta.url),'utf8')).replace(/^export /gm,'');
 const musicClassification=(await readFile(new URL('src/music-classification.js',import.meta.url),'utf8')).replace(/^export /gm,'');
-const verification=(await Promise.all(['src/music-verification.js','src/music-verification-runner.js'].map(path=>readFile(new URL(path,import.meta.url),'utf8')))).map(source=>source.replace(/^import .*;$/gm,'').replace(/^export /gm,'')).join('\n');
-worker=worker.replace(/^import .*from '\.\/music-verification(?:-runner)?\.js';$/gm,'').replace(/^import .*from '\.\.\/public\/screen-titles\.js';$/gm,'');
+const verification=(await Promise.all(['src/music-verification.js','src/music-verification-runner.js','src/music-related-recording.js'].map(path=>readFile(new URL(path,import.meta.url),'utf8')))).map(source=>source.replace(/^import .*;$/gm,'').replace(/^export /gm,'')).join('\n');
+worker=worker.replace(/^import .*from '\.\/music-(?:verification(?:-runner)?|related-recording)\.js';$/gm,'').replace(/^import .*from '\.\.\/public\/screen-titles\.js';$/gm,'');
 const smart=(await readFile(new URL('src/music-smart.js',import.meta.url),'utf8')).replace(/^export /gm,'');
 const library=(await readFile(new URL('src/library.js',import.meta.url),'utf8'))
  .replace(/^import .*;$/gm,'');

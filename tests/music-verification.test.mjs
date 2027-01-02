@@ -126,6 +126,22 @@ test('SQLite réel : import playlist, traitement interrompu, reprise après red�
  const paused=call('verificationView');assert.equal(paused.status,'paused');assert.equal(paused.cursor,3);assert.ok(paused.retryAt>Date.now());
  assert.equal(call('verificationControl','resume').job.cursor,3);
  assert.equal(call('verificationView').retryAt,undefined);
+ // MusicBrainz limited on the first titles: the remaining titles still run.
+ call('verificationControl','stop');
+ const limited=call('verificationStart','force',null,['year'],outageIds,{taskId:'mb-limit',settings:{playlists:[]}});
+ assert.equal(limited.job.queueLength,4);
+ const retryAt=Date.now()+60000;
+ for(let i=0;i<4;i++){
+  const step=call('verificationNext');assert.equal(step.job.cursor,i);
+  const outcome=i<3?{status:'temporary-error',source:'MusicBrainz',retryAt,detail:'Limite simulée'}:{status:'verified',source:'Test',fill:{year:2000}};
+  const result=call('verificationFinish',step.job.id,step.job.cursor,{year:step.records.year.signature},{year:outcome});
+  assert.equal(result.job.status,'running');
+ }
+ const waiting=call('verificationNext');assert.equal(waiting.job.status,'paused');assert.equal(waiting.job.cursor,4);assert.equal(waiting.job.deferredCount,3);
+ assert.equal(waiting.job.queueLength,7);assert.ok(waiting.job.retryAt>=retryAt);
+ storage.close();storage=openStorage(dir,()=>{});
+ assert.equal(call('verificationView').cursor,4);assert.equal(call('verificationView').deferredCount,3);
+
 
 });
 test('API locale du Worker : authentification, origines, pause, verrou concurrent et état manuel', {timeout:30000},async t=>{

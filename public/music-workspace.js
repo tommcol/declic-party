@@ -95,7 +95,7 @@ export async function openMusicWorkspace(root,request,e,options={}){
   ids=[...new Set(ids)];if(!ids.length)throw Error('Aucun titre dans la sélection.');
   const fields=['analysis','lyrics','relations'].includes(kind)?[]:verifyFields.filter(f=>f!=='mp3');
   const before=new Set(queueState?.tasks?.map(t=>t.id)||[]);
-  const result=await post(endpoints.queue,{action:'enqueue-library',scope:'selection',ids,fields,retry:kind==='retry',relations:kind==='relations'||kind==='complete',analysis:kind==='analysis'||kind==='complete'?'auto':null,duplicates:kind==='complete',lyrics:kind==='lyrics',lyricsAuthorized:authorized,immediate:ids.length===1,label});
+  const result=await post(endpoints.queue,{action:'enqueue-library',scope:'selection',ids,fields,retry:kind==='retry',relations:kind==='relations'||kind==='complete'||kind==='verify',analysis:kind==='analysis'||kind==='complete'?'auto':null,duplicates:kind==='complete',lyrics:kind==='lyrics',lyricsAuthorized:authorized,immediate:ids.length===1,label});
   const fresh=result.tasks.filter(t=>!before.has(t.id)&&t.libraryBatch);
   if(fresh.length)focused=new Set(fresh.map(t=>t.id));queueState=result;
   notify(result.enqueueResult?.added===0?'Ces titres sont déjà planifiés.':ids.length+' titre(s) envoyé(s) à la vérification.');
@@ -115,7 +115,7 @@ export async function openMusicWorkspace(root,request,e,options={}){
   const active=data.tasks.filter(t=>['queued','running','paused','error'].includes(t.status));
   const recent=data.tasks.filter(t=>['done','cancelled'].includes(t.status)).slice(0,15);
   const current=data.tasks.find(t=>focused.has(t.id)&&['verify','relations'].includes(t.kind)&&!['done','cancelled'].includes(t.status))||active.find(t=>t.kind==='verify'&&!t.parked)||recent.find(t=>t.kind==='verify'&&!t.parked);
-  const progress=t=>t.kind==='relations'?(t.cursor||0)+' / '+t.scopeCount+' titres · '+(t.found||0)+' avec propositions':t.job?(t.job.scopeCount&&t.job.scopeCount!==t.job.queueLength?t.job.scopeCount+' demandés · ':'')+(t.job.cursor??0)+'/'+(t.job.queueLength??0)+' titres · '+t.job.processed+'/'+t.job.total+' contrôles':t.scopeCount?t.scopeCount+' titres':'Préparation';
+  const progress=t=>t.kind==='relations'?(t.cursor||0)+' / '+t.scopeCount+' titres · '+(t.found||0)+' avec propositions':t.job?(t.job.scopeCount&&t.job.scopeCount!==t.job.queueLength?t.job.scopeCount+' demandés · ':'')+(t.job.cursor??0)+'/'+(t.job.queueLength??0)+(t.job.deferredCount?' passages · ':' titres · ')+t.job.processed+'/'+t.job.total+' contrôles':t.scopeCount?t.scopeCount+' titres':'Préparation';
   const state={queued:'En attente',running:'En cours',paused:'En pause',done:'Terminé',cancelled:'Arrêté',error:'Erreur'};
   const fieldLabels={audio:'Extrait',mp3:'MP3',artwork:'Pochette',poster:'Affiche',identity:'Crédits',album:'Album',year:'Année',genre:'Genre',identifiers:'Identifiants',classification:'Classification'};
   const breakdown=t=>{

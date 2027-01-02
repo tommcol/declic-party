@@ -116,3 +116,64 @@ test('MusicBrainz indisponible : Deezer confirme les métadonnées sans masquer 
  assert.equal(out.identity.status,'verified');assert.equal(out.album.status,'verified');
  assert.equal(out.artwork.status,'temporary-error');assert.equal(out.artwork.source,'Deezer · pochette');
 });
+
+test('Studio : même mode manquant pour une fiche et une playlist',async()=>{
+ const dir=await mkdtemp(join(tmpdir(),'declic-studio-missing-'));const runs=[];
+ const a=createMusicAutomation(dir,{delay:1e9,eveningActive:()=>false,run:async(o,t)=>{runs.push(t);return {done:true};}});
+ try{
+  a.command(owner,{action:'enqueue-library',scope:'selection',ids:['a'],fields:['year'],immediate:true});
+  a.command(owner,{action:'enqueue-library',scope:'selection',ids:['b','c'],fields:['year']});
+  await a.tick();await a.tick();assert.deepEqual(runs.map(t=>t.mode),['missing','missing']);
+ }finally{await a.close();await rm(dir,{recursive:true,force:true});}
+});
+test('Studio : Deezer suffit pour une pochette et un album identifiés, sans MusicBrainz',async()=>{
+ const calls=[],track={title:'Fictif',artist:'Recette',deezerId:'1'};
+ const out=await inspectVerification({track,fields:['album','artwork']},{
+  policy,deezerFirst:true,metadata:async(t,fields)=>{calls.push(fields);return {providerId:'1',album:'Album fictif',artwork:'https://example.org/cover.png'};},
+  recording:async()=>assert.fail('MusicBrainz inutile'),checkArtwork:async()=>null
+ });
+ assert.deepEqual(calls,[['album','artwork']]);assert.equal(out.album.status,'verified');assert.equal(out.artwork.status,'verified');
+});
+test('Studio : première sortie Deezer exacte, date de réédition non confondue',async()=>{
+ const out=await inspectVerification({track:{title:'Fictif',artist:'Recette'},fields:['year']},{
+  policy,deezerFirst:true,metadata:async()=>({providerId:'1',earliestSelected:true,releaseYear:2001}),
+  recording:async()=>assert.fail('Autre recherche inutile')
+ });
+ assert.equal(out.year.status,'verified');assert.equal(out.year.fill.year,2001);
+});
+
+test('Studio : une date Deezer de réédition reste proposée et la première sortie est différée',async()=>{
+ const calls=[],retryAt=Date.now()+60000;
+ const out=await inspectVerification({track:{title:'Fictif',artist:'Recette',deezerId:'1'},fields:['album','year']},{
+  policy,deezerFirst:true,metadata:async()=>{calls.push('Deezer');return {providerId:'1',album:'Album fictif',releaseYear:2020};},
+  recording:async()=>{calls.push('MusicBrainz');throw Object.assign(Error('Limite'),{retryAt});}
+ });
+ assert.deepEqual(calls,['Deezer','MusicBrainz']);assert.equal(out.album.status,'verified');assert.equal(out.year.status,'temporary-error');assert.equal(out.year.value,2020);assert.equal(out.year.retryAt,retryAt);
+});
+
+test('Une seule version liée est importée sur preuve ISRC et jamais fusionnée avec la source',async()=>{
+ const {prepareRelatedRecording}=await import('../src/music-related-recording.js');
+ const source={id:'a',isrc:'FRABC0000001'},other={recordingId:'recording-b',artist:'Autre artiste',title:'Titre fictif',kind:'related'};
+ const result={sourceIsCover:true,versions:[other]};
+ let lookups=0,imports=0,existing=false;
+ const assistant={musicBrainzVerification:async v=>{lookups++;assert.equal(v.recordingMbid,other.recordingId);return {trusted:true,recordingMbid:v.recordingMbid,isrc:'FRABC0000002'};}};
+ const lib={musicRelationCandidate:async()=>existing?{status:'existing',id:'b'}:{status:'missing'},importDiscoveredTracks:async tracks=>{imports++;assert.equal(tracks[0].artist,other.artist);assert.equal(tracks[0].isrc,'FRABC0000002');return {results:[{status:'added',id:'b'}]};}};
+ const metadata=async()=>({providerId:'123',isrc:'FRABC0000002'});
+ assert.deepEqual(await prepareRelatedRecording(lib,assistant,source,result,()=>true,metadata),{status:'added',id:'b'});
+ existing=true;
+ assert.deepEqual(await prepareRelatedRecording(lib,assistant,source,result,()=>true,metadata),{status:'existing',id:'b'});
+ assert.equal(imports,1);
+ assert.deepEqual(await prepareRelatedRecording(lib,assistant,source,{...result,versions:[other,{...other,recordingId:'c'}]},()=>true,metadata),{status:'review'});
+ assert.equal(lookups,2);
+});
+test('Version ambiguë, fiche exclue et pause : pas d’import automatique',async()=>{
+ const {prepareRelatedRecording}=await import('../src/music-related-recording.js');
+ const source={isrc:'FRABC0000001'},v={title:'Titre fictif',artist:'Autre',recordingId:'b',kind:'cover'},result={sourceIsCover:false,versions:[v]};
+ const assistant={musicBrainzVerification:async()=>({trusted:true,recordingMbid:'b',isrc:'FRABC0000002'})};
+ let status='blocked';
+ const lib={musicRelationCandidate:async()=>({status}),importDiscoveredTracks:async()=>assert.fail('Import interdit')};
+ assert.deepEqual(await prepareRelatedRecording(lib,assistant,source,result,()=>true,async()=>assert.fail('Recherche inutile')),{status:'review'});
+ status='missing';
+ assert.deepEqual(await prepareRelatedRecording(lib,assistant,source,result,()=>true,async()=>({providerId:'123',isrc:'FRABC0000003'})),{status:'review'});
+ assert.equal(await prepareRelatedRecording(lib,assistant,source,result,()=>false,async()=>assert.fail('Recherche pendant pause')),null);
+});

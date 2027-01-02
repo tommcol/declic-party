@@ -11,6 +11,12 @@ export function createMusicAutomation(directory,{run,eveningActive,clock=Date.no
  let profiles={};
  try{profiles=JSON.parse(readFileSync(path,'utf8'));}catch(e){if(e.code!=='ENOENT')throw e;}
  // Recover provider pauses saved by older versions, without resuming intentional user pauses.
+ for(const p of Object.values(profiles))for(const t of p.tasks){
+  if(t.status==='paused'&&!t.manualPause&&t.job?.pauseReason?.startsWith('MusicBrainz temporairement limité')){
+   t.status='queued';t.resumeRequested=true;delete t.autoResumeAt;delete t.pauseReason;
+  }
+  if(t.kind==='verify'&&t.libraryBatch&&t.mode==='individual'&&!t.jobId)t.mode='missing';
+ }
  for(const p of Object.values(profiles))for(const t of p.tasks)if(t.status==='paused'&&!t.manualPause&&!t.autoResumeAt&&t.job?.pauseReason?.startsWith('Plusieurs erreurs temporaires')){
   t.autoResumeAt=t.job.retryAt||clock()+300000;t.pauseReason=t.job.pauseReason;
  }
@@ -73,11 +79,11 @@ export function createMusicAutomation(directory,{run,eveningActive,clock=Date.no
      if(id!==null)groups.get(key).ids.push(id);
     }
     for(const {fields:remaining,ids:pending} of groups.values()){
-     enqueue(p,kind,kind==='verify'&&data.retry===true?'retry':kind==='verify'&&immediate?'individual':'missing',priority,scope,unique?pending:null,{...batch,...(kind==='verify'?{fields:remaining}:{})});
+     enqueue(p,kind,kind==='verify'&&data.retry===true?'retry':'missing',priority,scope,unique?pending:null,{...batch,...(kind==='verify'?{fields:remaining}:{})});
      enqueueResult.added++;
     }
     if(immediate)for(const t of existing)if(t.scopeIds?.length===1&&t.scopeIds[0]===unique[0]&&coverage(t).some(f=>requested.includes(f))){
-     t.libraryBatch.immediate=true;t.created=clock();if(kind==='verify'&&!t.jobId&&t.mode!=='retry')t.mode='individual';
+     t.libraryBatch.immediate=true;t.created=clock();if(kind==='verify'&&!t.jobId&&t.mode!=='retry')t.mode='missing';
     }
    };
    if(fields.length)add('verify',80);

@@ -1,5 +1,14 @@
 # Music Studio
 
+## Traitement unique des fiches (stabilisation)
+
+Une demande normale sur une fiche et l'import d'une playlist utilisent le même mode « informations manquantes ». Les valeurs existantes et les corrections protégées sont conservées ; les vérifications déjà conclues ne sont pas relancées. Les contrôles audio non encore réalisés restent possibles. Le mode explicite de reprise des échecs reste distinct.
+
+Pour les demandes de la bibliothèque, Deezer est interrogé en premier. MusicBrainz complète les champs non établis, notamment l'année de première parution. Une date de réédition liée à une playlist reste une proposition si la première sortie de cet enregistrement n'est pas établie. La recherche d'originaux/reprises est un traitement indépendant ; les correspondances ambiguës restent à confirmer.
+
+Une limitation MusicBrainz enregistre les champs concernés et les reporte en fin de file, une seule nouvelle tentative automatique. Les autres titres sont traités avant ce délai. La recherche de reprises traite elle aussi ses autres titres avant de revenir aux demandes différées. Une pause manuelle est respectée. Les aides et paroles nécessitant des droits ne sont pas lancées automatiquement.
+
+
 Depuis l’accueil, ouvrir **Déclic Music Studio**. La bibliothèque est le premier écran. Le bouton **Plus** ouvre uniquement les réglages compacts. Les anciens écrans de préparation ne sont plus accessibles depuis le studio. Les sélecteurs de playlists de jeu restent distincts.
 
 - Rechercher par titre ou interprète. Titre et Artiste déterminent aussi la colonne de navigation A–Z et 0–9. Cliquer sur un titre pour modifier sa fiche, sur son statut pour lancer une recherche ciblée. Les étoiles restent dans ce navigateur.
@@ -117,3 +126,9 @@ Le filtre « Tous les champs » isole les fiches sans ISRC, album, pochette, ann
 - « Originales et reprises » recherche les relations MusicBrainz sur les titres ciblés, y compris sans ISRC. Le suivi présente les 100 derniers titres avec propositions. Ouvrir la fiche puis « Original et reprises » pour rechercher une version absente et confirmer la paire après ajout. Les résultats négatifs ou ambigus expirent après 30 jours. Une recherche manuelle peut être relancée avant ce délai.
 - Une réédition importée peut fournir une référence d'extrait distincte si les crédits, le titre et l'ISRC concordent. L'album initial reste en place. L'import ne garantit pas la lecture.
 - Le sélecteur Karaoké distingue les MP3 à préparer et les paroles disponibles. Vérifier la synchronisation avec les fichiers autorisés de l'installation.
+
+### Stabilisation — 2 janvier 2027
+
+- Les crédits cinéma déjà vérifiés sont réutilisés pour un titre ajouté seul, une playlist ou un album complété ultérieurement. Une association existante, incertaine ou corrigée manuellement reste intacte. Aucune classification de film n'est inventée pour un album inconnu.
+- Pour une relation MusicBrainz avec un seul autre enregistrement admissible, l'automate contrôle l'identité de cet enregistrement et son ISRC. Il ajoute une fiche distincte seulement si Deezer confirme le même ISRC sans ambiguïté d'édition et si aucune fiche existante ou exclue n'entre en conflit. Si la fiche existe déjà avec le même ISRC, elle est réutilisée. Seuls ses champs manquants sont planifiés, sans expansion récursive des relations. La confirmation du sens original/reprise reste manuelle ; une paire validée ne peut pas être remplacée silencieusement.
+- Les affiches de films inconnus, la confirmation automatique du véritable original et les paroles synchronisées autorisées restent des étapes à valider séparément. Aucun appel de recherche musicale réel n'a été exécuté pendant cette préparation.

@@ -70,7 +70,7 @@ try{
  await providers.locator('[name=remove-tmdb]').check();
  await providers.getByRole('button',{name:'Enregistrer'}).click();
  await providers.getByText('Configuration enregistrée.',{exact:false}).waitFor();
- assert.equal(await providers.getByText('À configurer',{exact:false}).count(),2);
+ assert.equal(await providers.getByText('À configurer',{exact:false}).count(),3);
  await providers.getByRole('button',{name:'Fermer'}).click();
 
  await page.locator('.mdesk input[aria-label="Recherche musicale"]').fill('californication');

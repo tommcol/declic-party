@@ -1,5 +1,11 @@
 # Reprise de la mission
 
+## 2 janvier 2027 — Stabilisation du moteur de Music Studio
+
+Base show-experience 2f2a186. Mode manquant commun aux fiches et aux imports, Deezer prioritaire, report persistant des champs limités par MusicBrainz et reprise automatique. Associations cinéma vérifiées réutilisées sans annuler les rejets éditoriaux ni les choix manuels. Ajout contrôlé d’une fiche liée sur preuve ISRC concordante, sans doublon ni expansion récursive. Confirmation du sens original/reprise encore manuelle. Test navigateur OMDb corrigé (trois fournisseurs). Aucune migration, aucune modification du catalogue ni des déploiements.
+
+Contrôles sur Node 22.24.0 : npm ci --omit=dev réussi ; npm run check : 265 fichiers syntaxiques, compilation locale et 492/492 tests réussis ; npm run audit:local : 0 vulnérabilité. Recettes de non-régression incluant SQLite, reprise différée et crédits cinéma. Chromium local indisponible (binaire absent ; téléchargement refusé), recette navigateur confiée au workflow GitHub. Aucun appel de recherche musicale de production. Prochaines étapes : validation du workflow et essai réel Windows/Batocera, détection des films encore inconnus, preuve du véritable original ; karaoké à traiter séparément.
+
 ## 1er janvier 2027 — Invitations Windows
 
 Base show-experience 9f74c4d. Le QR TV et le lien copié annoncent l’adresse IPv4 privée du PC et le port de la partie, sans changer l’origine de la régie. Aucun QR de boucle locale n’est généré si le réseau est indisponible. Les origines déjà accessibles (Batocera, réseau local) restent inchangées. Voir INSTALLATION-MAINTENANCE.md et RAPPORT-TESTS.md. 485 tests généraux réussis avant intégration du changement de régie 0e2e0e0 ; 30 contrôles ciblés et compilation réussis après intégration. Essai Windows et téléphone sur réseau privé à réaliser après mise à jour. Aucun changement de catalogue ni du pare-feu.

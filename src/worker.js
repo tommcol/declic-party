@@ -1,6 +1,7 @@
 import {studioStages,studioState} from '../public/music-studio-state.js';
 import {karaokeAction,karaokeAfterAction,karaokeActive,karaokeView,karaokeQuestion,karaokeKey,compatibleKaraoke} from '../public/karaoke.js';
 import {verificationFields} from './music-verification.js';
+import {prepareRelatedRecording} from './music-related-recording.js';
 import {inspectVerification} from './music-verification-runner.js';
 import {screenWorkKey} from '../public/screen-titles.js';
 const verificationBusy=new Set();
@@ -232,6 +233,7 @@ async function verificationStep(owner,env,url,allowed){
      }:undefined,
      policy,
      studioPipeline:next.job.automation?.settings?.studioPipeline===true,
+      deezerFirst:policy?.deezerFirst===true,
      year:(isrc,track)=>env.musicAssistant.musicBrainzYear(isrc,track.title,track.artist,{strict:true}),
      audio:async track=>{
       if(!policy)return libraryPreviewMatch({...track,deezerId:track.creditCorrected?null:track.deezerId,isrc:track.creditCorrected?null:track.isrc});
@@ -281,7 +283,7 @@ async function verificationStep(owner,env,url,allowed){
     if(!allowed())return {job:next.job};
     const result=await library.verificationFinish(next.job.id,next.job.cursor,expected,results);
     // Reuse the persistent relation cache; never look up without a reliable recording code.
-    if(result.job?.status!=='paused'&&t&&next.fields?.some(f=>['identity','identifiers','year'].includes(f))&&env.musicAssistant&&allowed()){
+    if(!policy?.deezerFirst&&result.job?.status!=='paused'&&t&&next.fields?.some(f=>['identity','identifiers','year'].includes(f))&&env.musicAssistant&&allowed()){
      try{const item=await library.musicRelationTrack(t.id);if(item?.isrc&&!item.result&&!item.confirmedCover){const relation=await env.musicAssistant.musicBrainzVersions(item);if(allowed())await library.saveMusicRelations(item.id,item.isrc,relation,item);}}catch{/* External lookup unavailable; no invented relation. */}
     }
     return result;
@@ -297,23 +299,40 @@ async function automationRun(owner,task,allowed,env){
  }
  if(!allowed())return {};
  if(task.kind==='relations'){
-  const cursor=task.cursor||0,total=task.scopeIds.length;
-  if(cursor>=total)return {done:true};
-  const item=await library.musicRelationTrack(task.scopeIds[cursor]);
-  let result=item?.result;
-  if(item&&!item.confirmedCover&&!result){
-   try{result=await env.musicAssistant.musicBrainzVersions(item);}
-   catch(error){
-    const attempts=(task.attempts||0)+1;
-    if(attempts>3)throw error;
-    return {paused:true,attempts,autoResumeAt:Math.max(error.retryAt||0,Date.now()+60000*attempts),pauseReason:'MusicBrainz indisponible. Reprise sur le même titre.'};
+  const cursor=task.cursor||0,total=task.scopeIds.length,now=Date.now();
+  const deferred=[...(task.deferredRelations||[])];
+  const retrying=cursor>=total;
+  const index=retrying?deferred.findIndex(row=>row.retryAt<=now):-1;
+  if(retrying&&index<0)return deferred.length?{paused:true,autoResumeAt:Math.min(...deferred.map(row=>row.retryAt)),pauseReason:'Reprises différées par MusicBrainz.'}:{done:true};
+  const entry=retrying?deferred.splice(index,1)[0]:{id:task.scopeIds[cursor],attempts:0};
+  const item=await library.musicRelationTrack(entry.id);
+  let result=item?.result,failed=task.relationFailures||0;
+  if(item&&!item.confirmedCover&&(!result||result.status==='found'&&!result.counterpart)){
+   try{
+    if(!result)result=await env.musicAssistant.musicBrainzVersions(item);
+    if(!allowed())return {};
+    if(result?.status==='found'&&!result.counterpart){
+     // Persist the proposal before the optional second recording lookup, so a quota
+     // error cannot force the first MusicBrainz search to be repeated.
+     if(!await library.saveMusicRelations(item.id,item.isrc,result,item))return {};
+     const counterpart=await prepareRelatedRecording(library,env.musicAssistant,item,result,allowed,deezerLibraryMetadata);
+     if(!allowed()||!counterpart)return {};
+     if(counterpart.id)env.musicAutomation.command(owner,{action:'enqueue-library',scope:'selection',ids:[counterpart.id],fields:verificationFields.filter(f=>f!=='mp3'),relations:false,label:'Version associée'});
+     result={...result,counterpart};
+    }
+    if(result)await library.saveMusicRelations(item.id,item.isrc,result,item);
+   }catch(error){
+    const attempts=entry.attempts+1;
+    if(attempts<2)deferred.push({...entry,attempts,retryAt:Math.max(error.retryAt||0,now+60000)});
+    else failed++;
    }
-   if(!allowed())return {};
-   await library.saveMusicRelations(item.id,item.isrc,result,item);
   }
-  const found=Boolean(result?.versions?.some(v=>v.kind===(result.sourceIsCover?'related':'cover')));
+  if(!allowed())return {};
+  const found=Boolean(result?.versions?.some(v=>v.kind===(result.sourceIsCover?'related':'cover')))&&(!retrying||!entry.found);
+  if(found)for(const d of deferred)if(d.id===entry.id)d.found=true;
   const matches=found?[...(task.matches||[]),{id:item.id,title:item.title,artist:item.artist}].slice(-100):task.matches;
-  return {cursor:cursor+1,total,matches,attempts:0,found:(task.found||0)+Number(found),done:cursor+1>=total};
+  const next=retrying?cursor:cursor+1;
+  return {cursor:next,total,matches,deferredRelations:deferred,relationFailures:failed,attempts:0,found:(task.found||0)+Number(found),done:next>=total&&!deferred.length};
  }
  if(task.kind==='studio'){
   const stage=task.stage||0;
@@ -419,11 +438,11 @@ async function automationRun(owner,task,allowed,env){
   }
   if(task.jobId){const restored=await library.verificationRestore(task.jobId);if(restored.error)throw Error(restored.error);if(restored.job)return {jobId:restored.job.id,job:restored.job,done:false};}
   const fields={audio:['audio'],images:['artwork','poster'],metadata:['identity','album','year','genre','identifiers'],classification:['classification'],verify:verificationFields}[task.kind];
-  const result=await library.verificationStart(task.mode,null,task.libraryBatch?.fields||fields,task.scope==='selection'?task.scopeIds:null,{taskId:task.id,settings:task.settings});
+  const result=await library.verificationStart(task.mode,null,task.libraryBatch?.fields||fields,task.scope==='selection'?task.scopeIds:null,{taskId:task.id,settings:{...task.settings,deezerFirst:Boolean(task.libraryBatch)}});
   if(result.error)throw Error(result.error);
   return {jobId:result.job.id,job:result.job,done:result.job.status==='done'};
  }
- if(job.status==='paused'&&job.retryAt>Date.now()&&!task.resumeRequested)return {jobId:job.id,job,paused:true,autoResumeAt:job.retryAt,pauseReason:job.pauseReason};
+ if(job.status==='paused'&&job.retryAt>Date.now()&&!task.resumeRequested&&!job.pauseReason?.startsWith('MusicBrainz temporairement limité'))return {jobId:job.id,job,paused:true,autoResumeAt:job.retryAt,pauseReason:job.pauseReason};
  if(job.status==='paused')job=(await library.verificationControl('resume')).job;
  if(job.status==='done'||job.status==='stopped')return {jobId:job.id,job,done:true};
  const result=await verificationStep(owner,env,new URL('http://localhost'),allowed);

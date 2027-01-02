@@ -78,7 +78,7 @@ test('MusicBrainz : Retry-After en secondes ou date HTTP, attente minimale',()=>
  assert.equal(musicBrainzRetryAt(null,now),now+60000);
 });
 test('Import répété : même identifiant complété, affiche associée, reprise du même titre',async t=>{
- await buildLocal();const {MusicLibrary,default:worker,importedScreenCredit}=await import('../dist/local-worker.mjs');
+ await buildLocal();const {MusicLibrary,default:worker,importedScreenCredit,withImportedScreenCredit}=await import('../dist/local-worker.mjs');
  const dir=await mkdtemp(join(tmpdir(),'studio-reimport-')),storage=openStorage(dir,()=>{});
  t.after(async()=>{storage.close();await rm(dir,{recursive:true,force:true});});
  const call=(method,...args)=>storage.library('test',true,state=>new MusicLibrary({storage:state},{DECLIC_LOCAL:'true'})[method](...args));
@@ -86,10 +86,17 @@ test('Import répété : même identifiant complété, affiche associée, repris
  const add=s=>call('importDeezer',{id:'456',name:'Films',songs:[s]});
  const id=add(song).rows[0].id;
  assert.equal(importedScreenCredit(song),null);
+ assert.equal(importedScreenCredit({title:'Every Breath You Take',artist:'The Police'}),null);
  const full={...song,album:'Muriel (Original Motion Picture Soundtrack)',durationSeconds:123,metadataComplete:true,genreLabels:['Pop']};
  assert.equal(add(full).repaired,1);assert.equal(add(full).repaired,0);
  const track=call('cardTrack',id).track;
  assert.equal(track.album,full.album);assert.equal(track.durationSeconds,123);assert.equal(track.work,'Muriel');
+ const isolated={...full,title:'Autre thème de test',providerId:'21235',isrc:'FRZZZ2600003'};
+ const single=call('importDiscoveredTracks',[isolated]).results[0];
+ assert.equal(single.status,'added');assert.equal(call('cardTrack',single.id).track.work,'Muriel');
+ for(const locked of [{work:'Film choisi'},{workUnconfirmed:true},{protectedFields:['screenTags']},{protectedFields:['work']}]){
+  const item={...isolated,playlists:[],...locked};assert.equal(withImportedScreenCredit(item),item);
+ }
  const posters={muriel:{url:'https://example.org/affiche.jpg'}};
  const fetchCard=async changes=>{
   const env={DECLIC_LOCAL:'true',ROOMS:{getByName:()=>({evening:async()=>({body:{}})})},
@@ -106,20 +113,25 @@ test('Import répété : même identifiant complété, affiche associée, repris
  assert.deepEqual(job.currentFields,['year']);
  const next=call('verificationNext'),expected={year:next.records.year.signature};
  const retryAt=Date.now()+65000;
- const paused=call('verificationFinish',job.id,0,expected,{year:{status:'temporary-error',retryAt,source:'MusicBrainz'}}).job;
- assert.equal(paused.retryAt,retryAt);assert.equal(paused.cursor,0);assert.equal(paused.processed,0);
+ const deferred=call('verificationFinish',job.id,0,expected,{year:{status:'temporary-error',retryAt,source:'MusicBrainz'}}).job;
+ assert.equal(deferred.cursor,1);assert.equal(deferred.processed,1);assert.equal(deferred.deferredCount,1);
+ const paused=call('verificationNext').job;assert.equal(paused.status,'paused');assert.ok(paused.retryAt>=retryAt);
+ const now=t.mock.method(Date,'now',()=>paused.retryAt+1);
  call('verificationControl','resume');
- const done=call('verificationFinish',job.id,0,expected,{year:{status:'verified',source:'MusicBrainz',detail:'test'}}).job;
+ const second=call('verificationNext');assert.equal(second.entry.deferred,true);assert.equal(second.job.cursor,1);
+ const done=call('verificationFinish',job.id,1,{year:second.records.year.signature},{year:{status:'verified',source:'MusicBrainz',detail:'test'}}).job;
  assert.equal(done.status,'done');assert.equal(done.counts.year.verified,1);
+ now.mock.restore();
  const nextJob=call('verificationStart','force',null,['year','artwork'],[id],{taskId:'fallback',settings:{}}).job;
  const step=call('verificationNext');
  const signatures=Object.fromEntries(Object.entries(step.records).map(([field,row])=>[field,row.signature]));
  const finished=call('verificationFinish',nextJob.id,0,signatures,{
-  year:{status:'temporary-error',retryAt,source:'MusicBrainz'},
+  year:{status:'temporary-error',retryAt:Date.now()+65000,source:'MusicBrainz'},
   artwork:{status:'verified',source:'Deezer',detail:'Pochette confirmée'}
  }).job;
- assert.equal(finished.status,'done');assert.equal(finished.cursor,1);
+ assert.equal(finished.status,'running');assert.equal(finished.cursor,1);assert.equal(finished.deferredCount,1);
  assert.equal(finished.counts.artwork.verified,1);assert.equal(finished.counts.year['temporary-error'],1);
+ assert.equal(call('verificationNext').job.status,'paused');
 });
 test('Sources locales WAV et FLAC : conversion de silence sans fichier musical externe',async t=>{
  try{execFileSync('ffmpeg',['-version']);execFileSync('ffprobe',['-version']);}catch{return t.skip('FFmpeg absent');}

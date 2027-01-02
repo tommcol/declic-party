@@ -20,10 +20,20 @@ for(const [work,tags,source] of SCREEN_WORKS){
  soundtrackWorks.set(key,prior===null||prior&&prior.work!==work?null:{work,tags,source});
 }
 export function importedScreenCredit(song){
+ const key=song.artist+'|'+song.title;
+ // An editorial rejection must survive imports and subsequent metadata completion.
+ const corrected=correctionsByRecording.get(key);
+ if(unconfirmedWorkKeys.has(key)||corrected&&!corrected[1])return null;
  const direct=screenWorkByRecording.get(song.artist+'|'+song.title)||disneyAlbumCredit(song.album,song.albumLabel);
  if(direct)return direct;
  const match=String(song.album||'').match(/^(.+?)\s*(?:[-–—:(]|\[)\s*(?:original (?:motion picture |television |film )?soundtrack|bande originale (?:du film|de la série)|ost)\s*[)\]]?$/iu);
  return match?soundtrackWorks.get(screenWorkKey(match[1]))||null:null;
+}
+// Apply verified credits identically after either import or metadata verification.
+export function withImportedScreenCredit(item){
+ if(item.work||item.workUnconfirmed||item.protectedFields?.some(f=>f==='work'||f==='screenTags'))return item;
+ const credit=importedScreenCredit(item);
+ return credit?{...item,work:credit.work,workSource:credit.source,workUnconfirmed:false,playlists:[...new Set([...item.playlists,...credit.tags])],search:normalizeLibraryText(item.title+' '+item.artist+' '+credit.work)}:item;
 }
 const screenPlaylistTags=new Set(['films','series','cartoons','tv','shows','disney','ads']);
 
@@ -689,7 +699,7 @@ export class MusicLibrary extends DurableObject {
  }
  qualityNeedsVerification(track,records,field,previews){
   const needed={audio:!track.localFile&&(!this.previewInfo(previews,{...track,localId:null}).preview?.preview||records.audio.status==='unverified'),artwork:!track.artwork,album:!track.album,year:!track.year,identity:!track.title||!track.artist,genre:!track.genreLabels?.length,identifiers:!track.isrc||Boolean(track.localFile&&!track.recordingMbid),classification:track.classificationReview,poster:!!track.work&&!track.workPoster,mp3:!track.localFile};
-  return needed[field]||['review','temporary-error'].includes(records[field].status)||records[field].status==='unverified'&&records[field].attempts>0;
+  return Boolean(needed[field]);
  }
  verificationStart(mode,id,fields,ids=null,automation=null){
   if(!this.localAudio||!['missing','retry','new','track','force','individual'].includes(mode)||!Array.isArray(fields)||!fields.length||fields.some(f=>!verificationFields.includes(f)))return {error:'Commande invalide.'};
@@ -784,7 +794,13 @@ export class MusicLibrary extends DurableObject {
  verificationNext(){
   const job=this.verificationJob();
   if(!job||job.status!=='running'||job.cursor>=job.queueLength)return {job:this.verificationView(job)};
-  const entry=this.verificationEntry(job.cursor),card=this.exclusions().has(entry.id)?null:this.verificationCard(entry.id);
+  const entry=this.verificationEntry(job.cursor);
+  // Only delayed fields wait, after every initial title has had its turn.
+  if(entry.retryAt>Date.now()){
+   job.status='paused';job.retryAt=entry.retryAt;job.pauseReason='Champs différés : reprise automatique après la limite du fournisseur.';
+   this.verificationSaveJob(job);return {job:this.verificationView(job)};
+  }
+  const card=this.exclusions().has(entry.id)?null:this.verificationCard(entry.id);
   if(!card)return {job:this.verificationView(job),entry,fields:[]};
   const previews=job.qualityScoped&&job.mode==='missing'?this.previews():null;
   const fields=entry.fields.filter(f=>shouldVerify(card.records[f],job.mode)&&(!previews||this.qualityNeedsVerification(card.track,card.records,f,previews)));
@@ -835,14 +851,6 @@ export class MusicLibrary extends DurableObject {
   const job=this.verificationJob();
   if(!job||job.id!==jobId||job.cursor!==cursor)return {error:'Recherche modifiée.'};
   if(job.automation&&job.status!=='running')return {job:this.verificationView(job)};
-  // One deferred retry per title when a provider explicitly asks us to wait.
-  // Defer only if MusicBrainz is the sole blocked source; otherwise commit independent results.
-  const resumeAt=Math.max(0,...Object.values(outcomes).filter(r=>r.status==='temporary-error'&&r.source?.startsWith('MusicBrainz')).map(r=>r.retryAt||0));
-  if(job.automation&&resumeAt>Date.now()&&job.deferredCursor!==cursor&&Object.values(outcomes).every(r=>r.status==='temporary-error'&&r.source?.startsWith('MusicBrainz'))){
-   job.deferredCursor=cursor;job.status='paused';job.retryAt=resumeAt;
-   job.pauseReason='MusicBrainz temporairement limité. Reprise automatique sur ce titre.';
-   this.verificationSaveJob(job);return {job:this.verificationView(job)};
-  }
   const entry=this.verificationEntry(cursor),card=this.exclusions().has(entry.id)?null:this.verificationCard(entry.id);
   const before=job.automation?this.automationSnapshot(entry.id):null;
   const old=this.verificationRow(entry.id)||{records:{},values:{}};
@@ -888,9 +896,19 @@ export class MusicLibrary extends DurableObject {
     }
     const rowStatus=sawTemporary?'temporary-error':missingFields.length?'missing':reviewFields.length?'review':imported.length?'verified':'skipped';
     job.results=[...(Array.isArray(job.results)?job.results:[]),{id:entry.id,title:card.track.title,artist:card.track.artist,status:rowStatus,imported,review:reviewFields,missing:missingFields,...(Object.keys(details).length?{details}:{})}].slice(-200);
+    // Persist the failure and continue the first pass. Add at most one retry
+    // containing only the MusicBrainz fields still temporarily unavailable.
+    if(job.automation&&!entry.deferred){
+     const deferred=entry.fields.filter(f=>outcomes[f]?.status==='temporary-error'&&outcomes[f].source?.startsWith('MusicBrainz')&&outcomes[f].retryAt>Date.now()&&card.records[f].signature===expected?.[f]&&card.records[f].status!=='manual');
+     if(deferred.length){
+      const retryAt=Math.max(...deferred.map(f=>next.records[f].nextAt));
+      this.db.exec('INSERT INTO library_verification_queue VALUES (?,?)',job.queueLength,JSON.stringify({...entry,fields:deferred,deferred:true,retryAt}));
+      job.queueLength++;job.total+=deferred.length;job.deferredCount=(job.deferredCount||0)+1;
+     }
+    }
     job.cursor++;job.processed+=entry.fields.length;
     const remote=Object.values(outcomes).filter(r=>!['MP3 local','Index MP3 local','Classification locale','Catalogue'].includes(r.source)&&!['genre','artist','catalogue'].includes(r.source));
-    job.consecutiveErrors=remote.length&&remote.every(r=>r.status==='temporary-error')?(job.consecutiveErrors||0)+1:0;
+    job.consecutiveErrors=remote.length&&remote.every(r=>r.status==='temporary-error')&&remote.some(r=>!r.source?.startsWith('MusicBrainz'))?(job.consecutiveErrors||0)+1:0;
     if(job.cursor>=job.queueLength)job.status='done';else if(job.consecutiveErrors>=3&&job.status==='running'){job.status='paused';job.pauseReason='Plusieurs erreurs temporaires : recherche suspendue pour protéger les fournisseurs.';job.retryAt=Date.now()+300000;}
     this.verificationSaveJob(job);
     this.db.exec('COMMIT');
@@ -1542,7 +1560,7 @@ export class MusicLibrary extends DurableObject {
   if(!cover||!original||excluded.has(coverId)||excluded.has(originalId)||coverId===originalId)return {error:'Ajoutez les deux versions à la bibliothèque avant de confirmer.'};
   if(verifiedCoverKeys.has(cover.artist+'|'+cover.title))return {error:'Cette reprise appartient déjà au catalogue vérifié.'};
   const prior=this.confirmedCoverRows();
-  if(prior.has(originalId)||[...prior.values()].includes(coverId))return {error:'Cette relation contredit une paire déjà validée.'};
+  if(prior.has(coverId)&&prior.get(coverId)!==originalId||prior.has(originalId)||[...prior.values()].includes(coverId))return {error:'Cette relation contredit une paire déjà validée.'};
   this.db.exec('CREATE TABLE IF NOT EXISTS library_cover_confirmation (cover_id TEXT PRIMARY KEY, original_id TEXT NOT NULL)');
   this.db.exec('INSERT INTO library_cover_confirmation (cover_id,original_id) VALUES (?,?) ON CONFLICT(cover_id) DO UPDATE SET original_id=excluded.original_id',coverId,originalId);
   return {ok:true,coverId,originalId};
@@ -1567,7 +1585,7 @@ export class MusicLibrary extends DurableObject {
   }
   const resources=this.musicResources?this.musicResourceState():null;
   const decorate=item=>resources?this.decorateMusicResource(item,resources):item;
-  const overlay=item=>this.verificationOverlay(item,verification.get(item.id),resources);
+  const overlay=item=>withImportedScreenCredit(this.verificationOverlay(item,verification.get(item.id),resources));
   if(!state.tracks.length&&!state.sources.length&&!corrections.size&&!confirmed.size){
    if(!resources&&!artwork.size&&!verification.size)return seedTracks.map(item=>classifyLive(withComposition(item)));
    return seedTracks.map(item=>classifyLive(withComposition(decorate(overlay(withArtwork(item))))));
@@ -1637,7 +1655,7 @@ export class MusicLibrary extends DurableObject {
    else{
     const tag=artistTags.get(normalizeLibraryText(song.artist)),classification=classifyMusicRecord(song,libraryArtistGenreIndex);
     const entry={id:song.id,title:song.title,artist:song.artist,year:0,proposedYear:inferVersion(song)&&inferVersion(song)!=='studio'?0:song.proposedYear||0,versionType:inferVersion(song),playlists:[...new Set([...(tag?[tag]:[]),...classification.tags])],genreLabels:song.genreLabels||[],classificationSource:classification.source,classificationReview:classification.review,classified:true,classificationVersion:1,source:'Deezer',work:null,workSource:null,workUnconfirmed:false,search:normalizeLibraryText(song.title+' '+song.artist),deezerId:song.providerId,deezerAlbumId:song.albumId,album:song.album,durationSeconds:song.durationSeconds||null,isrc:song.isrc,artwork:song.artwork,explicit:song.explicit,hasPreview:song.hasPreview};
-    next.tracks.push(entry);known.set(song.id,entry);
+    const credited=withImportedScreenCredit(entry);next.tracks.push(credited);known.set(song.id,credited);
    }
    index.add({...known.get(song.id),deezerId:song.providerId,isrc:song.isrc||known.get(song.id)?.isrc});
    results.push({providerId:song.providerId,id:song.id,status:song.status==='new'?'added':'linked'});
@@ -1892,6 +1910,14 @@ export class MusicLibrary extends DurableObject {
   if(!item||this.exclusions().has(id))return null;
   const stored=this.musicRelationRows().get(id);
   return {id:item.id,title:item.title,artist:item.artist,isrc:item.isrc||null,confirmedCover:item.confirmedCover||null,result:stored?.isrc===(item.isrc||null)&&stored.title===item.title&&stored.artist===item.artist&&(stored.result.status==='found'||Date.now()-stored.checked<30*86400000)?stored.result:null};
+ }
+ musicRelationCandidate(title,artist,isrc){
+  const key=recordingKey(title,artist),excluded=this.exclusions();
+  const matches=this.allTracks().filter(t=>t.id===key||recordingKey(t.title,t.artist)===key||t.isrc&&t.isrc===isrc);
+  if(matches.length>1||matches.some(t=>excluded.has(t.id)))return {status:'blocked'};
+  if(!matches.length)return {status:excluded.has(key)?'blocked':'missing'};
+  const item=matches[0];
+  return item.isrc===isrc&&recordingKey(item.title,item.artist)===key?{status:'existing',id:item.id}:{status:'blocked'};
  }
  musicRelationPending(){
   const stored=this.musicRelationRows(),excluded=this.exclusions();
