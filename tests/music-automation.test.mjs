@@ -177,3 +177,18 @@ test('Version ambiguë, fiche exclue et pause : pas d’import automatique',asyn
  assert.deepEqual(await prepareRelatedRecording(lib,assistant,source,result,()=>true,async()=>({providerId:'123',isrc:'FRABC0000003'})),{status:'review'});
  assert.equal(await prepareRelatedRecording(lib,assistant,source,result,()=>false,async()=>assert.fail('Recherche pendant pause')),null);
 });
+
+test('Liaison automatique : identifiants distincts et première sortie strictement antérieure',async()=>{
+ const {prepareRelatedRecording}=await import('../src/music-related-recording.js');
+ const source={id:'cover',year:2014,isrc:'FRABC0000001'},other={recordingId:'recording-b',artist:'Autre artiste',title:'Titre fictif',kind:'related'};
+ const result={recordingId:'recording-a',sourceIsCover:true,eligibleRecordingCount:1,versions:[other],directionProof:{originalRecordingId:other.recordingId,sourceRecordingId:'recording-a',sourceIsrc:source.isrc,sourceYear:2014}};
+ let year=1978;
+ const assistant={musicBrainzVerification:async()=>({trusted:true,recordingMbid:other.recordingId,isrc:'FRABC0000002',year})};
+ const library={musicRelationCandidate:async()=>({status:'existing',id:'original'})};
+ const metadata=async()=>assert.fail('Fiche connue : aucune recherche Deezer');
+ const confirmed=await prepareRelatedRecording(library,assistant,source,result,()=>true,metadata);
+ assert.equal(confirmed.evidence.targetYear,1978);assert.equal(confirmed.evidence.sourceYear,2014);
+ year=2014;assert.equal((await prepareRelatedRecording(library,assistant,source,result,()=>true,metadata)).evidence,undefined);
+ year=2018;assert.equal((await prepareRelatedRecording(library,assistant,source,result,()=>true,metadata)).evidence,undefined);
+ assert.deepEqual(await prepareRelatedRecording(library,assistant,source,{...result,eligibleRecordingCount:2},()=>true,metadata),{status:'review'});
+});

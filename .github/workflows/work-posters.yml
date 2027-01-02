@@ -1,11 +1,7 @@
 name: Inventaire des affiches cinéma et télévision
 on:
   workflow_dispatch:
-  push:
-    branches: [show-experience]
-    paths:
-      - scripts/retrieve-work-posters.mjs
-      - local/work-posters.mjs
+  # Inventaire réel : uniquement sur demande explicite, jamais lors d'un correctif.
 permissions:
   contents: read
 jobs:

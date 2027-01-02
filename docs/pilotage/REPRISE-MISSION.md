@@ -222,3 +222,7 @@ Base 59c55fa. Cartes de règles réduites aux pictogrammes et intitulés, détai
 ## 29 décembre 2026 — Laboratoire, huit jeux et six personnages
 
 Base show-experience 92b236a. Le Laboratoire propose les huit démos hors soirée. public/studio-scene.js gère les sept nouveaux plateaux, alpine-demo.js calcule la simulation à deux à six équipes, alpine-scene.js dessine le Tyrolien. Médias locaux, chargement à la demande. Voir docs/tyrolien-plateau-tv.md et RAPPORT-TESTS.md. En attente de l’avis de Thomas sur les rendus et d’un essai sur TV avant intégration éventuelle dans les parties.
+
+## 2 janvier 2027 — Music Studio : originaux et reprises
+
+Base `82b69911fff66fc1a43254fcf79704710c9c44a7`, branche show-experience. Réutilisation des paires de référence existantes et confirmation automatique uniquement si identification et chronologie non ambiguës ; sinon proposition à vérifier. Deux fiches indépendantes, liens réciproques, enrichissement limité aux champs manquants, retrait manuel mémorisé. Voir [Music Studio](../music-studio.md). Test SQLite Je vole (Louane/Michel Sardou), sans fournisseur externe ni catalogue de production : 35 tests ciblés réussis, contrôle Node 22 complet 500/500. L’inventaire d’affiches GitHub du lot précédent (run 53276713250) a parcouru 327 références intégrées ; le déclenchement automatique est retiré dans ce lot, l’inventaire reste manuel. Prochaine étape : recette réelle ciblée sur Windows/Batocera et fournisseurs, sans recherche de masse ; les tests navigateur distants restent distincts.

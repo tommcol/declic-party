@@ -124,3 +124,7 @@ Révélation manuelle après les réponses, choix indépendant du mode, attaque 
 ## 30 décembre 2026 — F04
 
 Le passage du Tyrolien en équipes au Blind test individuel masque la gestion et l’historique des équipes, y compris après rechargement. Vérifié dans tests/browser-host-preparation.mjs.
+
+## 2 janvier 2027 — Music Studio, relations original/reprise
+
+Paires de fiches indépendantes confirmées automatiquement seulement sur preuve non ambiguë, retrait manuel persistant, cas incertains à vérifier. Réutilisation de la référence intégrée ; compléments manquants seulement. 35 tests ciblés et 500/500 contrôles Node 22 réussis, dont Je vole dans SQLite temporaire. Recette fournisseur et Windows/Batocera ouverte. Voir [Music Studio](../music-studio.md).

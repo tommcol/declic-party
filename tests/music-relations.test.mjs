@@ -15,3 +15,21 @@ test('MusicBrainz : seules les performances documentées sont proposées, sans d
  assert.equal(result.sourceIsCover,true);
  assert.deepEqual(result.versions.map(r=>[r.artist,r.kind]),[['Interprète C','cover'],['Interprète B','related']]);
 });
+
+test('Preuve du sens : un seul enregistrement non marqué reprise et source concordante des deux côtés',()=>{
+ const original=recording('1','Titre fictif','Artiste initial'),cover=recording('2','Titre fictif','Autre artiste');
+ const relation=(r,attributes)=>({type:'performance',recording:r,attributes});
+ const source={type:'performance',attributes:['cover']};
+ const works={id:'work',relations:[relation(original,[]),relation(cover,['cover'])]};
+ const result=linkedPerformances(works,cover,source);
+ assert.equal(result.directionProof.originalRecordingId,original.id);
+ assert.equal(result.eligibleRecordingCount,1);
+ const hidden=recording('3','Titre fictif','Artiste initial');
+ const ambiguous=linkedPerformances({...works,relations:[...works.relations,relation(hidden,[])]},cover,source);
+ assert.equal(ambiguous.directionProof,undefined);
+ assert.equal(ambiguous.eligibleRecordingCount,2);
+ assert.equal(linkedPerformances(works,cover,{type:'performance',attributes:[]}).directionProof,undefined);
+ const otherCover=recording('4','Titre fictif','Autre artiste');
+ const multiple=linkedPerformances({...works,relations:[...works.relations,relation(otherCover,['cover'])]},original,{type:'performance',attributes:[]});
+ assert.equal(multiple.eligibleRecordingCount,2);assert.equal(multiple.directionProof.coverRecordingId,undefined);
+});

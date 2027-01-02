@@ -1,3 +1,4 @@
+import {CURATED_COVER_PAIRS} from '../public/music-cover-pairs.js';
 import {livePlaylists,versionLabels,inferVersion,classifyLive,compositionCandidate,distinctRecording} from '../public/music-versions.js';
 import {parseSmartRules,smartMatches,smartTrackValues,smartDistribution} from './music-smart.js';
 import {verificationFields,currentVerification,verificationIdentityKey,planVerification,shouldVerify,recordResult} from './music-verification.js';
@@ -1569,6 +1570,82 @@ export class MusicLibrary extends DurableObject {
   if(!this.localAudio||!this.allTracks().some(t=>t.id===id))return false;
   return this.writeCardCorrection(id,null,'reset').ok===true;
  }
+ curatedCoverPairs(id){
+  // Most tracks do not belong to the existing editorial list; avoid scanning the whole library for them.
+  if(!CURATED_COVER_PAIRS.some(([name,cover,original,originalTitle,providerTitle])=>id===recordingKey(providerTitle||name,cover)||id===recordingKey(originalTitle||name,original)))return [];
+  const tracks=this.allTracks(),byKey=new Map(),excluded=this.exclusions();
+  const standard=t=>!t.versionType||['studio','radio','remaster'].includes(t.versionType);
+  for(const t of tracks){
+   const key=recordingKey(t.title,t.artist),same=byKey.get(key)||[];
+   same.push(t);byKey.set(key,same);
+  }
+  const exact=(title,artist)=>{
+   const rows=byKey.get(recordingKey(title,artist))||[];
+   return rows.length===1&&!excluded.has(rows[0].id)&&standard(rows[0])?rows[0]:null;
+  };
+  const pairs=new Map();
+  for(const [name,coverArtist,originalArtist,originalTitle,providerTitle] of CURATED_COVER_PAIRS){
+   const cover=exact(providerTitle||name,coverArtist),original=exact(originalTitle||name,originalArtist);
+   if(!cover||!original||cover.id===original.id||!cover.year||!original.year||original.year>=cover.year)continue;
+   pairs.set(cover.id+'|'+original.id,{cover,original});
+  }
+  const all=[...pairs.values()];
+  return all.filter(p=>p.cover.id===id||p.original.id===id&&all.filter(q=>q.cover.id===p.cover.id).length===1);
+ }
+ coverRejected(id){
+  return this.db.exec("SELECT 1 FROM sqlite_master WHERE type='table' AND name='library_cover_rejection'").toArray().length&&this.db.exec('SELECT 1 FROM library_cover_rejection WHERE cover_id=?',id).toArray().length>0;
+ }
+ writeCoverPair(coverId,originalId,{automatic=false,curated=false}={}){
+  const tracks=new Map(this.allTracks().map(t=>[t.id,t])),excluded=this.exclusions();
+  const cover=tracks.get(coverId),original=tracks.get(originalId);
+  if(!cover||!original||excluded.has(coverId)||excluded.has(originalId)||coverId===originalId)return {error:'Ajoutez les deux versions à la bibliothèque avant de confirmer.'};
+  if(automatic&&this.coverRejected(coverId))return {error:'Association précédemment retirée manuellement.'};
+  if(verifiedCoverKeys.has(cover.artist+'|'+cover.title)&&!curated&&!this.curatedCoverPairs(coverId).some(p=>p.cover.id===coverId&&p.original.id===originalId))return {error:'Cette reprise appartient déjà au catalogue vérifié.'};
+  const prior=this.confirmedCoverRows();
+  if(prior.has(coverId)&&prior.get(coverId)!==originalId||prior.has(originalId)||[...prior.values()].includes(coverId))return {error:'Cette relation contredit une paire déjà validée.'};
+  if(prior.get(coverId)===originalId)return {ok:true,coverId,originalId,already:true};
+  this.db.exec('BEGIN IMMEDIATE');
+  try{
+   this.db.exec('CREATE TABLE IF NOT EXISTS library_cover_confirmation (cover_id TEXT PRIMARY KEY, original_id TEXT NOT NULL)');
+   this.db.exec('INSERT INTO library_cover_confirmation (cover_id,original_id) VALUES (?,?) ON CONFLICT(cover_id) DO UPDATE SET original_id=excluded.original_id',coverId,originalId);
+   if(!automatic&&this.coverRejected(coverId))this.db.exec('DELETE FROM library_cover_rejection WHERE cover_id=?',coverId);
+   this.db.exec('COMMIT');
+  }catch(error){this.db.exec('ROLLBACK');throw error;}
+  return {ok:true,coverId,originalId};
+ }
+ confirmCuratedCovers(id){
+  if(!this.localAudio)return null;
+  const pairs=this.curatedCoverPairs(id);
+  // A known cover can point to only one original; no automatic choice between conflicting references.
+  const sourcePairs=pairs.filter(p=>p.cover.id===id);
+  if(sourcePairs.length>1)return null;
+  const chosen=sourcePairs.length?sourcePairs:pairs;
+  const versions=[],ids=[];
+  for(const {cover,original} of chosen){
+   if(pairs.filter(p=>p.cover.id===cover.id).length>1)continue;
+   const confirmed=this.writeCoverPair(cover.id,original.id,{automatic:true,curated:true});
+   const other=id===cover.id?original:cover;
+   versions.push({title:other.title,artist:other.artist,kind:id===cover.id?'related':'cover',candidateId:other.id,confirmedId:confirmed.ok?other.id:null});
+   if(confirmed.ok)ids.push(other.id);
+  }
+  return versions.length?{status:'found',source:'Catalogue Déclic Party',sourceIsCover:sourcePairs.length>0,versions,confirmedIds:ids,counterpart:{status:ids.length?'confirmed':'review'}}:null;
+ }
+ confirmCuratedPair(id,otherId){
+  if(!this.localAudio)return {error:'Serveur local requis.'};
+  const pair=this.curatedCoverPairs(id).find(p=>p.cover.id===otherId||p.original.id===otherId);
+  return pair?this.writeCoverPair(pair.cover.id,pair.original.id,{curated:true}):{error:'Paire du catalogue non identifiée.'};
+ }
+ autoConfirmCoverRelation(id,counterpart){
+  if(!this.localAudio||!counterpart?.id||!counterpart.evidence)return {error:'Preuves insuffisantes.'};
+  const item=this.musicRelationTrack(id),result=item?.result,proof=result?.directionProof,e=counterpart.evidence;
+  const v=result?.versions.find(v=>v.recordingId===e.targetRecordingId);
+  if(!item||!proof||!v||item.versionType&&!['studio','radio','remaster'].includes(item.versionType)||result.recordingId!==proof.sourceRecordingId||item.isrc!==proof.sourceIsrc||e.sourceIsrc!==item.isrc||e.sourceYear!==proof.sourceYear||item.year&&item.year!==e.sourceYear||
+   (result.sourceIsCover?proof.originalRecordingId!==v.recordingId||v.kind!=='related'||e.targetYear>=e.sourceYear:proof.originalRecordingId!==result.recordingId||proof.coverRecordingId!==v.recordingId||v.kind!=='cover'||e.sourceYear>=e.targetYear))return {error:'Sens original/reprise incertain.'};
+  const other=this.allTracks().find(t=>t.id===counterpart.id);
+  if(!other||other.versionType&&!['studio','radio','remaster'].includes(other.versionType)||other.isrc!==e.targetIsrc||other.isrc===item.isrc||recordingKey(other.title,other.artist)!==recordingKey(v.title,v.artist)||other.year&&other.year!==e.targetYear||other.recordingMbid&&other.recordingMbid!==v.recordingId)return {error:'Identité ou année de la seconde fiche incertaine.'};
+  if(![e.sourceYear,e.targetYear].every(y=>Number.isInteger(y)&&y>=1900&&y<=new Date().getFullYear()))return {error:'Années non confirmées.'};
+  return this.writeCoverPair(result.sourceIsCover?id:other.id,result.sourceIsCover?other.id:id,{automatic:true});
+ }
  confirmedCoverRows(){
   if(!this.localAudio||!this.db.exec("SELECT 1 FROM sqlite_master WHERE type='table' AND name='library_cover_confirmation'").toArray().length)return new Map();
   return new Map(this.db.exec('SELECT cover_id,original_id FROM library_cover_confirmation').toArray().map(row=>[row.cover_id,row.original_id]));
@@ -1581,19 +1658,17 @@ export class MusicLibrary extends DurableObject {
   if(result.sourceIsCover?related.kind!=='related':related.kind!=='cover')return {error:'Le sens original/reprise reste incertain.'};
   const otherId=normalizeLibraryText(related.artist)+'|'+normalizeLibraryText(related.title);
   const coverId=result.sourceIsCover?id:otherId,originalId=result.sourceIsCover?otherId:id;
-  const tracks=new Map(this.allTracks().map(t=>[t.id,t])),excluded=this.exclusions();
-  const cover=tracks.get(coverId),original=tracks.get(originalId);
-  if(!cover||!original||excluded.has(coverId)||excluded.has(originalId)||coverId===originalId)return {error:'Ajoutez les deux versions à la bibliothèque avant de confirmer.'};
-  if(verifiedCoverKeys.has(cover.artist+'|'+cover.title))return {error:'Cette reprise appartient déjà au catalogue vérifié.'};
-  const prior=this.confirmedCoverRows();
-  if(prior.has(coverId)&&prior.get(coverId)!==originalId||prior.has(originalId)||[...prior.values()].includes(coverId))return {error:'Cette relation contredit une paire déjà validée.'};
-  this.db.exec('CREATE TABLE IF NOT EXISTS library_cover_confirmation (cover_id TEXT PRIMARY KEY, original_id TEXT NOT NULL)');
-  this.db.exec('INSERT INTO library_cover_confirmation (cover_id,original_id) VALUES (?,?) ON CONFLICT(cover_id) DO UPDATE SET original_id=excluded.original_id',coverId,originalId);
-  return {ok:true,coverId,originalId};
+  return this.writeCoverPair(coverId,originalId);
  }
  removeCoverRelation(id){
   if(!this.confirmedCoverRows().has(id))return false;
-  this.db.exec('DELETE FROM library_cover_confirmation WHERE cover_id=?',id);
+  this.db.exec('BEGIN IMMEDIATE');
+  try{
+   this.db.exec('CREATE TABLE IF NOT EXISTS library_cover_rejection (cover_id TEXT PRIMARY KEY)');
+   this.db.exec('INSERT OR IGNORE INTO library_cover_rejection (cover_id) VALUES (?)',id);
+   this.db.exec('DELETE FROM library_cover_confirmation WHERE cover_id=?',id);
+   this.db.exec('COMMIT');
+  }catch(error){this.db.exec('ROLLBACK');throw error;}
   return true;
  }
  allTracks(){
@@ -1935,7 +2010,7 @@ export class MusicLibrary extends DurableObject {
   const item=this.allTracks().find(track=>track.id===id);
   if(!item||this.exclusions().has(id))return null;
   const stored=this.musicRelationRows().get(id);
-  return {id:item.id,title:item.title,artist:item.artist,isrc:item.isrc||null,confirmedCover:item.confirmedCover||null,result:stored?.isrc===(item.isrc||null)&&stored.title===item.title&&stored.artist===item.artist&&(stored.result.status==='found'||Date.now()-stored.checked<30*86400000)?stored.result:null};
+  return {id:item.id,title:item.title,artist:item.artist,isrc:item.isrc||null,year:item.year||null,recordingMbid:item.recordingMbid||null,versionType:item.versionType||null,confirmedCover:item.confirmedCover||null,result:stored?.isrc===(item.isrc||null)&&stored.title===item.title&&stored.artist===item.artist&&(stored.result.status==='found'||Date.now()-stored.checked<30*86400000)?stored.result:null};
  }
  musicRelationCandidate(title,artist,isrc){
   const key=recordingKey(title,artist),excluded=this.exclusions();
@@ -1943,7 +2018,14 @@ export class MusicLibrary extends DurableObject {
   if(matches.length>1||matches.some(t=>excluded.has(t.id)))return {status:'blocked'};
   if(!matches.length)return {status:excluded.has(key)?'blocked':'missing'};
   const item=matches[0];
-  return item.isrc===isrc&&recordingKey(item.title,item.artist)===key?{status:'existing',id:item.id}:{status:'blocked'};
+  if(recordingKey(item.title,item.artist)!==key)return {status:'blocked'};
+  if(item.isrc===isrc)return {status:'existing',id:item.id,year:item.year||null,recordingMbid:item.recordingMbid||null};
+  // A plain title/artist-only reference can be completed in place, but never
+  // replace a previously chosen audio source or a protected identifier.
+  if(!item.isrc&&!item.recordingMbid&&!item.deezerId&&!item.localId&&!item.deezerAssociation&&!item.creditCorrected&&
+     (!item.versionType||['studio','radio','remaster'].includes(item.versionType))&&!item.protectedFields?.some(f=>['isrc','recordingMbid','audio','deezerAssociation','album','title','artist'].includes(f))&&!this.previews().get(item.id)?.provider_id)
+   return {status:'unidentified',id:item.id,year:item.year||null};
+  return {status:'blocked'};
  }
  musicRelationPending(){
   const stored=this.musicRelationRows(),excluded=this.exclusions();

@@ -125,7 +125,20 @@ export function linkedPerformances(work,recording,sourceRelation){
   const id=relationKey(name)+'|'+relationKey(r.title);
   if(!out.has(id))out.set(id,{title:r.title,artist:name,recordingId:r.id,kind});
  }
- return {status:out.size||live.size?'found':'none',source:'MusicBrainz',recordingId:recording.id,liveVersions:[...live.values()].slice(0,30),workId:work.id,workTitle:String(work.title||'').slice(0,180),sourceIsCover:sourceRelation.attributes?.includes('cover')===true,versions:[...out.values()].sort((a,b)=>Number(b.kind==='cover')-Number(a.kind==='cover')).slice(0,20)};
+ // An unmarked performance alone is not proof of the original. Require a
+ // single unmarked studio recording in the complete work relation list, and
+ // agreement about the source between both sides of the MusicBrainz relation.
+ const sourceCover=sourceRelation.attributes?.includes('cover')===true;
+ const studio=(work?.relations||[]).filter(usablePerformance);
+ const wellFormed=studio.every(rel=>relationUUID(rel.recording?.id)&&Array.isArray(rel.attributes)&&rel.recording.title&&relationArtist(rel.recording));
+ const types=new Map();
+ let contradiction=false;
+ for(const rel of studio){const id=rel.recording?.id,cover=rel.attributes?.includes('cover')===true;if(types.has(id)&&types.get(id)!==cover)contradiction=true;types.set(id,cover);}
+ const originals=[...types].filter(([,cover])=>!cover).map(([id])=>id);
+ const covers=[...types].filter(([,cover])=>cover).map(([id])=>id);
+ const proof=wellFormed&&!contradiction&&usablePerformance(sourceRelation)&&types.get(recording.id)===sourceCover&&originals.length===1?
+  {originalRecordingId:originals[0],...(covers.length===1?{coverRecordingId:covers[0]}:{})}:null;
+ return {status:out.size||live.size?'found':'none',source:'MusicBrainz',recordingId:recording.id,liveVersions:[...live.values()].slice(0,30),workId:work.id,workTitle:String(work.title||'').slice(0,180),sourceIsCover:sourceCover,eligibleRecordingCount:sourceCover?originals.length:covers.length,...(proof?{directionProof:proof}:{}),versions:[...out.values()].sort((a,b)=>Number(b.kind==='cover')-Number(a.kind==='cover')).slice(0,20)};
 }
 export async function musicBrainzVerification(track){
  const quote=v=>String(v||'').replace(/[\\"]/g,'\\$&');
@@ -161,13 +174,21 @@ export async function musicBrainzVersions(track){
  // Several distinct recordings with the same title/artist cannot be resolved by popularity.
  const ids=[...new Set(matches.map(r=>r.id))];
  if(ids.length!==1)return empty('ambiguous');
- const recording=await musicBrainzRequest('recording/'+ids[0],{inc:'work-rels+artist-credits'});
+ const recording=await musicBrainzRequest('recording/'+ids[0],{inc:'work-rels+artist-credits+isrcs'});
  if(recording.id!==ids[0]||!exact(recording))return empty('ambiguous');
  const works=(recording.relations||[]).filter(r=>r.type==='performance'&&!r.attributes?.some(a=>['medley','partial','karaoke','demo','instrumental'].includes(a))&&relationUUID(r.work?.id));
  if(works.length!==1)return empty(works.length?'ambiguous':'none');
  const work=await musicBrainzRequest('work/'+works[0].work.id,{inc:'recording-rels+artist-credits'});
  if(work.id!==works[0].work.id)throw Error('Œuvre MusicBrainz incohérente.');
- return linkedPerformances(work,recording,works[0]);
+ const result={...linkedPerformances(work,recording,works[0]),directionVersion:1};
+ const releaseYear=value=>Number(String(value||'').match(/^\d{4}/)?.[0])||0;
+ const sourceRow=matches.find(r=>r.id===recording.id),searchYear=releaseYear(sourceRow?.['first-release-date']),recordYear=releaseYear(recording['first-release-date']);
+ const sourceYear=searchYear&&recordYear&&searchYear!==recordYear?0:recordYear||searchYear;
+ // The lookup response must corroborate the ISRC, not just the display title.
+ if(result.directionProof&&isrc&&recording.isrcs?.some(code=>String(code).toUpperCase()===isrc)&&sourceYear>=1900&&sourceYear<=new Date().getFullYear())
+  result.directionProof={...result.directionProof,sourceRecordingId:recording.id,sourceIsrc:isrc,sourceYear};
+ else delete result.directionProof;
+ return result;
 }
 export function createMusicAssistant(directory,options={}){
  const folderFile=join(directory,'music-folders.json');

@@ -233,25 +233,34 @@ export async function openMusicWorkspace(root,request,e,options={}){
    bind(d,'covers',async()=>{
     await save();
     const panel=q('[data-card-results]',d);
-    panel.textContent='Recherche MusicBrainz…';
+    panel.textContent='Recherche des originaux et reprises…';
+    const fresh=async()=>{current=await request('/api/library/track-card?id='+enc(id));await refresh();};
     const show=result=>{
-     const versions=(result?.versions||[]).filter(v=>v.kind===(result.sourceIsCover?'related':'cover'));
+     const confirmed=(current.versionTracks||[]).filter(v=>['Original validé','Reprise validée'].includes(v.relation));
+     const known=new Set(confirmed.map(v=>v.id));
+     const versions=(result?.versions||[]).filter(v=>v.kind===(result.sourceIsCover?'related':'cover')&&!known.has(v.candidateId||pairKey(v))&&!confirmed.some(c=>pairKey(c)===pairKey(v)));
      const label=result?.sourceIsCover?'Original possible':'Reprise possible';
      panel.innerHTML='<h3>Original et reprises</h3>'+btn('Relancer la recherche','retry-covers')+
-      (versions.map((v,i)=>'<div class="ms-result">'+e(label+' · '+v.title+' — '+v.artist)+(tracks.some(x=>x.id!==id&&x.id===pairKey(v))?btn('Valider la paire','pair-'+i):btn('Chercher dans Deezer','find-'+i))+'</div>').join('')||
-      '<p>'+(result?.status==='ambiguous'?'Plusieurs correspondances possibles.':'Aucune paire identifiable dans MusicBrainz.')+'</p>');
-     bind(d,'retry-covers',async()=>show((await post('/api/library/assistant',{action:'relations',id})).result));
+      confirmed.map((v,i)=>'<div class="ms-result"><strong>'+e(v.relation+' · '+v.title+' — '+v.artist)+'</strong>'+btn('Ouvrir la fiche','open-associated-'+i)+btn('Dissocier','remove-associated-'+i)+'</div>').join('')+
+      versions.map((v,i)=>'<div class="ms-result">'+e(label+' · '+v.title+' — '+v.artist)+(v.candidateId||v.recordingId&&tracks.some(x=>x.id!==id&&x.id===pairKey(v))?btn('Valider la paire','pair-'+i):btn('Chercher dans Deezer','find-'+i))+'</div>').join('')+
+      (!confirmed.length&&!versions.length?'<p>'+(result?.status==='ambiguous'?'Plusieurs correspondances possibles.':'Aucune paire identifiable pour le moment.')+'</p>':'');
+     bind(d,'retry-covers',async()=>{const r=await post('/api/library/assistant',{action:'relations',id});await fresh();show(r.result);});
+     confirmed.forEach((v,i)=>{
+      bind(d,'open-associated-'+i,()=>openCard(v.id));
+      bind(d,'remove-associated-'+i,async()=>{if(!confirm('Dissocier ces deux fiches ?'))return;await post('/api/library/assistant',{action:'remove-cover',id:v.relation==='Reprise validée'?v.id:id});await fresh();show(result);});
+     });
      versions.forEach((v,i)=>bind(d,'find-'+i,()=>{discover();const input=q('[data-query]',all('dialog').at(-1));if(input){input.value=(v.title+' '+v.artist).slice(0,180);input.focus();}}));
      versions.forEach((v,i)=>bind(d,'pair-'+i,async()=>{
       const other=v.title+' — '+v.artist,here=t.title+' — '+t.artist;
       if(!confirm('Original : '+(result.sourceIsCover?other:here)+'\nReprise : '+(result.sourceIsCover?here:other)+'\nConfirmer cette paire ?'))return;
-      await post('/api/library/assistant',{action:'confirm-cover',id,recordingId:v.recordingId});
-      await reload();message(d,'Paire validée.');
+      await post('/api/library/assistant',v.candidateId?{action:'confirm-curated-cover',id,otherId:v.candidateId}:{action:'confirm-cover',id,recordingId:v.recordingId});
+      await fresh();show(result);message(d,'Paire validée.');
      }));
      panel.scrollIntoView({block:'nearest'});
     };
     const cached=await request('/api/library/relations?id='+enc(id));
-    show(cached.result||(await post('/api/library/assistant',{action:'relations',id})).result);
+    if(cached.result||cached.confirmedCover||current.versionTracks?.some(v=>v.relation==='Reprise validée'))show(cached.result);
+    else{const r=await post('/api/library/assistant',{action:'relations',id});await fresh();show(r.result);}
    });
    bind(d,'history',async()=>{const data=await request('/api/library/verifications?id='+enc(id));q('[data-card-results]',d).innerHTML='<h3>Résultats de vérification</h3>'+Object.entries(data.records||{}).map(([field,row])=>'<p><strong>'+e(labels[field]||field)+'</strong> · '+e(states[row.status]||row.status)+' · '+e(row.source||'')+' '+e(row.detail||'')+(row.value!=null?' · Proposition : '+e(Array.isArray(row.value)?row.value.join(', '):typeof row.value==='object'?JSON.stringify(row.value):String(row.value)):'')+(row.providerId?' · Deezer : '+e(String(row.providerId)):'')+'</p>').join('')+'<h3>Corrections</h3>'+((current.history||[]).slice(0,12).map(h=>'<p>'+e(h.action||h.source||'Correction')+' · '+e(h.created||h.date||'')+'</p>').join('')||'<p>Aucune correction enregistrée.</p>');});
    bind(d,'audio-link',async()=>{await save();await deezerLink(current,reload,d);});

@@ -173,3 +173,62 @@ test('SQLite : découverte tardive de bande originale, affiche traitée dans la 
  call('writeCardCorrection',id,{work:'',screenTags:[]},'manual');
  const cleared=call('cardTrack',id).track;assert.equal(cleared.work,null);assert.equal(cleared.screenCandidate,null);assert.equal(cleared.workPoster,null);
 });
+
+test('SQLite : Je vole dans les deux sens sans fournisseur, et refus manuel durable',async t=>{
+ await buildLocal();const {MusicLibrary,default:worker}=await import('../dist/local-worker.mjs');
+ const dir=await mkdtemp(join(tmpdir(),'studio-curated-cover-'));let storage=openStorage(dir,()=>{});
+ t.after(async()=>{storage.close();await rm(dir,{recursive:true,force:true});});
+ const call=(method,...args)=>storage.library('test',true,state=>new MusicLibrary({storage:state},{DECLIC_LOCAL:'true'})[method](...args));
+ const tracks=call('allTracks'),cover=tracks.find(r=>r.title==='Je vole'&&r.artist==='Louane'),original=tracks.find(r=>r.title==='Je vole'&&r.artist==='Michel Sardou');
+ assert.equal(cover.year,2014);assert.equal(original.year,1978);
+ const library=new Proxy({},{get:(_,key)=>(...args)=>call(key,...args)}),enqueued=[];
+ const env={MUSIC_LIBRARY:{getByName:()=>library},musicAssistant:{musicBrainzVersions:async()=>assert.fail('Paire connue : pas de MusicBrainz')},musicAutomation:{command:(_,data)=>enqueued.push(data)}};
+ const task={kind:'relations',scopeIds:[cover.id]};
+ const result=await worker.automationRun('test',task,()=>true,env);
+ assert.equal(result.done,true);assert.equal(result.found,1);
+ assert.equal(call('cardTrack',cover.id).track.confirmedCover.originalId,original.id);
+ assert.ok(call('cardTrack',original.id).versionTracks.some(v=>v.id===cover.id&&v.relation==='Reprise validée'));
+ assert.deepEqual(enqueued[0].ids,[original.id]);assert.equal(enqueued[0].relations,false);
+ assert.equal(call('allTracks').length,tracks.length);
+ assert.equal(call('removeCoverRelation',cover.id),true);
+ storage.close();storage=openStorage(dir,()=>{});
+ assert.equal(call('confirmCuratedCovers',original.id).confirmedIds.length,0);
+ assert.equal(call('cardTrack',cover.id).track.confirmedCover,null);
+ assert.equal(call('confirmCuratedPair',cover.id,original.id).ok,true);
+ assert.equal(call('cardTrack',cover.id).track.confirmedCover.originalId,original.id);
+});
+test('SQLite : paire externe confirmée seulement avec preuves conservées et sans conflit',async t=>{
+ await buildLocal();const {MusicLibrary}=await import('../dist/local-worker.mjs');
+ const dir=await mkdtemp(join(tmpdir(),'studio-proof-cover-')),storage=openStorage(dir,()=>{});
+ t.after(async()=>{storage.close();await rm(dir,{recursive:true,force:true});});
+ const call=(method,...args)=>storage.library('test',true,state=>new MusicLibrary({storage:state},{DECLIC_LOCAL:'true'})[method](...args));
+ const original={providerId:'97101',title:'Titre fictif de recette',artist:'Original fictif',isrc:'FRZZZ7800001',hasPreview:true};
+ const cover={...original,providerId:'97102',artist:'Reprise fictive',isrc:'FRZZZ1400002'};
+ const [a,b]=call('importDiscoveredTracks',[original,cover]).results.map(r=>r.id);
+ const item=call('musicRelationTrack',b),r1='10000000-0000-0000-0000-000000000000',r2='20000000-0000-0000-0000-000000000000';
+ const result={status:'found',source:'MusicBrainz',recordingId:r2,sourceIsCover:true,directionProof:{originalRecordingId:r1,sourceRecordingId:r2,sourceIsrc:cover.isrc,sourceYear:2014},versions:[{title:original.title,artist:original.artist,recordingId:r1,kind:'related'}]};
+ const candidate={id:a,evidence:{sourceIsrc:cover.isrc,sourceYear:2014,targetRecordingId:r1,targetIsrc:original.isrc,targetYear:1978}};
+ assert.equal(call('saveMusicRelations',b,item.isrc,result,item),true);
+ assert.equal(call('autoConfirmCoverRelation',b,{...candidate,evidence:{...candidate.evidence,targetYear:2015}}).ok,undefined);
+ assert.equal(call('autoConfirmCoverRelation',b,candidate).ok,true);
+ assert.equal(call('cardTrack',b).track.confirmedCover.originalId,a);
+ assert.equal(call('removeCoverRelation',b),true);
+ assert.equal(call('autoConfirmCoverRelation',b,candidate).ok,undefined);
+});
+
+test('SQLite : une fiche originale incomplète peut être reliée à sa référence exacte sans doublon',async t=>{
+ await buildLocal();const {MusicLibrary}=await import('../dist/local-worker.mjs');
+ const dir=await mkdtemp(join(tmpdir(),'studio-cover-existing-')),storage=openStorage(dir,()=>{});
+ t.after(async()=>{storage.close();await rm(dir,{recursive:true,force:true});});
+ const call=(method,...args)=>storage.library('test',true,state=>new MusicLibrary({storage:state},{DECLIC_LOCAL:'true'})[method](...args));
+ // Use a referenced catalogue track with no Deezer or ISRC yet.
+ const row=call('allTracks').find(r=>!r.isrc&&!r.deezerId&&!r.localId&&!r.recordingMbid&&(!r.versionType||r.versionType==='studio')&&!r.creditCorrected);
+ assert.ok(row);
+ const isrc='FRZZZ7800009',before=call('allTracks').length;
+ const candidate=call('musicRelationCandidate',row.title,row.artist,isrc);assert.equal(candidate.status,'unidentified');
+ const result=call('importDiscoveredTracks',[{title:row.title,artist:row.artist,providerId:'97109',isrc,hasPreview:false}]).results[0];
+ assert.equal(result.status,'linked');assert.equal(result.id,row.id);
+ assert.equal(call('musicRelationCandidate',row.title,row.artist,isrc).status,'existing');
+ assert.equal(call('allTracks').length,before);
+ assert.equal(call('musicRelationCandidate',row.title,row.artist,'FRZZZ7800010').status,'blocked');
+});

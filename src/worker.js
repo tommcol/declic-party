@@ -293,6 +293,41 @@ async function verificationStep(owner,env,url,allowed){
     return result;
    }finally{verificationBusy.delete(owner);}
 }
+// Shared by the background queue and the explicit search in a track card.
+async function completeMusicRelation(owner,env,library,item,allowed,{force=false}={}){
+ if(!allowed())return null;
+ const curated=await library.confirmCuratedCovers(item.id);
+ if(!allowed())return null;
+ const enqueue=id=>env.musicAutomation?.command(owner,{action:'enqueue-library',scope:'selection',ids:[id],fields:verificationFields.filter(f=>f!=='mp3'),relations:false,label:'Version associée'});
+ if(curated){
+  if(!await library.saveMusicRelations(item.id,item.isrc,curated,item))return null;
+  for(const id of curated.confirmedIds)enqueue(id);
+  return curated;
+ }
+ let result=item.result;
+ if(!force&&result&&(result.status!=='found'||result.counterpart&&result.directionVersion))return result;
+ // Upgrade the old found proposals once. No request for already processed
+ // negative results, or for pairs whose evidence has already been checked.
+ if(force||!result||result.status==='found'&&!result.directionVersion)result=await env.musicAssistant.musicBrainzVersions(item);
+ if(!allowed()||!result)return null;
+ if(result.status==='found'&&!result.counterpart){
+  if(!await library.saveMusicRelations(item.id,item.isrc,result,item))return null;
+  const counterpart=await prepareRelatedRecording(library,env.musicAssistant,item,result,allowed,deezerLibraryMetadata);
+  if(!allowed()||!counterpart)return null;
+  if(counterpart.id){
+   if(counterpart.evidence){
+    const paired=await library.autoConfirmCoverRelation(item.id,counterpart);
+    if(paired.ok)counterpart.status='confirmed';
+    else counterpart.confirmation='review';
+   }
+   enqueue(counterpart.id);
+  }
+  result={...result,counterpart};
+ }
+ if(!allowed())return null;
+ if(!await library.saveMusicRelations(item.id,item.isrc,result,item))return null;
+ return result;
+}
 async function automationRun(owner,task,allowed,env){
  const library=env.MUSIC_LIBRARY.getByName(owner);
  if(task.status==='cancelled'){
@@ -311,20 +346,10 @@ async function automationRun(owner,task,allowed,env){
   const entry=retrying?deferred.splice(index,1)[0]:{id:task.scopeIds[cursor],attempts:0};
   const item=await library.musicRelationTrack(entry.id);
   let result=item?.result,failed=task.relationFailures||0;
-  if(item&&!item.confirmedCover&&(!result||result.status==='found'&&!result.counterpart)){
+  if(item&&!item.confirmedCover){
    try{
-    if(!result)result=await env.musicAssistant.musicBrainzVersions(item);
-    if(!allowed())return {};
-    if(result?.status==='found'&&!result.counterpart){
-     // Persist the proposal before the optional second recording lookup, so a quota
-     // error cannot force the first MusicBrainz search to be repeated.
-     if(!await library.saveMusicRelations(item.id,item.isrc,result,item))return {};
-     const counterpart=await prepareRelatedRecording(library,env.musicAssistant,item,result,allowed,deezerLibraryMetadata);
-     if(!allowed()||!counterpart)return {};
-     if(counterpart.id)env.musicAutomation.command(owner,{action:'enqueue-library',scope:'selection',ids:[counterpart.id],fields:verificationFields.filter(f=>f!=='mp3'),relations:false,label:'Version associée'});
-     result={...result,counterpart};
-    }
-    if(result)await library.saveMusicRelations(item.id,item.isrc,result,item);
+    result=await completeMusicRelation(owner,env,library,item,allowed);
+    if(!allowed()||!result)return {};
    }catch(error){
     const attempts=entry.attempts+1;
     if(attempts<2)deferred.push({...entry,attempts,retryAt:Math.max(error.retryAt||0,now+60000)});
@@ -888,11 +913,15 @@ async function libraryRoute(req,env,url){
      const processed=await library.applyMusicMetadata(results);
      return json({processed,deferred:results.filter(row=>row.metadataRetry).length,remaining:(await library.metadataPending(10000)).length});
     }
-    if(['confirm-cover','remove-cover'].includes(data?.action)){
+    if(['confirm-cover','confirm-curated-cover','remove-cover'].includes(data?.action)){
      if(typeof data.id!=='string'||data.id.length>360)return json({error:'Titre invalide.'},400);
      const evening=await env.ROOMS.getByName('host:'+await digest(credential)).evening('GET',{});
      if((env.eveningActive?.()??Boolean(evening.body?.active)))return json({error:'Clôturez la soirée avant de valider les reprises.'},409);
      if(data.action==='remove-cover')return await library.removeCoverRelation(data.id)?json({ok:true}):json({error:'Paire introuvable.'},404);
+     if(data.action==='confirm-curated-cover'){
+      if(typeof data.otherId!=='string'||data.otherId.length>360||data.otherId===data.id)return json({error:'Autre fiche invalide.'},400);
+      const result=await library.confirmCuratedPair(data.id,data.otherId);return json(result,result.ok?200:400);
+     }
      if(typeof data.recordingId!=='string'||data.recordingId.length!==36)return json({error:'Enregistrement invalide.'},400);
      const result=await library.confirmCoverRelation(data.id,data.recordingId);
      return result.ok?json(result):json(result,400);
@@ -902,8 +931,8 @@ async function libraryRoute(req,env,url){
      if((env.eveningActive?.()??Boolean(evening.body?.active)))return json({error:'Clôturez la soirée avant de chercher les reprises.'},409);
      const item=typeof data.id==='string'&&data.id.length<=360?await library.musicRelationTrack(data.id):(await library.musicRelationPending()).track;
      if(!item)return data.id?json({error:'Titre introuvable.'},404):json({processed:0,remaining:0});
-     const result=await env.musicAssistant.musicBrainzVersions(item);
-     await library.saveMusicRelations(item.id,item.isrc,result,item);
+     const result=await completeMusicRelation(owner,env,library,item,()=>!env.eveningActive?.(),{force:true});
+     if(!result)return json({error:'Recherche interrompue ou fiche modifiée.'},409);
      return json({processed:1,result,remaining:(await library.musicRelationPending()).remaining});
     }
     if(data?.action==='choose-link'&&typeof data.id==='string'&&data.id.length<=360&&typeof data.providerId==='string'&&/^\d{1,20}$/.test(data.providerId)){
